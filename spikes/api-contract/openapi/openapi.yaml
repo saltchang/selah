@@ -1,0 +1,63 @@
+openapi: 3.1.1
+info:
+  title: selah API (spike)
+  version: 1.0.0
+paths:
+  /api/v1/songs:
+    post:
+      operationId: createSong
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSongRequest" }
+      responses:
+        "201":
+          description: The song was created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Song" }
+        "422":
+          description: The input is not valid.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /api/v1/songs/{id}:
+    get:
+      operationId: getSong
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The song.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Song" }
+        "404":
+          description: No song has this ID.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+components:
+  schemas:
+    CreateSongRequest:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+    Song:
+      type: object
+      additionalProperties: false
+      required: [id, title]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+    Problem:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }

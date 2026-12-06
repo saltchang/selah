@@ -1,0 +1,13 @@
+[package]
+name = "infrastructure"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+application = { version = "0.1.0", path = "../application" }
+domain = { version = "0.1.0", path = "../domain" }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "macros", "uuid", "migrate"] }
+uuid = { version = "1.29.3", default-features = false }
+
+[dev-dependencies]
+argon2 = "0.6.0"
