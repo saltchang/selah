@@ -1,0 +1,17 @@
+{
+  "name": "selah-spike-offline-pwa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scores": "node make-scores.mjs",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

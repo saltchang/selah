@@ -1,0 +1,5 @@
+node_modules/
+dist/
+public/scores/
+test-results/
+playwright-report/
