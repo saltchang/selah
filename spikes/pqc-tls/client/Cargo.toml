@@ -1,0 +1,9 @@
+[package]
+name = "pqc-tls-client"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+rustls-pemfile = "2"
