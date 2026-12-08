@@ -104,15 +104,38 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 
 ## 程式碼品質
 
-各工具檢查的規範見[開發規範](conventions.md)。
+工具能檢查的規範寫在本節的[工具檢查的規範](#工具檢查的規範)；工具無法檢查的規範寫在[開發規範](conventions.md)。
 
 | 項目 | 選擇 | 考慮過的選項 | 理由 | Spike |
 | --- | --- | --- | --- | --- |
-| Formatter | Rust：rustfmt（隨 Rust toolchain）；TypeScript、JSON、YAML 與 Markdown：Prettier 3 | Biome 2；oxfmt | Prettier 也排版 `openapi/` 的 YAML、workflow 與文件的 Markdown，一個工具涵蓋前端以外的檔案；oxfmt 仍是 0.x 的 beta；Biome 不排版 YAML 與 Markdown。 | — |
-| Linter | Rust：Clippy（隨 Rust toolchain，啟用 `pedantic`）；TypeScript：oxlint 1 加 oxlint-tsgolint 7 的 type-aware 規則 | ESLint 加 typescript-eslint；Biome 2 | typescript-eslint 的 type-aware 規則依賴 TypeScript 的 JS API，TypeScript 7 沒有提供，所以它不支援 TypeScript 7；oxlint-tsgolint 以 TypeScript 7 的編譯器實作 typescript-eslint 61 條 type-aware 規則中的 59 條；oxlint 內建 `react`、`jsx-a11y` 與 `typescript` 的規則；Biome 的 type-aware 規則少。前端語言暫用 TypeScript 5.9 時（[前端語言](#前端)列），type-aware 規則改由 typescript-eslint 執行，規則相同。 | — |
+| Formatter | Rust：rustfmt（隨 Rust toolchain）；TypeScript、JSON、YAML 與 Markdown：Prettier 3 | Biome 2；oxfmt | Prettier 也排版 `openapi/` 的 YAML、workflow 與文件的 Markdown，一個工具涵蓋前端以外的檔案；Biome 2.6（2026 年 10 月）才開始排版 Markdown 與 YAML，Markdown 的輸出與 Prettier 約 92% 相同，本 repo 的設計文件都是 Markdown；oxfmt 仍是 0.x 的 beta。 | — |
+| Linter | Rust：Clippy（隨 Rust toolchain，啟用 `pedantic`）；TypeScript：oxlint 1 加 oxlint-tsgolint 7 的 type-aware 規則 | ESLint 加 typescript-eslint；Biome 2 | typescript-eslint 的 type-aware 規則依賴 TypeScript 的 JS API，TypeScript 7 沒有提供，所以它不支援 TypeScript 7；oxlint-tsgolint 以 TypeScript 7 的編譯器實作 typescript-eslint 61 條 type-aware 規則中的 59 條；oxlint 內建 `react`、`jsx-a11y` 與 `typescript` 的規則；Biome 也是 linter，但它的 type-aware 規則用自己的型別推論，不用 TypeScript 編譯器，`noFloatingPromises` 等規則仍在 nursery（不穩定）群組。前端語言暫用 TypeScript 5.9 時（[前端語言](#前端)列），type-aware 規則改由 typescript-eslint 執行，規則相同。 | — |
 | Coverage | Rust：cargo-llvm-cov 0.9；TypeScript：Vitest 的 `@vitest/coverage-v8` | Tarpaulin；Istanbul | cargo-llvm-cov 用 rustc 內建的 LLVM instrumentation，與 cargo-nextest 整合；v8 coverage 不改寫原始碼，與 Vitest 同一個設定。 | — |
 | Mutation testing | Rust：cargo-mutants 27；TypeScript：StrykerJS 10 的 Vitest runner | mutagen；StrykerJS 的 TypeScript checker | cargo-mutants 不需要修改原始碼或加 attribute；mutagen 已不維護；StrykerJS 的 TypeScript checker 依賴 TypeScript 的 JS API，所以不用它，無法編譯的 mutant 由 Vitest 判定。 | — |
-| Commit 檢查 | commitlint 21 與 `@commitlint/config-conventional`，檢查 commit message 與 PR title | GitHub Action `amannn/action-semantic-pull-request`；只靠 review | 同一份設定檢查 commit message 與 PR title，並限制 type 與 scope；release-please 依 commit 決定版本號，所以格式錯誤要在合併前擋下。 | — |
+| Commit 檢查 | commitlint 21 與 `@commitlint/config-conventional`，檢查 commit message 與 PR title；scope 只允許 `backend`、`web`、`app`、`core`、`ui`、`api-client`、`offline`、`i18n`、`openapi`、`deploy`、`architecture`、`features`、`self-hosting`、`deps` | GitHub Action `amannn/action-semantic-pull-request`；只靠 review | 同一份設定檢查 commit message 與 PR title，並限制 type 與 scope；release-please 依 commit 決定版本號，所以格式錯誤要在合併前擋下。 | — |
+
+### 工具檢查的規範
+
+下列規範由工具檢查，所以不寫在[開發規範](conventions.md)。表中的 issue 在工具的設定檔設定它們。
+
+| 規範 | 檢查 | 設定的 issue |
+| --- | --- | --- |
+| 程式碼依 formatter 排版 | `cargo fmt --check`、`prettier --check`，在 pre-commit hook 與 CI 執行 | #4、#5 |
+| Lint 的每個警告都是錯誤 | Clippy 啟用 `pedantic`，以 `-D warnings` 執行；oxlint 以 `--type-aware --deny-warnings` 執行，啟用 `react`、`jsx-a11y` 與 `typescript` plugin | #4、#5 |
+| Lint 的例外寫出原因 | Clippy 的 `allow_attributes`、`allow_attributes_without_reason` | #4 |
+| 少用巢狀的 `if` 與迴圈 | Clippy 的 `excessive_nesting`、`collapsible_if`、`collapsible_else_if`；oxlint 的 `max-depth`、`max-nested-callbacks`、`no-else-return` | #4 |
+| 函式的長度、參數個數與複雜度有上限 | Clippy 的 `too_many_lines`、`too_many_arguments`、`cognitive_complexity`；oxlint 的 `max-lines-per-function`、`max-params`、`complexity` | #4 |
+| 非測試的 Rust 程式碼不 panic | Clippy 的 `unwrap_used`、`expect_used`、`panic` | #4 |
+| TypeScript 不繞過型別系統 | oxlint 的 `typescript/no-explicit-any`、`typescript/ban-ts-comment`、`typescript/switch-exhaustiveness-check`、`typescript/prefer-readonly-parameter-types` | #4 |
+| `domain` 與 `application` 不依賴框架、資料庫、HTTP 或 async runtime | `cargo tree`、架構測試、dependency-cruiser | #5 |
+| Coverage 門檻：`domain` 與 `application` 至少 99%，全專案至少 95% | cargo-llvm-cov、`@vitest/coverage-v8`；產生的程式碼與測試程式碼不計入 | #5 |
+| 測試不自動重試 | cargo-nextest、Vitest 與 Playwright 的重試次數設為 0 | #4 |
+| Mutation testing 每週執行，不擋合併 | 排程的 workflow 執行 cargo-mutants 與 StrykerJS | #5 |
+| Commit message 與 PR title 遵守 Conventional Commits | commitlint 的 `type-enum` 與 `scope-enum` | #4 |
+| 變更只經由 PR 的 squash merge 進入 `main`，合併後刪除 branch | `main` 的 ruleset 與 repo 設定（已設定） | — |
+| Secret、依賴的授權與 workflow 的釘選 | 見[供應鏈](security.md#供應鏈) | #6 |
+
+前端語言暫用 TypeScript 5.9 時，type-aware 規則改由 typescript-eslint 執行，規則相同。
 
 ## 建置與供應鏈
 
