@@ -90,3 +90,42 @@ Findings:
 3. A score file that the app did not save is not available offline in WebKit either.
 4. Headless WebKit did not grant persistent storage, as headless Chromium did not.
 5. Headless WebKit on Linux is not Safari on iPadOS or iOS. It does not show the 7-day deletion of website data in Safari, or the storage quota of a real device.
+
+## PDF.js and the CSP
+
+Issue #12 checks that PDF.js 6 renders scanned scores under the `Content-Security-Policy` of `docs/architecture/security.md`. PDF.js decodes JBIG2 and JPEG 2000 images with WebAssembly (`jbig2.wasm` and `openjpeg.wasm`). When the CSP blocks WebAssembly, it loads a JavaScript build of the same decoders (`*_nowasm_fallback.js`).
+
+| Path | Contents |
+| --- | --- |
+| `make-score-pdf.py` | Writes `public/scores/jbig2-jpx.pdf`: one page with a JBIG2 image (a staff with note heads, MMR coded) and a JPEG 2000 image (a color gradient). Both images are drawn by the script. |
+| `score.html`, `src/score.ts` | Renders the page with `pdfjs-dist` 6 to a canvas, and counts the black pixels of the JBIG2 image and the colored pixels of the JPEG 2000 image. |
+| `vite.config.ts` | `vite preview` sends the CSP on every response, without `upgrade-insecure-requests` (see finding 3). |
+| `tests/pdf-csp.spec.ts` | Opens the page under three CSPs, records which decoder files PDF.js fetched, and checks the pixel counts. |
+
+`run.sh` runs these tests with the others. `npm run scores` needs [uv](https://docs.astral.sh/uv/), which runs `make-score-pdf.py` with Pillow.
+
+Observed on 2026-12-08 with pdfjs-dist 6.5.438, Pillow 13.0.0, Playwright 1.65.2, its headless Chromium 159 and WebKit 27.2:
+
+```text
+jbig2-jpx.pdf: 1867 bytes, JBIG2 296 bytes, JPEG 2000 695 bytes
+chromium, the CSP of security.md: rendered in 448 ms; JBIG2 black pixels 6899; JPEG 2000 colored pixels 33485
+chromium, the CSP of security.md: decoders fetched: jbig2.wasm, openjpeg.wasm
+chromium, the CSP without upgrade-insecure-requests: rendered in 419 ms; JBIG2 black pixels 6899; JPEG 2000 colored pixels 33485
+chromium, the CSP without upgrade-insecure-requests: decoders fetched: jbig2.wasm, openjpeg.wasm
+chromium, the CSP without upgrade-insecure-requests and 'wasm-unsafe-eval': rendered in 697 ms; JBIG2 black pixels 6899; JPEG 2000 colored pixels 33485
+chromium, the CSP without upgrade-insecure-requests and 'wasm-unsafe-eval': decoders fetched: jbig2.wasm, jbig2_nowasm_fallback.js, openjpeg.wasm, openjpeg_nowasm_fallback.js
+chromium, the CSP without upgrade-insecure-requests and 'wasm-unsafe-eval': [console] Warning: #getWasmInstance: CompileError: WebAssembly.instantiate(): Compiling or instantiating WebAssembly module violates the following Content Security policy directive because 'unsafe-eval' is not
+webkit, the CSP of security.md: failed: https://127.0.0.1:4173/assets/score-M_Xif30v.js TLS support is not available
+webkit, the CSP without upgrade-insecure-requests: rendered in 680 ms; JBIG2 black pixels 6857; JPEG 2000 colored pixels 33485
+webkit, the CSP without upgrade-insecure-requests: decoders fetched: jbig2.wasm, openjpeg.wasm
+webkit, the CSP without upgrade-insecure-requests and 'wasm-unsafe-eval': rendered in 1078 ms; JBIG2 black pixels 6857; JPEG 2000 colored pixels 33485
+webkit, the CSP without upgrade-insecure-requests and 'wasm-unsafe-eval': decoders fetched: jbig2.wasm, jbig2_nowasm_fallback.js, openjpeg.wasm, openjpeg_nowasm_fallback.js
+webkit, the CSP without upgrade-insecure-requests and 'wasm-unsafe-eval': [console] Warning: #getWasmInstance: CompileError: Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy
+  10 passed (18.2s)
+```
+
+Findings:
+
+1. Under the CSP, PDF.js decodes both images with WebAssembly in Chromium and WebKit. The CSP blocks no request and logs no violation. The worker script gets the CSP from its own response, so the `script-src` of the API server's header covers the worker too.
+2. Without `'wasm-unsafe-eval'`, the browser refuses to compile the decoders, and PDF.js renders the same pixels with the JavaScript build. Rendering took 50% to 60% longer on this one-page file. The JavaScript build adds two requests and logs a warning for each decoder.
+3. WebKit applies `upgrade-insecure-requests` to `http://127.0.0.1`: it requests every script over https, which a plain-http server does not serve, so the page does not start. Chromium does not upgrade requests to `127.0.0.1`. Over https the directive changes nothing, because `'self'` on an https page already excludes http URLs, and HSTS upgrades navigations.

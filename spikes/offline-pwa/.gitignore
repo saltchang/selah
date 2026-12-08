@@ -4,3 +4,4 @@ public/scores/
 test-results/
 playwright-report/
 .run/
+public/pdfjs/
