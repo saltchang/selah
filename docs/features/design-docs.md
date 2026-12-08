@@ -29,6 +29,7 @@ Preconditions:
 - **術語表找得到概念**：執行 `` grep -n '^| 版本 | `Version`' docs/architecture/README.md ``。輸出一列，定義欄寫出作品的一個具體形式。
 - **Spike 能執行**：依 `.claude/skills/verify-selah-docs/spikes.md` 執行 `chinese-search`。它的 `run.sh` 結束時印出的 p95 都低於 300 ms。
 - **樂譜 PDF 在 CSP 下顯示**：依 `.claude/skills/verify-selah-docs/spikes.md` 從 `spike-pdfjs-csp` tag 執行 `offline-pwa`。輸出的最後一行是 `10 passed`；Chromium 與 WebKit 在不含 `upgrade-insecure-requests` 的 CSP 下各印出一行 `rendered in`，JBIG2 black pixels 介於 5000 與 15000 之間，JPEG 2000 colored pixels 多於 30000。
+- **TypeScript 7 的限制仍成立**：依 `.claude/skills/verify-selah-docs/spikes.md` 從 `spike-api-contract-ts7` tag 執行 `spikes/api-contract/run-ts7.sh`。第 1 步印出 `TypeError: Cannot read properties of undefined (reading 'createKeywordTypeNode')`；第 2 步印出 `ok: typecheck passes` 與 `Property 'title' does not exist`。
 
 ## Gotchas
 
