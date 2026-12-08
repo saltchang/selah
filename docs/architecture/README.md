@@ -1,6 +1,6 @@
 # selah 設計
 
-這些文件定義 selah 的 tech stack 與系統架構。#3 的專案規範、#4 的專案骨架，以及 #5 到 #8 的 CI 與發版都依照它們進行。
+這些文件定義 selah 的 tech stack 與系統架構。[開發規範](conventions.md)、#4 的專案骨架，以及 #5 到 #8 的 CI 與發版都依照它們進行。
 
 | 文件 | 內容 |
 | --- | --- |
@@ -9,13 +9,9 @@
 | [architecture.md](architecture.md) | [C4 圖](architecture.md#c4-圖)、[後端分層](architecture.md#後端分層)、[前端分層](architecture.md#前端分層)、[目錄結構](architecture.md#目錄結構)、[錯誤處理](architecture.md#錯誤處理)、[設定](architecture.md#設定)、[OOP 與 FP](architecture.md#oop-與-functional-programming)、[資料存取](architecture.md#資料存取)、[樂譜檔儲存](architecture.md#樂譜檔儲存)、[搜尋](architecture.md#搜尋)、[寄信](architecture.md#寄信)、[背景工作](architecture.md#背景工作)、[使用分析](architecture.md#使用分析)、[API](architecture.md#api)、[離線](architecture.md#離線)、[效能設計](architecture.md#效能設計)、[可靠性](architecture.md#可靠性)、[a11y](architecture.md#a11y)、[i18n](architecture.md#i18n) |
 | [security.md](security.md) | [threat model](security.md#threat-model)、[角色與權限](security.md#角色與權限)、[認證](security.md#認證)、[資料庫 role](security.md#資料庫-role)、[輸入驗證](security.md#輸入驗證)、[HTTP 安全標頭](security.md#http-安全標頭)、[後量子密碼](security.md#後量子密碼)、[個人資料](security.md#個人資料)、[供應鏈](security.md#供應鏈)、[ASVS 的偏離](security.md#asvs-的偏離)、[著作權](security.md#著作權) |
 | [operations.md](operations.md) | 自架營運：[發行與部署](operations.md#發行與部署)、[發版](operations.md#發版)、[升級與回退](operations.md#升級與回退)、[備份與還原](operations.md#備份與還原)、[可觀測性](operations.md#可觀測性) |
+| [conventions.md](conventions.md) | 開發規範：[程式設計](conventions.md#程式設計)、[測試策略](conventions.md#測試策略)、[文件](conventions.md#文件)、[Git 與 PR](conventions.md#git-與-pr)、[code review 檢查清單](conventions.md#code-review-檢查清單)、[資安 review 檢查清單](conventions.md#資安-review-檢查清單) |
 
-文件規則（#3 訂出完整規則前）：
-
-1. 每個概念只用一個名稱，即[術語表](#術語表)中的名稱。
-2. 一句只寫一件事，用主動語態。
-3. 一條規則只寫在一個地方，其他地方用連結。
-4. 文件只寫系統設計與架構的決定：元件、邊界、協定、資料的擁有者與數字。一個 issue 的實作者能自己決定的細節（函式名稱、檔案路徑、指令、library 的設定值）不寫。部署外看得到的介面屬於設計，所以文件寫出它們的值：HTTP 標頭、端點、metric 名稱、`selah` 的子指令、頂層目錄與密碼學參數。
+文件的寫法依[開發規範的文件規則](conventions.md#文件)。
 
 ## 非功能需求
 

@@ -100,7 +100,19 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | a11y 測試 | `@axe-core/playwright` 4 | Lighthouse CI；Pa11y CI | 在 E2E 測試中檢查每個畫面。 | — |
 | 負載測試 | k6 2 | Locust；Gatling | 單一 binary，執行中就檢查 p95 等門檻。 | — |
 
-#3 訂測試策略、formatter 與 linter；#7 依[非功能需求](README.md#非功能需求)建立效能基準。
+測試策略見[開發規範](conventions.md#測試策略)；#7 依[非功能需求](README.md#非功能需求)建立效能基準。
+
+## 程式碼品質
+
+各工具檢查的規範見[開發規範](conventions.md)。
+
+| 項目 | 選擇 | 考慮過的選項 | 理由 | Spike |
+| --- | --- | --- | --- | --- |
+| Formatter | Rust：rustfmt（隨 Rust toolchain）；TypeScript、JSON、YAML 與 Markdown：Prettier 3 | Biome 2；oxfmt | Prettier 也排版 `openapi/` 的 YAML、workflow 與文件的 Markdown，一個工具涵蓋前端以外的檔案；oxfmt 仍是 0.x 的 beta；Biome 不排版 YAML 與 Markdown。 | — |
+| Linter | Rust：Clippy（隨 Rust toolchain，啟用 `pedantic`）；TypeScript：oxlint 1 加 oxlint-tsgolint 7 的 type-aware 規則 | ESLint 加 typescript-eslint；Biome 2 | typescript-eslint 的 type-aware 規則依賴 TypeScript 的 JS API，TypeScript 7 沒有提供，所以它不支援 TypeScript 7；oxlint-tsgolint 以 TypeScript 7 的編譯器實作 typescript-eslint 61 條 type-aware 規則中的 59 條；oxlint 內建 `react`、`jsx-a11y` 與 `typescript` 的規則；Biome 的 type-aware 規則少。前端語言暫用 TypeScript 5.9 時（[前端語言](#前端)列），type-aware 規則改由 typescript-eslint 執行，規則相同。 | — |
+| Coverage | Rust：cargo-llvm-cov 0.9；TypeScript：Vitest 的 `@vitest/coverage-v8` | Tarpaulin；Istanbul | cargo-llvm-cov 用 rustc 內建的 LLVM instrumentation，與 cargo-nextest 整合；v8 coverage 不改寫原始碼，與 Vitest 同一個設定。 | — |
+| Mutation testing | Rust：cargo-mutants 27；TypeScript：StrykerJS 10 的 Vitest runner | mutagen；StrykerJS 的 TypeScript checker | cargo-mutants 不需要修改原始碼或加 attribute；mutagen 已不維護；StrykerJS 的 TypeScript checker 依賴 TypeScript 的 JS API，所以不用它，無法編譯的 mutant 由 Vitest 判定。 | — |
+| Commit 檢查 | commitlint 21 與 `@commitlint/config-conventional`，檢查 commit message 與 PR title | GitHub Action `amannn/action-semantic-pull-request`；只靠 review | 同一份設定檢查 commit message 與 PR title，並限制 type 與 scope；release-please 依 commit 決定版本號，所以格式錯誤要在合併前擋下。 | — |
 
 ## 建置與供應鏈
 
