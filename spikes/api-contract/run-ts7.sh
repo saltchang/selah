@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Runs step 5 of run.sh with TypeScript 7 in place of 5.9. See README.md, "TypeScript 7".
-set -uo pipefail
+set -euo pipefail
 cd "$(dirname "$0")"
 TOOLS="$PWD/.run/ts59"
+mkdir -p "$TOOLS"
 cd web
-npm ci --silent
+# openapi-typescript declares a peer dependency on typescript@^5.x, so npm refuses TypeScript 7 beside it without this flag.
+npm ci --silent --legacy-peer-deps
 echo "tsc: $(npx tsc -v)"
 
 echo "## 1. openapi-typescript with TypeScript 7"
-npm run -s generate 2>&1 | grep -m1 -E 'TypeError.*|→'
+! npm run -s generate >"$TOOLS/generate.txt" 2>&1
+grep -m1 -E 'TypeError.*|→' "$TOOLS/generate.txt"
 
 echo "## 2. tsc 7 on types that openapi-typescript generates with TypeScript 5.9 in a separate directory"
 npm install --silent --no-save --prefix "$TOOLS" typescript@5.9.3 openapi-typescript@7.13.0

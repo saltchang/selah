@@ -73,7 +73,7 @@ m=65536 KiB t=3 p=1: p50 179.0 ms, p95 248.5 ms
 
 ## TypeScript 7
 
-Issue #12 checks whether the frontend can use TypeScript 7. `web/package.json` on this tag uses TypeScript 7.0.2 in place of 5.9.3. `run-ts7.sh` runs step 5 of `run.sh` with it, and needs Node.js 22 or later only:
+Issue #12 checks whether the frontend can use TypeScript 7. `web/package.json` on this tag uses TypeScript 7.0.2 in place of 5.9.3. `run-ts7.sh` runs step 5 of `run.sh` with it, and needs Node.js 22 or later only. It installs with `npm ci --legacy-peer-deps`, because openapi-typescript declares a peer dependency on `typescript@^5.x` and a plain `npm ci` stops with `ERESOLVE`:
 
 ```sh
 spikes/api-contract/run-ts7.sh
