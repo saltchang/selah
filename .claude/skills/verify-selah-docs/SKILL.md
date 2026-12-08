@@ -42,7 +42,7 @@ Read the screenshot to judge what a reader sees: the diagram is drawn (not raw c
 
 ## Evidence
 
-Write evidence to the directory the caller names, or by default to `openspec/changes/<change>/evidence/` in the worktree.
+Write evidence to the directory the caller names, or by default to `.s10x/evidence/` in the worktree.
 
 - `render.mjs` writes `<name>.png` (full-page screenshot) and `<name>.html` (the rendered page) for each file, and prints the number of diagrams, tables and errors. Save that output as `render.txt`.
 - Save the output of `check-links.py` as `links.txt`.
