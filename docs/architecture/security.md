@@ -175,7 +175,7 @@ Tauri App 的 webview 與 server 不同站，所以不能用 cookie；App 用 be
 4. Webview 只能使用 App 明確允許的指令，並且不能載入遠端的 script。
 5. Server 只對 client 類型 `app` 的登入工作階段接受 bearer token，只對 `web` 的接受 cookie。
 
-這個登入流程沒有 spike；#4 在專案骨架中，在每個支援的平台確認系統瀏覽器登入與 deep link。
+這個登入流程沒有 spike；#18 在 Linux 桌面與 Android 確認系統瀏覽器登入與 deep link。
 
 ## 資料庫 role
 
@@ -212,7 +212,7 @@ API server 在每個回應送出這些標頭，所以自架的教會不必在反
 | `X-Frame-Options` | `DENY` |
 | `Cache-Control` | API 回應 `no-store`；樂譜檔 `private, no-cache`；檔名帶 hash 的 web client 檔案 `public, max-age=31536000, immutable`；`index.html` 與 service worker `no-cache` |
 
-Web client 不從其他 origin 載入任何資源：字型、script 與樣式都由 API server 提供。`'wasm-unsafe-eval'` 只允許編譯 WebAssembly，不允許 `eval`；PDF.js 以 WebAssembly 解碼掃描樂譜常用的 JBIG2 與 JPEG 2000 影像（`pdfjs-dist` 6 附 `jbig2.wasm` 與 `openjpeg.wasm`）。這份 CSP 與 PDF.js 的組合沒有 spike；#4 在專案骨架中確認樂譜閱讀器在這份 CSP 下能顯示樂譜檔。
+Web client 不從其他 origin 載入任何資源：字型、script 與樣式都由 API server 提供。`'wasm-unsafe-eval'` 只允許編譯 WebAssembly，不允許 `eval`；PDF.js 以 WebAssembly 解碼掃描樂譜常用的 JBIG2 與 JPEG 2000 影像（`pdfjs-dist` 6 附 `jbig2.wasm` 與 `openjpeg.wasm`）。這份 CSP 與 PDF.js 的組合沒有 spike；#12 以實驗確認 PDF.js 在這份 CSP 下能顯示 PDF，#19 確認樂譜閱讀器在這份 CSP 下能顯示樂譜檔。
 
 ## 後量子密碼
 

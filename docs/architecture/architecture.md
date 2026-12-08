@@ -440,7 +440,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 4. 登入工作階段過期，或成員改了密碼、重設了密碼或被重設 MFA 時，client 保留離線儲存，請成員重新登入。
 5. 成員被停權或移除、該裝置的登入工作階段被撤銷、成員登出，或另一位成員在同一裝置登入時，client 刪除整個離線儲存。
 
-Spike 只在 Chromium 中執行；#4 在專案骨架中，以 iPadOS 的 Safari 與 Tauri App 確認離線儲存。
+Spike 只在 Chromium 中執行；#12 以 WebKit 執行它，#20 在 Android 的 Tauri App 與 Chrome 確認離線儲存。
 
 ## 效能設計
 
