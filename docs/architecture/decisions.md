@@ -65,7 +65,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 
 | 項目 | 選擇 | 考慮過的選項 | 理由 | Spike |
 | --- | --- | --- | --- | --- |
-| 前端語言 | TypeScript 7（`strict`、`noUncheckedIndexedAccess`）；#4 建立專案骨架時，產生 API 型別的工具還不支援 TypeScript 7 的話，暫用 5.9 | JavaScript 加 JSDoc；ReScript | 需求方：前端用 TypeScript。本設計：由 OpenAPI 產生的型別讓契約的修改在編譯時檢查到每個使用處。 | — |
+| 前端語言 | TypeScript 7（`strict`、`noUncheckedIndexedAccess`）；#12 的實驗顯示產生 API 型別的工具還不支援 TypeScript 7 的話，暫用 5.9 | JavaScript 加 JSDoc；ReScript | 需求方：前端用 TypeScript。本設計：由 OpenAPI 產生的型別讓契約的修改在編譯時檢查到每個使用處。 | — |
 | UI 框架 | React 19 | Svelte；Vue | 需求方：前端用 React。本設計：UI 元件、路由與狀態管理選的 library 都以 React 為對象。 | — |
 | 建置與 PWA | Vite 8、vite-plugin-pwa 2（由工具產生 service worker） | 自寫 service worker；Next.js 等 server-rendered 框架 | 需求方：selah-design 的 `INTRO.md` 已選定 Vite 與 PWA。本設計：service worker 只快取 app shell，產生的就夠用；server-rendered 框架需要 Node.js server。 | [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) |
 | Tauri App | Tauri 2 | Capacitor；桌面用 Electron 加另一套行動方案 | 需求方：App 用 Tauri 打包，與 web client 共用同一個後端 API。 | — |
