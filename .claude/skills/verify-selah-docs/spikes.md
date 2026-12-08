@@ -1,6 +1,6 @@
 # Rerun a spike
 
-Each spike is on a tag `spike-<name>` with a README at `spikes/<name>/README.md`. The Spike column of `docs/architecture/decisions.md` links to it.
+Each spike is on a tag `spike-<name>` with a README at `spikes/<name>/README.md`. The Spike column of `docs/architecture/decisions.md` links to it. A tag that reruns another spike, such as `spike-pdfjs-csp`, keeps that spike's folder: take the folder from the link, and the script to run from the README.
 
 1. Add a detached worktree for the tag in your scratch directory:
 
