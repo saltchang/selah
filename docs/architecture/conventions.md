@@ -137,7 +137,7 @@ Scope 是修改的頂層區域：
 2. 修改跨越多個區域，或只改根目錄的檔案時，省略 scope。
 3. 破壞性修改在 type 或 scope 後加 `!`，並在 footer 寫 `BREAKING CHANGE:` 與說明。破壞性修改包括 oasdiff 報告的 API 破壞性修改、移除或改名的設定 key，以及上一個發行版無法在其上執行的 migration。
 
-檢查：CI 以 commitlint 檢查 PR 中的每個 commit message 與 PR title（#4）。commitlint 只允許上面兩張表的 type 與 scope。
+檢查：CI 以 commitlint 檢查 PR 中的每個 commit message 與 PR title（#4）。commitlint 的 `type-enum` 與 `scope-enum` 只允許上面兩張表的 type 與 scope。
 
 ### 發版
 
@@ -149,7 +149,7 @@ release-please 依 Conventional Commits 決定版本號與 `CHANGELOG.md`，流�
 
 每個 PR 在合併前由 review 檢查以下各項。一項不符合時，PR 不合併。
 
-1. 每個行為改變都有測試，測試先於程式碼寫成。修 bug 的 PR 有 regression 測試。測試依[各種測試](#各種測試)的規則：不重試、不連外部網路服務。
+1. 每個行為改變都有測試，測試先於程式碼寫成。修 bug 的 PR 有 regression 測試。測試依[各種測試](#各種測試)的規則。
 2. 修改依照[後端分層](architecture.md#後端分層)、[bounded context](architecture.md#bounded-context-在程式中的位置)與[前端分層](architecture.md#前端分層)的規則。
 3. 程式碼依[程式設計](#程式設計)規範 4 到 6。
 4. 名稱用術語表的程式名稱。新概念先加入術語表。
