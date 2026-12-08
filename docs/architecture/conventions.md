@@ -136,6 +136,7 @@ Scope 是修改的頂層區域：
 1. Type 與 scope 用英文小寫。描述用臺灣正體中文，不以句號結尾。
 2. 修改跨越多個區域，或只改根目錄的檔案時，省略 scope。
 3. 破壞性修改在 type 或 scope 後加 `!`，並在 footer 寫 `BREAKING CHANGE:` 與說明。破壞性修改包括 oasdiff 報告的 API 破壞性修改、移除或改名的設定 key，以及上一個發行版無法在其上執行的 migration。
+
 檢查：CI 以 commitlint 檢查 PR 中的每個 commit message 與 PR title（#4）。commitlint 只允許上面兩張表的 type 與 scope。
 
 ### 發版
