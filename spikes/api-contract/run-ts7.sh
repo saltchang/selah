@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Runs step 5 of run.sh with TypeScript 7 in place of 5.9. See README.md, "TypeScript 7".
+set -uo pipefail
+cd "$(dirname "$0")"
+TOOLS="$PWD/.run/ts59"
+cd web
+npm ci --silent
+echo "tsc: $(npx tsc -v)"
+
+echo "## 1. openapi-typescript with TypeScript 7"
+npm run -s generate 2>&1 | grep -m1 -E 'TypeError.*|→'
+
+echo "## 2. tsc 7 on types that openapi-typescript generates with TypeScript 5.9 in a separate directory"
+npm install --silent --no-save --prefix "$TOOLS" typescript@5.9.3 openapi-typescript@7.13.0
+generate() { "$TOOLS/node_modules/.bin/openapi-typescript" ../openapi/openapi.yaml -o src/schema.d.ts >/dev/null; }
+generate && npm run -s typecheck && echo "ok: typecheck passes"
+cp ../openapi/openapi.yaml "$TOOLS/openapi.yaml.orig"
+sed -i 's/required: \[id, title\]/required: [id, name]/; s/        title: { type: string }$/        name: { type: string }/' ../openapi/openapi.yaml
+generate && ! npm run -s typecheck >"$TOOLS/tsc.txt" 2>&1 && grep -m1 -oE "Property 'title' does not exist[^.]*" "$TOOLS/tsc.txt"
+cp "$TOOLS/openapi.yaml.orig" ../openapi/openapi.yaml
+generate

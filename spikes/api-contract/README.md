@@ -70,3 +70,29 @@ m=65536 KiB t=3 p=1: p50 179.0 ms, p95 248.5 ms
 4. `sqlx::query!` rejects a query that names a missing column at compile time (step 4). The build needs a database with the schema, or the `.sqlx` query data that `cargo sqlx prepare` writes for offline builds.
 5. A renamed field in `openapi.yaml` breaks `tsc` at each place in the frontend that uses the old name (step 5).
 6. Argon2id with the OWASP minimum parameters (19 MiB, 2 iterations, 1 lane) takes 54.7 ms at p95. The stronger 64 MiB, 3 iterations setting takes 248.5 ms and uses 64 MiB for each login at the same time, so the product uses the OWASP parameters.
+
+## TypeScript 7
+
+Issue #12 checks whether the frontend can use TypeScript 7. `web/package.json` on this tag uses TypeScript 7.0.2 in place of 5.9.3. `run-ts7.sh` runs step 5 of `run.sh` with it, and needs Node.js 22 or later only:
+
+```sh
+spikes/api-contract/run-ts7.sh
+```
+
+Observed on 2026-12-08 with TypeScript 7.0.2, openapi-typescript 7.13.0 and Node.js 24.13.0:
+
+```text
+tsc: Version 7.0.2
+## 1. openapi-typescript with TypeScript 7
+TypeError: Cannot read properties of undefined (reading 'createKeywordTypeNode')
+## 2. tsc 7 on types that openapi-typescript generates with TypeScript 5.9 in a separate directory
+ok: typecheck passes
+Property 'title' does not exist on type '{ id: string; name: string; }'
+```
+
+Findings:
+
+1. openapi-typescript 7.13.0 cannot generate types with TypeScript 7 installed. It builds the output with the compiler API (`ts.factory`), and the `typescript` 7 package has no JavaScript API. Its peer dependency is `typescript@^5.x`.
+2. npm cannot nest TypeScript 5.9 under openapi-typescript beside TypeScript 7: an `overrides` entry fails with `ERESOLVE`, because a peer dependency is installed next to the package that needs it.
+3. The `@typescript/typescript6` package (6.0.2) gives the compiler API beside TypeScript 7, but with it installed as `typescript`, `npx tsc` runs 6.0.3, not 7.
+4. `tsc` 7 checks the types that openapi-typescript generates with TypeScript 5.9 in a separate directory, and fails on a renamed field, as `tsc` 5.9 does.
