@@ -135,8 +135,6 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | 變更只經由 PR 的 squash merge 進入 `main`，合併後刪除 branch | `main` 的 ruleset 與 repo 設定（已設定） | — |
 | Secret、依賴的授權與 workflow 的釘選 | 見[供應鏈](security.md#供應鏈) | #6 |
 
-前端語言暫用 TypeScript 5.9 時，type-aware 規則改由 typescript-eslint 執行，規則相同。
-
 ## 建置與供應鏈
 
 | 項目 | 選擇 | 考慮過的選項 | 理由 | Spike |

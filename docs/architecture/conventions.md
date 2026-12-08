@@ -2,7 +2,7 @@
 
 本文件只寫工具無法檢查、要靠判斷的規範。Review 以文末的[code review 檢查清單](#code-review-檢查清單)與[資安 review 檢查清單](#資安-review-檢查清單)檢查它們。
 
-Format、lint、型別、coverage 門檻與 commit 格式由工具檢查，規則寫在工具的設定檔，不寫在本文件。Pre-commit hook 或 CI 失敗時，依工具的訊息修正程式碼。工具與負責設定它的 issue 見[工具檢查的規範](decisions.md#工具檢查的規範)。
+Format、lint、型別、coverage 是否達到門檻與 commit 格式由工具檢查，規則寫在工具的設定檔，不寫在本文件。Pre-commit hook 或 CI 失敗時，依工具的訊息修正程式碼。工具與負責設定它的 issue 見[工具檢查的規範](decisions.md#工具檢查的規範)。
 
 ## 程式設計
 
@@ -40,7 +40,7 @@ Format、lint、型別、coverage 門檻與 commit 格式由工具檢查，規�
 規則：
 
 1. 測試不連外部網路服務。第三方 provider 與 SMTP 服務由假 server 代替。
-2. 不穩定的測試視為失敗。發現時立即修正它，不以重試掩蓋。
+2. 不穩定的測試視為失敗。發現時立即修正它。
 
 ### Mutation testing
 
@@ -82,7 +82,7 @@ Commit message 與 PR title 都遵守 [Conventional Commits 1.0](https://www.con
 
 規則：
 
-1. Scope 是修改的頂層區域，如 `backend`、`web` 或 `openapi`。修改跨越多個區域，或只改根目錄的檔案時，省略 scope。
+1. Scope 是修改所在的區域，只用 [Commit 檢查](decisions.md#程式碼品質)列允許的值，如 `backend`、`web` 或 `openapi`。修改跨越多個區域，或只改根目錄的檔案時，省略 scope。
 2. 描述用臺灣正體中文，不以句號結尾。
 3. 破壞性修改在 type 或 scope 後加 `!`，並在 footer 寫 `BREAKING CHANGE:` 與說明。破壞性修改包括 API 的破壞性修改、移除或改名的設定 key，以及上一個發行版無法在其上執行的 migration。
 4. 開發者不手動打 tag，也不手動修改版本號與 `CHANGELOG.md`。流程見[發版](operations.md#發版)。
@@ -91,13 +91,14 @@ Commit message 與 PR title 都遵守 [Conventional Commits 1.0](https://www.con
 
 每個 PR 在合併前由 review 檢查以下各項。一項不符合時，PR 不合併。
 
-1. 每個行為改變都依 [TDD 流程](#tdd-流程)寫了測試。修 bug 的 PR 有 regression 測試。測試依[各種測試](#各種測試)的規則。
+1. 每個行為改變都依 [TDD 流程](#tdd-流程)寫了測試。修 bug 的 PR 有 regression 測試。測試依[各種測試](#各種測試)的規則。PR 修改的模組有存活的 mutant 時，PR 已依 [Mutation testing](#mutation-testing) 補上發現它的測試。
 2. 修改依照[後端分層](architecture.md#後端分層)、[bounded context](architecture.md#bounded-context-在程式中的位置)與[前端分層](architecture.md#前端分層)的規則。
 3. 程式碼依[程式設計](#程式設計)的規範。
 4. 每個錯誤依[錯誤處理](architecture.md#錯誤處理)的表對應。500 與 503 回應不含內部細節。
 5. 修改沒有降低 coverage 門檻或略過測試。
 6. 文件依[文件](#文件)規則。實作偏離設計時，同一個 PR 已修改設計文件與決定總表。
-7. PR 屬於[資安 review](#資安-review-檢查清單) 列出的類型時，資安 review 已完成。
+7. Branch、commit message 與 PR title 依 [Git 與 PR](#git-與-pr) 的規則：type 依修改的效果選擇，破壞性修改有標示，沒有手動修改的版本號或 `CHANGELOG.md`，issue 太大時已拆分。
+8. PR 屬於[資安 review](#資安-review-檢查清單) 列出的類型時，資安 review 已完成。
 
 ## 資安 review 檢查清單
 
