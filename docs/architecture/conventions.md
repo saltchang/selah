@@ -82,7 +82,7 @@ Commit message 與 PR title 都遵守 [Conventional Commits 1.0](https://www.con
 
 規則：
 
-1. Scope 是修改所在的區域，只用 [Commit 檢查](decisions.md#程式碼品質)列允許的值，如 `backend`、`web` 或 `openapi`。修改跨越多個區域，或只改根目錄的檔案時，省略 scope。
+1. Scope 是修改所在的區域，如 `backend`、`web` 或 `openapi`。修改跨越多個區域，或只改根目錄的檔案時，省略 scope。
 2. 描述用臺灣正體中文，不以句號結尾。
 3. 破壞性修改在 type 或 scope 後加 `!`，並在 footer 寫 `BREAKING CHANGE:` 與說明。破壞性修改包括 API 的破壞性修改、移除或改名的設定 key，以及上一個發行版無法在其上執行的 migration。
 4. 開發者不手動打 tag，也不手動修改版本號與 `CHANGELOG.md`。流程見[發版](operations.md#發版)。
