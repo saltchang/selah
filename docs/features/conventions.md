@@ -24,8 +24,7 @@ Preconditions:
 情境：
 
 - **AGENTS.md 的每個連結都有對應的 heading**：執行 `grep -o 'conventions.md#[^)]*' AGENTS.md | sort -u`，再對每個 anchor 確認 `docs/architecture/conventions.md` 有對應的 heading。每個 anchor 都找得到 heading。
-- **規範文件的連結正確**：執行 `python3 -I .claude/skills/verify-selah-docs/scripts/check-links.py .`。輸出沒有 broken 的連結，exit code 是 0。
-- **每條規範都有檢查**：以 `render.mjs` render `docs/architecture/conventions.md`。截圖中「程式設計」表的每一列，「檢查」欄都不是空的；其他每一節的最後都有以「檢查：」開頭的一段，或是一份檢查清單。
+- **每條規範都有檢查**：以 `render.mjs` render `docs/architecture/conventions.md`。截圖中「程式設計」表的每一列，「檢查」欄都不是空的；「程式設計」以外的每個 H2 小節都有以「檢查：」開頭的一段，或本身就是檢查清單；「測試策略」與「Git 與 PR」下的每個 H3 小節也有以「檢查：」開頭的一段。
 - **測試策略完整**：在同一張截圖中，「各種測試」表有 Unit、Integration、E2E 與 Regression 四列，每列的範圍、寫法、工具與門檻欄都不是空的；「Mutation testing」一節寫出範圍與工具。
 - **工具決定有列**：執行 `grep -n -E '^\| (Formatter|Linter|Mutation testing) \|' docs/architecture/decisions.md`。輸出三列，每列的「考慮過的選項」欄都不是空的。
 - **README 的文件規則改成連結**：執行 `grep -n '文件規則' docs/architecture/README.md`。輸出只有連到 `conventions.md#文件` 的一行，沒有編號的規則列表。

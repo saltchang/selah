@@ -25,8 +25,8 @@ Preconditions:
 
 - **索引連到每份文件**：執行 `python3 -I .claude/skills/verify-selah-docs/scripts/check-links.py .`。輸出沒有 broken 的連結，exit code 是 0。
 - **圖表畫成圖**：以 `render.mjs` render `docs/architecture/README.md` 與 `docs/architecture/architecture.md`。輸出的 errors 是 0；截圖中每張圖都是方塊與箭頭，沒有 `flowchart` 等原始碼。
-- **決定總表的欄位齊全**：以 `render.mjs` render `docs/architecture/decisions.md`。截圖中每張表都有「項目、選擇、考慮過的選項、理由、Spike」五欄。
-- **術語表找得到概念**：執行 `grep -n '^| 版本 |' docs/architecture/README.md`。輸出一列，定義欄寫出作品的一個具體形式。
+- **決定總表的欄位齊全**：以 `render.mjs` render `docs/architecture/decisions.md`。截圖中，開頭的 spike 列表之後的每張表都有「項目、選擇、考慮過的選項、理由、Spike」五欄。
+- **術語表找得到概念**：執行 `` grep -n '^| 版本 | `Version`' docs/architecture/README.md ``。輸出一列，定義欄寫出作品的一個具體形式。
 - **Spike 能執行**：依 `.claude/skills/verify-selah-docs/spikes.md` 執行 `chinese-search`。它的 `run.sh` 結束時印出的 p95 都低於 300 ms。
 
 ## Gotchas

@@ -18,11 +18,11 @@ CI 的任何一項檢查失敗時，PR 不能合併進 `main`。
 | # | 規範 | 檢查 |
 | --- | --- | --- |
 | 1 | Rust 程式碼以 rustfmt 排版，TypeScript、JSON、YAML 與 Markdown 以 Prettier 排版。 | `cargo fmt --check`、`prettier --check` |
-| 2 | Lint 的每個警告都是錯誤。Rust 啟用 Clippy 的 `pedantic` 群組。TypeScript 啟用 oxlint 的 type-aware 規則，以及 `react`、`jsx-a11y` 與 `typescript` plugin。 | Clippy 以 `-D warnings` 執行；oxlint 以 `--type-aware --deny-warnings` 執行 |
+| 2 | Lint 的每個警告都是錯誤。Rust 啟用 Clippy 的 `pedantic` 群組。TypeScript 啟用 oxlint 的 type-aware 規則，以及 `react`、`jsx-a11y` 與 `typescript` plugin。 | Clippy 以 `-D warnings` 執行；oxlint 以 `--type-aware --deny-warnings` 執行。前端語言暫用 TypeScript 5.9 時，type-aware 規則改由 typescript-eslint 執行（[決定總表](decisions.md#程式碼品質)） |
 | 3 | 程式碼不關掉 lint 規則。真的需要例外時，Rust 用 `#[expect(<lint>, reason = "<原因>")]`，TypeScript 的 disable 註解寫出原因。 | Clippy 的 `allow_attributes` 與 `allow_attributes_without_reason`；[review 第 8 項](#code-review-檢查清單) |
 | 4 | 程式結合 OOP 與 functional programming 的優點，寫法依[架構文件的表](architecture.md#oop-與-functional-programming)：值不可變，規則寫成純函式，狀態改變回傳新的值，對外的邊界用 trait 或介面加組合，不用繼承。 | [Review 第 3 項](#code-review-檢查清單) |
 | 5 | Side effect 只在 `infrastructure` 的 adapter、`server` 與 client 的進入點發生。`domain` 與 `application` 不做 I/O，不讀時鐘，不產生亂數；它們從 port 取得這些值。 | #5 的分層檢查（`cargo tree`、dependency-cruiser）；[review 第 3 項](#code-review-檢查清單) |
-| 6 | TypeScript 的 `domain` 型別與函式參數是 `readonly`。 | oxlint 的 `typescript/prefer-readonly`；[review 第 3 項](#code-review-檢查清單) |
+| 6 | TypeScript 的 `domain` 型別與函式參數是 `readonly`。 | 參數：oxlint 的 `typescript/prefer-readonly-parameter-types`；型別宣告：[review 第 3 項](#code-review-檢查清單) |
 | 7 | 非測試的 Rust 程式碼不呼叫 `unwrap`、`expect` 或 `panic!`。錯誤依[錯誤處理](architecture.md#錯誤處理)以 `Result` 回傳。 | Clippy 的 `unwrap_used`、`expect_used`、`panic` |
 | 8 | 程式碼不寫巢狀的 `if` 或巢狀的迴圈。改用 early return、guard、`match`，或 iterator 與 combinator。 | Clippy 的 `excessive_nesting`、`collapsible_if`、`collapsible_else_if`；oxlint 的 `max-depth`、`max-nested-callbacks`、`no-else-return` |
 | 9 | 一個函式只做一件事。函式的長度、參數個數與複雜度有上限。 | Clippy 的 `too_many_lines`、`too_many_arguments`、`cognitive_complexity`；oxlint 的 `max-lines-per-function`、`max-params`、`complexity` |
@@ -43,7 +43,7 @@ CI 的任何一項檢查失敗時，PR 不能合併進 `main`。
 
 修 bug 時，步驟 1 的測試是重現這個 bug 的 regression 測試。只改結構、不改行為時，先確認測試涵蓋要保持不變的行為，缺少的先補上。
 
-Review 以 [code review 第 1 項](#code-review-檢查清單)檢查流程的結果。
+檢查：[review 第 1 項](#code-review-檢查清單)。
 
 ### 各種測試
 
@@ -61,6 +61,8 @@ Review 以 [code review 第 1 項](#code-review-檢查清單)檢查流程的結�
 3. 不穩定的測試視為失敗。CI 不自動重試測試。
 4. 測試不連外部網路服務。第三方 provider 與 SMTP 服務由假 server 代替。
 
+檢查：規則 1 與 2 由 CI 的 coverage 門檻檢查（#5）。規則 3 由 cargo-nextest、Vitest 與 Playwright 的重試次數設為 0 檢查（#4）。規則 3 與 4 另由 [review 第 1 項](#code-review-檢查清單)檢查。
+
 ### Mutation testing
 
 | 範圍 | 工具 | 執行 |
@@ -70,12 +72,14 @@ Review 以 [code review 第 1 項](#code-review-檢查清單)檢查流程的結�
 
 存活的 mutant 代表測試缺少斷言。下一個修改該模組的 PR 補上殺死它的測試。
 
+檢查：排程的 workflow 的報告（#5）；[review 第 1 項](#code-review-檢查清單)。
+
 ## 文件
 
 文件遵守 `s10x:writing` skill 的 Controlled Language 原則。本節只寫 selah 的補充規則：
 
 1. 文件用臺灣正體中文寫。程式碼、指令與識別字維持原文。
-2. 每個概念只用一個名稱，即[術語表](README.md#術語表)中的名稱。
+2. 概念的名稱用[術語表](README.md#術語表)中的名稱。
 3. 一條規則只寫在一個地方，其他地方用連結。
 4. 文件只寫系統設計與架構的決定：元件、邊界、協定、資料的擁有者與數字。一個 issue 的實作者能自己決定的細節（函式名稱、檔案路徑、指令、library 的設定值）不寫。部署外看得到的介面屬於設計，所以文件寫出它們的值：HTTP 標頭、端點、metric 名稱、`selah` 的子指令、頂層目錄與密碼學參數。
 5. 技術決定記在[決定總表](decisions.md)，每項一列。selah 不寫 ADR。
@@ -124,17 +128,15 @@ Scope 是修改的頂層區域：
 | `core`、`ui`、`api-client`、`offline`、`i18n` | `frontend/packages/` 下同名的 package |
 | `openapi` | `openapi/` |
 | `deploy` | `deploy/` |
-| `architecture`、`self-hosting` | `docs/` 下同名的目錄 |
+| `architecture`、`features`、`self-hosting` | `docs/` 下同名的目錄 |
 | `deps` | 只更新依賴 |
 
 規則：
 
 1. Type 與 scope 用英文小寫。描述用臺灣正體中文，不以句號結尾。
-2. 修改跨越多個區域時省略 scope。
+2. 修改跨越多個區域，或只改根目錄的檔案時，省略 scope。
 3. 破壞性修改在 type 或 scope 後加 `!`，並在 footer 寫 `BREAKING CHANGE:` 與說明。破壞性修改包括 oasdiff 報告的 API 破壞性修改、移除或改名的設定 key，以及上一個發行版無法在其上執行的 migration。
-4. Commit message 的 footer 以 `Refs #<issue 編號>` 指向 issue。
-
-檢查：CI 以 commitlint 檢查 PR 中的每個 commit message 與 PR title（#4）。
+檢查：CI 以 commitlint 檢查 PR 中的每個 commit message 與 PR title（#4）。commitlint 只允許上面兩張表的 type 與 scope。
 
 ### 發版
 
@@ -146,9 +148,9 @@ release-please 依 Conventional Commits 決定版本號與 `CHANGELOG.md`，流�
 
 每個 PR 在合併前由 review 檢查以下各項。一項不符合時，PR 不合併。
 
-1. 每個行為改變都有測試，測試先於程式碼寫成。修 bug 的 PR 有 regression 測試。
+1. 每個行為改變都有測試，測試先於程式碼寫成。修 bug 的 PR 有 regression 測試。測試依[各種測試](#各種測試)的規則：不重試、不連外部網路服務。
 2. 修改依照[後端分層](architecture.md#後端分層)、[bounded context](architecture.md#bounded-context-在程式中的位置)與[前端分層](architecture.md#前端分層)的規則。
-3. 程式碼依[程式設計](#程式設計)規範 4 到 6：值不可變，規則是純函式，side effect 只在 adapter 與進入點。
+3. 程式碼依[程式設計](#程式設計)規範 4 到 6。
 4. 名稱用術語表的程式名稱。新概念先加入術語表。
 5. 每個新的 comment 都屬於[程式設計](#程式設計)規範 11 允許的三種。
 6. 每個錯誤依[錯誤處理](architecture.md#錯誤處理)的表對應。500 與 503 回應不含內部細節。
