@@ -9,7 +9,7 @@
     "test": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "1.49.1",
+    "@playwright/test": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0"

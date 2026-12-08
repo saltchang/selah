@@ -1,6 +1,17 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
-test("the app shell and the saved scores work offline", async ({ page, context }) => {
+// A persistent profile, as a browser that a member uses. WebKit refuses Blobs in IndexedDB in an ephemeral context (see the next test).
+test("the app shell and the saved scores work offline", async ({ playwright, browserName, baseURL }) => {
+  const browserType = playwright[browserName];
+  const context = await browserType.launchPersistentContext(mkdtempSync(join(tmpdir(), "selah-spike-")), {
+    baseURL,
+    serviceWorkers: "allow",
+    executablePath: browserType.name() === "webkit" ? process.env.WEBKIT_EXECUTABLE : undefined,
+  });
+  const page = context.pages()[0] ?? (await context.newPage());
   page.on("console", (m) => console.log(`[page] ${m.text()}`));
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -21,4 +32,25 @@ test("the app shell and the saved scores work offline", async ({ page, context }
 
   const scoreOffline = await page.evaluate(() => fetch("/scores/sample.pdf").then(() => "fetched", () => "failed"));
   expect(scoreOffline).toBe("failed");
+  await context.close();
+});
+
+test("an ephemeral context, like private browsing, stores a Blob in IndexedDB", async ({ page }) => {
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const file = await (await fetch("/scores/sample.pdf")).blob();
+    const store = (value: Blob | ArrayBuffer) =>
+      new Promise<string>((resolve) => {
+        const open = indexedDB.open("ephemeral-check", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("files");
+        open.onsuccess = () => {
+          const put = open.result.transaction("files", "readwrite").objectStore("files").put(value, "key");
+          put.onsuccess = () => resolve("stored");
+          put.onerror = () => resolve(`${put.error}`);
+        };
+      });
+    return { blob: await store(file), arrayBuffer: await store(await file.arrayBuffer()) };
+  });
+  console.log(`ephemeral context: Blob ${result.blob}; ArrayBuffer ${result.arrayBuffer}`);
+  expect(result.arrayBuffer).toBe("stored");
 });

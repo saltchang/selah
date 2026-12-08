@@ -3,3 +3,4 @@ dist/
 public/scores/
 test-results/
 playwright-report/
+.run/
