@@ -212,7 +212,7 @@ API server 在每個回應送出這些標頭，所以自架的教會不必在反
 | `X-Frame-Options` | `DENY` |
 | `Cache-Control` | API 回應 `no-store`；樂譜檔 `private, no-cache`；檔名帶 hash 的 web client 檔案 `public, max-age=31536000, immutable`；`index.html` 與 service worker `no-cache` |
 
-Web client 不從其他 origin 載入任何資源：字型、script 與樣式都由 API server 提供。`'wasm-unsafe-eval'` 只允許編譯 WebAssembly，不允許 `eval`；PDF.js 以 WebAssembly 解碼掃描樂譜常用的 JBIG2 與 JPEG 2000 影像（`pdfjs-dist` 6 附 `jbig2.wasm` 與 `openjpeg.wasm`）。[pdfjs-csp](https://github.com/saltchang/selah/tree/spike-pdfjs-csp/spikes/offline-pwa) 確認 PDF.js 在這份 CSP 下以 WebAssembly 解碼這兩種影像；沒有 `'wasm-unsafe-eval'` 時，PDF.js 改用 JavaScript 版的解碼器，畫面相同。兩次執行中，Chromium 一頁的顯示時間多 60% 到 66%；WebKit 一次多 58%，另一次沒有差異。#19 確認樂譜閱讀器在這份 CSP 下能顯示樂譜檔。
+Web client 不從其他 origin 載入任何資源：字型、script 與樣式都由 API server 提供。`'wasm-unsafe-eval'` 只允許編譯 WebAssembly，不允許 `eval`；PDF.js 以 WebAssembly 解碼掃描樂譜常用的 JBIG2 與 JPEG 2000 影像（`pdfjs-dist` 6 附 `jbig2.wasm` 與 `openjpeg.wasm`）。[pdfjs-csp](https://github.com/saltchang/selah/tree/spike-pdfjs-csp/spikes/offline-pwa) 確認 PDF.js 在這份 CSP 下以 WebAssembly 解碼這兩種影像；沒有 `'wasm-unsafe-eval'` 時，PDF.js 改用 JavaScript 版的解碼器，畫面相同，但 Chromium 中一頁的顯示時間較長。#19 確認樂譜閱讀器在這份 CSP 下能顯示樂譜檔。
 
 CSP 不含 `upgrade-insecure-requests`：WebKit 對 `http://127.0.0.1` 也把每個請求改成 https，所以以 http 執行的開發環境與 E2E 測試在 WebKit 中無法載入 script。在 https 的部署中這個指令沒有作用，因為 https 頁面的 `'self'` 不符合 http URL，HSTS 也已把導覽改成 https。不選「只在開發環境拿掉這個指令」：那樣 E2E 測試檢查的 CSP 就與部署的不同。
 

@@ -428,7 +428,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 3. Client 在儲存前顯示大小，在個人設定顯示已存資料的總大小；成員可以移除已存的歌單。
 4. 服事日期後 30 天（沒有服事日期時為最後使用後 30 天），client 從離線儲存移除該歌單，以釋放裝置的空間。Server 上的歌單不受影響，成員可以再存一次。
 5. Client 向瀏覽器要求持久儲存。瀏覽器不同意時，個人設定說明瀏覽器可能刪除離線資料。iPadOS 與 iOS 的 Safari 會刪除 7 天沒有使用的網站的資料，加到主畫面的 web client 不受影響；所以 client 在 Safari 中請成員把 selah 加到主畫面，或使用 Tauri App。
-6. 儲存失敗（如空間不足，或 Safari 的私密瀏覽：WebKit 在私密瀏覽中不能把 `Blob` 存入 IndexedDB）時，client 仍開啟服事模式，並顯示該歌單離線不可用。
+6. 儲存失敗（如空間不足，或 Safari 的私密瀏覽：spike 在 Linux 的 WebKit 中觀察到，私密瀏覽使用的 ephemeral context 不能把 `Blob` 存入 IndexedDB）時，client 仍開啟服事模式，並顯示該歌單離線不可用。
 
 ### 同步
 
