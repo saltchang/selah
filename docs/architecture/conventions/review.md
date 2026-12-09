@@ -7,10 +7,10 @@
 1. 每個行為改變都依 [TDD 流程](code.md#tdd-流程)寫了測試。修 bug 的 PR 有 regression 測試。測試依[各種測試](code.md#各種測試)的規則。PR 修改的模組有存活的 mutant 時，PR 已依 [Mutation testing](code.md#mutation-testing) 補上發現它的測試。
 2. 修改依照[後端分層](../architecture.md#後端分層)、[bounded context](../architecture.md#bounded-context-在程式中的位置)與[前端分層](../architecture.md#前端分層)的規則。
 3. 程式碼依[程式設計](code.md#程式設計)的規範。
-4. 每個錯誤依[錯誤處理](../architecture.md#錯誤處理)的表對應。500 與 503 回應不含內部細節。
+4. 錯誤依[錯誤處理](../architecture.md#錯誤處理)的表與規則處理。
 5. 修改沒有降低 coverage 門檻或略過測試。
-6. 文件依[文件](docs.md)規則。實作偏離設計時，同一個 PR 已修改設計文件與決定總表。
-7. Branch、commit message 與 PR title 依 [Git 與 PR](git.md) 的規則：type 依修改的效果選擇，破壞性修改有標示，沒有手動修改的版本號或 `CHANGELOG.md`，issue 太大時已拆分。
+6. 文件依[文件](docs.md)規則。
+7. Branch、commit message 與 PR title 依 [Git 與 PR](git.md) 的規則。
 8. PR 屬於[資安 review](#資安-review-檢查清單) 列出的類型時，資安 review 已完成。
 
 ## 資安 review 檢查清單

@@ -126,7 +126,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | 非測試的 Rust 程式碼不 panic | Clippy 的 `unwrap_used`、`expect_used`、`panic` | #4 |
 | TypeScript 不繞過型別系統 | oxlint 的 `typescript/no-explicit-any`、`typescript/ban-ts-comment`、`typescript/switch-exhaustiveness-check`、`typescript/prefer-readonly-parameter-types` | #4 |
 | `domain` 與 `application` 不依賴框架、資料庫、HTTP 或 async runtime | `cargo tree`、架構測試、dependency-cruiser | #5 |
-| Coverage 門檻：`domain` 與 `application` 至少 99%，全專案至少 95% | cargo-llvm-cov、`@vitest/coverage-v8`；產生的程式碼與測試程式碼不計入 | #5 |
+| [各種測試](conventions/code.md#各種測試)的 coverage 門檻 | cargo-llvm-cov、`@vitest/coverage-v8`；產生的程式碼與測試程式碼不計入 | #5 |
 | 測試不自動重試 | cargo-nextest、Vitest 與 Playwright 的重試次數設為 0 | #4 |
 | Mutation testing 每週執行，不擋合併 | 排程的 workflow 執行 cargo-mutants 與 StrykerJS | #5 |
 | Commit message 與 PR title 遵守 Conventional Commits | commitlint 的 `type-enum` 與 `scope-enum` | #4 |

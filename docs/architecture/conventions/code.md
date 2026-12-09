@@ -2,7 +2,7 @@
 
 ## 程式設計
 
-1. 程式結合 OOP 與 functional programming 的優點，寫法依[架構文件的表](../architecture.md#oop-與-functional-programming)：值不可變，規則寫成純函式，狀態改變回傳新的值，對外的邊界用 trait 或介面加組合，不用繼承。
+1. 程式結合 OOP 與 functional programming 的優點，寫法依[架構文件的表](../architecture.md#oop-與-functional-programming)。
 2. Side effect 只在 `infrastructure` 的 adapter、`server` 與 client 的進入點發生。`domain` 與 `application` 從 port 取得時間、ID 與外部資料。
 3. 非必要盡量不寫巢狀的 `if` 與巢狀的迴圈。優先用 early return、guard、`match`，或 iterator 與 combinator。
 4. 一個函式只做一件事。
