@@ -163,7 +163,7 @@
 
 ### Web client
 
-Server 把 token 放在 cookie：`__Host-` 前綴、`Secure`、`HttpOnly`、`SameSite=Lax`。JavaScript 讀不到 token。
+Server 把 token 放在 cookie：`__Host-` 前綴、`Secure`、`HttpOnly`、`SameSite=Lax`。
 
 ### Tauri App
 
@@ -212,17 +212,17 @@ API server 在每個回應送出這些標頭，所以自架的教會不必在反
 | `X-Frame-Options` | `DENY` |
 | `Cache-Control` | API 回應 `no-store`；樂譜檔 `private, no-cache`；檔名帶 hash 的 web client 檔案 `public, max-age=31536000, immutable`；`index.html` 與 service worker `no-cache` |
 
-Web client 不從其他 origin 載入任何資源：字型、script 與樣式都由 API server 提供。`'wasm-unsafe-eval'` 只允許編譯 WebAssembly，不允許 `eval`；PDF.js 以 WebAssembly 解碼掃描樂譜常用的 JBIG2 與 JPEG 2000 影像（`pdfjs-dist` 6 附 `jbig2.wasm` 與 `openjpeg.wasm`）。[pdfjs-csp](https://github.com/saltchang/selah/tree/spike-pdfjs-csp/spikes/offline-pwa) 確認 PDF.js 在這份 CSP 下以 WebAssembly 解碼這兩種影像；沒有 `'wasm-unsafe-eval'` 時，PDF.js 改用 JavaScript 版的解碼器，畫面相同，但 Chromium 中一頁的顯示時間較長。#19 確認樂譜閱讀器在這份 CSP 下能顯示樂譜檔。
+Web client 不從其他 origin 載入任何資源：字型、script 與樣式都由 API server 提供。PDF.js 以 WebAssembly 解碼掃描樂譜常用的 JBIG2 與 JPEG 2000 影像（`pdfjs-dist` 6 附 `jbig2.wasm` 與 `openjpeg.wasm`）。[pdfjs-csp](https://github.com/saltchang/selah/tree/spike-pdfjs-csp/spikes/offline-pwa) 確認 PDF.js 在這份 CSP 下以 WebAssembly 解碼這兩種影像；沒有 `'wasm-unsafe-eval'` 時，PDF.js 改用 JavaScript 版的解碼器，畫面相同，但 Chromium 中一頁的顯示時間較長。#19 確認樂譜閱讀器在這份 CSP 下能顯示樂譜檔。
 
 CSP 不含 `upgrade-insecure-requests`：WebKit 對 `http://127.0.0.1` 也把每個請求改成 https，所以以 http 執行的開發環境與 E2E 測試在 WebKit 中無法載入 script。在 https 的部署中這個指令沒有作用，因為 https 頁面的 `'self'` 不符合 http URL，HSTS 也已把導覽改成 https。不選「只在開發環境拿掉這個指令」：那樣 E2E 測試檢查的 CSP 就與部署的不同。
 
 ## 後量子密碼
 
-量子電腦能破解 RSA 與橢圓曲線，使對稱金鑰與 hash 的強度減半。selah 用到密碼學的地方與做法：
+selah 用到密碼學的地方與做法：
 
 | 用途 | 演算法 | 做法 | 有後量子方案時的替換方式 |
 | --- | --- | --- | --- |
-| Client 到反向 proxy 的 TLS key exchange | `X25519MLKEM768`（X25519 加 ML-KEM-768，FIPS 203），TLS 1.3 | Caddy 以預設設定啟用；client 不支援時退回 X25519。 | 已使用後量子方案。 |
+| Client 到反向 proxy 的 TLS key exchange | `X25519MLKEM768`，TLS 1.3 | Caddy 以預設設定啟用；client 不支援時退回 X25519。 | 已使用後量子方案。 |
 | API server 到 PostgreSQL、SMTP、S3 與 provider 的 TLS key exchange | 同上 | rustls 加 aws-lc-rs 預設提出 `X25519MLKEM768`；對方支援時才使用，否則用 X25519。PostgreSQL 的預設設定不啟用它；參考部署中 API server 與 PostgreSQL 在同一台主機的內部網路。Spike 沒有驗證這些連線。 | 對方啟用後自動使用；selah 不用修改。 |
 | TOTP secret 的加密 | XChaCha20-Poly1305 | 不改：256-bit 對稱金鑰在量子電腦下仍有 128-bit 強度。selah 的對稱金鑰都用 256 bits。 | 不需要替換。 |
 | 密碼、token 與檔案的 hash | Argon2id、SHA-256 | 不改，理由同上。Token 是 256-bit 亂數。 | 不需要替換。 |
@@ -232,7 +232,7 @@ CSP 不含 `upgrade-insecure-requests`：WebKit 對 `http://127.0.0.1` 也把每
 | Provider 的 ID token | 由 provider 決定 | Server 依 provider 公布的金鑰與演算法驗證。 | Provider 改用後，server 更新 library 即可。 |
 | Passkey | ECDSA、Ed25519、RSA | 演算法在成員登錄 passkey 時由 server 與裝置協商。 | Server 把後量子演算法加入接受的清單；之後登錄的 passkey 使用它，既有的 passkey 到成員重新登錄前仍用原演算法。 |
 
-最後五列還沒有可用的後量子方案。偽造簽章要在驗證當下有量子電腦，已錄下的流量不受影響。
+最後五列還沒有可用的後量子方案。
 
 規則：
 

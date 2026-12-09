@@ -47,7 +47,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | MFA | 管理者與編輯者必須用 MFA（passkey，或其他登入方法加 TOTP）；其他成員可選用 | 所有成員都必須用 MFA（嚴格符合 ASVS 5.0 level 2）；只有管理者必須啟用 TOTP；簡訊或 email 驗證碼 | 需求方：比照 GitHub，依權限要求 MFA。本設計：簡訊需要付費的服務商；email 驗證碼與重設密碼走同一個信箱，信箱被盜時兩個因素一起失守。偏離的條文見 [ASVS 的偏離](security.md#asvs-的偏離)。 | — |
 | 以 App 核准登入 | 第 1 版不做。成員用手機上的 passkey 完成另一台裝置的登入（WebAuthn 的跨裝置驗證：掃 QR code，並以藍牙確認兩台裝置在附近） | 比照 GitHub Mobile，server 以推播請已登入的 Tauri App 核准；web client 顯示 QR code，由已登入的 Tauri App 掃描核准；Tauri App 顯示 TOTP 碼 | 需求方：評估已用 MFA 登入的 App 能否代替 MFA，比照 GitHub Mobile。本設計：推播要經 Apple 與 Google 的服務，憑證屬於 App 的發行者，所以每間教會的 server 都要經本專案營運的轉送服務（Bitwarden 與 Nextcloud 的自架版如此），教會的登入就依賴教會以外的服務；掃 QR code 核准不檢查兩台裝置是否在附近，攻擊者能把自己的 QR code 交給成員掃；passkey 的跨裝置驗證有這項檢查並綁定 origin，也不需要新的 server 功能。本專案開始營運轉送服務時再評估推播。 | — |
 | 註冊 | 三種方式：管理者以 email 邀請、管理者產生共用邀請連結、自行註冊後由管理者核准。後兩種是教會設定，預設關閉 | 只用 email 邀請；自行註冊後立即可用；編輯者與 `contributor` 也能產生共用邀請連結 | 需求方：支援第三方登入與註冊；評估以邀請連結註冊。本設計：共用邀請連結讓管理者不必先收集每個人的 email（Slack 與 Discord 的做法）；連結可能被轉寄，所以它只能給 `viewer` 或 `contributor`，有期限與使用次數上限，並可撤銷；只有成員能讀歌詞與樂譜檔（[著作權](security.md#著作權)做法 3），所以只有管理者能讓人成為成員。 | — |
-| 後量子密碼 | TLS 1.3 用 hybrid key exchange `X25519MLKEM768`（X25519 加 ML-KEM-768）：反向 proxy 預設啟用，API server 的對外連線用 rustls 0.23 加 aws-lc-rs；儲存的資料用 256-bit 對稱金鑰與 hash | 只用 X25519；只用 ML-KEM，不做 hybrid；簽章也改用 ML-DSA | 需求方：用後量子加密對抗量子電腦。本設計：hybrid 在兩種演算法其中一種被破解時仍安全，不支援的 client 仍能連線；憑證與發行簽章還沒有可用的後量子方案；有方案時各自的替換方式見[後量子密碼](security.md#後量子密碼)。 | [pqc-tls](https://github.com/saltchang/selah/tree/spike-pqc-tls/spikes/pqc-tls) |
+| 後量子密碼 | TLS 1.3 用 hybrid key exchange `X25519MLKEM768`：反向 proxy 預設啟用，API server 的對外連線用 rustls 0.23 加 aws-lc-rs；儲存的資料用 256-bit 對稱金鑰與 hash | 只用 X25519；只用 ML-KEM，不做 hybrid；簽章也改用 ML-DSA | 需求方：用後量子加密對抗量子電腦。本設計：hybrid 在兩種演算法其中一種被破解時仍安全，不支援的 client 仍能連線；憑證與發行簽章還沒有可用的後量子方案；有方案時各自的替換方式見[後量子密碼](security.md#後量子密碼)。 | [pqc-tls](https://github.com/saltchang/selah/tree/spike-pqc-tls/spikes/pqc-tls) |
 | 使用分析 | client 把使用事件送到 API，存在 PostgreSQL，保留 25 個月，超過 13 個月的清除成員 ID；資料不離開教會的部署 | 自架 PostHog；Umami 或 Plausible；只分析 access log | 需求方：記錄成員的操作與行為，供最佳化系統與使用體驗。本設計：PostHog 需要 ClickHouse 與 Kafka，超過自架最小主機；Umami 與 Plausible 只統計頁面瀏覽；access log 看不到 client 內的操作與離線時的使用；25 個月能比較連續兩年的同一個月份。 | — |
 | 登入工作階段 | 不透明的隨機 token，以 hash 存在 PostgreSQL；web 用 cookie，Tauri App 用 bearer token | 無狀態的簽章 JWT；短效 JWT 加存在資料庫的 refresh token | 登出、改密碼與停權時能立即撤銷，且每個請求只查一次資料庫。 | — |
 | Tauri App 的登入 | 所有登入方法都在系統瀏覽器進行，以 PKCE 與 deep link 把結果交回 App（RFC 8252） | 在 webview 中登入；App 自己的登入表單把密碼送到 API | 第三方登入與 passkey 在各平台的 webview 中不可靠；App 不經手密碼；web 與 App 只有一套登入頁。 | — |
@@ -100,7 +100,38 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | a11y 測試 | `@axe-core/playwright` 4 | Lighthouse CI；Pa11y CI | 在 E2E 測試中檢查每個畫面。 | — |
 | 負載測試 | k6 2 | Locust；Gatling | 單一 binary，執行中就檢查 p95 等門檻。 | — |
 
-#3 訂測試策略、formatter 與 linter；#7 依[非功能需求](README.md#非功能需求)建立效能基準。
+測試策略見[開發規範](conventions/code.md#測試策略)；#7 依[非功能需求](README.md#非功能需求)建立效能基準。
+
+## 程式碼品質
+
+| 項目 | 選擇 | 考慮過的選項 | 理由 | Spike |
+| --- | --- | --- | --- | --- |
+| Formatter | Rust：rustfmt（隨 Rust toolchain）；TypeScript、JSON、YAML 與 Markdown：Prettier 3 | Biome 2；oxfmt | Prettier 也排版 `openapi/` 的 YAML、workflow 與文件的 Markdown，一個工具涵蓋前端以外的檔案；Biome 2.6（2026 年 10 月）才開始排版 Markdown 與 YAML，Markdown 的輸出與 Prettier 約 92% 相同，本 repo 的設計文件都是 Markdown；oxfmt 仍是 0.x 的 beta。 | — |
+| Linter | Rust：Clippy（隨 Rust toolchain，啟用 `pedantic`）；TypeScript：oxlint 1 加 oxlint-tsgolint 7 的 type-aware 規則 | ESLint 加 typescript-eslint；Biome 2 | typescript-eslint 的 type-aware 規則依賴 TypeScript 的 JS API，TypeScript 7 沒有提供，所以它不支援 TypeScript 7；oxlint-tsgolint 以 TypeScript 7 的編譯器實作 typescript-eslint 的 type-aware 規則，只缺 `naming-convention` 與 `prefer-destructuring`；oxlint 內建 `react`、`jsx-a11y` 與 `typescript` 的規則；Biome 也是 linter，但它的 type-aware 規則用自己的型別推論，不用 TypeScript 編譯器，`noFloatingPromises` 等規則仍在 nursery（不穩定）群組。 | — |
+| Coverage | Rust：cargo-llvm-cov 0.9；TypeScript：Vitest 的 `@vitest/coverage-v8` | Tarpaulin；Istanbul | cargo-llvm-cov 用 rustc 內建的 LLVM instrumentation，與 cargo-nextest 整合；v8 coverage 不改寫原始碼，與 Vitest 同一個設定。 | — |
+| Mutation testing | Rust：cargo-mutants 27；TypeScript：StrykerJS 10 的 Vitest runner | mutagen；StrykerJS 的 TypeScript checker | cargo-mutants 不需要修改原始碼或加 attribute；mutagen 已不維護；StrykerJS 的 TypeScript checker 依賴 TypeScript 的 JS API，所以不用它，無法編譯的 mutant 由 Vitest 判定。 | — |
+| Commit 檢查 | commitlint 21 與 `@commitlint/config-conventional`，檢查 commit message 與 PR title；scope 只允許 `backend`、`web`、`app`、`core`、`ui`、`api-client`、`offline`、`i18n`、`openapi-gen`、`openapi`、`deploy`、`architecture`、`self-hosting`、`deps` | GitHub Action `amannn/action-semantic-pull-request`；只靠 review | 同一份設定檢查 commit message 與 PR title，並限制 type 與 scope；release-please 依 commit 決定版本號，所以格式錯誤要在合併前擋下。 | — |
+
+### 工具檢查的規範
+
+下列規範由工具檢查。表中的 issue 在工具的設定檔設定它們。
+
+| 規範 | 檢查 | 設定的 issue |
+| --- | --- | --- |
+| 程式碼依 formatter 排版 | `cargo fmt --check`、`prettier --check`，在 pre-commit hook 與 CI 執行 | #4、#5 |
+| Lint 的每個警告都是錯誤 | Clippy 啟用 `pedantic`，以 `-D warnings` 執行；oxlint 以 `--type-aware --deny-warnings` 執行，啟用 `react`、`jsx-a11y` 與 `typescript` plugin | #4、#5 |
+| Lint 的例外寫出原因 | Clippy 的 `allow_attributes`、`allow_attributes_without_reason` | #4 |
+| 少用巢狀的 `if` 與迴圈 | Clippy 的 `excessive_nesting`、`collapsible_if`、`collapsible_else_if`；oxlint 的 `max-depth`、`max-nested-callbacks`、`no-else-return` | #4 |
+| 函式的長度、參數個數與複雜度有上限 | Clippy 的 `too_many_lines`、`too_many_arguments`、`cognitive_complexity`；oxlint 的 `max-lines-per-function`、`max-params`、`complexity` | #4 |
+| 非測試的 Rust 程式碼不 panic | Clippy 的 `unwrap_used`、`expect_used`、`panic` | #4 |
+| TypeScript 不繞過型別系統 | oxlint 的 `typescript/no-explicit-any`、`typescript/ban-ts-comment`、`typescript/switch-exhaustiveness-check`、`typescript/prefer-readonly-parameter-types` | #4 |
+| `domain` 與 `application` 不依賴框架、資料庫、HTTP 或 async runtime | `cargo tree`、架構測試、dependency-cruiser | #5 |
+| [各種測試](conventions/code.md#各種測試)的 coverage 門檻 | cargo-llvm-cov、`@vitest/coverage-v8`；產生的程式碼與測試程式碼不計入 | #5 |
+| 測試不自動重試 | cargo-nextest、Vitest 與 Playwright 的重試次數設為 0 | #4 |
+| Mutation testing 每週執行，不擋合併 | 排程的 workflow 執行 cargo-mutants 與 StrykerJS | #5 |
+| Commit message 與 PR title 遵守 Conventional Commits | commitlint 的 `type-enum`、`scope-enum` 與 `subject-full-stop` | #4 |
+| 變更只經由 PR 的 squash merge 進入 `main`，合併後刪除 branch | `main` 的 ruleset 與 repo 設定（已設定） | — |
+| Secret、依賴的授權與 workflow 的釘選 | 見[供應鏈](security.md#供應鏈) | #6 |
 
 ## 建置與供應鏈
 
