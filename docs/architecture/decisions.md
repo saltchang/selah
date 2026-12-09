@@ -7,7 +7,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | Spike | 驗證內容 |
 | --- | --- |
 | [api-contract](https://github.com/saltchang/selah/tree/spike-api-contract/spikes/api-contract) | Cargo crate 擋住跨層依賴；contract test 依 OpenAPI 檢查 server；sqlx 在編譯時檢查查詢；前端型別由 OpenAPI 產生；Argon2id 的成本 |
-| [api-contract-ts7](https://github.com/saltchang/selah/tree/spike-api-contract-ts7/spikes/api-contract) | openapi-typescript 7.13 不能在 TypeScript 7 下產生型別 |
+| [api-contract-ts7](https://github.com/saltchang/selah/tree/spike-api-contract-ts7/spikes/api-contract) | openapi-typescript 7.13 不能在 TypeScript 7 下產生型別；它在只含它與 TypeScript 5.9 的另一個目錄執行時，TypeScript 7 能檢查它產生的型別 |
 | [chinese-search](https://github.com/saltchang/selah/tree/spike-chinese-search/spikes/chinese-search) | PostgreSQL 不裝 extension 做中文歌詞搜尋（在 18.7 與 19.0 執行） |
 | [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) | Chromium 中，service worker 的 app shell 與 IndexedDB 中的樂譜檔離線可用 |
 | [offline-pwa-webkit](https://github.com/saltchang/selah/tree/spike-offline-pwa-webkit/spikes/offline-pwa) | 同一個檢查在 WebKit 中通過；WebKit 在 ephemeral context（私密瀏覽）不能把 `Blob` 存入 IndexedDB |
@@ -68,7 +68,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 
 | 項目 | 選擇 | 考慮過的選項 | 理由 | Spike |
 | --- | --- | --- | --- | --- |
-| 前端語言 | TypeScript 5.9（`strict`、`noUncheckedIndexedAccess`）；openapi-typescript 支援 TypeScript 7 後改用 7 | TypeScript 7，openapi-typescript 在另一個 package 以 TypeScript 5.9 執行；JavaScript 加 JSDoc；ReScript | 需求方：前端用 TypeScript。本設計：由 OpenAPI 產生的型別讓契約的修改在編譯時檢查到每個使用處；openapi-typescript 7.13 用 TypeScript 的 JavaScript API 產生型別，TypeScript 7 沒有這個 API；TypeScript 7 能檢查另一個 package 以 5.9 產生的型別，但 repo 要同時維護兩個 TypeScript 主要版本。 | [api-contract-ts7](https://github.com/saltchang/selah/tree/spike-api-contract-ts7/spikes/api-contract) |
+| 前端語言 | TypeScript 7（`strict`、`noUncheckedIndexedAccess`）；openapi-typescript 在獨立的工具 package 以 TypeScript 5.9 執行，它支援 TypeScript 7 後移回前端 | TypeScript 5.9；JavaScript 加 JSDoc；ReScript | 需求方：前端用 TypeScript。本設計：由 OpenAPI 產生的型別讓契約的修改在編譯時檢查到每個使用處。openapi-typescript 7.13 用 TypeScript 的 JavaScript API 產生型別，TypeScript 7 沒有這個 API；工具 package 只含 openapi-typescript 與 TypeScript 5.9，TypeScript 7 檢查它產生的型別，欄位改名時一樣編譯失敗。不選 5.9：只有產生型別這一步需要 5.9，其餘的前端程式碼不必為它留在舊版。Type-aware lint 由 oxlint-tsgolint 以 TypeScript 7 的編譯器執行（#3），typescript-eslint 不支援 TypeScript 7。 | [api-contract-ts7](https://github.com/saltchang/selah/tree/spike-api-contract-ts7/spikes/api-contract) |
 | UI 框架 | React 19 | Svelte；Vue | 需求方：前端用 React。本設計：UI 元件、路由與狀態管理選的 library 都以 React 為對象。 | — |
 | 建置與 PWA | Vite 8、vite-plugin-pwa 2（由工具產生 service worker） | 自寫 service worker；Next.js 等 server-rendered 框架 | 需求方：selah-design 的 `INTRO.md` 已選定 Vite 與 PWA。本設計：service worker 只快取 app shell，產生的就夠用；server-rendered 框架需要 Node.js server。 | [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) |
 | Tauri App | Tauri 2 | Capacitor；桌面用 Electron 加另一套行動方案 | 需求方：App 用 Tauri 打包，與 web client 共用同一個後端 API。 | — |
