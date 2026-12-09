@@ -266,8 +266,8 @@ erDiagram
 | 共用邀請連結 | `InvitationLink` | 不綁定 email、可讓多個人以指定的權限角色註冊的連結，有期限與使用次數上限。 |
 | 登入工作階段 | `Session` | 證明一個 client 以某位成員登入。 |
 | 登入憑證 | `Credential` | 成員登入用的密鑰：密碼 hash、passkey 的公鑰或 TOTP secret。 |
-| Passkey | `Passkey` | 存在成員裝置或密碼管理工具中的 WebAuthn 憑證；成員以生物辨識或裝置密碼使用它登入。 |
-| MFA | （無） | 多因素認證：以 passkey 登入，或以其他登入方法加 TOTP 碼登入。 |
+| Passkey | `Passkey` | 成員登入用的 WebAuthn 憑證。 |
+| MFA | （無） | 以 passkey 登入，或以其他登入方法加 TOTP 碼登入。 |
 | 登入身分 | `ExternalIdentity` | 成員在一個 provider 的帳號，以 provider 與該 provider 給的 subject 識別。 |
 | Provider | `IdentityProvider` | 提供第三方登入的服務：`google`、`facebook`、`apple`、`line`，或教會 provider（`church`）。 |
 | 教會 provider | （無） | 教會自己的登入系統，由維運者設定，以 OpenID Connect 連到 selah。 |
