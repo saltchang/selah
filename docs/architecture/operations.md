@@ -41,7 +41,7 @@ Image 規則：
 1. Image 只有 binary 與 web client 檔案，沒有 shell 與套件管理工具（distroless）。所以維運者以 `selah` 的子指令檢查部署。
 2. Container 以非 root 的身分執行，root 檔案系統唯讀；它只寫入樂譜檔的 volume 與暫存目錄。
 3. Base image 以 digest 釘選。
-4. Image 支援 `linux/amd64` 與 `linux/arm64`。
+4. 發行版的 image 支援 `linux/amd64` 與 `linux/arm64`。`main` 每個 commit 的 image 只有 `linux/amd64`，因為 amd64 的 CI runner 只能以 QEMU 模擬建置 arm64 的 binary，建置時間會增加數倍。
 
 ## 發版
 
@@ -116,6 +116,8 @@ API server 在 stdout 每行輸出一個 JSON 物件，由部署環境收集。
 | `member_id`、`client_type`                | 請求有登入工作階段時                                                                   |
 | `job`、`attempt`                          | 背景工作事件                                                                           |
 | `version`                                 | selah 的發行版                                                                         |
+| `name`                                    | 事件所在 span 的名稱，例如 access log 的 `request`                                     |
+| 其他欄位                                  | 事件自己的內容，例如設定錯誤的 `key` 與 `reason`                                       |
 
 Log 不含的內容見[個人資料](security.md#個人資料)規則 1。
 
