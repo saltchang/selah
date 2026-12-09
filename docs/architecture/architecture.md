@@ -175,12 +175,14 @@ selah/
 │   ├── apps/
 │   │   ├── web/                Vite PWA
 │   │   └── app/                Tauri App（桌面與行動裝置），含 Tauri 的 Rust crate
-│   └── packages/
-│       ├── core/               前端 domain 與 application 層
-│       ├── ui/                 共用元件
-│       ├── api-client/         由 openapi/ 產生
-│       ├── offline/            離線儲存 adapter，兩種 client 共用
-│       └── i18n/               訊息檔
+│   ├── packages/
+│   │   ├── core/               前端 domain 與 application 層
+│   │   ├── ui/                 共用元件
+│   │   ├── api-client/         由 openapi/ 產生
+│   │   ├── offline/            離線儲存 adapter，兩種 client 共用
+│   │   └── i18n/               訊息檔
+│   └── tools/
+│       └── openapi-gen/        openapi-typescript 與 TypeScript 5.9，為 api-client 產生型別
 ├── openapi/                    API 契約（唯一來源）
 ├── deploy/                     Dockerfile 與參考部署
 ├── docs/
@@ -428,7 +430,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 3. Client 在儲存前顯示大小，在個人設定顯示已存資料的總大小；成員可以移除已存的歌單。
 4. 服事日期後 30 天（沒有服事日期時為最後使用後 30 天），client 從離線儲存移除該歌單，以釋放裝置的空間。Server 上的歌單不受影響，成員可以再存一次。
 5. Client 向瀏覽器要求持久儲存。瀏覽器不同意時，個人設定說明瀏覽器可能刪除離線資料。iPadOS 與 iOS 的 Safari 會刪除 7 天沒有使用的網站的資料，加到主畫面的 web client 不受影響；所以 client 在 Safari 中請成員把 selah 加到主畫面，或使用 Tauri App。
-6. 儲存失敗（如空間不足）時，client 仍開啟服事模式，並顯示該歌單離線不可用。
+6. 儲存失敗（如空間不足，或 Safari 的私密瀏覽：spike 在 Linux 的 WebKit 中觀察到，私密瀏覽使用的 ephemeral context 不能把 `Blob` 存入 IndexedDB）時，client 仍開啟服事模式，並顯示該歌單離線不可用。
 
 ### 同步
 
@@ -440,7 +442,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 4. 登入工作階段過期，或成員改了密碼、重設了密碼或被重設 MFA 時，client 保留離線儲存，請成員重新登入。
 5. 成員被停權或移除、該裝置的登入工作階段被撤銷、成員登出，或另一位成員在同一裝置登入時，client 刪除整個離線儲存。
 
-Spike 只在 Chromium 中執行；#12 以 WebKit 執行它，#20 在 Android 的 Tauri App 與 Chrome 確認離線儲存。
+[offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) 與 [offline-pwa-webkit](https://github.com/saltchang/selah/tree/spike-offline-pwa-webkit/spikes/offline-pwa) 在 Linux 的 headless Chromium 與 WebKit 中確認了 app shell 與已存的樂譜檔離線可用。iPadOS 與 iOS 的離線儲存尚未在實機驗證：Linux 的 WebKit 不是 iPadOS 與 iOS 的 Safari，看不出 Safari 7 天後刪除網站資料的行為與實機的儲存空間上限。#20 在 Android 的 Tauri App 與 Chrome 確認離線儲存。
 
 ## 效能設計
 

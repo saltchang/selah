@@ -7,8 +7,11 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | Spike | 驗證內容 |
 | --- | --- |
 | [api-contract](https://github.com/saltchang/selah/tree/spike-api-contract/spikes/api-contract) | Cargo crate 擋住跨層依賴；contract test 依 OpenAPI 檢查 server；sqlx 在編譯時檢查查詢；前端型別由 OpenAPI 產生；Argon2id 的成本 |
+| [api-contract-ts7](https://github.com/saltchang/selah/tree/spike-api-contract-ts7/spikes/api-contract) | openapi-typescript 7.13 不能在 TypeScript 7 下產生型別；TypeScript 7 能檢查以 5.9 另外產生的型別 |
 | [chinese-search](https://github.com/saltchang/selah/tree/spike-chinese-search/spikes/chinese-search) | PostgreSQL 不裝 extension 做中文歌詞搜尋（在 18.7 與 19.0 執行） |
 | [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) | Chromium 中，service worker 的 app shell 與 IndexedDB 中的樂譜檔離線可用 |
+| [offline-pwa-webkit](https://github.com/saltchang/selah/tree/spike-offline-pwa-webkit/spikes/offline-pwa) | 同一個檢查在 WebKit 中通過；WebKit 在 ephemeral context（私密瀏覽）不能把 `Blob` 存入 IndexedDB |
+| [pdfjs-csp](https://github.com/saltchang/selah/tree/spike-pdfjs-csp/spikes/offline-pwa) | PDF.js 在 [HTTP 安全標頭](security.md#http-安全標頭)的 CSP 下，以 WebAssembly 解碼自製 PDF 中的 JBIG2 與 JPEG 2000 影像（Chromium 與 WebKit） |
 | [pqc-tls](https://github.com/saltchang/selah/tree/spike-pqc-tls/spikes/pqc-tls) | Caddy 與 rustls 以預設設定協商出後量子的 hybrid key exchange `X25519MLKEM768`；不支援的 client 仍能連線 |
 
 ## 產品範圍與部署
@@ -65,15 +68,15 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 
 | 項目 | 選擇 | 考慮過的選項 | 理由 | Spike |
 | --- | --- | --- | --- | --- |
-| 前端語言 | TypeScript 7（`strict`、`noUncheckedIndexedAccess`）；#12 的實驗顯示產生 API 型別的工具還不支援 TypeScript 7 的話，暫用 5.9 | JavaScript 加 JSDoc；ReScript | 需求方：前端用 TypeScript。本設計：由 OpenAPI 產生的型別讓契約的修改在編譯時檢查到每個使用處。 | — |
+| 前端語言 | TypeScript 7（`strict`、`noUncheckedIndexedAccess`）；openapi-typescript 在 `frontend/tools/openapi-gen/` 以 TypeScript 5.9 執行，它支援 TypeScript 7 後移回前端 | TypeScript 5.9；JavaScript 加 JSDoc；ReScript | 需求方：前端用 TypeScript。本設計：由 OpenAPI 產生的型別讓契約的修改在編譯時檢查到每個使用處。openapi-typescript 7.13 用 TypeScript 的 JavaScript API 產生型別，TypeScript 7 沒有這個 API；工具 package 只含 openapi-typescript 與 TypeScript 5.9，TypeScript 7 檢查它產生的型別，欄位改名時一樣編譯失敗。不選 5.9：只有產生型別這一步需要 5.9，其餘的前端程式碼不必為它留在舊版。typescript-eslint 不支援 TypeScript 7，linter 由 #3 選定。 | [api-contract-ts7](https://github.com/saltchang/selah/tree/spike-api-contract-ts7/spikes/api-contract) |
 | UI 框架 | React 19 | Svelte；Vue | 需求方：前端用 React。本設計：UI 元件、路由與狀態管理選的 library 都以 React 為對象。 | — |
 | 建置與 PWA | Vite 8、vite-plugin-pwa 2（由工具產生 service worker） | 自寫 service worker；Next.js 等 server-rendered 框架 | 需求方：selah-design 的 `INTRO.md` 已選定 Vite 與 PWA。本設計：service worker 只快取 app shell，產生的就夠用；server-rendered 框架需要 Node.js server。 | [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) |
 | Tauri App | Tauri 2 | Capacitor；桌面用 Electron 加另一套行動方案 | 需求方：App 用 Tauri 打包，與 web client 共用同一個後端 API。 | — |
 | 路由 | TanStack Router 1 | React Router 7（data mode）；wouter | 路徑參數與 search 參數都有型別與 schema 驗證，錯誤的連結在 `tsc` 就失敗。 | — |
 | 狀態管理 | TanStack Query 5 管 server 狀態；React state、context 與 URL 管 client 狀態 | Redux Toolkit 加 RTK Query；Zustand 加 SWR | server 狀態需要的快取、重抓與失效由 TanStack Query 提供；剩下的 client 狀態少且是局部的。 | — |
 | UI 元件 | React Aria Components 1 | Radix UI Primitives；自己寫 | 涵蓋 selah 需要的 combo box、grid list、日期選擇與鍵盤拖放，並有正體中文的螢幕報讀文字；Radix 沒有日期選擇。 | — |
-| 離線儲存 | IndexedDB，經 Dexie 4，樂譜檔存為 `Blob` | service worker runtime cache；OPFS 存樂譜檔 | client 能列出哪些歌單在裝置上；Tauri App 沒有 service worker 但有 IndexedDB；資料與樂譜檔在同一個 transaction。 | [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) |
-| PDF 樂譜檔的閱讀 | PDF.js 6（`pdfjs-dist`） | 瀏覽器或作業系統內建的 PDF 檢視器；上傳時在 server 轉成圖片 | client 控制翻頁、鍵盤與深色模式，各平台行為一致；iOS 的 `iframe` PDF 無法翻頁。 | — |
+| 離線儲存 | IndexedDB，經 Dexie 4，樂譜檔存為 `Blob` | service worker runtime cache；OPFS 存樂譜檔；樂譜檔存為 `ArrayBuffer` | client 能列出哪些歌單在裝置上；Tauri App 沒有 service worker 但有 IndexedDB；資料與樂譜檔在同一個 transaction。`ArrayBuffer` 在 WebKit 的私密瀏覽中也存得進去，但讀取時整個檔案進入 JavaScript 的記憶體，也不保留 `application/pdf` 類型；私密瀏覽結束時資料本來就會刪除，所以不為它改用 `ArrayBuffer`。 | [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa)、[offline-pwa-webkit](https://github.com/saltchang/selah/tree/spike-offline-pwa-webkit/spikes/offline-pwa) |
+| PDF 樂譜檔的閱讀 | PDF.js 6（`pdfjs-dist`） | 瀏覽器或作業系統內建的 PDF 檢視器；上傳時在 server 轉成圖片 | client 控制翻頁、鍵盤與深色模式，各平台行為一致；iOS 的 `iframe` PDF 無法翻頁。 | [pdfjs-csp](https://github.com/saltchang/selah/tree/spike-pdfjs-csp/spikes/offline-pwa) |
 | i18n | Lingui 6（PO 檔、ICU MessageFormat） | react-i18next；FormatJS | 建置時編譯訊息，runtime 約 3 KB；extractor 讓 CI 能找出缺少的翻譯。 | — |
 | 樣式 | Tailwind CSS 4，以 selah-design 的 design token 作為 CSS 變數 | CSS Modules；執行時產生樣式的 CSS-in-JS | 建置時產生靜態的 CSS 檔，符合 CSP 的 `style-src 'self'`；執行時的 CSS-in-JS 需要 inline style，會被 CSP 擋下；React Aria Components 有對應的 Tailwind plugin。 | — |
 | 前端的 schema 驗證 | Valibot 1（route 的 search 參數與表單） | Zod 4；手寫驗證函式 | 只打包用到的驗證函式，有助於[第一頁的 JavaScript 上限](README.md#前端效能)；它實作 Standard Schema，TanStack Router 直接接受。 | — |
@@ -93,7 +96,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | Rust test runner | cargo-nextest 0.9 | `cargo test`；Bazel `rules_rust` | 每個測試在自己的 process 平行執行，並回報慢與不穩定的測試。 | — |
 | Rust 資料庫測試 | `#[sqlx::test]`，連真的 PostgreSQL（18 與 19） | 每個測試一個 Testcontainers；只用 mock repository | 每個測試在同一台 server 拿到新的資料庫，SQL 在真的資料庫上執行。 | — |
 | 前端單元與元件測試 | Vitest 5、Testing Library 16 | Jest；Node.js 內建的 `node:test` | 與 web client 共用 Vite 設定，不需要另外設定 TypeScript 與 JSX 轉換。 | — |
-| E2E 與離線測試 | Playwright 1 | Cypress；WebdriverIO | 能切斷網路（`context.setOffline`），支援 Chromium、WebKit 與 Firefox。 | [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) |
+| E2E 與離線測試 | Playwright 1 | Cypress；WebdriverIO | 能切斷網路（`context.setOffline`），支援 Chromium、WebKit 與 Firefox。 | [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa)、[offline-pwa-webkit](https://github.com/saltchang/selah/tree/spike-offline-pwa-webkit/spikes/offline-pwa) |
 | a11y 測試 | `@axe-core/playwright` 4 | Lighthouse CI；Pa11y CI | 在 E2E 測試中檢查每個畫面。 | — |
 | 負載測試 | k6 2 | Locust；Gatling | 單一 binary，執行中就檢查 p95 等門檻。 | — |
 
