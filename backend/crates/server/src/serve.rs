@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use api::{AppState, SecurityHeaders, WebClient};
+use api::{AppState, SecurityHeaders};
 use axum::Router;
 use infrastructure::postgres::{PostgresProbe, lazy_pool};
 use secrecy::ExposeSecret;
@@ -63,13 +63,7 @@ fn build(config: &Config) -> Result<Router, Failure> {
     let headers = SecurityHeaders {
         hsts_include_subdomains: config.http.hsts_include_subdomains,
     };
-    Ok(api::router(
-        state,
-        &WebClient {
-            dir: config.web.dir.clone(),
-        },
-        &headers,
-    ))
+    Ok(api::router(state, &config.web.dir, &headers))
 }
 
 /// Stops accepting connections once `shutdown` resolves, then finishes the requests in progress.

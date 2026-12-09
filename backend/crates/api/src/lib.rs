@@ -2,7 +2,7 @@ mod access_log;
 mod health;
 mod security_headers;
 
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -26,18 +26,14 @@ pub struct AppState {
     pub probes: Vec<Arc<dyn DependencyProbe>>,
 }
 
-pub struct WebClient {
-    pub dir: PathBuf,
-}
-
-pub fn router(state: AppState, web: &WebClient, headers: &SecurityHeaders) -> Router {
-    let index = ServeFile::new(web.dir.join("index.html"));
+pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Router {
+    let index = ServeFile::new(web_dir.join("index.html"));
     Router::new()
         .route("/health/live", get(health::live))
         .route("/health/ready", get(health::ready))
         .with_state(Arc::new(state))
-        .nest_service("/assets", ServeDir::new(web.dir.join("assets")))
-        .fallback_service(ServeDir::new(&web.dir).fallback(index))
+        .nest_service("/assets", ServeDir::new(web_dir.join("assets")))
+        .fallback_service(ServeDir::new(web_dir).fallback(index))
         .layer(
             ServiceBuilder::new()
                 .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))

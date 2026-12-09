@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use api::{AppState, SecurityHeaders, WebClient, router};
+use api::{AppState, SecurityHeaders, router};
 use application::readiness::{DependencyProbe, ProbeFuture};
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
@@ -48,7 +48,7 @@ async fn get(path: &str, database_up: bool, headers: SecurityHeaders) -> Respons
     let state = AppState {
         probes: vec![Arc::new(Fixed(database_up))],
     };
-    let app = router(state, &WebClient { dir: web_dir() }, &headers);
+    let app = router(state, &web_dir(), &headers);
     app.oneshot(Request::get(path).body(Body::empty()).unwrap())
         .await
         .unwrap()
