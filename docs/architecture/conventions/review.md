@@ -37,7 +37,8 @@
 3. SQL 只用 sqlx 的 `query!` 系列 macro。
 4. Secret 用 secrecy 的型別，不寫進 log 或錯誤回應。
 5. 密碼學只用[決定總表](../decisions.md#後端)選定的 library 與參數。
-6. 個人資料依[個人資料](../security.md#個人資料)的規則保留與刪除。
-7. 修改產生新的攻擊面時，[threat model](../security.md#threat-model) 已加入對應的列。
+6. 新的依賴有必要，且持續維護。
+7. 個人資料依[個人資料](../security.md#個人資料)的規則保留與刪除。
+8. 修改產生新的攻擊面時，[threat model](../security.md#threat-model) 已加入對應的列。
 
 #6 把本清單放進 PR 範本。
