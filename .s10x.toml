@@ -1,8 +1,8 @@
 # s10x settings for this repo. Every key is optional; remove the # to use one.
 
-# [build]
-# # A command build runs in the issue's worktree before each review.
-# lint = "npm run lint"
+[build]
+# A command build runs in the issue's worktree before each review.
+lint = "pnpm lint && pnpm format:check && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings"
 
 # [ship]
 # # Workflow files under .github/workflows/ that ship triggers, each with workflow_dispatch.

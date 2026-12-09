@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "jsx-a11y", "typescript"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**"],
+  "rules": {
+    "max-depth": ["error", 3],
+    "max-nested-callbacks": ["error", 3],
+    "no-else-return": "error",
+    "max-lines-per-function": ["error", 80],
+    "max-params": ["error", 4],
+    "complexity": ["error", 10],
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/prefer-readonly-parameter-types": [
+      "error",
+      {
+        "allow": [
+          {
+            "from": "package",
+            "package": "playwright-core",
+            "name": ["Page", "ConsoleMessage"]
+          }
+        ]
+      }
+    ]
+  }
+}
