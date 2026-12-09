@@ -4,7 +4,7 @@
 
 每個 PR 在合併前由 review 檢查以下各項。一項不符合時，PR 不合併。
 
-1. 每個行為改變都依 [TDD 流程](code.md#tdd-流程)寫了測試。修 bug 的 PR 有 regression 測試。測試依[各種測試](code.md#各種測試)的規則。PR 修改的模組有存活的 mutant 時，PR 已依 [Mutation testing](code.md#mutation-testing) 補上發現它的測試。
+1. 每個行為改變都依 [TDD 流程](code.md#tdd-流程)寫了測試。測試依[各種測試](code.md#各種測試)的規則。PR 修改的模組有存活的 mutant 時，PR 已依 [Mutation testing](code.md#mutation-testing) 補上發現它的測試。
 2. 修改依照[後端分層](../architecture.md#後端分層)、[bounded context](../architecture.md#bounded-context-在程式中的位置)與[前端分層](../architecture.md#前端分層)的規則。
 3. 程式碼依[程式設計](code.md#程式設計)的規範。
 4. 錯誤依[錯誤處理](../architecture.md#錯誤處理)的表與規則處理。
@@ -34,12 +34,10 @@
 
 1. 每個新的 use case 都檢查授權 policy。列表查詢在 SQL 套用同樣的規則。測試涵蓋每個權限角色。
 2. 輸入依[輸入驗證](../security.md#輸入驗證)的規則驗證。
-3. SQL 只用 sqlx 的 `query!` 系列 macro。程式碼不以字串組合 SQL。
+3. SQL 只用 sqlx 的 `query!` 系列 macro。
 4. Secret 用 secrecy 的型別，不寫進 log 或錯誤回應。
-5. 錯誤回應與 log 不洩漏密碼、token、個人資料或內部細節。
-6. 密碼學只用[決定總表](../decisions.md#後端)選定的 library 與參數。程式碼不自己實作密碼學演算法。
-7. 新的依賴有必要，且持續維護。
-8. 個人資料依[個人資料](../security.md#個人資料)的規則保留與刪除。
-9. 修改產生新的攻擊面時，[threat model](../security.md#threat-model) 已加入對應的列。
+5. 密碼學只用[決定總表](../decisions.md#後端)選定的 library 與參數。
+6. 個人資料依[個人資料](../security.md#個人資料)的規則保留與刪除。
+7. 修改產生新的攻擊面時，[threat model](../security.md#threat-model) 已加入對應的列。
 
 #6 把本清單放進 PR 範本。

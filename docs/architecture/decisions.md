@@ -129,7 +129,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | [各種測試](conventions/code.md#各種測試)的 coverage 門檻 | cargo-llvm-cov、`@vitest/coverage-v8`；產生的程式碼與測試程式碼不計入 | #5 |
 | 測試不自動重試 | cargo-nextest、Vitest 與 Playwright 的重試次數設為 0 | #4 |
 | Mutation testing 每週執行，不擋合併 | 排程的 workflow 執行 cargo-mutants 與 StrykerJS | #5 |
-| Commit message 與 PR title 遵守 Conventional Commits | commitlint 的 `type-enum` 與 `scope-enum` | #4 |
+| Commit message 與 PR title 遵守 Conventional Commits | commitlint 的 `type-enum`、`scope-enum` 與 `subject-full-stop` | #4 |
 | 變更只經由 PR 的 squash merge 進入 `main`，合併後刪除 branch | `main` 的 ruleset 與 repo 設定（已設定） | — |
 | Secret、依賴的授權與 workflow 的釘選 | 見[供應鏈](security.md#供應鏈) | #6 |
 
