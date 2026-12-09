@@ -1,0 +1,43 @@
+# 程式設計與測試
+
+## 程式設計
+
+1. 程式結合 OOP 與 functional programming 的優點，寫法依[架構文件的表](../architecture.md#oop-與-functional-programming)：值不可變，規則寫成純函式，狀態改變回傳新的值，對外的邊界用 trait 或介面加組合，不用繼承。
+2. Side effect 只在 `infrastructure` 的 adapter、`server` 與 client 的進入點發生。`domain` 與 `application` 從 port 取得時間、ID 與外部資料。
+3. 非必要盡量不寫巢狀的 `if` 與巢狀的迴圈。優先用 early return、guard、`match`，或 iterator 與 combinator。
+4. 一個函式只做一件事。
+5. 每個狀態只有一個擁有者，每件事只有一種做法。修改不複製已有的程式碼。
+6. 程式中的名稱用[術語表](../README.md#術語表)的程式名稱。新概念先加入術語表。
+7. 非必要不寫 comment。需要 comment 時，先改命名或結構，讓程式碼表達同樣的意思。只有三種 comment 可以留下：程式碼無法表達的外部限制（附連結）、`shortcut:` 開頭的已知限制，以及公開 API 的文件。
+8. 需要關掉一條 lint 規則時，只關掉一處，並寫出原因。
+
+## 測試策略
+
+### TDD 流程
+
+每個行為改變都依以下順序進行：
+
+1. 寫一個描述新行為的測試。執行它，確認它因為缺少這個行為而失敗。
+2. 寫讓這個測試通過的最少程式碼。
+3. 在測試保持通過的情況下重構。
+4. 重複步驟 1 到 3，直到 issue 的每個 completion condition 都有測試。
+
+修 bug 時，步驟 1 的測試是重現這個 bug 的 regression 測試。只改結構、不改行為時，先確認測試涵蓋要保持不變的行為，缺少的先補上。
+
+### 各種測試
+
+| 種類 | 範圍 | 寫法 | 門檻 |
+| --- | --- | --- | --- |
+| Unit | 後端的 `domain` 與 `application`；前端的 `frontend/packages/core` | 一個測試只檢查一個行為。Use case 的測試以記憶體中的假 port 代替 adapter；時鐘與 ID 也由假 port 提供。 | `domain` 與 `application` 的 line coverage 至少 99% |
+| Integration | 後端的 `infrastructure` 與 `api`；前端的 adapter 與 `ui` 元件 | Adapter 的測試連真的 PostgreSQL。`api` 的測試依 `openapi/` 檢查 response。元件的測試以角色與名稱找元素，像使用者一樣操作。 | 全專案的 line coverage 至少 95% |
+| E2E | 每個功能的主要流程與離線流程 | 操作 container image、PostgreSQL 與 web client 組成的完整系統，並檢查每個畫面的 a11y。 | 全部通過，沒有 WCAG 2.2 AA 的違規 |
+| Regression | 每個修好的 bug | 在能重現 bug 的最低層級寫測試，測試名稱含 issue 編號。Regression 測試不刪除。 | 在修正之前的 commit 上，這個測試失敗 |
+
+規則：
+
+1. 測試不連外部網路服務。第三方 provider 與 SMTP 服務由假 server 代替。
+2. 不穩定的測試視為失敗。發現時立即修正它。
+
+### Mutation testing
+
+Mutation testing 故意改動程式碼，檢查測試能否發現改動。範圍是後端的 `domain` 與 `application`，以及 `frontend/packages/core`。存活的 mutant 代表測試缺少斷言；下一個修改該模組的 PR 補上發現它的測試。

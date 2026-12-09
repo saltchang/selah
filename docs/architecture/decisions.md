@@ -100,7 +100,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | a11y 測試 | `@axe-core/playwright` 4 | Lighthouse CI；Pa11y CI | 在 E2E 測試中檢查每個畫面。 | — |
 | 負載測試 | k6 2 | Locust；Gatling | 單一 binary，執行中就檢查 p95 等門檻。 | — |
 
-測試策略見[開發規範](conventions.md#測試策略)；#7 依[非功能需求](README.md#非功能需求)建立效能基準。
+測試策略見[開發規範](conventions/code.md#測試策略)；#7 依[非功能需求](README.md#非功能需求)建立效能基準。
 
 ## 程式碼品質
 
@@ -114,7 +114,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 
 ### 工具檢查的規範
 
-下列規範由工具檢查，所以不寫在[開發規範](conventions.md)。表中的 issue 在工具的設定檔設定它們。
+下列規範由工具檢查，所以不寫在 `conventions/` 的開發規範。表中的 issue 在工具的設定檔設定它們。
 
 | 規範 | 檢查 | 設定的 issue |
 | --- | --- | --- |

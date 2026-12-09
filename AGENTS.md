@@ -4,11 +4,9 @@ This repo uses s10x. Each issue moves through build and ship. The AI stops only 
 
 ## 開發規範
 
-寫程式、測試、文件或 commit 之前，讀 [`docs/architecture/conventions.md`](docs/architecture/conventions.md) 的對應一節。它只寫工具無法檢查的規範；format、lint、coverage 門檻與 commit 格式由工具檢查，pre-commit hook 或 CI 失敗時依工具的訊息修正。
+開發規範只寫工具無法檢查的規範；format、lint、coverage 門檻與 commit 格式由工具檢查，pre-commit hook 或 CI 失敗時依工具的訊息修正。規範依任務分成四份文件。做一項任務之前，只讀該任務的文件：
 
-- 開發採 TDD，並維護 unit、integration、E2E 與 regression 測試：[測試策略](docs/architecture/conventions.md#測試策略)。
-- 結合 OOP 與 functional programming 的優點，減少 side effect，遵守 Clean Code；非必要盡量不寫巢狀的 `if` 與迴圈：[程式設計](docs/architecture/conventions.md#程式設計)。
-- 非必要不寫 comment：[程式設計](docs/architecture/conventions.md#程式設計)規範 7。
-- 文件遵守 Controlled Language 原則與 selah 的補充規則：[文件](docs/architecture/conventions.md#文件)。
-- 依修改的效果選 Conventional Commits 的 type，branch 採 trunk-based，不手動打 tag 或修改版本號：[Git 與 PR](docs/architecture/conventions.md#git-與-pr)。
-- 每個 PR 經過 code review，特定類型的 PR 另經資安 review：[code review 檢查清單](docs/architecture/conventions.md#code-review-檢查清單)、[資安 review 檢查清單](docs/architecture/conventions.md#資安-review-檢查清單)。
+- 寫程式或測試：讀[程式設計與測試](docs/architecture/conventions/code.md)。開發採 TDD，並維護 unit、integration、E2E 與 regression 測試。程式結合 OOP 與 functional programming 的優點，減少 side effect，遵守 Clean Code；非必要盡量不寫巢狀的 `if` 與迴圈；非必要不寫 comment。
+- 寫文件：讀[文件](docs/architecture/conventions/docs.md)。文件遵守 Controlled Language 原則與 selah 的補充規則。
+- Commit 或開 PR：讀[Git 與 PR](docs/architecture/conventions/git.md)。依修改的效果選 Conventional Commits 的 type，branch 採 trunk-based，不手動打 tag 或修改版本號。
+- Review PR：讀[review 檢查清單](docs/architecture/conventions/review.md)。每個 PR 經過 code review，特定類型的 PR 另經資安 review。
