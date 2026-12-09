@@ -21,6 +21,7 @@ The commands use `systemd-run --user --scope` to cap memory, so a runaway render
    ```
 
    It installs Playwright with headless Chromium, mermaid and github-markdown-css into `~/.cache/verify-selah-docs`, outside the repo (set `VERIFY_TOOLS` to change it).
+
 3. Ready when `ls $TOOLS/node_modules/mermaid/dist/mermaid.min.js` prints the path and `gh auth status` shows a logged-in account (the GitHub Markdown API needs it).
 
 ## Health check
@@ -29,12 +30,12 @@ Read-only: `gh api markdown -f text='# ok' -f mode=gfm` prints `<h1>ok</h1>`, an
 
 ## Drive
 
-| What a scenario asks | Command |
-| --- | --- |
+| What a scenario asks                                   | Command                                                                                                                                                  |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Open a document on GitHub, see its diagrams and tables | `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -- node $SKILL/scripts/render.mjs "$TOOLS" "$EVIDENCE" docs/architecture/<file>.md` |
-| Follow the links of the index or of the decision table | `python3 -I $SKILL/scripts/check-links.py .` |
-| Find a term, a table row or a section | `grep -n '<text>' docs/architecture/*.md` |
-| Run a spike from a link in the decision table | See [spikes.md](spikes.md) |
+| Follow the links of the index or of the decision table | `python3 -I $SKILL/scripts/check-links.py .`                                                                                                             |
+| Find a term, a table row or a section                  | `grep -n '<text>' docs/architecture/*.md`                                                                                                                |
+| Run a spike from a link in the decision table          | See [spikes.md](spikes.md)                                                                                                                               |
 
 `render.mjs` takes several files in one call. It exits with code 1 when a Mermaid diagram does not parse, and prints the error. `check-links.py` exits with code 1 on a missing file, a missing heading anchor, or a spike tag link whose tag or path does not exist.
 
