@@ -224,7 +224,7 @@ selah 用到密碼學的地方與做法：
 | --- | --- | --- | --- |
 | Client 到反向 proxy 的 TLS key exchange | `X25519MLKEM768`，TLS 1.3 | Caddy 以預設設定啟用；client 不支援時退回 X25519。 | 已使用後量子方案。 |
 | API server 到 PostgreSQL、SMTP、S3 與 provider 的 TLS key exchange | 同上 | rustls 加 aws-lc-rs 預設提出 `X25519MLKEM768`；對方支援時才使用，否則用 X25519。PostgreSQL 的預設設定不啟用它；參考部署中 API server 與 PostgreSQL 在同一台主機的內部網路。Spike 沒有驗證這些連線。 | 對方啟用後自動使用；selah 不用修改。 |
-| TOTP secret 的加密 | XChaCha20-Poly1305 | 不改。selah 的對稱金鑰都用 256 bits。 | 不需要替換。 |
+| TOTP secret 的加密 | XChaCha20-Poly1305 | 不改：256-bit 對稱金鑰在量子電腦下仍有 128-bit 強度。selah 的對稱金鑰都用 256 bits。 | 不需要替換。 |
 | 密碼、token 與檔案的 hash | Argon2id、SHA-256 | 不改，理由同上。Token 是 256-bit 亂數。 | 不需要替換。 |
 | TLS 憑證 | ECDSA、RSA | 由反向 proxy 與憑證機構決定。 | 憑證機構發行後量子憑證後，維運者更新反向 proxy；selah 不用修改。 |
 | Image 的簽署、SBOM 與 provenance | ECDSA（cosign keyless） | Release workflow 簽署。 | 修改 release workflow，下一個發行版生效；教會的資料不用轉換，自架指南更新驗證的指令。 |

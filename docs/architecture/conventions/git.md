@@ -1,6 +1,6 @@
 # Git 與 PR
 
-selah 用 trunk-based development，commit message 與 PR title 遵守 [Conventional Commits 1.0](https://www.conventionalcommits.org/en/v1.0.0/)。格式、type 與 scope 由 commitlint [檢查](../decisions.md#工具檢查的規範)。
+selah 用 trunk-based development，每個 issue 一個短期 branch 與一個 PR。Commit message 與 PR title 遵守 [Conventional Commits 1.0](https://www.conventionalcommits.org/en/v1.0.0/)。格式、type 與 scope 由 commitlint [檢查](../decisions.md#工具檢查的規範)。
 
 1. Issue 太大時，拆成每個都能獨立合併的 issue。
 2. Type 依修改的效果選擇，因為 release-please 依 type 決定下一個版本號。`feat` 只用在成員或維運者看得到的新功能。
