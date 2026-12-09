@@ -4,7 +4,7 @@ This repo uses s10x. Each issue moves through build and ship. The AI stops only 
 
 ## 開發規範
 
-開發規範只寫工具無法檢查的規範；format、lint、coverage 門檻與 commit 格式由工具檢查，pre-commit hook 或 CI 失敗時依工具的訊息修正。規範依任務分成四份文件。做一項任務之前，只讀該任務的文件：
+開發規範只寫工具無法檢查的規範；format、lint、coverage 門檻與 commit 格式[由工具檢查](docs/architecture/decisions.md#工具檢查的規範)，pre-commit hook 或 CI 失敗時依工具的訊息修正。做一項任務之前，只讀該任務的文件：
 
 - 寫程式或測試：讀[程式設計與測試](docs/architecture/conventions/code.md)。開發採 TDD，並維護 unit、integration、E2E 與 regression 測試。程式結合 OOP 與 functional programming 的優點，減少 side effect，遵守 Clean Code；非必要盡量不寫巢狀的 `if` 與迴圈；非必要不寫 comment。
 - 寫文件：讀[文件](docs/architecture/conventions/docs.md)。文件遵守 Controlled Language 原則與 selah 的補充規則。
