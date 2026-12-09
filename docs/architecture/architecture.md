@@ -175,12 +175,14 @@ selah/
 │   ├── apps/
 │   │   ├── web/                Vite PWA
 │   │   └── app/                Tauri App（桌面與行動裝置），含 Tauri 的 Rust crate
-│   └── packages/
-│       ├── core/               前端 domain 與 application 層
-│       ├── ui/                 共用元件
-│       ├── api-client/         由 openapi/ 產生
-│       ├── offline/            離線儲存 adapter，兩種 client 共用
-│       └── i18n/               訊息檔
+│   ├── packages/
+│   │   ├── core/               前端 domain 與 application 層
+│   │   ├── ui/                 共用元件
+│   │   ├── api-client/         由 openapi/ 產生
+│   │   ├── offline/            離線儲存 adapter，兩種 client 共用
+│   │   └── i18n/               訊息檔
+│   └── tools/
+│       └── openapi-gen/        openapi-typescript 與 TypeScript 5.9，為 api-client 產生型別
 ├── openapi/                    API 契約（唯一來源）
 ├── deploy/                     Dockerfile 與參考部署
 ├── docs/
