@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # edited: rerun when the PR title changes, so commitlint checks the new title.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
