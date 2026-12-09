@@ -10,8 +10,9 @@ pg_port=${4:-15432}
 
 mkdir -p "$state"
 "$PG_BIN/initdb" --pgdata "$state/pg" --username selah --auth trust --locale C.UTF-8 --encoding UTF8 >"$state/initdb.log"
-"$PG_BIN/pg_ctl" --pgdata "$state/pg" --log "$state/postgres.log" --wait \
-  -o "-p $pg_port -k $state -c listen_addresses=127.0.0.1" start >/dev/null
+printf "port = %s\nunix_socket_directories = '%s'\nlisten_addresses = '127.0.0.1'\n" \
+  "$pg_port" "$state" >>"$state/pg/postgresql.conf"
+"$PG_BIN/pg_ctl" --pgdata "$state/pg" --log "$state/postgres.log" --wait start >/dev/null
 "$PG_BIN/createdb" --host 127.0.0.1 --port "$pg_port" --username selah selah
 
 SELAH_DATABASE__URL="postgres://selah@127.0.0.1:$pg_port/selah" \

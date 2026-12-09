@@ -24,7 +24,7 @@ Scenario：
 - **缺少必填值**：執行 `env -i PATH="$PATH" SELAH_HTTP__ADDR=127.0.0.1:18081 SELAH_METRICS__ADDR=127.0.0.1:19091 target/release/selah serve; echo "exit $?"`。輸出一行 JSON，`level` 是 `ERROR`，`key` 是 `database.url`；最後一行是 `exit 1`。
 - **無效的值**：執行 `env -i PATH="$PATH" SELAH_DATABASE__URL=postgres://selah@127.0.0.1:1/selah SELAH_HTTP__ADDR=not-an-address target/release/selah serve; echo "exit $?"`。`key` 是 `http.addr`；最後一行是 `exit 1`。
 - **JSON log**：對 `http://127.0.0.1:18080/health/live` 發一個請求，再讀 `$STATE/selah.jsonl`。每行都能以 `jq -c .` 解析。請求的那行有 `timestamp`、`level`、`target`、`message`、`version`、`request_id`、`method`、`route`、`status` 與 `latency_ms`。
-- **Graceful shutdown**：以 `SELAH_WEB__DIR` 指向一個目錄啟動第二個 `selah serve`，在目錄中放一個大檔案，再用 `curl --limit-rate 1M` 下載它。下載進行中執行 `kill -TERM <pid>`。下載完整結束，檔案大小與原檔相同；程序在下載結束後才結束，exit code 是 0；log 依序有 `shutting down after the requests in progress` 與 `stopped`。
+- **Graceful shutdown**：以 `SELAH_WEB__DIR` 指向一個目錄啟動第二個 `selah serve`，在目錄中放一個大檔案，再用 `curl --limit-rate 1M` 下載它。下載進行中執行 `kill -TERM <pid>`。下載的檔案大小與原檔相同。程序送出整個回應後才結束，exit code 是 0。Log 依序有 `shutting down after the requests in progress` 與 `stopped`。
 
 ## Gotchas
 
