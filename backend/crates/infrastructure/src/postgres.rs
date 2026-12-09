@@ -12,6 +12,11 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(1);
 ///
 /// Returns an error when `url` is not a PostgreSQL connection URL.
 pub fn lazy_pool(url: &str, max_connections: u32) -> Result<PgPool, Error> {
+    if !(url.starts_with("postgres://") || url.starts_with("postgresql://")) {
+        return Err(Error::Configuration(
+            "the URL scheme must be postgres or postgresql".into(),
+        ));
+    }
     let options: PgConnectOptions = url.parse()?;
     Ok(PgPoolOptions::new()
         .max_connections(max_connections)
@@ -62,5 +67,10 @@ mod tests {
     #[test]
     fn rejects_an_invalid_url() {
         assert!(lazy_pool("not a url", 1).is_err());
+    }
+
+    #[test]
+    fn rejects_a_url_of_another_database() {
+        assert!(lazy_pool("mysql://selah@127.0.0.1/selah", 1).is_err());
     }
 }
