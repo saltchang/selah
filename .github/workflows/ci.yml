@@ -72,6 +72,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The breaking-change check reads the contract of the last release and of the base branch.
+          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -83,6 +85,27 @@ jobs:
       - run: pnpm lint:layers
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm openapi:lint
+      - name: Check that the bundled contract and the api-client types match openapi/
+        run: |
+          pnpm openapi:generate
+          git diff --exit-code -- openapi/bundled.json frontend/packages/api-client/src/schema.d.ts ||
+            { echo "::error::Run pnpm openapi:generate and commit the result."; exit 1; }
+      - name: Install oasdiff
+        env:
+          OASDIFF_VERSION: 1.42.0
+          OASDIFF_SHA256: 38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462
+        run: |
+          archive="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl --silent --show-error --fail --location --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v$OASDIFF_VERSION/$archive"
+          echo "$OASDIFF_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar --extract --gzip --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" oasdiff
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Check that the contract makes no breaking change in the same API major version
+        env:
+          BASE_REF: origin/${{ github.base_ref || 'main' }}
+        run: openapi/breaking.sh "$BASE_REF"
 
   image:
     runs-on: ubuntu-24.04
