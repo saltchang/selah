@@ -6,7 +6,7 @@ export default defineConfig({
   build: { modulePreload: { polyfill: false } },
   test: {
     environment: "jsdom",
-    include: ["src/**/*.test.tsx"],
+    include: ["src/**/*.test.tsx", "scripts/**/*.test.ts"],
     retry: 0,
     coverage: {
       enabled: true,

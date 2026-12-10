@@ -98,9 +98,11 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | 前端單元與元件測試 | Vitest 5、Testing Library 16 | Jest；Node.js 內建的 `node:test` | 與 web client 共用 Vite 設定，不需要另外設定 TypeScript 與 JSX 轉換。 | — |
 | E2E 與離線測試 | Playwright 1 | Cypress；WebdriverIO | 能切斷網路（`context.setOffline`），支援 Chromium、WebKit 與 Firefox。 | [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa)、[offline-pwa-webkit](https://github.com/saltchang/selah/tree/spike-offline-pwa-webkit/spikes/offline-pwa) |
 | a11y 測試 | `@axe-core/playwright` 4 | Lighthouse CI；Pa11y CI | 在 E2E 測試中檢查每個畫面。 | — |
-| 負載測試 | k6 2 | Locust；Gatling | 單一 binary，執行中就檢查 p95 等門檻。 | — |
+| 負載測試 | k6 2，每天排程執行 | Locust；Gatling；每個 PR 執行 | 單一 binary，執行中就檢查 p95 等門檻。GitHub 的 runner 共用硬體，同一個 commit 的回應時間每次不同，所以門檻只在排程執行中檢查，不擋 PR。 | — |
+| 第一頁的 JavaScript 大小 | 一個 Node.js script：從 Lighthouse CI 的報告取出首頁載入的每個 JavaScript 檔，以 gzip 壓縮後加總 | size-limit 14；bundlewatch；只算建置出的 `index.html` 列出的檔案 | size-limit 與 bundlewatch 以檔名 pattern 選檔案，分不出哪些 chunk 在首頁載入；`index.html` 不列出首頁 route 用到時才載入的 chunk。Lighthouse 的報告列出瀏覽器開啟首頁時實際載入的檔案，script 不加相依套件。用 gzip 計算，因為每個瀏覽器都接受 gzip；Brotli 的結果較小。 | — |
+| 前端效能量測 | Lighthouse CI 0.16，在 PR 的 CI 對 container image 量測 | Playwright 讀 `web-vitals`；WebPageTest | Lighthouse 以模擬的行動裝置與 4G 網路量測 LCP、CLS 與 Total Blocking Time，並有 assertion。它預設模擬的手機比中階平板慢，所以結果比目標的條件嚴。結果寫在 CI 的 job summary，報告存成 CI 的 artifact，不上傳到 Lighthouse CI 的公開暫存服務。 | — |
 
-測試策略見[開發規範](conventions/code.md#測試策略)；#7 依[非功能需求](README.md#非功能需求)建立效能基準。
+測試策略見[開發規範](conventions/code.md#測試策略)；每個效能目標的量測見[效能設計](architecture.md#效能設計)。
 
 ## 程式碼品質
 
