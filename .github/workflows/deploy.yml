@@ -1,7 +1,7 @@
 name: Deploy
 
 # The dev environment pulls the image by itself and reports it as a GitHub Deployment status.
-# This workflow only waits for that report: docs/architecture/operations.md#main-的自動部署
+# This workflow waits for that report, then runs the smoke command: docs/architecture/operations.md#main-的自動部署
 on:
   workflow_dispatch:
 
@@ -14,8 +14,15 @@ jobs:
   dev:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # The dev environment holds the BASE_URL secret; the job creates no deployment, so only the dev environment reports one.
+    environment:
+      name: dev
+      deployment: false
     steps:
-      - uses: docker/login-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -43,3 +50,7 @@ jobs:
             sleep 15
           done
           echo "dev reports digest: $DIGEST"
+      - name: Check the readiness of the dev environment
+        env:
+          SMOKE_URL: ${{ secrets.BASE_URL }}
+        run: deploy/smoke.sh

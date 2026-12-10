@@ -9,5 +9,3 @@ lint = "pnpm lint && pnpm format:check && cargo fmt --all --check && cargo clipp
 # release = "release.yml"
 deploy = "deploy.yml"
 # rollback = "rollback.yml"
-# A read-only command ship runs after deploying.
-smoke = "deploy/smoke.sh"

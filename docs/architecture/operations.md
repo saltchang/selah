@@ -51,16 +51,16 @@ Image 規則：
 | --- | --- |
 | Image | CI 在 `main` 的每個 commit 發布 `ghcr.io/saltchang/selah:<commit>`，並把 `main` tag 移到這個 image；image 的 label `org.opencontainers.image.revision` 是 commit |
 | 部署方式 | 拉取式：部署端主動取得新的 image。GitHub 不連進部署環境，也不用 self-hosted runner |
-| 回報 | 部署端為每次部署建立一個 GitHub Deployment，`ref` 是 commit，`environment` 是 `dev`；selah 能服務後，再為它建立 state 為 `success` 的 Deployment status，`description` 是 `main` tag 指向的 digest（`sha256:` 開頭）。發布的 image 是多個 manifest 的 index，所以這個 digest 是 index 的 digest，即拉取後 `RepoDigests` 中的 digest，不是 image ID |
-| 確認 | `deploy` workflow 等 commit 的 image 發布，再等 dev 環境回報同一個 digest；10 分鐘內沒有回報時，workflow 失敗 |
-| 部署後的檢查 | `deploy/smoke.sh` 以 `SMOKE_URL` 呼叫 readiness 端點，再以 `SMOKE_METRICS_URL` 讀 `selah_build_info` 的 `commit`；readiness 回 `200` 且 commit 與 `main` 的最新 commit 相同時以 0 結束。Metrics port 仍不對外公開，部署端只讓執行 smoke 的機器連到它 |
+| 回報 | 部署端為每次部署建立一個 GitHub Deployment，`ref` 是 commit，`environment` 是 `dev`；部署端在叢集內讀 metrics port 的 `selah_build_info`，確認 `commit` 與 Deployment 的 `ref` 相同後，再為它建立 state 為 `success` 的 Deployment status，`description` 是 `main` tag 指向的 digest（`sha256:` 開頭）。發布的 image 是多個 manifest 的 index，所以這個 digest 是 index 的 digest，即拉取後 `RepoDigests` 中的 digest，不是 image ID |
+| 確認 | `deploy` workflow 等 commit 的 image 發布，再等 dev 環境回報同一個 digest，最後執行 `deploy/smoke.sh`；10 分鐘內沒有回報或 smoke 指令失敗時，workflow 失敗 |
+| 部署後的檢查 | `deploy` workflow 以 dev environment 的 secret `BASE_URL` 作為 `SMOKE_URL` 執行 `deploy/smoke.sh`，它呼叫 readiness 端點，回 `200` 時以 0 結束。版本由部署端回報前在叢集內確認，所以 metrics port 不對叢集外開放。設了 `SMOKE_METRICS_URL` 時，smoke 指令另外讀 `selah_build_info` 的 `commit`，與 `SMOKE_COMMIT`（預設是 `main` 的最新 commit）不同時以 1 結束；CI 的 `image` job 以這個方式檢查 |
 
 部署端的參考做法：
 
 1. 每分鐘讀 `main` tag 的 digest。Digest 與執行中的相同時，結束這一輪。
 2. 拉取 image，從 label 讀出 commit。
-3. 以新的 image 重新啟動 selah，等 readiness 端點回 `200`。
-4. 建立 Deployment 與它的 Deployment status。Deployment 的 `required_contexts` 是空的，`auto_merge` 是 `false`，所以 GitHub 不檢查 commit 的狀態。Readiness 失敗時，Deployment status 的 state 是 `failure`。
+3. 以新的 image 重新啟動 selah，等 readiness 端點回 `200`，再從叢集內讀 metrics port 的 `selah_build_info`，確認 `commit` 與 label 的 commit 相同。
+4. 建立 Deployment 與它的 Deployment status。Deployment 的 `required_contexts` 是空的，`auto_merge` 是 `false`，所以 GitHub 不檢查 commit 的狀態。Readiness 失敗或 commit 不同時，Deployment status 的 state 是 `failure`。
 5. 部署端的 token 只有本 repo 的 Deployments 寫入權限與 packages 讀取權限。
 
 ## 發版
