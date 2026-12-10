@@ -1,0 +1,41 @@
+import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { expect, type Page } from "@playwright/test";
+
+const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+// The default runs `selah create-admin` in the deployment that `deploy/compose.yaml` starts.
+const createAdmin =
+  process.env["SELAH_CREATE_ADMIN"] ??
+  "docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-admin";
+
+export const password = "correct horse battery staple";
+export const memberSession = "test-results/member-session.json";
+
+/** A new setup link for the administrator with this email, who then has no password and no session. */
+export const setupLink = (email: string): string =>
+  execSync(`${createAdmin} --email ${email}`, {
+    cwd: repoRoot,
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n")
+    .at(-1) ?? "";
+
+export const setPassword = async (page: Page, link: string): Promise<void> => {
+  await page.goto(link);
+  await page.getByLabel("新密碼").fill(password);
+  await page.getByRole("button", { name: "設定密碼" }).click();
+};
+
+export const signIn = async (
+  page: Page,
+  email: string,
+  typed = password,
+): Promise<void> => {
+  await expect(
+    page.getByRole("heading", { level: 1, name: "登入" }),
+  ).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("密碼", { exact: true }).fill(typed);
+  await page.getByRole("button", { name: "登入" }).click();
+};

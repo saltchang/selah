@@ -1,5 +1,11 @@
-// shortcut: only the kinds the music work list meets; add NotFound, Forbidden and Conflict with the first use case that returns them.
-export type AppErrorKind = "invalid" | "unavailable" | "unexpected";
+// shortcut: only the kinds a use case returns; add Forbidden and Conflict with the first use case that returns them.
+export type AppErrorKind =
+  | "invalid"
+  | "notFound"
+  | "rateLimited"
+  | "unauthenticated"
+  | "unavailable"
+  | "unexpected";
 
 export interface AppError {
   readonly kind: AppErrorKind;

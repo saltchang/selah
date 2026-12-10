@@ -15,4 +15,5 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 git show "$base:openapi/bundled.json" >"$dir/base.json"
 echo "Comparing openapi/bundled.json with $(git describe --always --tags "$base")"
-oasdiff breaking "$dir/base.json" openapi/bundled.json --fail-on ERR
+# openapi/breaking-ignore.txt lists the breaking changes an issue asked for before the first release.
+oasdiff breaking "$dir/base.json" openapi/bundled.json --fail-on ERR --err-ignore openapi/breaking-ignore.txt

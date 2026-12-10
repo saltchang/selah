@@ -1,9 +1,16 @@
 use std::future::Future;
 use std::pin::Pin;
+use std::time::Duration;
 
 /// A failure a use case reports. The `api` crate maps each variant to one problem type.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AppError {
+    /// The resource does not exist, or the caller may not know that it does.
+    NotFound,
+    /// The request has no valid session, or the email and password do not match.
+    Unauthenticated,
+    /// The caller must wait this long before the next try.
+    RateLimited(Duration),
     /// A port's dependency, such as the database, did not answer.
     Unavailable(String),
     /// A port returned something no rule allows, such as an invalid row.

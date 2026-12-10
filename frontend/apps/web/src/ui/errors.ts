@@ -1,0 +1,39 @@
+import type { AppError, AppErrorKind } from "@selah/core/application/result";
+
+export interface Message {
+  readonly id: string;
+  readonly message: string;
+}
+
+export class LoadError extends Error {
+  constructor(readonly appError: AppError) {
+    super(appError.kind);
+  }
+}
+
+export const errors: Record<AppErrorKind, Message> = {
+  invalid: /*i18n*/ {
+    id: "error.invalid",
+    message: "The request was not valid.",
+  },
+  notFound: /*i18n*/ {
+    id: "error.notFound",
+    message: "selah cannot find this.",
+  },
+  rateLimited: /*i18n*/ {
+    id: "error.rateLimited",
+    message: "Too many tries. Try again in 15 minutes.",
+  },
+  unauthenticated: /*i18n*/ {
+    id: "error.unauthenticated",
+    message: "Sign in to continue.",
+  },
+  unavailable: /*i18n*/ {
+    id: "error.unavailable",
+    message: "selah cannot be reached. Check the connection and try again.",
+  },
+  unexpected: /*i18n*/ {
+    id: "error.unexpected",
+    message: "Something went wrong on the server.",
+  },
+};

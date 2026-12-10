@@ -1,4 +1,5 @@
 pub mod config;
+pub mod create_admin;
 mod failure;
 pub mod log;
 pub mod metrics;

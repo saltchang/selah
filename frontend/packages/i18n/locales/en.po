@@ -16,12 +16,72 @@ msgid "error.invalid"
 msgstr "The request was not valid."
 
 #. js-lingui-explicit-id
+msgid "error.notFound"
+msgstr "selah cannot find this."
+
+#. js-lingui-explicit-id
+msgid "error.rateLimited"
+msgstr "Too many tries. Try again in 15 minutes."
+
+#. js-lingui-explicit-id
+msgid "error.unauthenticated"
+msgstr "Sign in to continue."
+
+#. js-lingui-explicit-id
 msgid "error.unavailable"
 msgstr "selah cannot be reached. Check the connection and try again."
 
 #. js-lingui-explicit-id
 msgid "error.unexpected"
 msgstr "Something went wrong on the server."
+
+#. js-lingui-explicit-id
+msgid "identity.email"
+msgstr "Email"
+
+#. js-lingui-explicit-id
+msgid "identity.password"
+msgstr "Password"
+
+#. js-lingui-explicit-id
+msgid "identity.setPassword.linkUnusable"
+msgstr "This setup link was used or is older than 30 minutes. Ask the operator for a new link."
+
+#. js-lingui-explicit-id
+msgid "identity.setPassword.password"
+msgstr "New password"
+
+#. js-lingui-explicit-id
+msgid "identity.setPassword.rule"
+msgstr "Use 12 to 128 characters."
+
+#. js-lingui-explicit-id
+msgid "identity.setPassword.submit"
+msgstr "Set password"
+
+#. js-lingui-explicit-id
+msgid "identity.setPassword.title"
+msgstr "Set your password"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.mismatch"
+msgstr "The email and the password do not match."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.passwordSet"
+msgstr "The password is set. Sign in with it."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.submit"
+msgstr "Sign in"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.title"
+msgstr "Sign in"
+
+#. js-lingui-explicit-id
+msgid "identity.signOut"
+msgstr "Sign out"
 
 #. js-lingui-explicit-id
 msgid "library.musicWorks.empty"

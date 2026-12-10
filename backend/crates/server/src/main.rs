@@ -24,6 +24,14 @@ enum Command {
         #[arg(long)]
         config: Option<PathBuf>,
     },
+    /// Print a setup link for the administrator with this email, and remove that administrator's password and sessions.
+    CreateAdmin {
+        #[arg(long)]
+        email: String,
+        /// TOML configuration file; environment variables override it.
+        #[arg(long)]
+        config: Option<PathBuf>,
+    },
 }
 
 #[tokio::main]
@@ -32,5 +40,6 @@ async fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Serve { config } => server::serve::run(config.as_deref()).await,
         Command::Migrate { config } => server::migrate::run(config.as_deref()).await,
+        Command::CreateAdmin { email, config } => server::create_admin::run(config.as_deref(), &email).await,
     }
 }

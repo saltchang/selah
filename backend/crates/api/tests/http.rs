@@ -1,5 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "a failed unwrap in a test helper fails the test")]
 
+mod common;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -55,6 +57,7 @@ fn web_dir() -> PathBuf {
     std::fs::create_dir_all(dir.join("assets")).unwrap();
     std::fs::write(dir.join("index.html"), "<!doctype html><title>selah</title>").unwrap();
     std::fs::write(dir.join("assets/index-abc123.js"), "export {};").unwrap();
+    std::fs::write(dir.join("assets/index-abc123.js.gz"), "gzip of the script").unwrap();
     dir
 }
 
@@ -62,13 +65,28 @@ async fn get(path: &str, database_up: bool, headers: SecurityHeaders) -> Respons
     send(Method::GET, path, database_up, headers).await
 }
 
-async fn send(method: Method, path: &str, database_up: bool, headers: SecurityHeaders) -> Response {
+/// The state of an API server, and the `Cookie` header of a signed-in member.
+async fn signed_in(
+    probes: Vec<Arc<dyn DependencyProbe>>,
+    music_works: Arc<dyn MusicWorkRepository>,
+) -> (AppState, String) {
+    let identity = common::identity(&Arc::default());
+    let cookie = common::session_cookie(&identity).await;
     let state = AppState {
-        probes: vec![Arc::new(Fixed(database_up))],
-        music_works: Arc::new(NoWorks),
+        probes,
+        music_works,
+        identity,
     };
+    (state, cookie)
+}
+
+async fn send(method: Method, path: &str, database_up: bool, headers: SecurityHeaders) -> Response {
+    let (state, cookie) = signed_in(vec![Arc::new(Fixed(database_up))], Arc::new(NoWorks)).await;
     let app = router(state, &web_dir(), &headers);
-    let request = Request::builder().method(method).uri(path);
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::COOKIE, cookie);
     app.oneshot(request.body(Body::empty()).unwrap()).await.unwrap()
 }
 
@@ -144,6 +162,18 @@ async fn client_routes_fall_back_to_the_web_client() {
     let response = get("/songs/1", true, SecurityHeaders::default()).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert!(header_value(&response, header::CONTENT_TYPE.as_str()).starts_with("text/html"));
+}
+
+#[tokio::test]
+async fn an_asset_is_served_from_its_gzip_file_when_the_client_accepts_gzip() {
+    let (state, _) = signed_in(vec![], Arc::new(NoWorks)).await;
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let request = Request::get("/assets/index-abc123.js").header(header::ACCEPT_ENCODING, "gzip");
+    let response = app.oneshot(request.body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(header_value(&response, header::CONTENT_ENCODING.as_str()), "gzip");
+    assert!(header_value(&response, header::CONTENT_TYPE.as_str()).contains("javascript"));
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(&body[..], b"gzip of the script");
 }
 
 #[tokio::test]
@@ -225,10 +255,7 @@ async fn an_unknown_api_path_is_a_problem() {
 
 #[tokio::test]
 async fn a_body_over_the_limit_is_a_problem() {
-    let state = AppState {
-        probes: Vec::new(),
-        music_works: Arc::new(NoWorks),
-    };
+    let (state, _) = signed_in(Vec::new(), Arc::new(NoWorks)).await;
     let app = router(state, &web_dir(), &SecurityHeaders::default());
     let request = Request::post("/api/v1/music-works")
         .header(header::CONTENT_LENGTH, 1024 * 1024 + 1)
@@ -254,12 +281,12 @@ impl MusicWorkRepository for Stuck {
 
 #[tokio::test(start_paused = true)]
 async fn a_request_that_takes_too_long_is_a_problem() {
-    let state = AppState {
-        probes: Vec::new(),
-        music_works: Arc::new(Stuck),
-    };
+    let (state, cookie) = signed_in(Vec::new(), Arc::new(Stuck)).await;
     let app = router(state, &web_dir(), &SecurityHeaders::default());
-    let request = Request::get("/api/v1/music-works").body(Body::empty()).unwrap();
+    let request = Request::get("/api/v1/music-works")
+        .header(header::COOKIE, cookie)
+        .body(Body::empty())
+        .unwrap();
     let response = app.oneshot(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::REQUEST_TIMEOUT);
     assert_eq!(header_value(&response, "content-type"), "application/problem+json");
@@ -279,10 +306,7 @@ impl DependencyProbe for Panics {
 
 #[tokio::test]
 async fn a_panic_is_an_internal_problem() {
-    let state = AppState {
-        probes: vec![Arc::new(Panics)],
-        music_works: Arc::new(NoWorks),
-    };
+    let (state, _) = signed_in(vec![Arc::new(Panics)], Arc::new(NoWorks)).await;
     let app = router(state, &web_dir(), &SecurityHeaders::default());
     let request = Request::get("/health/ready").body(Body::empty()).unwrap();
     let response = app.oneshot(request).await.unwrap();

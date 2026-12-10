@@ -28,6 +28,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MusicWorkPage"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":

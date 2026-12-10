@@ -16,12 +16,72 @@ msgid "error.invalid"
 msgstr "請求不合法。"
 
 #. js-lingui-explicit-id
+msgid "error.notFound"
+msgstr "selah 找不到這個項目。"
+
+#. js-lingui-explicit-id
+msgid "error.rateLimited"
+msgstr "嘗試太多次。請 15 分鐘後再試。"
+
+#. js-lingui-explicit-id
+msgid "error.unauthenticated"
+msgstr "請先登入。"
+
+#. js-lingui-explicit-id
 msgid "error.unavailable"
 msgstr "無法連上 selah。請檢查網路連線後再試一次。"
 
 #. js-lingui-explicit-id
 msgid "error.unexpected"
 msgstr "伺服器發生錯誤。"
+
+#. js-lingui-explicit-id
+msgid "identity.email"
+msgstr "Email"
+
+#. js-lingui-explicit-id
+msgid "identity.password"
+msgstr "密碼"
+
+#. js-lingui-explicit-id
+msgid "identity.setPassword.linkUnusable"
+msgstr "這個設定連結已使用過，或已超過 30 分鐘。請向維運者索取新的連結。"
+
+#. js-lingui-explicit-id
+msgid "identity.setPassword.password"
+msgstr "新密碼"
+
+#. js-lingui-explicit-id
+msgid "identity.setPassword.rule"
+msgstr "請使用 12 到 128 個字元。"
+
+#. js-lingui-explicit-id
+msgid "identity.setPassword.submit"
+msgstr "設定密碼"
+
+#. js-lingui-explicit-id
+msgid "identity.setPassword.title"
+msgstr "設定密碼"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.mismatch"
+msgstr "Email 與密碼不相符。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.passwordSet"
+msgstr "密碼已設定。請用這組密碼登入。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.submit"
+msgstr "登入"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.title"
+msgstr "登入"
+
+#. js-lingui-explicit-id
+msgid "identity.signOut"
+msgstr "登出"
 
 #. js-lingui-explicit-id
 msgid "library.musicWorks.empty"

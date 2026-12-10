@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT format(\n            'GRANT USAGE ON SCHEMA public TO %1$I;\n             GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %1$I;\n             REVOKE INSERT, UPDATE, DELETE ON _sqlx_migrations FROM %1$I;\n             REVOKE UPDATE, DELETE ON audit_event FROM %1$I;',\n            $1::text\n        ) AS \"grants!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "grants!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "dc3b7db724696c40812e36a3008cd974496b594de0926c4bb0040ef3e0056a20"
+}
