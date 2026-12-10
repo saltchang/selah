@@ -15,30 +15,8 @@
 
 ## 資安 review 檢查清單
 
-### 何時進行
+下列時候進行資安 review：
 
-1. 修改屬於下列任一類型的 PR：
-   - 認證、登入工作階段、登入憑證或 MFA；
-   - 權限角色、授權 policy 或可見範圍；
-   - 輸入的解析、檔案上傳或下載；
-   - SQL、migration 或資料庫 role；
-   - HTTP 安全標頭、CSP、CORS 或 cookie；
-   - 密碼學或 secret；
-   - 新增或升級主要版本的依賴；
-   - GitHub Actions 的 workflow；
-   - 個人資料、使用分析或離線儲存。
+1. PR 的修改屬於 [PR 範本](../../../.github/pull_request_template.md)列出的任一類型時：review 檢查範本的每個檢查項目。
 2. 每次發行前：檢查 [threat model](../security.md#threat-model) 的每一列。
 3. 第一個公開的發行版之前：逐條對照 ASVS 5.0 level 2（[ASVS 的偏離](../security.md#asvs-的偏離)）。
-
-### 檢查項目
-
-1. 每個新的 use case 都檢查授權 policy。列表查詢在 SQL 套用同樣的規則。測試涵蓋每個權限角色。
-2. 輸入依[輸入驗證](../security.md#輸入驗證)的規則驗證。
-3. SQL 只用 sqlx 的 `query!` 系列 macro。
-4. Secret 用 secrecy 的型別，不寫進 log 或錯誤回應。
-5. 密碼學只用[決定總表](../decisions.md#後端)選定的 library 與參數。
-6. 新的依賴有必要，且持續維護。
-7. 個人資料依[個人資料](../security.md#個人資料)的規則保留與刪除。
-8. 修改產生新的攻擊面時，[threat model](../security.md#threat-model) 已加入對應的列。
-
-#6 把本清單放進 PR 範本。

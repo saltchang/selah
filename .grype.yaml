@@ -1,0 +1,6 @@
+ignore:
+  # shortcut: TypeScript 7.0.2 is the latest stable release and its native compiler still embeds golang.org/x/text 0.38.0; the compiler only runs locally and in CI on this repo's source and is not in the image. Remove this rule once Renovate upgrades TypeScript to a release with golang.org/x/text 0.39.0 or later.
+  - vulnerability: GO-2026-5970
+    package:
+      name: golang.org/x/text
+      location: "**/node_modules/.pnpm/@typescript+typescript-*/**"
