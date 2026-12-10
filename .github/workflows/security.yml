@@ -100,6 +100,29 @@ jobs:
         with:
           version: 1.33.1
           advanced-security: false
+      # zizmor and Scorecard accept some write permissions on a job, such as id-token: write.
+      - name: Allow only the listed write permissions
+        run: |
+          for file in .github/workflows/*.yml; do
+            yq --output-format=json --indent=0 \
+              '{"file": filename, "workflow": .permissions, "jobs": (.jobs | map_values(.permissions))}' "$file"
+          done | python3 -c '
+          import json, os, sys
+
+          allowed = {("ci.yml", "publish", "packages")}
+          def writes(permissions):
+              if permissions == "write-all":
+                  return ["write-all"]
+              return [scope for scope, level in (permissions or {}).items() if level == "write"] if isinstance(permissions, dict) else []
+          found = [(os.path.basename(w["file"]), job, scope)
+                   for w in map(json.loads, sys.stdin)
+                   for job, permissions in [("(workflow)", w["workflow"]), *w["jobs"].items()]
+                   for scope in writes(permissions)]
+          rejected = [f for f in found if f not in allowed]
+          for file, job, scope in rejected:
+              print(f"::error file=.github/workflows/{file}::job {job} has {scope}: write, which is not in the allowlist")
+          sys.exit(bool(rejected))
+          '
 
   scorecard:
     runs-on: ubuntu-24.04
