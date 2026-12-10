@@ -44,7 +44,15 @@
    curl --silent --output /dev/null --write-out '%{http_code}\n' https://selah.example.org/health/ready
    ```
 
-   輸出 `200` 時，安裝完成。Caddy 第一次啟動時要取得憑證，所以前 1 分鐘內指令可能失敗。
+   輸出 `200` 時，selah 已啟動。Caddy 第一次啟動時要取得憑證，所以前 1 分鐘內指令可能失敗。
+
+6. 建立第一位管理者。沒有登入的人讀不到曲庫，所以這一步之前沒有人能使用 selah：
+
+   ```sh
+   docker compose run --rm --no-deps -T selah create-admin --email <管理者的 email>
+   ```
+
+   這個指令印出一個設定連結，開頭是 `.env` 的 `SELAH_PUBLIC_URL`。設定連結只能用一次，30 分鐘後失效。管理者在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。管理者忘記密碼時，對同一個 email 再執行一次：selah 移除這位管理者的密碼與登入工作階段，再印出新的設定連結。
 
 PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env` 的密碼不會改變 PostgreSQL 中的密碼：修改 `SELAH_MIGRATOR_PASSWORD` 使 migration 失敗，修改 `SELAH_APP_PASSWORD` 使 selah 無法連線。
 
@@ -61,6 +69,6 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
    ```
 
 2. 刪除 `.env` 的 `COMPOSE_PROFILES=caddy` 一行。Docker Compose 就不再啟動 Caddy。
-3. 讓反向 proxy 把請求轉給 `127.0.0.1:8080`。selah 的 HTTP port 只對這台主機開放。
+3. 讓反向 proxy 把請求轉給 `127.0.0.1:8080`。selah 的 HTTP port 只對這台主機開放。成員開啟的網址不是 `https://<SELAH_DOMAIN>` 時，把 `.env` 的 `SELAH_PUBLIC_URL` 改成該網址。
 4. 反向 proxy 的 TLS 設定遵守[後量子密碼](../architecture/security.md#後量子密碼)的規則 1。
 5. 反向 proxy 覆寫 selah 送出的標頭時，遵守[發行與部署](../architecture/operations.md#發行與部署)的規則 4。

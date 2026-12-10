@@ -165,6 +165,9 @@ jobs:
           # Caddy signs the certificate of localhost with its own certificate authority.
           curl --silent --show-error --fail --insecure --retry 30 --retry-all-errors --retry-delay 1 \
             --output /dev/null --write-out '%{http_code}\n' https://localhost/health/ready
+          # The setup link holds a token, so the step prints only whether it starts with the public URL.
+          link=$(docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-admin --email guide@selah.test)
+          case "$link" in "https://localhost/setup-password#token="*) echo "the setup link starts with https://localhost";; *) exit 1;; esac
       - name: Check that the password of the app role logs in as no other role
         run: deploy/check-passwords.sh
       - name: Fill the library up to its scale limits

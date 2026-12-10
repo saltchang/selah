@@ -1,11 +1,6 @@
 import type { MusicWorkReader } from "@selah/core/application/library";
-import type { AppErrorKind } from "@selah/core/application/result";
 import { createApiClient, type Schemas } from "@selah/api-client";
-
-const errorKinds: Partial<Record<number, AppErrorKind>> = {
-  422: "invalid",
-  503: "unavailable",
-};
+import { failure, unreachable } from "./problem";
 
 const toSummary = ({
   id,
@@ -36,15 +31,9 @@ export const musicWorkReader = (baseUrl: string): MusicWorkReader => {
                 nextCursor: data.next_cursor,
               },
             }
-          : {
-              ok: false,
-              error: {
-                kind: errorKinds[response.status] ?? "unexpected",
-                requestId: error?.request_id,
-              },
-            };
+          : failure(response.status, error);
       } catch {
-        return { ok: false, error: { kind: "unavailable" } };
+        return unreachable;
       }
     },
   };

@@ -7,6 +7,7 @@ pub enum Failure {
     Config(ConfigError),
     MissingMigrations(Vec<String>),
     Migration(String),
+    CreateAdmin(String),
     Startup(String),
 }
 
@@ -26,6 +27,7 @@ impl Failure {
             Self::Config(error) => log_config(error),
             Self::MissingMigrations(missing) => log_missing(missing),
             Self::Migration(reason) => tracing::error!(reason, "migration failed"),
+            Self::CreateAdmin(reason) => tracing::error!(reason, "create-admin failed"),
             Self::Startup(reason) => tracing::error!(reason, "server stopped"),
         }
     }

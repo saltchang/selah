@@ -1,0 +1,198 @@
+use std::time::Duration;
+
+use application::identity::{PasswordHasher, TokenSource};
+use domain::audit::AuditAction;
+use domain::identity::{Password, Token};
+use sqlx::PgPool;
+
+use super::*;
+
+const NOW: SystemTime = SystemTime::UNIX_EPOCH;
+const MINUTE: Duration = Duration::from_mins(1);
+
+fn email() -> Email {
+    Email::parse("admin@example.com").unwrap()
+}
+
+fn link(byte: u8) -> TokenHash {
+    TokenHash([byte; 32])
+}
+
+fn event(member: MemberId, action: AuditAction, occurred_at: SystemTime) -> AuditEvent {
+    AuditEvent {
+        member: Some(member),
+        action,
+        occurred_at,
+    }
+}
+
+async fn actions(pool: &PgPool) -> Vec<String> {
+    sqlx::query_scalar!("SELECT action FROM audit_event ORDER BY id")
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+/// A member with the setup link `link(1)`, which expires a minute after `NOW`.
+async fn with_link(pool: &PgPool) -> (PgIdentityStore, MemberId) {
+    let store = PgIdentityStore::new(pool.clone());
+    let member = store.administrator(&email()).await.unwrap();
+    let created = event(member, AuditAction::SetupLinkCreated, NOW);
+    store
+        .replace_credentials(member, link(1), NOW + MINUTE, created)
+        .await
+        .unwrap();
+    (store, member)
+}
+
+/// A member with the password hash `hash` and the session `link(2)`, created at `NOW`.
+async fn with_session(pool: &PgPool) -> (PgIdentityStore, MemberId) {
+    let (store, member) = with_link(pool).await;
+    let set = event(member, AuditAction::PasswordSet, NOW);
+    assert!(store.set_password(link(1), "hash", set).await.unwrap());
+    let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
+    store.start_session(member, link(2), signed_in).await.unwrap();
+    (store, member)
+}
+
+#[sqlx::test]
+async fn administrator_creates_the_member_once(pool: PgPool) {
+    let store = PgIdentityStore::new(pool);
+    let first = store.administrator(&email()).await.unwrap();
+    assert_eq!(store.administrator(&email()).await.unwrap(), first);
+}
+
+#[sqlx::test]
+async fn a_setup_link_sets_the_password_once(pool: PgPool) {
+    let (store, member) = with_link(&pool).await;
+    assert_eq!(store.setup_link_member(link(1), NOW).await.unwrap(), Some(member));
+
+    let set = event(member, AuditAction::PasswordSet, NOW);
+    assert!(store.set_password(link(1), "first", set).await.unwrap());
+    assert!(!store.set_password(link(1), "second", set).await.unwrap());
+
+    assert_eq!(store.setup_link_member(link(1), NOW).await.unwrap(), None);
+    let credential = store.credential(&email()).await.unwrap().unwrap();
+    assert_eq!(
+        (credential.member, credential.password_hash.as_deref()),
+        (member, Some("first"))
+    );
+    assert_eq!(actions(&pool).await, ["setup_link.created", "password.set"]);
+}
+
+#[sqlx::test]
+async fn an_expired_setup_link_sets_no_password(pool: PgPool) {
+    let (store, member) = with_link(&pool).await;
+    assert_eq!(store.setup_link_member(link(1), NOW + MINUTE).await.unwrap(), None);
+    let set = event(member, AuditAction::PasswordSet, NOW + MINUTE);
+    assert!(!store.set_password(link(1), "hash", set).await.unwrap());
+    assert_eq!(store.credential(&email()).await.unwrap().unwrap().password_hash, None);
+    assert_eq!(actions(&pool).await, ["setup_link.created"]);
+}
+
+#[sqlx::test]
+async fn an_unknown_setup_link_and_email_are_absent(pool: PgPool) {
+    let store = PgIdentityStore::new(pool);
+    assert_eq!(store.setup_link_member(link(9), NOW).await.unwrap(), None);
+    assert!(store.credential(&email()).await.unwrap().is_none());
+}
+
+#[sqlx::test]
+async fn a_new_setup_link_removes_the_password_the_sessions_and_the_earlier_link(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    let created = event(member, AuditAction::SetupLinkCreated, NOW);
+    store
+        .replace_credentials(member, link(3), NOW + MINUTE, created)
+        .await
+        .unwrap();
+    store
+        .replace_credentials(member, link(4), NOW + MINUTE, created)
+        .await
+        .unwrap();
+
+    assert_eq!(store.credential(&email()).await.unwrap().unwrap().password_hash, None);
+    assert_eq!(
+        store
+            .touch_session(link(2), NOW, NOW - MINUTE, NOW - MINUTE)
+            .await
+            .unwrap(),
+        None
+    );
+    assert_eq!(store.setup_link_member(link(3), NOW).await.unwrap(), None);
+    assert_eq!(store.setup_link_member(link(4), NOW).await.unwrap(), Some(member));
+}
+
+#[sqlx::test]
+async fn a_session_lasts_until_a_timeout_or_its_end(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    let before = NOW - MINUTE;
+    let later = NOW + MINUTE;
+
+    assert_eq!(
+        store.touch_session(link(2), later, before, before).await.unwrap(),
+        Some(member)
+    );
+    assert_eq!(
+        store.touch_session(link(2), later, before, NOW).await.unwrap(),
+        Some(member)
+    );
+    assert_eq!(store.touch_session(link(2), later, before, later).await.unwrap(), None);
+    assert_eq!(store.touch_session(link(2), later, NOW, before).await.unwrap(), None);
+    assert_eq!(store.touch_session(link(9), later, before, before).await.unwrap(), None);
+
+    let signed_out = event(member, AuditAction::SignedOut, later);
+    store.end_session(link(2), signed_out).await.unwrap();
+    assert_eq!(store.touch_session(link(2), later, before, before).await.unwrap(), None);
+    assert_eq!(
+        actions(&pool).await,
+        ["setup_link.created", "password.set", "sign_in.succeeded", "sign_out"]
+    );
+}
+
+#[sqlx::test]
+async fn a_change_without_its_activity_record_is_rolled_back(pool: PgPool) {
+    let (store, member) = with_link(&pool).await;
+    let stranger = MemberId::new(uuid::Uuid::from_u128(1));
+    let set = event(stranger, AuditAction::PasswordSet, NOW);
+    assert!(store.set_password(link(1), "hash", set).await.is_err());
+    assert_eq!(store.setup_link_member(link(1), NOW).await.unwrap(), Some(member));
+    assert_eq!(store.credential(&email()).await.unwrap().unwrap().password_hash, None);
+}
+
+#[sqlx::test]
+async fn a_closed_pool_is_unavailable(pool: PgPool) {
+    pool.close().await;
+    let error = PgIdentityStore::new(pool).administrator(&email()).await.unwrap_err();
+    assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
+}
+
+#[test]
+fn tokens_are_random_and_hash_to_sha_256() {
+    let tokens = RandomTokens;
+    assert_ne!(tokens.generate().expose(), tokens.generate().expose());
+    let token = Token::parse("0".repeat(64)).unwrap();
+    assert_eq!(
+        tokens.hash(&token).0[..4],
+        [0x60, 0xe0, 0x5b, 0xd1],
+        "the SHA-256 of 64 zeros starts with 60e05bd1"
+    );
+}
+
+#[tokio::test]
+async fn hashes_with_the_argon2id_parameters_of_the_design() {
+    let password = Password::parse("correct horse battery".to_owned()).unwrap();
+    let hash = Argon2Hasher::new().unwrap().hash(&password).await.unwrap();
+    assert!(hash.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"), "{hash}");
+}
+
+#[tokio::test]
+async fn verifies_only_the_password_of_the_hash() {
+    let hasher = Argon2Hasher::new().unwrap();
+    let password = Password::parse("correct horse battery".to_owned()).unwrap();
+    let other = Password::parse("incorrect horse battery".to_owned()).unwrap();
+    let hash = hasher.hash(&password).await.unwrap();
+    assert!(hasher.verify(&password, Some(&hash)).await.unwrap());
+    assert!(!hasher.verify(&other, Some(&hash)).await.unwrap());
+    assert!(!hasher.verify(&password, None).await.unwrap());
+    assert!(hasher.verify(&password, Some("not a hash")).await.is_err());
+}

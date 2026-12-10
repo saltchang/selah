@@ -58,7 +58,10 @@ fn rejects_a_url_of_another_database() {
 
 #[sqlx::test(migrations = false)]
 async fn lists_every_migration_before_the_first_run(pool: PgPool) {
-    assert_eq!(pending_migrations(&pool).await.unwrap(), vec!["1_library".to_owned()]);
+    assert_eq!(
+        pending_migrations(&pool).await.unwrap(),
+        vec!["1_library".to_owned(), "2_identity".to_owned()]
+    );
     assert!(!PostgresProbe::new(pool).probe().await);
 }
 
@@ -105,6 +108,31 @@ async fn postgres_refuses_schema_changes_by_the_app_role(options: PgPoolOptions,
         "ALTER TABLE music_work ADD COLUMN intruder int",
         "DROP TABLE version",
         "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES (99, 'x', true, '', 0)",
+    ] {
+        let error = app.execute(statement).await.unwrap_err();
+        assert_eq!(
+            sql_state(&error).as_deref(),
+            Some(INSUFFICIENT_PRIVILEGE),
+            "{statement}: {error}"
+        );
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn postgres_refuses_changes_to_the_activity_log_by_the_app_role(
+    options: PgPoolOptions,
+    connect: PgConnectOptions,
+) {
+    let (migration, app) = as_deployed(options, &connect).await;
+    migrate(&migration, APP_ROLE).await.unwrap();
+    app.execute("INSERT INTO audit_event (action, occurred_at) VALUES ('sign_in.failed', now())")
+        .await
+        .unwrap();
+    app.execute("SELECT * FROM audit_event").await.unwrap();
+    for statement in [
+        "UPDATE audit_event SET action = 'x'",
+        "DELETE FROM audit_event",
+        "TRUNCATE audit_event",
     ] {
         let error = app.execute(statement).await.unwrap_err();
         assert_eq!(

@@ -35,7 +35,7 @@ The README's `docker compose` command also starts selah, on ports 8080 and 9090.
    $SKILL/scripts/start.sh "$STATE" 18080 19090 15432
    ```
 
-   The script creates the migration role `selah_migrator` and the app role `selah_app`, runs `selah migrate`, loads `deploy/seed.sql` (5,000 music works with 4 versions each), then starts `selah serve` as the app role. It is ready when the script prints `{"checks":{"database":"pass"}}`. selah writes its log to `$STATE/selah.jsonl` and its process ID to `$STATE/selah.pid`.
+   The script creates the migration role `selah_migrator` and the app role `selah_app`, runs `selah migrate`, loads `deploy/seed.sql` (5,000 music works with 4 versions each), then starts `selah serve` as the app role. It also writes `$STATE/create-admin`, which runs `selah create-admin` against this database with `http.public_url` set to the HTTP port. It is ready when the script prints `{"checks":{"database":"pass"}}`. selah writes its log to `$STATE/selah.jsonl` and its process ID to `$STATE/selah.pid`.
 
 ## Health check
 
@@ -48,8 +48,11 @@ Read-only. Both must hold before you drive:
 
 | What a scenario asks | Command |
 | --- | --- |
-| Open the web client, check CSP violations and a11y | `SELAH_URL=http://127.0.0.1:18080 systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -- pnpm e2e` |
-| See the web client | `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --wait-for-selector "main li" --full-page http://127.0.0.1:18080/ "$EVIDENCE/web-client.png"` |
+| Open the web client, set a password, sign in, check CSP violations and a11y | `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -- pnpm e2e` |
+| Get a setup link for an administrator | `"$STATE/create-admin" --email <email>` prints `http://127.0.0.1:18080/setup-password#token=<token>` |
+| Call the API as a signed-in member | Set a password and sign in with `curl` as [identity.md](../../../docs/features/identity.md) shows, then send the cookie in a header: `curl -sS -D - -H "Cookie: __Host-selah_session=<value>" http://127.0.0.1:18080/<path>` |
+| See the web client as a visitor | `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --wait-for-selector "main form" --full-page http://127.0.0.1:18080/ "$EVIDENCE/sign-in.png"` |
+| See a page as a signed-in member | `pnpm e2e` saves the session of `e2e@selah.test` in `frontend/apps/web/test-results/member-session.json`. Add `--load-storage frontend/apps/web/test-results/member-session.json` to `playwright screenshot`, with `--wait-for-selector "main li"` for the music work list |
 | Request a path and read the status, headers and body | `curl -sS -D - http://127.0.0.1:18080/<path>` |
 | Read the metrics | `curl -sS http://127.0.0.1:19090/metrics` |
 | Stop or start PostgreSQL | `$PG_BIN/pg_ctl --pgdata "$STATE/pg" --mode fast stop` or `$PG_BIN/pg_ctl --pgdata "$STATE/pg" --log "$STATE/postgres.log" --wait start` |

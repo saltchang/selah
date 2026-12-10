@@ -48,6 +48,11 @@ jobs:
       - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
         with:
           k6-version: 2.4.0
+      - name: Create the administrator that the measurement signs in as
+        run: |
+          link=$(docker compose --file deploy/compose.yaml --file deploy/perf/compose.yaml run --rm --no-deps -T selah create-admin --email perf@selah.test)
+          echo "::add-mask::${link##*token=}"
+          echo "SELAH_SETUP_TOKEN=${link##*token=}" >> "$GITHUB_ENV"
       - name: Measure the response times at the peak request rate
         if: ${{ !cancelled() }}
         run: k6 run deploy/perf/load.js
