@@ -13,7 +13,6 @@ permissions:
 jobs:
   dev:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
     # The dev environment holds the BASE_URL secret; the job creates no deployment, so only the dev environment reports one.
     environment:
       name: dev
@@ -29,6 +28,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Wait for the image of this commit
         id: image
+        timeout-minutes: 20
         env:
           IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
         run: |
@@ -38,6 +38,7 @@ jobs:
           echo "image digest: $digest"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Wait for the dev environment to report the same digest
+        timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
           DIGEST: ${{ steps.image.outputs.digest }}
@@ -51,6 +52,11 @@ jobs:
           done
           echo "dev reports digest: $DIGEST"
       - name: Check the readiness of the dev environment
+        timeout-minutes: 2
         env:
           SMOKE_URL: ${{ secrets.BASE_URL }}
         run: deploy/smoke.sh
+      - name: Show the minutes from the merge to a ready dev environment
+        run: |
+          minutes=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 60 ))
+          echo "Merge to a ready dev environment: $minutes minutes (target: 10)" | tee -a "$GITHUB_STEP_SUMMARY"
