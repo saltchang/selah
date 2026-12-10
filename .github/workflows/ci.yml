@@ -158,11 +158,15 @@ jobs:
         run: |
           cp deploy/.env.example deploy/.env
           sed --in-place --expression 's/^SELAH_DOMAIN=.*/SELAH_DOMAIN=localhost/' \
-            --expression "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" deploy/.env
+            --expression "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" \
+            --expression "s/^SELAH_MIGRATOR_PASSWORD=.*/SELAH_MIGRATOR_PASSWORD=$(openssl rand -hex 32)/" \
+            --expression "s/^SELAH_APP_PASSWORD=.*/SELAH_APP_PASSWORD=$(openssl rand -hex 32)/" deploy/.env
           docker compose --file deploy/compose.yaml up --detach --wait
           # Caddy signs the certificate of localhost with its own certificate authority.
           curl --silent --show-error --fail --insecure --retry 30 --retry-all-errors --retry-delay 1 \
             --output /dev/null --write-out '%{http_code}\n' https://localhost/health/ready
+      - name: Check that the password of the app role logs in as no other role
+        run: deploy/check-passwords.sh
       - name: Fill the library up to its scale limits
         run: docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username postgres --dbname selah < deploy/seed.sql
       - name: Run the E2E tests through Caddy
@@ -203,8 +207,8 @@ jobs:
       - name: Check that selah does not start when the migration container fails
         run: |
           docker compose --file deploy/compose.yaml rm --stop --force selah migrate
-          # The database keeps the password of the install step, so the migration role cannot log in with another one.
-          if POSTGRES_PASSWORD=wrong docker compose --file deploy/compose.yaml up --detach --wait; then exit 1; fi
+          # The database keeps the passwords of the install step, so the migration role cannot log in with another one.
+          if SELAH_MIGRATOR_PASSWORD=wrong docker compose --file deploy/compose.yaml up --detach --wait; then exit 1; fi
           state=$(docker compose --file deploy/compose.yaml ps --all --format '{{.Service}} {{.State}} {{.ExitCode}}')
           echo "$state"
           grep --extended-regexp --quiet '^migrate exited [1-9]' <<<"$state"

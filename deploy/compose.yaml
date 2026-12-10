@@ -13,8 +13,8 @@ services:
     <<: *selah
     command: ["migrate"]
     environment:
-      SELAH_DATABASE__URL: postgres://selah_app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/selah
-      SELAH_DATABASE__MIGRATION_URL: postgres://selah_migrator:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/selah
+      SELAH_DATABASE__URL: postgres://selah_app:${SELAH_APP_PASSWORD:?set SELAH_APP_PASSWORD in .env}@postgres:5432/selah
+      SELAH_DATABASE__MIGRATION_URL: postgres://selah_migrator:${SELAH_MIGRATOR_PASSWORD:?set SELAH_MIGRATOR_PASSWORD in .env}@postgres:5432/selah
     depends_on:
       postgres:
         condition: service_healthy
@@ -22,8 +22,9 @@ services:
   selah:
     <<: *selah
     restart: unless-stopped
+    # selah gets the password of the app role only, so it cannot log in as the migration role or the superuser.
     environment:
-      SELAH_DATABASE__URL: postgres://selah_app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/selah
+      SELAH_DATABASE__URL: postgres://selah_app:${SELAH_APP_PASSWORD:?set SELAH_APP_PASSWORD in .env}@postgres:5432/selah
     # Only this host reaches the HTTP port and the metrics port: members come in through the reverse proxy.
     ports:
       - 127.0.0.1:8080:8080
@@ -37,6 +38,8 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      SELAH_MIGRATOR_PASSWORD: ${SELAH_MIGRATOR_PASSWORD:?set SELAH_MIGRATOR_PASSWORD in .env}
+      SELAH_APP_PASSWORD: ${SELAH_APP_PASSWORD:?set SELAH_APP_PASSWORD in .env}
     volumes:
       - postgres:/var/lib/postgresql
       - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro

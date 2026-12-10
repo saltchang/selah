@@ -14,7 +14,7 @@ printf "port = %s\nunix_socket_directories = '%s'\nlisten_addresses = '127.0.0.1
   "$pg_port" "$state" >>"$state/pg/postgresql.conf"
 "$PG_BIN/pg_ctl" --pgdata "$state/pg" --log "$state/postgres.log" --wait start >/dev/null
 psql() { "$PG_BIN/psql" --quiet --set ON_ERROR_STOP=1 --host 127.0.0.1 --port "$pg_port" --username postgres "$@"; }
-PATH="$PG_BIN:$PATH" PGHOST=127.0.0.1 PGPORT="$pg_port" POSTGRES_USER=postgres POSTGRES_PASSWORD=selah \
+PATH="$PG_BIN:$PATH" PGHOST=127.0.0.1 PGPORT="$pg_port" POSTGRES_USER=postgres SELAH_MIGRATOR_PASSWORD=migrator SELAH_APP_PASSWORD=app \
   bash deploy/postgres/init.sh >/dev/null
 
 app_url="postgres://selah_app@127.0.0.1:$pg_port/selah"

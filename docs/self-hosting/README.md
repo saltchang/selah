@@ -19,12 +19,16 @@
    cp .env.example .env
    ```
 
-3. 在 `.env` 設定這 2 個值：
+3. 在 `.env` 設定這 4 個值：
 
    | 設定 | 值 |
    | --- | --- |
    | `SELAH_DOMAIN` | 成員開啟的網域，如 `selah.example.org` |
-   | `POSTGRES_PASSWORD` | PostgreSQL 的密碼，只用英文字母與數字。`openssl rand -hex 32` 產生一個 |
+   | `POSTGRES_PASSWORD` | PostgreSQL 的 superuser 的密碼 |
+   | `SELAH_MIGRATOR_PASSWORD` | Migration role 的密碼 |
+   | `SELAH_APP_PASSWORD` | App role 的密碼 |
+
+   3 個密碼各用不同的值，只用英文字母與數字。`openssl rand -hex 32` 產生一個。selah 的 container 只取得 app role 的密碼，所以它不能以 migration role 或 superuser 登入 PostgreSQL。
 
 4. 啟動 selah：
 
@@ -42,7 +46,7 @@
 
    輸出 `200` 時，安裝完成。Caddy 第一次啟動時要取得憑證，所以前 1 分鐘內指令可能失敗。
 
-PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `POSTGRES_PASSWORD` 會使 selah 無法連線。
+PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env` 的密碼不會改變 PostgreSQL 中的密碼：修改 `SELAH_MIGRATOR_PASSWORD` 使 migration 失敗，修改 `SELAH_APP_PASSWORD` 使 selah 無法連線。
 
 ## 反向 proxy
 
