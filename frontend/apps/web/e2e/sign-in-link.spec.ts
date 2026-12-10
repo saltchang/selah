@@ -31,7 +31,7 @@ const signInWith = async (page: Page, link: string) => {
     page.getByRole("heading", { level: 1, name: "以連結登入" }),
   ).toBeVisible();
   expect(page.url()).not.toContain("token");
-  await page.getByRole("button", { name: "登入" }).click();
+  await page.getByRole("button", { name: "登入", exact: true }).click();
 };
 
 test("signs in with a mailed link once", async ({
