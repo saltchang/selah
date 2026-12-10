@@ -7,6 +7,7 @@
 set -euo pipefail
 
 : "${SMOKE_URL:?set SMOKE_URL to the HTTP URL of the deployment}"
+SMOKE_URL=${SMOKE_URL%/}
 
 if ! curl --silent --show-error --fail --max-time 10 --output /dev/null "$SMOKE_URL/health/ready"; then
   echo "readiness failed: $SMOKE_URL/health/ready" >&2
