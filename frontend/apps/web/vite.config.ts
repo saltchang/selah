@@ -10,8 +10,7 @@ export default defineConfig({
     retry: 0,
     coverage: {
       enabled: true,
-      include: ["src/**"],
-      exclude: ["src/**/*.test.tsx"],
+      include: ["src/**", "scripts/**"],
       thresholds: { lines: 95 },
     },
   },

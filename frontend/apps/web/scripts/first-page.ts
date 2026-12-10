@@ -89,8 +89,10 @@ const gzipSize = async (url: string): Promise<ScriptSize> => {
   };
 };
 
-if (import.meta.main) {
-  const reports = join(import.meta.dirname, "..", ".lighthouseci", "reports");
+export const run = async (
+  reports: string,
+  summaryFile: string | undefined,
+): Promise<number> => {
   const manifest = JSON.parse(
     readFileSync(join(reports, "manifest.json"), "utf8"),
   ) as readonly ManifestEntry[];
@@ -110,10 +112,14 @@ if (import.meta.main) {
   );
   const markdown = results.map((result) => result.markdown).join("\n");
   console.log(markdown);
-  const summaryFile = process.env["GITHUB_STEP_SUMMARY"];
   if (summaryFile !== undefined) appendFileSync(summaryFile, markdown);
-  process.exitCode =
-    results.length > 0 && results.every((result) => result.withinBudget)
-      ? 0
-      : 1;
-}
+  return results.length > 0 && results.every((result) => result.withinBudget)
+    ? 0
+    : 1;
+};
+
+if (import.meta.main)
+  process.exitCode = await run(
+    join(import.meta.dirname, "..", ".lighthouseci", "reports"),
+    process.env["GITHUB_STEP_SUMMARY"],
+  );
