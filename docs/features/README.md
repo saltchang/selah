@@ -9,6 +9,7 @@
 - [selah-serve.md](selah-serve.md)：`selah serve` 的設定、啟動時的 migration 檢查、log 與 graceful shutdown。
 - [selah-migrate.md](selah-migrate.md)：`selah migrate` 套用 migration，以及 app role 的權限。
 - [identity.md](identity.md)：`selah create-admin` 的設定連結、設定密碼、密碼登入、登出，以及活動紀錄。
+- [sign-in-link.md](sign-in-link.md)：要求登入連結、以登入連結登入、寄信重試，以及沒有 SMTP 設定的部署。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 
 ## 所有 scenario 需要的狀態
@@ -26,11 +27,11 @@
     http://127.0.0.1:18080/api/v1/session | sed -n 's/^set-cookie: \([^;]*\);.*/\1/ip' >"$STATE/cookie"
   ```
 
-- HTTP port 是 `18080`，metrics port 是 `19090`。改用其他 port 時，scenario 的網址也改用同一個 port。
+- HTTP port 是 `18080`，metrics port 是 `19090`，Mailpit API port 是 `18025`。改用其他 port 時，scenario 的網址也改用同一個 port。
 
 ## 執行 scenario 的規則
 
 - 在 worktree 的根目錄執行指令。
 - `$STATE`、`$PG_BIN` 與 `$EVIDENCE` 的意思與 verify-selah skill 相同。
-- `pnpm e2e` 需要 `SELAH_CREATE_ADMIN="$STATE/create-admin"`。E2E 以它建立 `e2e@selah.test` 與 `e2e-identity@selah.test` 兩位管理者，並把前者的登入工作階段存在 `frontend/apps/web/test-results/member-session.json`。
+- `pnpm e2e` 需要 `SELAH_CREATE_ADMIN="$STATE/create-admin"` 與 `SELAH_MAILPIT_URL=http://127.0.0.1:18025`。E2E 以它建立 `e2e@selah.test` 與 `e2e-identity@selah.test` 兩位管理者，並把前者的登入工作階段存在 `frontend/apps/web/test-results/member-session.json`。
 - 改變狀態的 scenario（停止 PostgreSQL、送出終止訊號）放在最後執行，或在執行後重新 Launch。

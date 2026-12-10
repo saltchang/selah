@@ -25,7 +25,7 @@ Preconditions:
 
 Scenario：
 
-- **讀第一頁並載入下一頁、切換語系、a11y 掃描**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e`。每個測試都通過：列表頁先有 50 筆，第一筆是 `Music work 0001 · 4 個版本`；按「載入更多」後有 100 筆，最後一筆是 `Music work 0100 · 4 個版本`；選 English 後 h1 是 `Music works`，`html` 的 `lang` 是 `en`；axe 沒有回報違規。
+- **讀第一頁並載入下一頁、切換語系、a11y 掃描**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e`。每個測試都通過：列表頁先有 50 筆，第一筆是 `Music work 0001 · 4 個版本`；按「載入更多」後有 100 筆，最後一筆是 `Music work 0100 · 4 個版本`；選 English 後 h1 是 `Music works`，`html` 的 `lang` 是 `en`；axe 沒有回報違規。
 - **英文介面的畫面**：執行 `pnpm --filter web exec playwright screenshot --browser chromium --lang en-US --load-storage frontend/apps/web/test-results/member-session.json --wait-for-selector "main li" http://127.0.0.1:18080/ "$EVIDENCE/music-works-en.png"`。截圖的 h1 是 `Music works`，列表的每筆寫成 `Music work 0001 · 4 versions`。
 - **API 的分頁**：執行 `curl -sS -H "Cookie: $(cat "$STATE/cookie")" "http://127.0.0.1:18080/api/v1/music-works?limit=2"`，再以回應的 `next_cursor` 執行 `curl -sS -H "Cookie: $(cat "$STATE/cookie")" "http://127.0.0.1:18080/api/v1/music-works?limit=2&cursor=<next_cursor>"`。第一個回應的 `items` 是 `Music work 0001` 與 `Music work 0002`；第二個是 `Music work 0003` 與 `Music work 0004`。每筆的 `version_count` 是 `4`。
 - **不合法的 query 參數**：執行 `curl -sS -D - -H "Cookie: $(cat "$STATE/cookie")" "http://127.0.0.1:18080/api/v1/music-works?limit=0"`。回應是 `422`，`content-type` 是 `application/problem+json`，body 的 `type` 是 `/problems/validation`，`errors` 有 `pointer` 為 `/limit` 的一項。
