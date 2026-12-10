@@ -30,13 +30,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Scan the lockfiles for vulnerabilities
-        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
-        with:
-          path: .
-          only-fixed: true
-          severity-cutoff: high
-          output-format: table
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -59,6 +52,14 @@ jobs:
               print(f"::error::license {license} is not in deny.toml: {', '.join(names)}")
           sys.exit(1 if rejected else 0)
           PY
+      - name: Scan the lockfiles for vulnerabilities
+        if: ${{ !cancelled() }}
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          path: .
+          only-fixed: true
+          severity-cutoff: high
+          output-format: table
 
   sast:
     runs-on: ubuntu-24.04
