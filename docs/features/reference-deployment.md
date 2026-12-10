@@ -29,12 +29,12 @@ Scenario：
 - **E2E 經過 Caddy**：執行 `docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --username postgres --dbname selah < deploy/seed.sql`，再執行 `SELAH_URL=https://localhost pnpm e2e`。每個測試都通過，沒有測試被跳過。
 - **Key exchange**：在上一個 scenario 的輸出中找 `negotiates the X25519MLKEM768 key exchange with the reverse proxy`。這個測試通過。
 - **Migration 失敗時 selah 不啟動**：執行 `docker compose --file deploy/compose.yaml rm --stop --force selah migrate`，再執行 `POSTGRES_PASSWORD=wrong docker compose --file deploy/compose.yaml up --detach --wait; echo "exit $?"`，最後執行 `docker compose --file deploy/compose.yaml ps --all --format '{{.Service}} {{.State}} {{.ExitCode}}'`。`exit` 後的數字不是 0；`migrate` 一列是 `exited` 與不是 0 的 exit code；`selah` 一列不是 `running`。
-- **不啟動 Caddy**：刪除 `deploy/.env` 的 `COMPOSE_PROFILES=caddy` 一行，執行 `docker compose --file deploy/compose.yaml down`，再執行 `docker compose --file deploy/compose.yaml up --detach --wait` 與 `docker compose --file deploy/compose.yaml ps --services`。輸出沒有 `caddy`；`curl -sS http://127.0.0.1:8080/health/ready` 回 `{"checks":{"database":"pass"}}`。
+- **不啟動 Caddy**：執行 `docker compose --file deploy/compose.yaml rm --stop --force caddy`，刪除 `deploy/.env` 的 `COMPOSE_PROFILES=caddy` 一行，再執行 `docker compose --file deploy/compose.yaml up --detach --wait` 與 `docker compose --file deploy/compose.yaml ps --all --services`。輸出沒有 `caddy`；`curl -sS http://127.0.0.1:8080/health/ready` 回 `{"checks":{"database":"pass"}}`。
 
 ## Gotchas
 
-- 主機沒有 Docker 時，這些 scenario 都無法執行。CI 的 `image` job 在每個 PR 執行前 4 個 scenario。
-- `SELAH_URL` 不是 `https` 開頭時，key exchange 的測試被跳過，`pnpm e2e` 仍然成功。確認輸出沒有 `skipped`。
+- CI 的 `image` job 在每個 PR 執行這些 scenario，順序是「不啟動 Caddy」在「Migration 失敗時 selah 不啟動」之前。
+- `SELAH_URL` 不是 `https` 開頭時，key exchange 的測試在 CI 之外被跳過，`pnpm e2e` 仍然成功。確認輸出沒有 `skipped`。
 - `SELAH_DOMAIN` 是 `localhost` 時，Caddy 以自己的憑證機構簽發憑證，所以 `curl` 需要 `--insecure`。
 - 「Migration 失敗時 selah 不啟動」改變狀態，放在最後執行。之後以 `docker compose --file deploy/compose.yaml down --volumes` 清除。
 - 沒有設定 `SELAH_IMAGE` 時，Docker Compose 拉取 `main` 的 image，scenario 測到的不是這個 commit。

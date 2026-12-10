@@ -32,7 +32,7 @@
    docker compose up --detach --wait
    ```
 
-   這個指令啟動 PostgreSQL，以 `selah migrate` 套用 migration，再啟動 selah 與 Caddy。Migration 失敗時，selah 不啟動，指令以非 0 的 exit code 結束。
+   Migration 失敗時，selah 不啟動，指令以非 0 的 exit code 結束。
 
 5. 確認 selah 能服務。把網域換成 `SELAH_DOMAIN` 的值：
 
@@ -50,7 +50,13 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `POST
 
 要改用自己的反向 proxy：
 
-1. 刪除 `.env` 的 `COMPOSE_PROFILES=caddy` 一行。Docker Compose 就不啟動 Caddy。
-2. 讓反向 proxy 把請求轉給 `127.0.0.1:8080`。selah 的 HTTP port 只對這台主機開放。
-3. 反向 proxy 的 TLS 設定遵守[後量子密碼](../architecture/security.md#後量子密碼)的規則 1。
-4. 反向 proxy 覆寫 selah 送出的標頭時，遵守[發行與部署](../architecture/operations.md#發行與部署)的規則 4。
+1. 已經安裝時，先停止並刪除 Caddy 的 container：
+
+   ```sh
+   docker compose rm --stop --force caddy
+   ```
+
+2. 刪除 `.env` 的 `COMPOSE_PROFILES=caddy` 一行。Docker Compose 就不再啟動 Caddy。
+3. 讓反向 proxy 把請求轉給 `127.0.0.1:8080`。selah 的 HTTP port 只對這台主機開放。
+4. 反向 proxy 的 TLS 設定遵守[後量子密碼](../architecture/security.md#後量子密碼)的規則 1。
+5. 反向 proxy 覆寫 selah 送出的標頭時，遵守[發行與部署](../architecture/operations.md#發行與部署)的規則 4。

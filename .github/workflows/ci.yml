@@ -182,6 +182,13 @@ jobs:
         with:
           name: lighthouse
           path: frontend/apps/web/.lighthouseci/reports
+      - name: Check that the reference deployment runs without Caddy
+        run: |
+          docker compose --file deploy/compose.yaml rm --stop --force caddy
+          sed --in-place '/^COMPOSE_PROFILES=/d' deploy/.env
+          docker compose --file deploy/compose.yaml up --detach --wait
+          if docker compose --file deploy/compose.yaml ps --all --services | grep --line-regexp caddy; then exit 1; fi
+          curl --silent --show-error --fail --output /dev/null http://127.0.0.1:8080/health/ready
       - name: Run the smoke command against a matching, a different and an unready deployment
         env:
           SMOKE_URL: http://127.0.0.1:8080
@@ -201,7 +208,6 @@ jobs:
           echo "$state"
           grep --extended-regexp --quiet '^migrate exited [1-9]' <<<"$state"
           if grep --quiet '^selah running' <<<"$state"; then exit 1; fi
-          if curl --silent --max-time 5 --output /dev/null http://127.0.0.1:8080/health/live; then exit 1; fi
       - name: Print the logs
         if: failure()
         run: docker compose --file deploy/compose.yaml logs

@@ -7,16 +7,17 @@
 需要 Docker 與 Docker Compose 2。在 repo 的根目錄執行：
 
 ```sh
+export SELAH_IMAGE=selah:dev POSTGRES_PASSWORD=selah
 docker build --tag selah:dev --file deploy/Dockerfile .
-SELAH_IMAGE=selah:dev POSTGRES_PASSWORD=selah docker compose --file deploy/compose.yaml up
+docker compose --file deploy/compose.yaml up
 ```
 
-第 1 個指令建置 image。第 2 個指令以[參考部署](docs/self-hosting/README.md)的 Compose 檔啟動 PostgreSQL，以 `selah migrate` 套用 migration，再啟動 selah；它不啟動 Caddy。PostgreSQL 第一次建立資料目錄時，建立 migration role 與 app role，並設定密碼。沒有這兩個 role 或密碼不同的舊 volume 使 `selah migrate` 失敗，先以 `docker compose --file deploy/compose.yaml down --volumes` 刪除它。
+第 1 個指令設定本節每個 `docker compose` 指令都需要的 2 個環境變數。第 2 個指令建置 image。第 3 個指令以[參考部署](docs/self-hosting/README.md)的 Compose 檔啟動 PostgreSQL，以 `selah migrate` 套用 migration，再啟動 selah。沒有 `deploy/.env` 時，它不啟動 Caddy。PostgreSQL 第一次建立資料目錄時，建立 migration role 與 app role，並設定密碼。沒有這兩個 role 或密碼不同的舊 volume 使 `selah migrate` 失敗，先以 `docker compose --file deploy/compose.yaml down --volumes` 刪除它。
 
 要在曲庫放規模上限的資料（5,000 筆作品），執行：
 
 ```sh
-POSTGRES_PASSWORD=selah docker compose --file deploy/compose.yaml exec -T postgres psql --username postgres --dbname selah < deploy/seed.sql
+docker compose --file deploy/compose.yaml exec -T postgres psql --username postgres --dbname selah < deploy/seed.sql
 ```
 
 啟動後：

@@ -15,7 +15,7 @@ test("negotiates the X25519MLKEM768 key exchange with the reverse proxy", async 
   readonly baseURL?: string;
 }) => {
   test.skip(
-    baseURL?.startsWith("https:") !== true,
+    baseURL?.startsWith("https:") !== true && process.env["CI"] === undefined,
     "SELAH_URL is not the https URL of the reverse proxy",
   );
   const cdp = await page.context().newCDPSession(page);
