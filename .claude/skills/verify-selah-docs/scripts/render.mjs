@@ -40,6 +40,8 @@ for (const file of files) {
     .replace(/\.md$/, "")
     .replaceAll("/", "-");
   writeFileSync(join(outDir, `${name}.html`), html);
+  // The HTML is GitHub's rendering of this repo's own docs.
+  // nosemgrep: javascript.playwright.security.audit.playwright-setcontent-injection.playwright-setcontent-injection
   await page.setContent(html);
   await page.addScriptTag({ path: mermaidJs });
   const result = await page.evaluate(async () => {

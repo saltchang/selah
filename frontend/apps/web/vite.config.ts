@@ -4,5 +4,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   build: { modulePreload: { polyfill: false } },
-  test: { environment: "jsdom", include: ["src/**/*.test.tsx"], retry: 0 },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.tsx", "scripts/**/*.test.ts"],
+    retry: 0,
+  },
 });

@@ -1,0 +1,48 @@
+name: Performance
+
+on:
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - deploy/perf/**
+      - .github/workflows/perf.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  k6:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          build-args: SELAH_COMMIT=${{ github.sha }}
+          tags: selah:dev
+          load: true
+          cache-from: type=gha
+      - name: Start selah and PostgreSQL within the smallest self-hosting host
+        run: docker compose --file deploy/compose.yaml --file deploy/perf/compose.yaml up --detach --no-build --wait
+      - name: Check the resource usage
+        run: deploy/perf/resources.sh
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: 2.4.0
+      - name: Measure the response times at the peak request rate
+        if: ${{ !cancelled() }}
+        run: k6 run deploy/perf/load.js
+      - name: Print the logs
+        if: failure()
+        run: docker compose --file deploy/compose.yaml --file deploy/perf/compose.yaml logs
