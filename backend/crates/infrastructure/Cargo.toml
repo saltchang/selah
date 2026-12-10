@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+adler = "1.0.2"
 application.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
