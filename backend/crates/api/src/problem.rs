@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use application::error::AppError;
 use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
@@ -16,6 +18,8 @@ pub struct Problem {
     status: u16,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     errors: Vec<FieldError>,
+    #[serde(skip)]
+    retry_after_seconds: Option<u64>,
 }
 
 /// One invalid field of a request: a JSON pointer and a message code that the client translates.
@@ -39,6 +43,7 @@ impl Problem {
             title,
             status: status.as_u16(),
             errors: Vec::new(),
+            retry_after_seconds: None,
         }
     }
 
@@ -77,6 +82,27 @@ impl Problem {
         )
     }
 
+    pub const fn unauthenticated() -> Self {
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            "/problems/unauthenticated",
+            "The request has no valid session, or the credentials do not match.",
+        )
+    }
+
+    /// The response carries `Retry-After`, in whole seconds rounded up.
+    fn rate_limited(retry_after: Duration) -> Self {
+        let seconds = retry_after.as_secs() + u64::from(retry_after.subsec_nanos() > 0);
+        Self {
+            retry_after_seconds: Some(seconds),
+            ..Self::new(
+                StatusCode::TOO_MANY_REQUESTS,
+                "/problems/rate-limited",
+                "Too many requests. Try again later.",
+            )
+        }
+    }
+
     const fn method_not_allowed() -> Self {
         Self::new(
             StatusCode::METHOD_NOT_ALLOWED,
@@ -105,6 +131,9 @@ impl Problem {
 impl From<AppError> for Problem {
     fn from(error: AppError) -> Self {
         match error {
+            AppError::NotFound => Self::not_found(),
+            AppError::Unauthenticated => Self::unauthenticated(),
+            AppError::RateLimited(retry_after) => Self::rate_limited(retry_after),
             AppError::Unavailable(reason) => {
                 tracing::error!(reason, "a dependency is unavailable");
                 Self::unavailable()
@@ -121,6 +150,11 @@ impl IntoResponse for Problem {
     fn into_response(self) -> Response {
         let status = StatusCode::from_u16(self.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
         let mut response = (status, [(header::CONTENT_TYPE, HeaderValue::from_static(CONTENT_TYPE))]).into_response();
+        if let Some(seconds) = self.retry_after_seconds {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from(seconds));
+        }
         response.extensions_mut().insert(self);
         response
     }
@@ -160,3 +194,6 @@ pub async fn render(request: Request, next: Next) -> Response {
     let bytes = serde_json::to_vec(&body).unwrap_or_default();
     Response::from_parts(parts, bytes.into())
 }
+
+#[cfg(test)]
+mod tests;

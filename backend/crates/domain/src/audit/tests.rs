@@ -1,0 +1,23 @@
+use super::*;
+
+#[test]
+fn each_action_has_its_own_name() {
+    let names = [
+        AuditAction::SetupLinkCreated,
+        AuditAction::PasswordSet,
+        AuditAction::SignInSucceeded,
+        AuditAction::SignInFailed,
+        AuditAction::SignedOut,
+    ]
+    .map(AuditAction::as_str);
+    assert_eq!(
+        names,
+        [
+            "setup_link.created",
+            "password.set",
+            "sign_in.succeeded",
+            "sign_in.failed",
+            "sign_out"
+        ]
+    );
+}
