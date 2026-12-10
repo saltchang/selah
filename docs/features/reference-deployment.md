@@ -1,0 +1,40 @@
+# 參考部署
+
+維運者以 `deploy/` 的 Docker Compose 檔在一台主機上啟動 selah、它的 migration、PostgreSQL 與 Caddy。Caddy 終止 TLS，並把請求轉給 selah。
+
+## Sub-features
+
+- `deployment.install`：維運者照[自架指南](../self-hosting/README.md#安裝)設定 `.env` 並執行 `docker compose up`，readiness 端點經過 Caddy 回 `200`。
+- `deployment.tls`：Caddy 與支援 `X25519MLKEM768` 的 client 協商出這個 key exchange。
+- `deployment.migration-gate`：migration 的 container 失敗時，selah 不啟動。
+- `deployment.own-proxy`：`.env` 沒有 `COMPOSE_PROFILES=caddy` 時，Docker Compose 不啟動 Caddy，selah 的 HTTP port 只對這台主機開放。
+
+## How to get to it (user POV)
+
+在放有 `compose.yaml` 與 `.env` 的目錄執行 `docker compose up --detach --wait`，再以瀏覽器開啟 `https://<SELAH_DOMAIN>`。
+
+## Driving it with verify-selah
+
+Preconditions:
+
+- 主機有 Docker 與 Docker Compose 2，port 80、443、8080 與 9090 沒有被占用。
+- `selah:dev` 是這個 commit 建置的 image：`docker build --tag selah:dev --file deploy/Dockerfile .`。
+- 環境變數 `SELAH_IMAGE` 是 `selah:dev`。
+- `deploy/.env` 是 `deploy/.env.example` 的複本，`SELAH_DOMAIN` 是 `localhost`，`POSTGRES_PASSWORD` 是 `openssl rand -hex 32` 的輸出。
+- 沒有名為 `selah_postgres` 的舊 volume。有時先執行 `docker compose --file deploy/compose.yaml down --volumes`。
+
+Scenario：
+
+- **照自架指南安裝**：執行 `docker compose --file deploy/compose.yaml up --detach --wait`，再執行 `curl --silent --insecure --retry 30 --retry-all-errors --retry-delay 1 --output /dev/null --write-out '%{http_code}\n' https://localhost/health/ready`。輸出 `200`。
+- **E2E 經過 Caddy**：執行 `docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --username postgres --dbname selah < deploy/seed.sql`，再執行 `SELAH_URL=https://localhost pnpm e2e`。每個測試都通過，沒有測試被跳過。
+- **Key exchange**：在上一個 scenario 的輸出中找 `negotiates the X25519MLKEM768 key exchange with the reverse proxy`。這個測試通過。
+- **Migration 失敗時 selah 不啟動**：執行 `docker compose --file deploy/compose.yaml rm --stop --force selah migrate`，再執行 `POSTGRES_PASSWORD=wrong docker compose --file deploy/compose.yaml up --detach --wait; echo "exit $?"`，最後執行 `docker compose --file deploy/compose.yaml ps --all --format '{{.Service}} {{.State}} {{.ExitCode}}'`。`exit` 後的數字不是 0；`migrate` 一列是 `exited` 與不是 0 的 exit code；`selah` 一列不是 `running`。
+- **不啟動 Caddy**：刪除 `deploy/.env` 的 `COMPOSE_PROFILES=caddy` 一行，執行 `docker compose --file deploy/compose.yaml down`，再執行 `docker compose --file deploy/compose.yaml up --detach --wait` 與 `docker compose --file deploy/compose.yaml ps --services`。輸出沒有 `caddy`；`curl -sS http://127.0.0.1:8080/health/ready` 回 `{"checks":{"database":"pass"}}`。
+
+## Gotchas
+
+- 主機沒有 Docker 時，這些 scenario 都無法執行。CI 的 `image` job 在每個 PR 執行前 4 個 scenario。
+- `SELAH_URL` 不是 `https` 開頭時，key exchange 的測試被跳過，`pnpm e2e` 仍然成功。確認輸出沒有 `skipped`。
+- `SELAH_DOMAIN` 是 `localhost` 時，Caddy 以自己的憑證機構簽發憑證，所以 `curl` 需要 `--insecure`。
+- 「Migration 失敗時 selah 不啟動」改變狀態，放在最後執行。之後以 `docker compose --file deploy/compose.yaml down --volumes` 清除。
+- 沒有設定 `SELAH_IMAGE` 時，Docker Compose 拉取 `main` 的 image，scenario 測到的不是這個 commit。

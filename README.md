@@ -7,15 +7,16 @@
 需要 Docker 與 Docker Compose 2。在 repo 的根目錄執行：
 
 ```sh
-docker compose --file deploy/compose.yaml up --build
+docker build --tag selah:dev --file deploy/Dockerfile .
+SELAH_IMAGE=selah:dev POSTGRES_PASSWORD=selah docker compose --file deploy/compose.yaml up
 ```
 
-這個指令建置 image，啟動 PostgreSQL，以 `selah migrate` 套用 migration，再啟動 selah。PostgreSQL 第一次建立資料目錄時，建立 migration role 與 app role。沒有這兩個 role 的舊 volume 使 `selah migrate` 失敗，先以 `docker compose --file deploy/compose.yaml down --volumes` 刪除它。
+第 1 個指令建置 image。第 2 個指令以[參考部署](docs/self-hosting/README.md)的 Compose 檔啟動 PostgreSQL，以 `selah migrate` 套用 migration，再啟動 selah；它不啟動 Caddy。PostgreSQL 第一次建立資料目錄時，建立 migration role 與 app role，並設定密碼。沒有這兩個 role 或密碼不同的舊 volume 使 `selah migrate` 失敗，先以 `docker compose --file deploy/compose.yaml down --volumes` 刪除它。
 
 要在曲庫放規模上限的資料（5,000 筆作品），執行：
 
 ```sh
-docker compose --file deploy/compose.yaml exec -T postgres psql --username postgres --dbname selah < deploy/seed.sql
+POSTGRES_PASSWORD=selah docker compose --file deploy/compose.yaml exec -T postgres psql --username postgres --dbname selah < deploy/seed.sql
 ```
 
 啟動後：
@@ -34,6 +35,6 @@ docker compose --file deploy/compose.yaml exec -T postgres psql --username postg
 | --- | --- |
 | `pnpm install` | 安裝前端的依賴與 pre-commit hook |
 | `pnpm lint`、`pnpm lint:layers`、`pnpm format:check`、`pnpm typecheck`、`pnpm test` | 前端的檢查、分層檢查與含 coverage 的測試 |
-| `pnpm e2e` | 對 `http://127.0.0.1:8080` 執行 Playwright 的 E2E 測試 |
+| `pnpm e2e` | 對 `http://127.0.0.1:8080` 執行 Playwright 的 E2E 測試；`SELAH_URL` 可改成其他網址 |
 | `cargo clippy --workspace --all-targets -- -D warnings` | 後端的檢查 |
 | `cargo llvm-cov nextest --workspace` | 後端的測試與 coverage |

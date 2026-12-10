@@ -13,7 +13,7 @@ The commands use `systemd-run --user --scope` to cap memory. On a machine withou
 
 ## Launch
 
-The README's `docker compose --file deploy/compose.yaml up --build` also starts selah, on ports 8080 and 9090. Use it where Docker is installed. The steps below need no Docker and let two copies run side by side on other ports.
+The README's `docker compose` command also starts selah, on ports 8080 and 9090. Use it where Docker is installed. The steps below need no Docker and let two copies run side by side on other ports.
 
 1. Set `PG_BIN` to a directory with the PostgreSQL 19 `initdb`, `pg_ctl` and `createdb`. The tools directory of `verify-selah-docs` has them after its [spikes.md](../verify-selah-docs/spikes.md) setup:
 
