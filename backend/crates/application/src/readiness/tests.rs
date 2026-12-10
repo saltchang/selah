@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_support::block_on;
+use crate::tests::block_on;
 
 struct Fixed(&'static str, bool);
 

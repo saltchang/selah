@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use super::*;
 use crate::page::Limit;
-use crate::test_support::block_on;
+use crate::tests::block_on;
 
 struct InMemory {
     works: Vec<MusicWorkSummary>,
