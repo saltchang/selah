@@ -5,7 +5,7 @@ WORKDIR /src
 RUN npm install --global pnpm@12.28.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY frontend/apps/web/package.json frontend/apps/web/
-RUN pnpm install --frozen-lockfile --filter web
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter web
 COPY frontend/apps/web frontend/apps/web
 RUN pnpm --filter web build
 
