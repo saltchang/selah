@@ -1,2 +1,5 @@
 packages:
   - frontend/apps/*
+allowBuilds:
+  "@swc/core": false
+  lefthook: false

@@ -96,7 +96,7 @@ flowchart TB
 
 規則：
 
-1. `domain` 與 `application` 不依賴任何框架、資料庫、HTTP 或 async runtime 的 crate。#5 的 CI 以 `cargo tree` 檢查兩者的依賴樹。
+1. `domain` 與 `application` 不依賴任何框架、資料庫、HTTP 或 async runtime 的 crate。CI 以 `cargo tree` 檢查兩者的依賴樹。
 2. use case 從參數接收 port，不自己建立 adapter。
 3. `api` 只呼叫 use case。只有 `infrastructure` 執行 SQL。
 4. 一個 use case 是一個 transaction：use case 的資料修改、活動紀錄、搜尋文件與它排入的背景工作一起 commit，或一起 rollback。
@@ -107,7 +107,7 @@ flowchart TB
 
 1. 一個 context 模組只匯入 `shared` 的 ID 型別，以及 `search` 與 `audit` 的 port。
 2. use case 需要其他 context 的資料時呼叫自己 context 定義的 port；adapter 以唯讀查詢實作它。例：`planning` 透過一個 port 確認版本存在。
-3. #5 的 CI 以架構測試檢查規則 1。
+3. CI 以架構測試檢查規則 1。
 
 ## 前端分層
 
@@ -131,15 +131,15 @@ flowchart TB
 
 | 層 | 位置 | 可匯入 |
 | --- | --- | --- |
-| `domain` | `frontend/packages/core` | 只有自己 |
-| `application` | `frontend/packages/core` | `domain` |
+| `domain` | `frontend/packages/core` 的 `domain` 資料夾 | 只有自己 |
+| `application` | `frontend/packages/core` 的 `application` 資料夾 | `domain` |
 | `infrastructure` | 各 client 的 `infrastructure`、`frontend/packages/offline` | `domain`、`application`、`api-client`、瀏覽器與 Tauri API |
 | `ui` | 各 client 的 `ui`、`frontend/packages/ui` | `domain`、`application`、React、UI 元件庫 |
 | `api-client` | `frontend/packages/api-client` | 只有產生的程式碼與它的 runtime |
 
 規則：
 
-1. #5 的 CI 以 dependency-cruiser 檢查上表；表中沒列的匯入都不允許。
+1. CI 以 dependency-cruiser 檢查上表；表中沒列的匯入都不允許。
 2. 只有 client 的進入點同時匯入 `infrastructure` 與 `ui`：它建立 adapter，交給 use case。
 3. 只有 `infrastructure` 的 adapter 呼叫 API。`ui` 透過 use case 取得資料，以 TanStack Query 快取 server 狀態。
 4. 狀態各有一個擁有者：
