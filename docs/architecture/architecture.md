@@ -136,6 +136,7 @@ flowchart TB
 | `infrastructure` | 各 client 的 `infrastructure`、`frontend/packages/offline` | `domain`、`application`、`api-client`、瀏覽器與 Tauri API |
 | `ui` | 各 client 的 `ui`、`frontend/packages/ui` | `domain`、`application`、React、UI 元件庫 |
 | `api-client` | `frontend/packages/api-client` | 只有產生的程式碼與它的 runtime |
+| `i18n` | `frontend/packages/i18n` | 只有自己與 Lingui；`ui` 與進入點可匯入它 |
 
 規則：
 
@@ -214,8 +215,11 @@ selah/
 | 登入工作階段已被撤銷，且裝置要刪除離線儲存（[同步](#同步)規則 5） | 401 | `/problems/session-revoked` |
 | `Forbidden` | 403 | `/problems/forbidden` |
 | `NotFound` | 404 | `/problems/not-found` |
+| route 不支援請求的 method | 405 | `/problems/method-not-allowed` |
+| 請求超過 30 秒的逾時 | 408 | `/problems/timeout` |
 | `Conflict` | 409 | `/problems/conflict` |
 | revision 過期 | 412 | `/problems/precondition-failed` |
+| request body 超過大小上限 | 413 | `/problems/too-large` |
 | 修改沒有帶 `If-Match` | 428 | `/problems/precondition-required` |
 | Tauri App 的發行版不再受支援（[版本策略](#版本策略)規則 5） | 426 | `/problems/upgrade-required` |
 | 超過 rate limit | 429 | `/problems/rate-limited` |

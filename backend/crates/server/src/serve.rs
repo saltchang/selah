@@ -5,11 +5,13 @@ use std::sync::Arc;
 
 use api::{AppState, SecurityHeaders};
 use axum::Router;
-use infrastructure::postgres::{PostgresProbe, lazy_pool};
+use infrastructure::library::PgMusicWorkRepository;
+use infrastructure::postgres::{PgPool, PostgresProbe, lazy_pool, pending_migrations};
 use secrecy::ExposeSecret;
 use tokio::net::TcpListener;
 
-use crate::config::{self, Config, ConfigError};
+use crate::config::{self, Config};
+use crate::failure::Failure;
 
 pub async fn run(config_file: Option<&Path>) -> ExitCode {
     match start(config_file).await {
@@ -21,23 +23,12 @@ pub async fn run(config_file: Option<&Path>) -> ExitCode {
     }
 }
 
-enum Failure {
-    Config(ConfigError),
-    Startup(String),
-}
-
-impl Failure {
-    fn log(&self) {
-        match self {
-            Self::Config(error) => tracing::error!(key = error.key, reason = error.reason, "invalid configuration"),
-            Self::Startup(reason) => tracing::error!(reason, "server stopped"),
-        }
-    }
-}
-
 async fn start(config_file: Option<&Path>) -> Result<(), Failure> {
     let config = config::load(config_file).map_err(Failure::Config)?;
-    let app = build(&config)?;
+    let pool = lazy_pool(config.database.url.expose_secret(), config.database.max_connections)
+        .map_err(Failure::invalid("database.url"))?;
+    check_migrations(&pool).await?;
+    let app = build(&config, pool);
     crate::metrics::install(config.metrics.addr).map_err(|error| Failure::Startup(error.to_string()))?;
     let listener = TcpListener::bind(config.http.addr)
         .await
@@ -50,20 +41,28 @@ async fn start(config_file: Option<&Path>) -> Result<(), Failure> {
     Ok(())
 }
 
-fn build(config: &Config) -> Result<Router, Failure> {
-    let pool = lazy_pool(config.database.url.expose_secret(), config.database.max_connections).map_err(|error| {
-        Failure::Config(ConfigError {
-            key: "database.url".to_owned(),
-            reason: error.to_string(),
-        })
-    })?;
+/// Stops when PostgreSQL answers and lacks a migration. When it does not answer, the server starts and readiness
+/// fails until it does.
+async fn check_migrations(pool: &PgPool) -> Result<(), Failure> {
+    match pending_migrations(pool).await {
+        Ok(missing) if !missing.is_empty() => Err(Failure::MissingMigrations(missing)),
+        Ok(_) => Ok(()),
+        Err(error) => {
+            tracing::warn!(%error, "cannot check the migrations; readiness fails until the database answers");
+            Ok(())
+        }
+    }
+}
+
+fn build(config: &Config, pool: PgPool) -> Router {
     let state = AppState {
-        probes: vec![Arc::new(PostgresProbe::new(pool))],
+        probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
+        music_works: Arc::new(PgMusicWorkRepository::new(pool)),
     };
     let headers = SecurityHeaders {
         hsts_include_subdomains: config.http.hsts_include_subdomains,
     };
-    Ok(api::router(state, &config.web.dir, &headers))
+    api::router(state, &config.web.dir, &headers)
 }
 
 /// Stops accepting connections once `shutdown` resolves, then finishes the requests in progress.

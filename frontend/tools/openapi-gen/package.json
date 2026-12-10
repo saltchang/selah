@@ -1,0 +1,14 @@
+{
+  "name": "openapi-gen",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "redocly lint --config ../../../openapi/redocly.yaml ../../../openapi/openapi.yaml",
+    "generate": "redocly bundle --config ../../../openapi/redocly.yaml ../../../openapi/openapi.yaml --output ../../../openapi/bundled.json && openapi-typescript ../../../openapi/bundled.json --output ../../packages/api-client/src/schema.d.ts"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.87.0",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

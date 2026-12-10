@@ -10,7 +10,9 @@
     "lint:layers": "depcruise --config .dependency-cruiser.cjs frontend",
     "typecheck": "pnpm --recursive typecheck",
     "test": "pnpm --recursive test",
-    "e2e": "pnpm --filter web e2e"
+    "e2e": "pnpm --filter web e2e",
+    "openapi:lint": "pnpm --filter openapi-gen lint",
+    "openapi:generate": "pnpm --filter openapi-gen generate"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

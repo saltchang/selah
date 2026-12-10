@@ -28,6 +28,7 @@ tracing-subscriber.workspace = true
 [dev-dependencies]
 syn.workspace = true
 figment = { workspace = true, features = ["test"] }
+sqlx = { workspace = true, features = ["macros", "migrate"] }
 tokio = { workspace = true, features = ["io-util", "sync"] }
 
 [lints]

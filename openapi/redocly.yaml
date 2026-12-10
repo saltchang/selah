@@ -1,0 +1,11 @@
+# Lint rules for the contract rules of docs/architecture/architecture.md#契約與產生流程.
+extends:
+  - recommended
+rules:
+  operation-operationId: error
+  operation-tag-defined: error
+  operation-4xx-response: error
+  # shortcut: no operation needs a sign-in session yet; turn the rule on when #14 adds sign-in.
+  security-defined: off
+  # The repo has no license yet.
+  info-license: off

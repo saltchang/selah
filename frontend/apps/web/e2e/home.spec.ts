@@ -17,8 +17,9 @@ test("opens the web client under the CSP without console errors", async ({
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", { level: 1, name: "selah" }),
+    page.getByRole("heading", { level: 1, name: "作品" }),
   ).toBeVisible();
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
   expect(errors).toEqual([]);
   const a11y = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

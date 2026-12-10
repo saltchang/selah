@@ -1,0 +1,70 @@
+paths:
+  music-works:
+    get:
+      operationId: listMusicWorks
+      tags: [library]
+      summary: List music works
+      description: >-
+        Returns one page of music works in the order they were created. To read the next page, send the page's
+        `next_cursor` as `cursor`.
+      parameters:
+        - name: limit
+          in: query
+          description: The most works the page holds.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 50
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the page before. Clients treat it as an opaque string.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of music works.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicWorkPage"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+components:
+  schemas:
+    MusicWorkPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/MusicWorkItem"
+        next_cursor:
+          description: The cursor of the next page, or `null` on the last page.
+          type: [string, "null"]
+    MusicWorkItem:
+      type: object
+      additionalProperties: false
+      required: [id, title, version_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        version_count:
+          type: integer
+          minimum: 0

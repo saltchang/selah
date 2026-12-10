@@ -1,0 +1,24 @@
+{
+  "name": "@selah/i18n",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./lingui.config": "./lingui.config.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "extract": "lingui extract --clean",
+    "check": "lingui extract --clean && git diff --exit-code -- locales && lingui compile --strict; status=$?; rm -f locales/*.js; exit $status"
+  },
+  "dependencies": {
+    "@lingui/core": "6.12.0"
+  },
+  "devDependencies": {
+    "@lingui/cli": "6.12.0",
+    "@lingui/format-po": "6.12.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

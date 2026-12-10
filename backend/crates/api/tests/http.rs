@@ -4,9 +4,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use api::{AppState, SecurityHeaders, router};
+use application::error::PortFuture;
+use application::library::MusicWorkRepository;
 use application::readiness::{DependencyProbe, ProbeFuture};
 use axum::body::Body;
-use axum::http::{Request, StatusCode, header};
+use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use http_body_util::BodyExt;
 use tower::ServiceExt;
@@ -36,6 +38,18 @@ impl DependencyProbe for Fixed {
     }
 }
 
+struct NoWorks;
+
+impl MusicWorkRepository for NoWorks {
+    fn list(
+        &self,
+        _after: Option<domain::shared::MusicWorkId>,
+        _count: usize,
+    ) -> PortFuture<'_, Vec<domain::library::MusicWorkSummary>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+}
+
 fn web_dir() -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("api-web");
     std::fs::create_dir_all(dir.join("assets")).unwrap();
@@ -45,13 +59,17 @@ fn web_dir() -> PathBuf {
 }
 
 async fn get(path: &str, database_up: bool, headers: SecurityHeaders) -> Response {
+    send(Method::GET, path, database_up, headers).await
+}
+
+async fn send(method: Method, path: &str, database_up: bool, headers: SecurityHeaders) -> Response {
     let state = AppState {
         probes: vec![Arc::new(Fixed(database_up))],
+        music_works: Arc::new(NoWorks),
     };
     let app = router(state, &web_dir(), &headers);
-    app.oneshot(Request::get(path).body(Body::empty()).unwrap())
-        .await
-        .unwrap()
+    let request = Request::builder().method(method).uri(path);
+    app.oneshot(request.body(Body::empty()).unwrap()).await.unwrap()
 }
 
 async fn body_json(response: Response) -> serde_json::Value {
@@ -164,4 +182,110 @@ async fn readiness_names_the_failed_check() {
 async fn every_response_has_a_request_id() {
     let response = get("/health/live", true, SecurityHeaders::default()).await;
     assert_ne!(header_value(&response, "x-request-id"), "");
+}
+
+#[tokio::test]
+async fn an_unsupported_method_is_a_problem() {
+    for path in ["/api/v1/music-works", "/health/live"] {
+        let response = send(Method::POST, path, true, SecurityHeaders::default()).await;
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED, "{path}");
+        assert_eq!(header_value(&response, "content-type"), "application/problem+json");
+        assert_eq!(header_value(&response, "allow"), "GET,HEAD");
+        assert_eq!(body_json(response).await["type"], "/problems/method-not-allowed");
+    }
+}
+
+#[tokio::test]
+async fn a_repeated_query_parameter_is_invalid() {
+    let path = "/api/v1/music-works?limit=1&limit=2";
+    let response = get(path, true, SecurityHeaders::default()).await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        body_json(response).await["errors"],
+        serde_json::json!([{ "pointer": "/limit", "code": "duplicate" }])
+    );
+}
+
+#[tokio::test]
+async fn a_pointer_escapes_the_parameter_name() {
+    let path = "/api/v1/music-works?a%2Fb~c=1";
+    let response = get(path, true, SecurityHeaders::default()).await;
+    assert_eq!(body_json(response).await["errors"][0]["pointer"], "/a~1b~0c");
+}
+
+#[tokio::test]
+async fn an_unknown_api_path_is_a_problem() {
+    for path in ["/api", "/api/", "/api/v1/nope"] {
+        let response = get(path, true, SecurityHeaders::default()).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+        assert_eq!(header_value(&response, "content-type"), "application/problem+json");
+        assert_eq!(body_json(response).await["type"], "/problems/not-found");
+    }
+}
+
+#[tokio::test]
+async fn a_body_over_the_limit_is_a_problem() {
+    let state = AppState {
+        probes: Vec::new(),
+        music_works: Arc::new(NoWorks),
+    };
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let request = Request::post("/api/v1/music-works")
+        .header(header::CONTENT_LENGTH, 1024 * 1024 + 1)
+        .body(Body::empty())
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(header_value(&response, "content-type"), "application/problem+json");
+    assert_eq!(body_json(response).await["type"], "/problems/too-large");
+}
+
+struct Stuck;
+
+impl MusicWorkRepository for Stuck {
+    fn list(
+        &self,
+        _after: Option<domain::shared::MusicWorkId>,
+        _count: usize,
+    ) -> PortFuture<'_, Vec<domain::library::MusicWorkSummary>> {
+        Box::pin(std::future::pending())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_that_takes_too_long_is_a_problem() {
+    let state = AppState {
+        probes: Vec::new(),
+        music_works: Arc::new(Stuck),
+    };
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let request = Request::get("/api/v1/music-works").body(Body::empty()).unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::REQUEST_TIMEOUT);
+    assert_eq!(header_value(&response, "content-type"), "application/problem+json");
+    assert_eq!(body_json(response).await["type"], "/problems/timeout");
+}
+
+struct Panics;
+
+impl DependencyProbe for Panics {
+    fn name(&self) -> &'static str {
+        "database"
+    }
+    fn probe(&self) -> ProbeFuture<'_> {
+        Box::pin(async { Vec::new().remove(0) })
+    }
+}
+
+#[tokio::test]
+async fn a_panic_is_an_internal_problem() {
+    let state = AppState {
+        probes: vec![Arc::new(Panics)],
+        music_works: Arc::new(NoWorks),
+    };
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let request = Request::get("/health/ready").body(Body::empty()).unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(body_json(response).await["type"], "/problems/internal");
 }

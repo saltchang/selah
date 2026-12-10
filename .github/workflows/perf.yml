@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - deploy/perf/**
+      - deploy/seed.sql
       - .github/workflows/perf.yml
 
 permissions:
@@ -35,6 +36,8 @@ jobs:
           cache-from: type=gha
       - name: Start selah and PostgreSQL within the smallest self-hosting host
         run: docker compose --file deploy/compose.yaml --file deploy/perf/compose.yaml up --detach --no-build --wait
+      - name: Fill the library up to its scale limits
+        run: docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username postgres --dbname selah < deploy/seed.sql
       - name: Check the resource usage
         run: deploy/perf/resources.sh
       - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0

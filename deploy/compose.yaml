@@ -1,32 +1,44 @@
 # Starts selah and PostgreSQL for development and the E2E tests.
 name: selah
 
+x-selah: &selah
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  image: ${SELAH_IMAGE:-selah:dev}
+  read_only: true
+
 services:
-  selah:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile
-    image: ${SELAH_IMAGE:-selah:dev}
-    read_only: true
+  migrate:
+    <<: *selah
+    command: ["migrate"]
     environment:
-      SELAH_DATABASE__URL: postgres://selah:${POSTGRES_PASSWORD:-selah}@postgres:5432/selah
-    ports:
-      - 127.0.0.1:8080:8080
-      - 127.0.0.1:9090:9090
+      SELAH_DATABASE__URL: postgres://selah_app:${POSTGRES_PASSWORD:-selah}@postgres:5432/selah
+      SELAH_DATABASE__MIGRATION_URL: postgres://selah_migrator:${POSTGRES_PASSWORD:-selah}@postgres:5432/selah
     depends_on:
       postgres:
         condition: service_healthy
 
+  selah:
+    <<: *selah
+    environment:
+      SELAH_DATABASE__URL: postgres://selah_app:${POSTGRES_PASSWORD:-selah}@postgres:5432/selah
+    ports:
+      - 127.0.0.1:8080:8080
+      - 127.0.0.1:9090:9090
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   postgres:
     image: postgres:19-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
-      POSTGRES_DB: selah
-      POSTGRES_USER: selah
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-selah}
     volumes:
       - postgres:/var/lib/postgresql
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "--username", "selah", "--dbname", "selah"]
+      test: ["CMD", "pg_isready", "--username", "postgres", "--dbname", "selah"]
       interval: 2s
       timeout: 2s
       retries: 30

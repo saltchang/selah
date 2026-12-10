@@ -1,0 +1,48 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-10 18:08+0100\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#. js-lingui-explicit-id
+msgid "common.retry"
+msgstr "Try again"
+
+#. js-lingui-explicit-id
+msgid "error.invalid"
+msgstr "The request was not valid."
+
+#. js-lingui-explicit-id
+msgid "error.unavailable"
+msgstr "selah cannot be reached. Check the connection and try again."
+
+#. js-lingui-explicit-id
+msgid "error.unexpected"
+msgstr "Something went wrong on the server."
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.empty"
+msgstr "No music works yet."
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.loading"
+msgstr "Loading music works…"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.loadMore"
+msgstr "Load more"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.title"
+msgstr "Music works"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.versions"
+msgstr "{count, plural, one {# version} other {# versions}}"
+
+#. js-lingui-explicit-id
+msgid "settings.locale"
+msgstr "Language"

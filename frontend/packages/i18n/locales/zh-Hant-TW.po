@@ -1,0 +1,48 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-10 18:08+0100\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-Hant-TW\n"
+
+#. js-lingui-explicit-id
+msgid "common.retry"
+msgstr "再試一次"
+
+#. js-lingui-explicit-id
+msgid "error.invalid"
+msgstr "請求不合法。"
+
+#. js-lingui-explicit-id
+msgid "error.unavailable"
+msgstr "無法連上 selah。請檢查網路連線後再試一次。"
+
+#. js-lingui-explicit-id
+msgid "error.unexpected"
+msgstr "伺服器發生錯誤。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.empty"
+msgstr "還沒有作品。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.loading"
+msgstr "正在載入作品…"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.loadMore"
+msgstr "載入更多"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.title"
+msgstr "作品"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.versions"
+msgstr "{count} 個版本"
+
+#. js-lingui-explicit-id
+msgid "settings.locale"
+msgstr "語言"

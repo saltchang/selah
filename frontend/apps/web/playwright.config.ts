@@ -3,5 +3,9 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   retries: 0,
-  use: { baseURL: process.env["SELAH_URL"] ?? "http://127.0.0.1:8080" },
+  use: {
+    baseURL: process.env["SELAH_URL"] ?? "http://127.0.0.1:8080",
+    // The browser asks for selah's default locale, so the tests read the zh-Hant-TW messages.
+    locale: "zh-Hant-TW",
+  },
 });
