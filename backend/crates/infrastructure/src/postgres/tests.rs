@@ -124,3 +124,8 @@ fn an_unreachable_database_is_unavailable() {
 fn another_database_error_is_unexpected() {
     assert!(matches!(to_app_error(&Error::RowNotFound), AppError::Unexpected(_)));
 }
+
+#[test]
+fn role_of_reads_the_user_of_the_url() {
+    assert_eq!(role_of("postgres://selah_app:secret@db/selah").unwrap(), "selah_app");
+}

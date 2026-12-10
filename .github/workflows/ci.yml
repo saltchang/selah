@@ -15,8 +15,26 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-24.04
+    # The integration tests run on the lowest and the highest PostgreSQL that docs/architecture/decisions.md#資料庫 supports.
+    services:
+      postgres18:
+        image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_PASSWORD: selah
+        ports: ["127.0.0.1:5418:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 30
+      postgres19:
+        image: postgres:19-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        env:
+          POSTGRES_PASSWORD: selah
+        ports: ["127.0.0.1:5419:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 30
     env:
       TEST_CODE: (^|/)tests(/|\.rs$)
+      # The sqlx macros read the committed query data; the tests connect to DATABASE_URL.
+      SQLX_OFFLINE: "true"
+      DATABASE_URL: postgres://postgres:selah@127.0.0.1:5419/postgres
+      POSTGRES_18_URL: postgres://postgres:selah@127.0.0.1:5418/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,15 +50,21 @@ jobs:
         run: |
           # An allowlist, so a framework, database, HTTP or async runtime crate passes only after a reviewed change adds it here.
           # The empty name matches the blank line between the two trees.
-          allowed='^(domain|application|)$'
+          allowed='^(domain|application|uuid|)$'
           tree=$(cargo tree --locked --package domain --package application --edges normal,build --target all --prefix none)
           found=$(printf '%s\n' "$tree" | cut -d ' ' -f 1 | sort -u | grep -Ev "$allowed" || true)
           if [ -n "$found" ]; then printf 'domain or application depends on crates not in the allowlist:\n%s\n' "$found"; exit 1; fi
       - run: cargo llvm-cov nextest --workspace --locked --no-report
+      - name: Run the tests that use PostgreSQL on PostgreSQL 18
+        run: DATABASE_URL="$POSTGRES_18_URL" cargo nextest run --locked --package infrastructure --package server
       - name: Check that domain and application have at least 99% line coverage
         run: cargo llvm-cov report --fail-under-lines 99 --ignore-filename-regex "$TEST_CODE|crates/(api|infrastructure|server)/"
       - name: Check that the backend has at least 95% line coverage
         run: cargo llvm-cov report --fail-under-lines 95 --ignore-filename-regex "$TEST_CODE"
+      - name: Check that the sqlx query data matches the queries and the migrations
+        run: |
+          psql "$DATABASE_URL" --quiet --command 'CREATE DATABASE sqlx_prepare'
+          DATABASE_URL="${DATABASE_URL%/*}/sqlx_prepare" backend/scripts/sqlx-prepare.sh --check
 
   frontend:
     runs-on: ubuntu-24.04

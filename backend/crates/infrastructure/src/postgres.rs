@@ -4,7 +4,8 @@ use application::error::AppError;
 use application::readiness::{DependencyProbe, ProbeFuture};
 use sqlx::Error;
 use sqlx::migrate::Migrator;
-use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions};
+pub use sqlx::postgres::PgPool;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(1);
 const UNDEFINED_TABLE: &str = "42P01";
@@ -27,6 +28,16 @@ pub fn lazy_pool(url: &str, max_connections: u32) -> Result<PgPool, Error> {
         .max_connections(max_connections)
         .acquire_timeout(PROBE_TIMEOUT)
         .connect_lazy_with(options))
+}
+
+/// The role that a connection URL signs in as.
+///
+/// # Errors
+///
+/// Returns an error when `url` is not a PostgreSQL connection URL.
+pub fn role_of(url: &str) -> Result<String, Error> {
+    let options: PgConnectOptions = url.parse()?;
+    Ok(options.get_username().to_owned())
 }
 
 /// Applies the migrations this release embeds, then lets `app_role` read and write rows but not change the schema.

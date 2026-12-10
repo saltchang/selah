@@ -36,6 +36,9 @@ pub struct Metrics {
 pub struct Database {
     pub url: SecretString,
     pub max_connections: u32,
+    /// The migration role's connection URL, which only `selah migrate` reads.
+    #[serde(default)]
+    pub migration_url: Option<SecretString>,
 }
 
 #[derive(Serialize)]
