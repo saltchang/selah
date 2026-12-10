@@ -43,6 +43,26 @@ Image 規則：
 3. Base image 以 digest 釘選。
 4. 發行版的 image 支援 `linux/amd64` 與 `linux/arm64`。`main` 每個 commit 的 image 只有 `linux/amd64`，因為 amd64 的 CI runner 只能以 QEMU 模擬建置 arm64 的 binary，建置時間會增加數倍。
 
+### `main` 的自動部署
+
+開發者的 dev 環境部署 `main` 的每個 commit，所以開發者在合併 PR 後 10 分鐘內能驗收變更。Dev 環境不在本 repo，本 repo 不記錄它的網域、設定與部署方式；本節只寫兩邊的約定。
+
+| 項目 | 約定 |
+| --- | --- |
+| Image | CI 在 `main` 的每個 commit 發布 `ghcr.io/saltchang/selah:<commit>`，並把 `main` tag 移到這個 image；image 的 label `org.opencontainers.image.revision` 是 commit |
+| 部署方式 | 拉取式：部署端主動取得新的 image。GitHub 不連進部署環境，也不用 self-hosted runner |
+| 回報 | 部署端為每次部署建立一個 GitHub Deployment，`ref` 是 commit，`environment` 是 `dev`；部署端在叢集內讀 metrics port 的 `selah_build_info`，確認 `commit` 與 Deployment 的 `ref` 相同後，再為它建立 state 為 `success` 的 Deployment status，`description` 是 `main` tag 指向的 digest（`sha256:` 開頭）。發布的 image 是多個 manifest 的 index，所以這個 digest 是 index 的 digest，即拉取後 `RepoDigests` 中的 digest，不是 image ID |
+| 確認 | `deploy` workflow 等 commit 的 image 發布，再等 dev 環境回報同一個 digest；10 分鐘內沒有回報時，workflow 失敗 |
+| 部署後的檢查 | `deploy` workflow 確認 digest 後，以 dev environment 的 secret `BASE_URL` 作為 `SMOKE_URL` 執行 `deploy/smoke.sh`，它呼叫 readiness 端點，回 `200` 時以 0 結束，否則 workflow 失敗。Job 使用 dev environment 但不建立 Deployment（`deployment: false`），所以 dev environment 不能設自訂的 deployment protection rule。版本由部署端回報前在叢集內確認，所以 metrics port 不對叢集外開放。設了 `SMOKE_METRICS_URL` 時，smoke 指令另外讀 `selah_build_info` 的 `commit`，與 `SMOKE_COMMIT`（預設是 `main` 的最新 commit）不同時以 1 結束；CI 的 `image` job 以這個方式檢查 |
+
+部署端的參考做法：
+
+1. 每分鐘讀 `main` tag 的 digest。Digest 與執行中的相同時，結束這一輪。
+2. 拉取 image，從 label 讀出 commit。
+3. 以新的 image 重新啟動 selah，等 readiness 端點回 `200`，再從叢集內讀 metrics port 的 `selah_build_info`，確認 `commit` 與 label 的 commit 相同。
+4. 建立 Deployment 與它的 Deployment status。Deployment 的 `required_contexts` 是空的，`auto_merge` 是 `false`，所以 GitHub 不檢查 commit 的狀態。Readiness 失敗或 commit 不同時，Deployment status 的 state 是 `failure`。
+5. 部署端的 token 只有本 repo 的 Deployments 寫入權限與 packages 讀取權限。
+
 ## 發版
 
 1. selah 用 Semantic Versioning。`backend/` 與 `frontend/` 用同一個版本號。
@@ -142,4 +162,4 @@ Metrics port 以 Prometheus 的格式提供：
 | `GET /health/live` | Process 能處理請求 | `200` |
 | `GET /health/ready` | PostgreSQL 在 1 秒內回應，且本發行版的 migration 全部套用 | `200`，或 `503` 與失敗的檢查名稱 |
 
-Health 端點不需要登入工作階段，只回傳檢查名稱與結果，不回傳版本號。Readiness 不檢查樂譜檔儲存，因為它失敗時只有樂譜檔的上傳與下載受影響（[可靠性](architecture.md#可靠性)）。
+Health 端點不需要登入工作階段，只回傳檢查名稱與結果，不回傳版本號。部署後的檢查見 [`main` 的自動部署](#main-的自動部署)。Readiness 不檢查樂譜檔儲存，因為它失敗時只有樂譜檔的上傳與下載受影響（[可靠性](architecture.md#可靠性)）。
