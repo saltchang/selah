@@ -85,11 +85,17 @@ fn macro_paths(mut cursor: Cursor, out: &mut Vec<Vec<String>>) {
 /// Collects the paths of a file that lie inside a context module: the file's own context, or an inline `mod <context> { … }`.
 struct References {
     context: Option<&'static str>,
+    depth: usize,
     found: Vec<Reference>,
 }
 
 impl References {
-    fn record(&mut self, segments: Vec<String>, from_use: bool) {
+    /// Writes a `super::` chain that climbs to the crate root as `crate`, so re-exports resolve the same way.
+    fn record(&mut self, mut segments: Vec<String>, from_use: bool) {
+        let supers = segments.iter().take_while(|segment| *segment == "super").count();
+        if supers > 0 && supers == self.depth {
+            segments.splice(..supers, ["crate".to_owned()]);
+        }
         if let Some(context) = self.context {
             self.found.push(Reference {
                 context,
@@ -104,7 +110,9 @@ impl Visit<'_> for References {
     fn visit_item_mod(&mut self, item: &syn::ItemMod) {
         let outer = self.context;
         self.context = as_context(&item.ident.to_string()).or(outer);
+        self.depth += 1;
         visit::visit_item_mod(self, item);
+        self.depth -= 1;
         self.context = outer;
     }
 
@@ -134,9 +142,10 @@ impl Visit<'_> for References {
     }
 }
 
-fn references(file_context: Option<&'static str>, source: &str) -> Vec<Reference> {
+fn references(file_context: Option<&'static str>, depth: usize, source: &str) -> Vec<Reference> {
     let mut collector = References {
         context: file_context,
+        depth,
         found: Vec::new(),
     };
     collector.visit_file(&syn::parse_file(source).unwrap());
@@ -169,7 +178,7 @@ fn reexports(crate_root: &str) -> Reexports {
 
 /// The contexts a path reaches: a context named in its module part, or a name a crate root re-exports from one.
 /// The last name of a `use` is a module only right after `crate`, `self`, `super` or a selah crate, so `use std::convert::identity;` reaches none.
-// shortcut: resolves a re-export only through `crate::` or a selah crate name, not `super::` or an alias; resolve names fully if a context is reached that way.
+// shortcut: resolves a re-export through `crate::`, a `super::` chain to the crate root or a selah crate name, not an alias or a `#[path]` module; resolve names fully if a context is reached that way.
 fn reached_contexts(
     reference: &Reference,
     own_crate: &str,
@@ -209,6 +218,15 @@ fn violations(references: &[Reference], own_crate: &str, reexports: &HashMap<Str
     found
 }
 
+/// How many modules deep a file is: 0 for `src/lib.rs`, 1 for `src/library.rs` and `src/library/mod.rs`.
+fn module_depth(src: &Path, file: &Path) -> usize {
+    let relative = file.strip_prefix(src).unwrap();
+    let root_file = ["lib.rs", "main.rs", "mod.rs"]
+        .iter()
+        .any(|name| relative.ends_with(name));
+    relative.components().count() - usize::from(root_file)
+}
+
 /// The context of `src/<context>.rs` and of every file under `src/<context>/`.
 fn context_of(src: &Path, file: &Path) -> Option<&'static str> {
     let first = file.strip_prefix(src).ok()?.components().next()?;
@@ -244,7 +262,11 @@ fn no_context_module_imports_another_context() {
         .iter()
         .flat_map(|(name, src)| rust_files(src).into_iter().map(move |file| (name, src, file)))
         .flat_map(|(name, src, file)| {
-            let references = references(context_of(src, &file), &fs::read_to_string(&file).unwrap());
+            let references = references(
+                context_of(src, &file),
+                module_depth(src, &file),
+                &fs::read_to_string(&file).unwrap(),
+            );
             violations(&references, name, &reexports)
                 .into_iter()
                 .map(move |violation| format!("{} {violation}", file.display()))
@@ -258,7 +280,7 @@ fn selah_crates() -> HashMap<String, Reexports> {
 }
 
 fn check(context: &'static str, source: &str) -> Vec<String> {
-    violations(&references(Some(context), source), "application", &selah_crates())
+    violations(&references(Some(context), 1, source), "application", &selah_crates())
 }
 
 #[test]
@@ -291,7 +313,7 @@ fn finds_another_context_in_a_macro_body() {
 fn finds_another_context_in_an_inline_module_of_a_file_outside_contexts() {
     let source = "pub mod identity { use crate::planning::Setlist; }\nuse crate::planning::Setlist;";
     assert_eq!(
-        violations(&references(None, source), "application", &selah_crates()),
+        violations(&references(None, 0, source), "application", &selah_crates()),
         ["(identity) imports planning"]
     );
 }
@@ -310,14 +332,23 @@ fn finds_another_context_through_a_reexport_of_a_crate_root() {
         "fn g(_: application::List) {}",
     ] {
         assert_eq!(
-            violations(&references(Some("library"), source), "application", &reexports),
+            violations(&references(Some("library"), 1, source), "application", &reexports),
             ["(library) imports planning"],
             "{source}"
         );
     }
+    let through_supers = "fn f(_: super::super::Song) {}";
+    assert_eq!(
+        violations(
+            &references(Some("library"), 2, through_supers),
+            "application",
+            &reexports
+        ),
+        ["(library) imports planning"]
+    );
     let own_item = "fn f(_: super::Song) {}";
     assert_eq!(
-        violations(&references(Some("library"), own_item), "application", &reexports),
+        violations(&references(Some("library"), 2, own_item), "application", &reexports),
         Vec::<String>::new()
     );
 }
@@ -351,4 +382,13 @@ fn maps_a_file_to_its_context_by_its_first_folder_or_file_name() {
     assert_eq!(context_of(src, &src.join("planning/setlist.rs")), Some("planning"));
     assert_eq!(context_of(src, &src.join("library.rs")), Some("library"));
     assert_eq!(context_of(src, &src.join("readiness.rs")), None);
+}
+
+#[test]
+fn counts_how_many_modules_deep_a_file_is() {
+    let src = Path::new("backend/crates/application/src");
+    assert_eq!(module_depth(src, &src.join("lib.rs")), 0);
+    assert_eq!(module_depth(src, &src.join("library.rs")), 1);
+    assert_eq!(module_depth(src, &src.join("library/mod.rs")), 1);
+    assert_eq!(module_depth(src, &src.join("library/song.rs")), 2);
 }
