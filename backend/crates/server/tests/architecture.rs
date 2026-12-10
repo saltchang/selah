@@ -167,36 +167,28 @@ fn reexports(crate_root: &str) -> Reexports {
         .collect()
 }
 
-/// The contexts a path into selah reaches: a context named in its module part, or a name a crate root re-exports from one.
-/// A path that starts at another crate, such as `std::convert::identity`, reaches none.
+/// The contexts a path reaches: a context named in its module part, or a name a crate root re-exports from one.
+/// The last name of a `use` is a module only right after `crate`, `self`, `super` or a selah crate, so `use std::convert::identity;` reaches none.
+// shortcut: resolves a re-export only through `crate::` or a selah crate name, not `super::` or an alias; resolve names fully if a context is reached that way.
 fn reached_contexts(
     reference: &Reference,
     own_crate: &str,
     reexports: &HashMap<String, Reexports>,
 ) -> Vec<&'static str> {
     let segments = &reference.segments;
-    let selah_path = segments.first().is_some_and(|first| {
-        matches!(first.as_str(), "crate" | "super" | "self")
-            || reexports.contains_key(first)
-            || as_context(first).is_some()
-    });
-    if !selah_path {
-        return Vec::new();
-    }
-    let modules = if reference.from_use {
+    let is_root =
+        |segment: &String| matches!(segment.as_str(), "crate" | "self" | "super") || reexports.contains_key(segment);
+    let last = segments.len().saturating_sub(1);
+    let modules = if reference.from_use && segments[..last].iter().all(is_root) {
         segments.len()
     } else {
-        segments.len().saturating_sub(1)
+        last
     };
     let named = segments[..modules].iter().filter_map(|segment| as_context(segment));
-    let start = segments
-        .iter()
-        .take_while(|segment| matches!(segment.as_str(), "crate" | "super"))
-        .count();
-    let (krate, name) = match (start, segments.first()) {
-        (0, Some(first)) if reexports.contains_key(first) => (first.as_str(), segments.get(1)),
-        (0, _) => (own_crate, None),
-        _ => (own_crate, segments.get(start)),
+    let (krate, name) = match segments.first().map(String::as_str) {
+        Some("crate") => (own_crate, segments.get(1)),
+        Some(first) if reexports.contains_key(first) => (first, segments.get(1)),
+        _ => (own_crate, None),
     };
     let reexported = name.and_then(|name| reexports.get(krate)?.get(name).copied());
     named.chain(reexported).collect()
@@ -212,6 +204,7 @@ fn violations(references: &[Reference], own_crate: &str, reexports: &HashMap<Str
                 .map(|other| format!("({}) imports {other}", reference.context))
         })
         .collect();
+    found.sort();
     found.dedup();
     found
 }
@@ -261,10 +254,7 @@ fn no_context_module_imports_another_context() {
 }
 
 fn selah_crates() -> HashMap<String, Reexports> {
-    HashMap::from([
-        ("application".to_owned(), Reexports::new()),
-        ("api".to_owned(), Reexports::new()),
-    ])
+    HashMap::from([("application".to_owned(), Reexports::new())])
 }
 
 fn check(context: &'static str, source: &str) -> Vec<String> {
@@ -316,7 +306,7 @@ fn finds_another_context_through_a_reexport_of_a_crate_root() {
     );
     for source in [
         "use crate::List;",
-        "fn f(_: super::Song) {}",
+        "fn f(_: crate::Song) {}",
         "fn g(_: application::List) {}",
     ] {
         assert_eq!(
@@ -324,6 +314,21 @@ fn finds_another_context_through_a_reexport_of_a_crate_root() {
             ["(library) imports planning"],
             "{source}"
         );
+    }
+    let own_item = "fn f(_: super::Song) {}";
+    assert_eq!(
+        violations(&references(Some("library"), own_item), "application", &reexports),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn finds_another_context_through_an_alias_of_a_crate() {
+    for source in [
+        "use application as app;\nfn f(_: app::planning::Setlist) {}",
+        "use crate as root;\nfn f(_: root::planning::Setlist) {}",
+    ] {
+        assert_eq!(check("library", source), ["(library) imports planning"], "{source}");
     }
 }
 
