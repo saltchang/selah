@@ -37,6 +37,8 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         .route("/health/live", get(health::live))
         .route("/health/ready", get(health::ready))
         .route("/api/v1/music-works", get(library::list))
+        .route("/api", any(problem::not_found))
+        .route("/api/", any(problem::not_found))
         .route("/api/{*path}", any(problem::not_found))
         .method_not_allowed_fallback(problem::method_not_allowed)
         .with_state(Arc::new(state))

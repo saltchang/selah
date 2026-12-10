@@ -57,9 +57,6 @@
               }
             }
           },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
           "422": {
             "$ref": "#/components/responses/Validation"
           },
@@ -175,16 +172,6 @@
       }
     },
     "responses": {
-      "BadRequest": {
-        "description": "The request cannot be read.",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
       "Validation": {
         "description": "A field of the request is not valid.",
         "content": {

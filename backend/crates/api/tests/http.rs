@@ -215,10 +215,55 @@ async fn a_pointer_escapes_the_parameter_name() {
 
 #[tokio::test]
 async fn an_unknown_api_path_is_a_problem() {
-    let response = get("/api/v1/nope", true, SecurityHeaders::default()).await;
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    for path in ["/api", "/api/", "/api/v1/nope"] {
+        let response = get(path, true, SecurityHeaders::default()).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+        assert_eq!(header_value(&response, "content-type"), "application/problem+json");
+        assert_eq!(body_json(response).await["type"], "/problems/not-found");
+    }
+}
+
+#[tokio::test]
+async fn a_body_over_the_limit_is_a_problem() {
+    let state = AppState {
+        probes: Vec::new(),
+        music_works: Arc::new(NoWorks),
+    };
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let request = Request::post("/api/v1/music-works")
+        .header(header::CONTENT_LENGTH, 1024 * 1024 + 1)
+        .body(Body::empty())
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(header_value(&response, "content-type"), "application/problem+json");
-    assert_eq!(body_json(response).await["type"], "/problems/not-found");
+    assert_eq!(body_json(response).await["type"], "/problems/too-large");
+}
+
+struct Stuck;
+
+impl MusicWorkRepository for Stuck {
+    fn list(
+        &self,
+        _after: Option<domain::shared::MusicWorkId>,
+        _count: usize,
+    ) -> PortFuture<'_, Vec<domain::library::MusicWorkSummary>> {
+        Box::pin(std::future::pending())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_that_takes_too_long_is_a_problem() {
+    let state = AppState {
+        probes: Vec::new(),
+        music_works: Arc::new(Stuck),
+    };
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let request = Request::get("/api/v1/music-works").body(Body::empty()).unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::REQUEST_TIMEOUT);
+    assert_eq!(header_value(&response, "content-type"), "application/problem+json");
+    assert_eq!(body_json(response).await["type"], "/problems/timeout");
 }
 
 struct Panics;

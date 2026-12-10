@@ -3,7 +3,6 @@ import type { AppErrorKind } from "@selah/core/application/result";
 import { createApiClient, type Schemas } from "@selah/api-client";
 
 const errorKinds: Partial<Record<number, AppErrorKind>> = {
-  400: "invalid",
   422: "invalid",
   503: "unavailable",
 };

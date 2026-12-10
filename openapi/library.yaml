@@ -28,8 +28,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MusicWorkPage"
-        "400":
-          $ref: problem.yaml#/components/responses/BadRequest
         "422":
           $ref: problem.yaml#/components/responses/Validation
         "500":

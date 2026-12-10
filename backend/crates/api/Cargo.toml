@@ -19,7 +19,7 @@ uuid = { workspace = true, features = ["serde"] }
 [dev-dependencies]
 http-body-util.workspace = true
 jsonschema.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

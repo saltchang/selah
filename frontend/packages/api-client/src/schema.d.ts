@@ -57,15 +57,6 @@ export interface components {
         };
     };
     responses: {
-        /** @description The request cannot be read. */
-        BadRequest: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
         /** @description A field of the request is not valid. */
         Validation: {
             headers: {
@@ -124,7 +115,6 @@ export interface operations {
                     "application/json": components["schemas"]["MusicWorkPage"];
                 };
             };
-            400: components["responses"]["BadRequest"];
             422: components["responses"]["Validation"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

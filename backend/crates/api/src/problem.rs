@@ -53,11 +53,19 @@ impl Problem {
         }
     }
 
-    pub const fn bad_request() -> Self {
+    const fn timeout() -> Self {
         Self::new(
-            StatusCode::BAD_REQUEST,
-            "/problems/bad-request",
-            "The request cannot be read.",
+            StatusCode::REQUEST_TIMEOUT,
+            "/problems/timeout",
+            "The server did not complete the request in time.",
+        )
+    }
+
+    const fn too_large() -> Self {
+        Self::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "/problems/too-large",
+            "The request body is too large.",
         )
     }
 
@@ -135,6 +143,12 @@ pub async fn render(request: Request, next: Next) -> Response {
         .unwrap_or_default()
         .to_owned();
     let response = next.run(request).await;
+    let layer_problem = match response.status() {
+        StatusCode::REQUEST_TIMEOUT => Some(Problem::timeout()),
+        StatusCode::PAYLOAD_TOO_LARGE => Some(Problem::too_large()),
+        _ => None,
+    };
+    let response = layer_problem.map_or(response, IntoResponse::into_response);
     let Some(problem) = response.extensions().get::<Problem>().cloned() else {
         return response;
     };

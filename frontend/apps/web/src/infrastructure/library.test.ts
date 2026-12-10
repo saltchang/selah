@@ -37,7 +37,6 @@ test("reads a page and sends the cursor", async () => {
 
 test.each([
   [422, "invalid"],
-  [400, "invalid"],
   [503, "unavailable"],
   [500, "unexpected"],
 ])("turns a %i problem into an %s error", async (status, kind) => {

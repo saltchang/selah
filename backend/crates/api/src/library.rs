@@ -4,7 +4,6 @@ use std::sync::Arc;
 use application::library::list_music_works;
 use application::page::{Limit, Page, PageRequest};
 use axum::Json;
-use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use domain::library::MusicWorkSummary;
 use domain::shared::MusicWorkId;
@@ -53,9 +52,8 @@ fn cursor(id: MusicWorkId) -> String {
 
 pub async fn list(
     State(state): State<Arc<AppState>>,
-    query: Result<Query<Vec<(String, String)>>, QueryRejection>,
+    Query(parameters): Query<Vec<(String, String)>>,
 ) -> Result<Json<MusicWorkPage>, Problem> {
-    let Query(parameters) = query.map_err(|_| Problem::bad_request())?;
     let request = page_request(parameters)?;
     let page = list_music_works(state.music_works.as_ref(), request).await?;
     Ok(Json(page.into()))
