@@ -37,7 +37,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Check the licenses against deny.toml
         run: |
-          pnpm licenses list --json > "$RUNNER_TEMP/licenses.json"
+          pnpm licenses list --json --recursive > "$RUNNER_TEMP/licenses.json"
           python3 - "$RUNNER_TEMP/licenses.json" <<'PY'
           import json, sys, tomllib
 
