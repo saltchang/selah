@@ -1,5 +1,5 @@
 # Blocks a commit that breaks the format or lint rules of docs/architecture/decisions.md#工具檢查的規範.
-# The checks read the working tree, so a fix that is not staged also passes.
+# lefthook hides unstaged changes while the checks run, so the checks read what the commit holds.
 pre-commit:
   parallel: true
   jobs:
