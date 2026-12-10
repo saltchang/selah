@@ -10,6 +10,7 @@
 - [selah-migrate.md](selah-migrate.md)：`selah migrate` 套用 migration，以及 app role 的權限。
 - [identity.md](identity.md)：`selah create-admin` 的設定連結、設定密碼、密碼登入、登出，以及活動紀錄。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
+- [music-work-changes.md](music-work-changes.md)：建立作品與修改標題的表單與 API、同時編輯、重送的請求、跨站的請求、權限角色與活動紀錄。
 
 ## 所有 scenario 需要的狀態
 
