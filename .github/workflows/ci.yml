@@ -78,6 +78,16 @@ jobs:
           docker compose --file deploy/compose.yaml up --detach --no-build --wait
           curl --silent --show-error --fail --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health/ready
       - run: pnpm e2e
+      - name: Run the smoke command against a matching, a different and an unready deployment
+        env:
+          SMOKE_URL: http://127.0.0.1:8080
+          SMOKE_METRICS_URL: http://127.0.0.1:9090
+          SMOKE_COMMIT: ${{ github.sha }}
+        run: |
+          deploy/smoke.sh
+          if SMOKE_COMMIT=0000000 deploy/smoke.sh; then exit 1; fi
+          docker compose --file deploy/compose.yaml stop postgres
+          if deploy/smoke.sh; then exit 1; fi
       - name: Print the logs
         if: failure()
         run: docker compose --file deploy/compose.yaml logs
@@ -102,6 +112,9 @@ jobs:
           context: .
           file: deploy/Dockerfile
           build-args: SELAH_COMMIT=${{ github.sha }}
-          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
+            ghcr.io/${{ github.repository }}:main
+          labels: org.opencontainers.image.revision=${{ github.sha }}
           push: true
           cache-from: type=gha

@@ -4,10 +4,10 @@
 # A command build runs in the issue's worktree before each review.
 lint = "pnpm lint && pnpm format:check && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings"
 
-# [ship]
-# # Workflow files under .github/workflows/ that ship triggers, each with workflow_dispatch.
+[ship]
+# Workflow files under .github/workflows/ that ship triggers, each with workflow_dispatch.
 # release = "release.yml"
-# deploy = "deploy.yml"
+deploy = "deploy.yml"
 # rollback = "rollback.yml"
-# # A read-only command ship runs after deploying.
-# smoke = "curl --fail --silent https://example.com/healthz"
+# A read-only command ship runs after deploying.
+smoke = "deploy/smoke.sh"
