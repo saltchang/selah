@@ -46,16 +46,16 @@ Read-only. Both must hold before you drive:
 
 ## Drive
 
-| What a scenario asks                                 | Command                                                                                                                                               |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open the web client, check CSP violations and a11y   | `SELAH_URL=http://127.0.0.1:18080 systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -- pnpm e2e`                                    |
-| See the web client                                   | `pnpm --filter web exec playwright screenshot --browser chromium --full-page http://127.0.0.1:18080/ "$EVIDENCE/web-client.png"`                      |
-| Request a path and read the status, headers and body | `curl -sS -D - http://127.0.0.1:18080/<path>`                                                                                                         |
-| Read the metrics                                     | `curl -sS http://127.0.0.1:19090/metrics`                                                                                                             |
-| Stop or start PostgreSQL                             | `$PG_BIN/pg_ctl --pgdata "$STATE/pg" --mode fast stop` or `$PG_BIN/pg_ctl --pgdata "$STATE/pg" --log "$STATE/postgres.log" --wait start`              |
-| Send the termination signal to selah                 | `kill -TERM $(cat "$STATE/selah.pid")`                                                                                                                |
-| Run `selah serve` with other configuration           | `env -i PATH="$PATH" SELAH_<KEY>=<value> target/release/selah serve; echo "exit $?"`, with `SELAH_HTTP__ADDR` and `SELAH_METRICS__ADDR` on free ports |
-| Read the log                                         | `cat "$STATE/selah.jsonl"`, one JSON object per line                                                                                                  |
+| What a scenario asks | Command |
+| --- | --- |
+| Open the web client, check CSP violations and a11y | `SELAH_URL=http://127.0.0.1:18080 systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -- pnpm e2e` |
+| See the web client | `pnpm --filter web exec playwright screenshot --browser chromium --full-page http://127.0.0.1:18080/ "$EVIDENCE/web-client.png"` |
+| Request a path and read the status, headers and body | `curl -sS -D - http://127.0.0.1:18080/<path>` |
+| Read the metrics | `curl -sS http://127.0.0.1:19090/metrics` |
+| Stop or start PostgreSQL | `$PG_BIN/pg_ctl --pgdata "$STATE/pg" --mode fast stop` or `$PG_BIN/pg_ctl --pgdata "$STATE/pg" --log "$STATE/postgres.log" --wait start` |
+| Send the termination signal to selah | `kill -TERM $(cat "$STATE/selah.pid")` |
+| Run `selah serve` with other configuration | `env -i PATH="$PATH" SELAH_<KEY>=<value> target/release/selah serve; echo "exit $?"`, with `SELAH_HTTP__ADDR` and `SELAH_METRICS__ADDR` on free ports |
+| Read the log | `cat "$STATE/selah.jsonl"`, one JSON object per line |
 
 Configuration keys map to environment variables as `SELAH_<SECTION>__<KEY>`, such as `SELAH_DATABASE__URL`. `pnpm e2e` writes failures to `frontend/apps/web/test-results/`.
 

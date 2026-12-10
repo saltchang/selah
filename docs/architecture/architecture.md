@@ -86,13 +86,13 @@ flowchart TB
   infra --> domain
 ```
 
-| Crate            | 內容                                                                              | 可依賴的 selah crate    |
-| ---------------- | --------------------------------------------------------------------------------- | ----------------------- |
-| `domain`         | entity、value object、domain 規則、domain event。不做 I/O，不讀時鐘，不產生亂數。 | 無                      |
-| `application`    | use case、port（repository、儲存、寄信、時鐘、ID 產生器的 trait）、授權 policy    | `domain`                |
-| `infrastructure` | 實作 port 的 adapter，以及 migration                                              | `domain`、`application` |
-| `api`            | HTTP route、request 與 response 型別、錯誤到 problem details 的對應               | `domain`、`application` |
-| `server`         | `main`、載入設定、把 adapter 接到 use case、CLI 子指令                            | 全部                    |
+| Crate | 內容 | 可依賴的 selah crate |
+| --- | --- | --- |
+| `domain` | entity、value object、domain 規則、domain event。不做 I/O，不讀時鐘，不產生亂數。 | 無 |
+| `application` | use case、port（repository、儲存、寄信、時鐘、ID 產生器的 trait）、授權 policy | `domain` |
+| `infrastructure` | 實作 port 的 adapter，以及 migration | `domain`、`application` |
+| `api` | HTTP route、request 與 response 型別、錯誤到 problem details 的對應 | `domain`、`application` |
+| `server` | `main`、載入設定、把 adapter 接到 use case、CLI 子指令 | 全部 |
 
 規則：
 
@@ -129,13 +129,13 @@ flowchart TB
   app --> domain
 ```
 
-| 層               | 位置                                                       | 可匯入                                                    |
-| ---------------- | ---------------------------------------------------------- | --------------------------------------------------------- |
-| `domain`         | `frontend/packages/core`                                   | 只有自己                                                  |
-| `application`    | `frontend/packages/core`                                   | `domain`                                                  |
+| 層 | 位置 | 可匯入 |
+| --- | --- | --- |
+| `domain` | `frontend/packages/core` | 只有自己 |
+| `application` | `frontend/packages/core` | `domain` |
 | `infrastructure` | 各 client 的 `infrastructure`、`frontend/packages/offline` | `domain`、`application`、`api-client`、瀏覽器與 Tauri API |
-| `ui`             | 各 client 的 `ui`、`frontend/packages/ui`                  | `domain`、`application`、React、UI 元件庫                 |
-| `api-client`     | `frontend/packages/api-client`                             | 只有產生的程式碼與它的 runtime                            |
+| `ui` | 各 client 的 `ui`、`frontend/packages/ui` | `domain`、`application`、React、UI 元件庫 |
+| `api-client` | `frontend/packages/api-client` | 只有產生的程式碼與它的 runtime |
 
 規則：
 
@@ -144,12 +144,12 @@ flowchart TB
 3. 只有 `infrastructure` 的 adapter 呼叫 API。`ui` 透過 use case 取得資料，以 TanStack Query 快取 server 狀態。
 4. 狀態各有一個擁有者：
 
-   | 狀態                                                       | 擁有者                  |
-   | ---------------------------------------------------------- | ----------------------- |
-   | Server 資料                                                | TanStack Query 的 cache |
-   | 連結要保留的狀態（搜尋條件、服事模式的位置）               | URL                     |
-   | 整個 client 共用的狀態（主題、語系、網路狀態、登入的成員） | React context           |
-   | 離線資料                                                   | 離線儲存                |
+   | 狀態 | 擁有者 |
+   | --- | --- |
+   | Server 資料 | TanStack Query 的 cache |
+   | 連結要保留的狀態（搜尋條件、服事模式的位置） | URL |
+   | 整個 client 共用的狀態（主題、語系、網路狀態、登入的成員） | React context |
+   | 離線資料 | 離線儲存 |
 
 5. 畫面只用 `frontend/packages/ui` 的元件；它以 selah-design 的 design token 包裝 React Aria Components。
 
@@ -199,28 +199,28 @@ selah/
 
 ## 錯誤處理
 
-| 層               | 錯誤                                                                                                                     | 例子                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `domain`         | 每個 context 一個型別化的 domain 錯誤                                                                                    | 標題不合法、曲目位置重複、移除最後一位管理者             |
-| `application`    | `AppError`：`NotFound`、`Forbidden`、`Conflict`、`Invalid`（包裝 domain 錯誤）、`Unavailable`（port 失敗）、`Unexpected` | —                                                        |
-| `infrastructure` | adapter 在 port 把技術錯誤轉成 `AppError`                                                                                | unique violation 轉成 `Conflict`；斷線轉成 `Unavailable` |
-| `api`            | 每個 `AppError` 對應到一個 HTTP status 與一個 RFC 9457 problem type                                                      | 下表                                                     |
+| 層 | 錯誤 | 例子 |
+| --- | --- | --- |
+| `domain` | 每個 context 一個型別化的 domain 錯誤 | 標題不合法、曲目位置重複、移除最後一位管理者 |
+| `application` | `AppError`：`NotFound`、`Forbidden`、`Conflict`、`Invalid`（包裝 domain 錯誤）、`Unavailable`（port 失敗）、`Unexpected` | — |
+| `infrastructure` | adapter 在 port 把技術錯誤轉成 `AppError` | unique violation 轉成 `Conflict`；斷線轉成 `Unavailable` |
+| `api` | 每個 `AppError` 對應到一個 HTTP status 與一個 RFC 9457 problem type | 下表 |
 
-| 情況                                                              | Status | `type`                            |
-| ----------------------------------------------------------------- | ------ | --------------------------------- |
-| `Invalid`，或請求不符 request schema                              | 422    | `/problems/validation`            |
-| JSON 無法解析、content type 錯誤                                  | 400    | `/problems/bad-request`           |
-| 沒有登入工作階段，或登入工作階段已過期                            | 401    | `/problems/unauthenticated`       |
-| 登入工作階段已被撤銷，且裝置要刪除離線儲存（[同步](#同步)規則 5） | 401    | `/problems/session-revoked`       |
-| `Forbidden`                                                       | 403    | `/problems/forbidden`             |
-| `NotFound`                                                        | 404    | `/problems/not-found`             |
-| `Conflict`                                                        | 409    | `/problems/conflict`              |
-| revision 過期                                                     | 412    | `/problems/precondition-failed`   |
-| 修改沒有帶 `If-Match`                                             | 428    | `/problems/precondition-required` |
-| Tauri App 的發行版不再受支援（[版本策略](#版本策略)規則 5）       | 426    | `/problems/upgrade-required`      |
-| 超過 rate limit                                                   | 429    | `/problems/rate-limited`          |
-| `Unavailable`                                                     | 503    | `/problems/unavailable`           |
-| `Unexpected`                                                      | 500    | `/problems/internal`              |
+| 情況 | Status | `type` |
+| --- | --- | --- |
+| `Invalid`，或請求不符 request schema | 422 | `/problems/validation` |
+| JSON 無法解析、content type 錯誤 | 400 | `/problems/bad-request` |
+| 沒有登入工作階段，或登入工作階段已過期 | 401 | `/problems/unauthenticated` |
+| 登入工作階段已被撤銷，且裝置要刪除離線儲存（[同步](#同步)規則 5） | 401 | `/problems/session-revoked` |
+| `Forbidden` | 403 | `/problems/forbidden` |
+| `NotFound` | 404 | `/problems/not-found` |
+| `Conflict` | 409 | `/problems/conflict` |
+| revision 過期 | 412 | `/problems/precondition-failed` |
+| 修改沒有帶 `If-Match` | 428 | `/problems/precondition-required` |
+| Tauri App 的發行版不再受支援（[版本策略](#版本策略)規則 5） | 426 | `/problems/upgrade-required` |
+| 超過 rate limit | 429 | `/problems/rate-limited` |
+| `Unavailable` | 503 | `/problems/unavailable` |
+| `Unexpected` | 500 | `/problems/internal` |
 
 規則：
 
@@ -250,12 +250,12 @@ selah/
 
 ## OOP 與 functional programming
 
-| 用途              | 寫法                                                                                                                           | 例子                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| domain 的值與規則 | 不可變的值與純函式。value object 只能由回傳 `Result` 的解析函式建立，所以不合法的值不存在。                                    | `WorkTitle::parse`                                         |
-| 狀態改變          | 方法取得 entity 的所有權，回傳新的 entity 與 domain event。use case 儲存 entity，並把 domain event 交給活動紀錄與搜尋的 port。 | `playlist.add_item(...) -> (Playlist, PlaylistItemAdded)`  |
-| 對外的邊界        | port 用 trait，每種技術一個 adapter；用組合，不用繼承。                                                                        | `MusicWorkRepository`、`ScoreFileStore`、`Mailer`、`Clock` |
-| 集合處理          | iterator 與 `Option`、`Result` 的 combinator                                                                                   | 搜尋結果依語言分組版本                                     |
+| 用途 | 寫法 | 例子 |
+| --- | --- | --- |
+| domain 的值與規則 | 不可變的值與純函式。value object 只能由回傳 `Result` 的解析函式建立，所以不合法的值不存在。 | `WorkTitle::parse` |
+| 狀態改變 | 方法取得 entity 的所有權，回傳新的 entity 與 domain event。use case 儲存 entity，並把 domain event 交給活動紀錄與搜尋的 port。 | `playlist.add_item(...) -> (Playlist, PlaylistItemAdded)` |
+| 對外的邊界 | port 用 trait，每種技術一個 adapter；用組合，不用繼承。 | `MusicWorkRepository`、`ScoreFileStore`、`Mailer`、`Clock` |
+| 集合處理 | iterator 與 `Option`、`Result` 的 combinator | 搜尋結果依語言分組版本 |
 
 前端相同：`domain` 是 readonly 型別上的純函式；React 元件是函式；`application` 以函式參數接收 port。
 
@@ -270,9 +270,9 @@ selah/
 
 `ScoreFileStore` port 有兩個 adapter：
 
-| Adapter          | 用在                       |
-| ---------------- | -------------------------- |
-| 本機檔案系統     | 參考部署（預設）           |
+| Adapter | 用在 |
+| --- | --- |
+| 本機檔案系統 | 參考部署（預設） |
 | S3 相容的 bucket | 維運者選用 S3 相容的服務時 |
 
 規則：
@@ -386,15 +386,15 @@ API 的主版本在路徑中：`/api/v1/...`。
 
 ### 慣例
 
-| 主題        | 慣例                                                                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 欄位名稱    | JSON 用 `snake_case`                                                                                                                                   |
-| 時間        | UTC 的 RFC 3339 字串；服事日期為 `YYYY-MM-DD`                                                                                                          |
-| 列表        | Cursor 分頁，`limit` 最多 50；server 不回傳總筆數                                                                                                      |
-| 部分更新    | `PATCH` 用 JSON Merge Patch（RFC 7396）                                                                                                                |
-| 同時編輯    | Optimistic concurrency：每個曲庫 entity 與每份歌單有 `revision`，修改要帶 `If-Match`。沒帶時回 `428`，revision 過期時回 `412`，client 請成員重新載入。 |
-| Idempotency | 建立內容的 `POST` 接受 `Idempotency-Key` 標頭；server 保留 key 24 小時                                                                                 |
-| Rate limit  | 超過時回 `429` 與 `Retry-After`                                                                                                                        |
+| 主題 | 慣例 |
+| --- | --- |
+| 欄位名稱 | JSON 用 `snake_case` |
+| 時間 | UTC 的 RFC 3339 字串；服事日期為 `YYYY-MM-DD` |
+| 列表 | Cursor 分頁，`limit` 最多 50；server 不回傳總筆數 |
+| 部分更新 | `PATCH` 用 JSON Merge Patch（RFC 7396） |
+| 同時編輯 | Optimistic concurrency：每個曲庫 entity 與每份歌單有 `revision`，修改要帶 `If-Match`。沒帶時回 `428`，revision 過期時回 `412`，client 請成員重新載入。 |
+| Idempotency | 建立內容的 `POST` 接受 `Idempotency-Key` 標頭；server 保留 key 24 小時 |
+| Rate limit | 超過時回 `429` 與 `Retry-After` |
 
 ## 離線
 
@@ -402,26 +402,26 @@ API 的主版本在路徑中：`/api/v1/...`。
 
 ### 離線可用的畫面
 
-| 畫面或操作                                       | 離線 | 條件                                            |
-| ------------------------------------------------ | ---- | ----------------------------------------------- |
-| 開啟 client                                      | 可   | web client 曾在連線時開過一次，或使用 Tauri App |
-| 已存的歌單與歌單內容                             | 可   | 歌單已存                                        |
-| 歌單的服事模式                                   | 可   | 歌單已存；開始服事模式會自動存                  |
-| 樂譜頁、單一版本的服事模式、純歌詞檢視、版本資訊 | 可   | 版本在已存的歌單中                              |
-| 搜尋、作品的背景、資源、筆記與評論               | 不可 | —                                               |
-| 所有修改、問題回報                               | 不可 | —                                               |
-| 登入、登出、邀請                                 | 不可 | —                                               |
+| 畫面或操作 | 離線 | 條件 |
+| --- | --- | --- |
+| 開啟 client | 可 | web client 曾在連線時開過一次，或使用 Tauri App |
+| 已存的歌單與歌單內容 | 可 | 歌單已存 |
+| 歌單的服事模式 | 可 | 歌單已存；開始服事模式會自動存 |
+| 樂譜頁、單一版本的服事模式、純歌詞檢視、版本資訊 | 可 | 版本在已存的歌單中 |
+| 搜尋、作品的背景、資源、筆記與評論 | 不可 | — |
+| 所有修改、問題回報 | 不可 | — |
+| 登入、登出、邀請 | 不可 | — |
 
 離線時 client 顯示狀態列，停用需要連線的操作並標示原因。Client 不排隊等之後再送出修改。
 
 ### 儲存的內容
 
-| 資料               | 位置                                                                                                                   |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| App shell          | Web client：service worker 的 precache，下次啟動時更新。Tauri App：打包在 App 中，以 Tauri updater 或 app store 更新。 |
-| 歌單、版本、歌詞   | IndexedDB                                                                                                              |
-| PDF 樂譜檔         | IndexedDB，以 SHA-256 為 key，所以兩份歌單共用的檔案只存一次                                                           |
-| 尚未送出的使用事件 | IndexedDB                                                                                                              |
+| 資料 | 位置 |
+| --- | --- |
+| App shell | Web client：service worker 的 precache，下次啟動時更新。Tauri App：打包在 App 中，以 Tauri updater 或 app store 更新。 |
+| 歌單、版本、歌詞 | IndexedDB |
+| PDF 樂譜檔 | IndexedDB，以 SHA-256 為 key，所以兩份歌單共用的檔案只存一次 |
+| 尚未送出的使用事件 | IndexedDB |
 
 規則：
 
@@ -448,31 +448,31 @@ API 的主版本在路徑中：`/api/v1/...`。
 
 [非功能需求](README.md#非功能需求)的每類目標由這些機制達成。Spike 只量過搜尋與 Argon2id 的單一請求；#7 的效能基準在規模上限、尖峰請求量與自架最小主機下量測每個目標。
 
-| 目標                            | 機制                                                                                                                                          |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 第一頁的 JavaScript 大小、LCP   | 依 route 分割程式碼；樂譜閱讀器與後台各自在用到時才載入。檔名帶 hash 的靜態檔永久快取，建置時先壓縮。                                         |
-| INP、CLS                        | 列表用虛擬捲動；畫面為晚到的內容預留空間。                                                                                                    |
-| 服事模式的翻頁與切換            | 樂譜閱讀器先渲染下一頁；樂譜檔來自離線儲存，不經網路。                                                                                        |
-| API 回應時間                    | 每個列表查詢都用 cursor 分頁並有對應的 index；一個請求的查詢次數不隨結果筆數增加；資料庫連線池有上限。                                        |
-| 搜尋回應時間                    | GIN index（[搜尋](#搜尋)）。                                                                                                                  |
-| 登入回應時間、API server 記憶體 | Argon2id 在 blocking thread 執行，並限制同時計算的數量，所以登入尖峰不佔滿 async runtime，記憶體也不超過上限。                                |
-| 樂譜檔的第一個 byte             | 串流與 `Range`（[樂譜檔儲存](#樂譜檔儲存)規則 5）。                                                                                           |
-| 資料庫大小                      | 樂譜檔不進資料庫；使用事件與活動紀錄有保留期限。                                                                                              |
-| 離線開啟服事模式                | App shell 來自 service worker 的 precache 或 App 本身；歌單與樂譜檔來自離線儲存，不等網路逾時。                                               |
-| Image 大小、自架最小主機        | 一個沒有 runtime 的 Rust binary 與 distroless base；部署只有 API server 與 PostgreSQL 兩個 process，沒有 Redis、搜尋服務與 worker container。 |
+| 目標 | 機制 |
+| --- | --- |
+| 第一頁的 JavaScript 大小、LCP | 依 route 分割程式碼；樂譜閱讀器與後台各自在用到時才載入。檔名帶 hash 的靜態檔永久快取，建置時先壓縮。 |
+| INP、CLS | 列表用虛擬捲動；畫面為晚到的內容預留空間。 |
+| 服事模式的翻頁與切換 | 樂譜閱讀器先渲染下一頁；樂譜檔來自離線儲存，不經網路。 |
+| API 回應時間 | 每個列表查詢都用 cursor 分頁並有對應的 index；一個請求的查詢次數不隨結果筆數增加；資料庫連線池有上限。 |
+| 搜尋回應時間 | GIN index（[搜尋](#搜尋)）。 |
+| 登入回應時間、API server 記憶體 | Argon2id 在 blocking thread 執行，並限制同時計算的數量，所以登入尖峰不佔滿 async runtime，記憶體也不超過上限。 |
+| 樂譜檔的第一個 byte | 串流與 `Range`（[樂譜檔儲存](#樂譜檔儲存)規則 5）。 |
+| 資料庫大小 | 樂譜檔不進資料庫；使用事件與活動紀錄有保留期限。 |
+| 離線開啟服事模式 | App shell 來自 service worker 的 precache 或 App 本身；歌單與樂譜檔來自離線儲存，不等網路逾時。 |
+| Image 大小、自架最小主機 | 一個沒有 runtime 的 Rust binary 與 distroless base；部署只有 API server 與 PostgreSQL 兩個 process，沒有 Redis、搜尋服務與 worker container。 |
 
 CI 檢查第一頁的 JavaScript 大小；超過上限時失敗。
 
 ## 可靠性
 
-| 失效                      | 行為                                                                                                                                                       |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client 沒有網路           | 見[離線](#離線)。                                                                                                                                          |
-| PostgreSQL 無法連線       | API 回 `503`，readiness 失敗。Client 顯示離線狀態，已存的歌單仍可用。                                                                                      |
-| 樂譜檔儲存失敗            | 只有樂譜檔的上傳與下載回 `503`；其他功能正常。                                                                                                             |
-| SMTP 服務失敗             | 寄信工作重試；管理者可以改用連結（[寄信](#寄信)規則 5）。                                                                                                  |
-| 一個 provider 失敗        | 只有該 provider 的登入失敗；其他登入方法正常，已登入的成員不受影響。教會 provider 是唯一的登入方法時，見[教會 provider](security.md#教會-provider)規則 2。 |
-| API server 重新啟動或升級 | Server 收到終止訊號後不再接新請求，並完成進行中的請求。執行到一半的背景工作之後重做。                                                                      |
+| 失效 | 行為 |
+| --- | --- |
+| Client 沒有網路 | 見[離線](#離線)。 |
+| PostgreSQL 無法連線 | API 回 `503`，readiness 失敗。Client 顯示離線狀態，已存的歌單仍可用。 |
+| 樂譜檔儲存失敗 | 只有樂譜檔的上傳與下載回 `503`；其他功能正常。 |
+| SMTP 服務失敗 | 寄信工作重試；管理者可以改用連結（[寄信](#寄信)規則 5）。 |
+| 一個 provider 失敗 | 只有該 provider 的登入失敗；其他登入方法正常，已登入的成員不受影響。教會 provider 是唯一的登入方法時，見[教會 provider](security.md#教會-provider)規則 2。 |
+| API server 重新啟動或升級 | Server 收到終止訊號後不再接新請求，並完成進行中的請求。執行到一半的背景工作之後重做。 |
 
 規則：
 
@@ -495,22 +495,22 @@ CI 檢查第一頁的 JavaScript 大小；超過上限時失敗。
 
 檢查：
 
-| 檢查                                              | 時機                        | 規則                                     |
-| ------------------------------------------------- | --------------------------- | ---------------------------------------- |
-| 每個畫面的自動掃描（axe）                         | CI 的 E2E 測試              | 有 WCAG 2.2 AA 的違規就失敗              |
-| Design token 對比                                 | CI                          | 低於機制 2 的比值就失敗                  |
+| 檢查 | 時機 | 規則 |
+| --- | --- | --- |
+| 每個畫面的自動掃描（axe） | CI 的 E2E 測試 | 有 WCAG 2.2 AA 的違規就失敗 |
+| Design token 對比 | CI | 低於機制 2 的比值就失敗 |
 | 只用鍵盤走一遍、螢幕報讀走一遍（VoiceOver、NVDA） | 每個 minor 發行版之前，人工 | 登入、搜尋、開版本、服事模式看譜、改歌單 |
 
 ## i18n
 
-| 項目             | 規則                                                                      |
-| ---------------- | ------------------------------------------------------------------------- |
-| 訊息的原文       | 英文，寫在程式碼中；以 ICU MessageFormat 處理數字與選擇                   |
-| 訊息檔           | 每個語系一份 PO 檔，由工具從程式碼抽出；建置時編譯，client 只載入目前語系 |
-| 曲庫內容         | 介面不翻譯；每個版本有自己的語言                                          |
-| 信件             | 收件者的介面語系；邀請信用教會的預設語系                                  |
-| 錯誤訊息         | API 回傳訊息代碼，client 翻譯                                             |
-| 日期、時間與數字 | 瀏覽器的 `Intl`                                                           |
+| 項目 | 規則 |
+| --- | --- |
+| 訊息的原文 | 英文，寫在程式碼中；以 ICU MessageFormat 處理數字與選擇 |
+| 訊息檔 | 每個語系一份 PO 檔，由工具從程式碼抽出；建置時編譯，client 只載入目前語系 |
+| 曲庫內容 | 介面不翻譯；每個版本有自己的語言 |
+| 信件 | 收件者的介面語系；邀請信用教會的預設語系 |
+| 錯誤訊息 | API 回傳訊息代碼，client 翻譯 |
+| 日期、時間與數字 | 瀏覽器的 `Intl` |
 
 Client 依序選介面語系：成員個人設定、教會設定的預設語系、瀏覽器語言中第一個 selah 支援的語系、`zh-Hant-TW`。切換語系不需重新載入。
 

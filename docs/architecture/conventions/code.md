@@ -18,12 +18,12 @@
 
 ### 各種測試
 
-| 種類        | 範圍                                                              | 寫法                                                                                                                       | 門檻                                                |
-| ----------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Unit        | 後端的 `domain` 與 `application`；前端的 `frontend/packages/core` | 一個測試只檢查一個行為。Use case 的測試以記憶體中的假 port 代替 adapter；時鐘與 ID 也由假 port 提供。                      | `domain` 與 `application` 的 line coverage 至少 99% |
-| Integration | 後端的 `infrastructure` 與 `api`；前端的 adapter 與 `ui` 元件     | Adapter 的測試連真的 PostgreSQL。`api` 的測試依 `openapi/` 檢查 response。元件的測試以角色與名稱找元素，像使用者一樣操作。 | 全專案的 line coverage 至少 95%                     |
-| E2E         | 每個功能的主要流程與離線流程                                      | 操作 container image、PostgreSQL 與 web client 組成的完整系統，並檢查每個畫面的 a11y。                                     | 全部通過，沒有 WCAG 2.2 AA 的違規                   |
-| Regression  | 每個修好的 bug                                                    | 在能重現 bug 的最低層級寫測試，測試名稱含 issue 編號。Regression 測試不刪除。                                              | 在修正之前的 commit 上，這個測試失敗                |
+| 種類 | 範圍 | 寫法 | 門檻 |
+| --- | --- | --- | --- |
+| Unit | 後端的 `domain` 與 `application`；前端的 `frontend/packages/core` | 一個測試只檢查一個行為。Use case 的測試以記憶體中的假 port 代替 adapter；時鐘與 ID 也由假 port 提供。 | `domain` 與 `application` 的 line coverage 至少 99% |
+| Integration | 後端的 `infrastructure` 與 `api`；前端的 adapter 與 `ui` 元件 | Adapter 的測試連真的 PostgreSQL。`api` 的測試依 `openapi/` 檢查 response。元件的測試以角色與名稱找元素，像使用者一樣操作。 | 全專案的 line coverage 至少 95% |
+| E2E | 每個功能的主要流程與離線流程 | 操作 container image、PostgreSQL 與 web client 組成的完整系統，並檢查每個畫面的 a11y。 | 全部通過，沒有 WCAG 2.2 AA 的違規 |
+| Regression | 每個修好的 bug | 在能重現 bug 的最低層級寫測試，測試名稱含 issue 編號。Regression 測試不刪除。 | 在修正之前的 commit 上，這個測試失敗 |
 
 規則：
 
