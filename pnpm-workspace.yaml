@@ -1,2 +1,30 @@
 packages:
   - frontend/apps/*
+strictDepBuilds: true
+# Install only versions published at least 3 days ago, the delay docs/architecture/security.md sets for Renovate.
+# Semgrep's rule asks for 7 days.
+minimumReleaseAge: 4320 # nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+# Versions locked before minimumReleaseAge was set. Remove them once they are 3 days old.
+minimumReleaseAgeExclude:
+  - "@oxlint/binding-*@1.97.0"
+  - "@sentry/bundler-plugins@11.24.0"
+  - "@sentry/core@11.24.0"
+  - "@sentry/node@11.24.0"
+  - "@sentry/opentelemetry@11.24.0"
+  - "@sentry/server-runtime-injection@11.24.0"
+  - "@sentry/server-utils@11.24.0"
+  - accepts@1.3.9
+  - conventional-changelog-angular@9.4.1
+  - conventional-commits-parser@7.1.5
+  - glob@14.0.9
+  - minimatch@11.0.12
+  - negotiator@0.6.5
+  - oxlint@1.97.0
+  - vite@8.4.2
+  - yargs@18.2.1
+# puppeteer-core pins this version. It and the versions around it come from the chrome-devtools-npm account, while
+# older versions came from google-wombot, which pnpm reads as a trust downgrade.
+trustPolicyExclude:
+  - chromium-bidi@157.0.8090-0

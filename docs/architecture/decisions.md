@@ -142,5 +142,12 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | Container image | 一個 image，Rust binary 同時提供 API 與 web client；base 為 `gcr.io/distroless/cc-debian13:nonroot` | API 與 nginx 兩個 image；`scratch` 加 musl 靜態 binary；`debian:13-slim` | 一個 container 一個版本號，web client 與 API 同源；distroless 有 glibc 與 CA 憑證，沒有 shell 與套件管理工具。 | — |
 | 分層檢查 | 後端每層一個 Cargo crate 加 `cargo tree`；前端用 dependency-cruiser | 一個 crate 用架構測試檢查 `use`；ESLint `no-restricted-imports` | 違反分層的依賴在編譯時就失敗；dependency-cruiser 用一份設定檢查資料夾與套件規則。 | [api-contract](https://github.com/saltchang/selah/tree/spike-api-contract/spikes/api-contract) |
 | 依賴更新 | Renovate | Dependabot；每月手動更新 | Renovate 能延後 3 天才提依賴的新版本，並更新 Actions 的 commit SHA。 | — |
+| Rust 依賴政策 | cargo-deny：RustSec 弱點、授權允許清單、wildcard 依賴、只用 crates.io | cargo-audit 加 cargo-license | 一個設定檔檢查四項；任何 RustSec 弱點都讓 CI 失敗，比 critical 或 high 的門檻嚴。 | — |
+| 依賴與 image 的弱點掃描 | Grype，只算已有修補的弱點，high 以上讓 CI 失敗；掃描 lockfile 與 container image | Trivy；`pnpm audit`；OSV-Scanner | 同一個工具與門檻掃 lockfile 與 image；`pnpm audit` 與 OSV-Scanner 不能只算已有修補的弱點。 | — |
+| npm 套件的授權 | `pnpm licenses list` 對照 `deny.toml` 的授權允許清單 | license-checker | 不加依賴；Rust 與 npm 用同一份允許清單。 | — |
+| SAST | Semgrep CE，`p/default` 規則集 | CodeQL | Repo 是 private，CodeQL 的 code scanning 要 GitHub Advanced Security；Semgrep 掃 Rust 與 TypeScript，有發現時以結束碼讓 CI 失敗。 | — |
+| Secret 掃描 | gitleaks：PR 掃 PR 的 commit，`main` 與每週掃整個歷史 | TruffleHog；GitHub 的 secret scanning | GitHub 的 push protection 要 repo 公開才免費（#8）；TruffleHog 把找到的 secret 送到服務驗證。 | — |
+| Workflow 稽核 | zizmor，每個 action 必須以 commit SHA 釘選；`security.yml` 的 `workflows` job 列出允許的寫入權限，其他寫入權限讓 CI 失敗 | actionlint | zizmor 檢查釘選、權限、template injection 與 cache poisoning；actionlint 只檢查語法。 | — |
+| Repo 健康度 | OpenSSF Scorecard CLI 的 `--local` 模式，在每個 PR 與每週執行 Pinned-Dependencies、Token-Permissions 與 Dangerous-Workflow；不是滿分或有警告時 CI 失敗 | `scorecard-action` | `scorecard-action` 只在預設 branch 執行；`--local` 在 PR 就擋下。 | — |
 | 發版工具 | release-please（`release-please-action` 5）的 release PR，`backend/` 與 `frontend/` 用同一個版本號 | semantic-release；手動打 tag 加 git-cliff | 需求方：提議用 release-please。本設計：commit 已用 Conventional Commits；release PR 讓人在發版前 review 版本號與 CHANGELOG，合併後同一個 workflow 才打 tag 並建置；semantic-release 沒有這個 review 步驟。 | — |
 | 發行完整性 | GitHub Actions 的 release workflow 以 cosign keyless 簽署 image、Syft CycloneDX SBOM、SLSA build provenance；Tauri App 以各平台的機制簽署 | 只在 release notes 列 image digest；GPG 簽署 checksum 檔 | 教會能用 `cosign verify` 確認 image 來自 release workflow，不需要管理簽署金鑰；digest 不能證明來源。 | — |
