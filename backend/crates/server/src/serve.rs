@@ -2,21 +2,29 @@ use std::future::Future;
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use api::{AppState, SecurityHeaders};
-use application::identity::Identity;
+use application::identity::{Identity, SignInLinks};
+use application::job::{Outcome, Worker};
 use axum::Router;
 use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
 use infrastructure::identity::{Argon2Hasher, PgIdentityStore, RandomTokens};
+use infrastructure::job::PgJobQueue;
 use infrastructure::library::PgMusicWorkRepository;
+use infrastructure::mail::{SmtpMailer, SmtpSettings, SmtpTls};
 use infrastructure::postgres::{PgPool, PostgresProbe, lazy_pool, pending_migrations};
 use secrecy::ExposeSecret;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
-use crate::config::{self, Config};
+use crate::config::{self, Config, Smtp};
+use crate::create_admin::public_url;
 use crate::failure::Failure;
+
+/// How long the worker waits before it looks for a due job again.
+const WORKER_POLL: Duration = Duration::from_secs(1);
 
 pub async fn run(config_file: Option<&Path>) -> ExitCode {
     match start(config_file).await {
@@ -76,10 +84,87 @@ pub fn identity(pool: PgPool) -> Result<Identity, Failure> {
     ))
 }
 
+/// The sign-in link use cases when the operator configured SMTP. Starts the worker that mails the links.
+fn sign_in_links(config: &Config, pool: &PgPool) -> Result<Option<Arc<SignInLinks>>, Failure> {
+    let Some(smtp) = &config.smtp else {
+        tracing::info!("no SMTP configuration; members have no sign-in link");
+        return Ok(None);
+    };
+    let mailer = SmtpMailer::new(smtp_settings(smtp, public_url(config)?)).map_err(Failure::invalid("smtp"))?;
+    let links = Arc::new(SignInLinks::new(
+        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(mailer),
+        Arc::new(RandomTokens),
+        Arc::new(SystemClock),
+    ));
+    let worker = Worker::new(
+        Arc::new(PgJobQueue::new(pool.clone())),
+        links.clone(),
+        Arc::new(SystemClock),
+    );
+    tokio::spawn(run_worker(worker));
+    Ok(Some(links))
+}
+
+fn smtp_settings<'a>(smtp: &'a Smtp, public_url: &'a str) -> SmtpSettings<'a> {
+    let credentials = smtp.username.clone().map(|user| {
+        let password = smtp
+            .password
+            .as_ref()
+            .map(|password| password.expose_secret().to_owned());
+        (user, password.unwrap_or_default())
+    });
+    SmtpSettings {
+        host: &smtp.host,
+        port: smtp.port,
+        tls: match smtp.tls {
+            config::SmtpTls::Tls => SmtpTls::Tls,
+            config::SmtpTls::Starttls => SmtpTls::StartTls,
+            config::SmtpTls::None => SmtpTls::None,
+        },
+        credentials,
+        from: &smtp.from,
+        public_url,
+    }
+}
+
+/// Runs due jobs until the process stops. A job that the process stops in the middle of runs again after its lease.
+async fn run_worker(worker: Worker) {
+    loop {
+        let idle = match worker.run_next().await {
+            Ok(outcome) => report(outcome),
+            Err(error) => {
+                tracing::warn!(error = ?error, "the worker cannot reach the job queue");
+                true
+            }
+        };
+        if idle {
+            tokio::time::sleep(WORKER_POLL).await;
+        }
+    }
+}
+
+/// Logs the outcome, and tells whether no job was due.
+fn report(outcome: Outcome) -> bool {
+    match outcome {
+        Outcome::Idle => return true,
+        Outcome::Completed => {}
+        Outcome::Retried { error, at } => {
+            tracing::warn!(error, retry_at = ?at, "a background job failed; it runs again later");
+        }
+        Outcome::Failed { error } => {
+            metrics::counter!("selah_jobs_failed_total").increment(1);
+            tracing::error!(error, "a background job failed for the last time");
+        }
+    }
+    false
+}
+
 fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
     let state = AppState {
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
+        sign_in_links: sign_in_links(config, &pool)?,
         identity: Arc::new(identity(pool)?),
     };
     let headers = SecurityHeaders {

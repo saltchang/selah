@@ -10,16 +10,39 @@ import { LoadError } from "./errors";
 import { LocalePicker } from "./LocalePicker";
 import { MusicWorkList, type ListMusicWorks } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
-import { SignIn, type SignInAction } from "./SignIn";
+import {
+  SignIn,
+  type RequestSignInLinkAction,
+  type SignInAction,
+  type SignInMethodsAction,
+  type SignInNotice,
+} from "./SignIn";
+import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
 import { SignOut, type SignOutAction } from "./SignOut";
 
 export interface IdentityActions {
   readonly setPassword: SetPasswordAction;
   readonly signIn: SignInAction;
   readonly signOut: SignOutAction;
+  readonly signInMethods: SignInMethodsAction;
+  readonly requestSignInLink: RequestSignInLinkAction;
+  readonly signInWithLink: SignInWithLinkAction;
 }
 
-type View = "setPassword" | "passwordSet" | "signIn" | "musicWorks";
+type View =
+  | "setPassword"
+  | "signInWithLink"
+  | { readonly signIn: SignInNotice }
+  | "musicWorks";
+
+const firstView = (
+  setupToken: string | null,
+  signInLinkToken: string | null,
+): View => {
+  if (setupToken !== null) return "setPassword";
+  if (signInLinkToken !== null) return "signInWithLink";
+  return "musicWorks";
+};
 
 const isUnauthenticated = (error: Readonly<Error>) =>
   error instanceof LoadError && error.appError.kind === "unauthenticated";
@@ -28,13 +51,15 @@ export function App({
   listMusicWorks,
   identity,
   setupToken,
+  signInLinkToken,
 }: {
   readonly listMusicWorks: ListMusicWorks;
   readonly identity: IdentityActions;
   readonly setupToken: string | null;
+  readonly signInLinkToken: string | null;
 }) {
-  const [view, setView] = useState<View>(
-    setupToken === null ? "musicWorks" : "setPassword",
+  const [view, setView] = useState<View>(() =>
+    firstView(setupToken, signInLinkToken),
   );
   // The list shows a retry button, so a failed request is not retried behind the member's back.
   const [queryClient] = useState(
@@ -43,7 +68,7 @@ export function App({
         defaultOptions: { queries: { retry: false } },
         queryCache: new QueryCache({
           onError: (error: Readonly<Error>) => {
-            if (isUnauthenticated(error)) setView("signIn");
+            if (isUnauthenticated(error)) setView({ signIn: null });
           },
         }),
       }),
@@ -53,7 +78,7 @@ export function App({
   };
   const showSignIn = () => {
     forgetWhatTheMemberLoaded();
-    setView("signIn");
+    setView({ signIn: null });
   };
 
   return (
@@ -71,13 +96,23 @@ export function App({
             <SetPassword
               setPassword={identity.setPassword}
               token={setupToken}
-              onPasswordSet={() => setView("passwordSet")}
+              onPasswordSet={() => setView({ signIn: "passwordSet" })}
             />
           )}
-          {(view === "signIn" || view === "passwordSet") && (
+          {view === "signInWithLink" && signInLinkToken !== null && (
+            <SignInWithLink
+              signInWithLink={identity.signInWithLink}
+              token={signInLinkToken}
+              onSignedIn={() => setView("musicWorks")}
+              onUnusable={() => setView({ signIn: "linkUnusable" })}
+            />
+          )}
+          {typeof view === "object" && (
             <SignIn
               signIn={identity.signIn}
-              passwordSet={view === "passwordSet"}
+              signInMethods={identity.signInMethods}
+              requestSignInLink={identity.requestSignInLink}
+              notice={view.signIn}
               onSignedIn={() => setView("musicWorks")}
             />
           )}

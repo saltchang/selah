@@ -37,13 +37,11 @@ async fn setup_link(config_file: Option<&Path>, email: &str) -> Result<String, F
     Ok(format!("{public_url}/setup-password#token={}", token.expose()))
 }
 
-fn public_url(config: &Config) -> Result<&str, Failure> {
+pub(crate) fn public_url(config: &Config) -> Result<&str, Failure> {
     let invalid = Failure::invalid::<&str>("http.public_url");
-    let url = config
-        .http
-        .public_url
-        .as_deref()
-        .ok_or_else(|| invalid("selah create-admin needs the URL that members open selah at"))?;
+    let url = config.http.public_url.as_deref().ok_or_else(|| {
+        invalid("selah create-admin and the sign-in link mail need the URL that members open selah at")
+    })?;
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err(invalid("must start with https:// or http://"));
     }

@@ -64,6 +64,18 @@ msgid "identity.setPassword.title"
 msgstr "設定密碼"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.invalidEmail"
+msgstr "請輸入有效的 email。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.linkSent"
+msgstr "如果這個 email 屬於一位成員，selah 會把登入連結寄到這個 email。請在 10 分鐘內用這個瀏覽器開啟連結。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.linkUnusable"
+msgstr "這個登入連結已使用過、已超過 10 分鐘，或屬於另一個瀏覽器。請在開啟連結的瀏覽器重新要求連結。"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.mismatch"
 msgstr "Email 與密碼不相符。"
 
@@ -72,12 +84,28 @@ msgid "identity.signIn.passwordSet"
 msgstr "密碼已設定。請用這組密碼登入。"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.requestLink"
+msgstr "寄登入連結給我"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.submit"
 msgstr "登入"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.title"
 msgstr "登入"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.tooManyLinks"
+msgstr "這個 email 要求了太多次登入連結。請 1 小時後再試。"
+
+#. js-lingui-explicit-id
+msgid "identity.signInWithLink.submit"
+msgstr "登入"
+
+#. js-lingui-explicit-id
+msgid "identity.signInWithLink.title"
+msgstr "以連結登入"
 
 #. js-lingui-explicit-id
 msgid "identity.signOut"

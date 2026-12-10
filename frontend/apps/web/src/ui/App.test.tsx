@@ -30,10 +30,15 @@ const listing =
 const done = () => Promise.resolve({ ok: true as const, value: null });
 const failing = (kind: AppErrorKind) => () =>
   Promise.resolve({ ok: false as const, error: { kind } });
+const offers = (signInLink: boolean) => () =>
+  Promise.resolve({ ok: true as const, value: { signInLink } });
 const signedIn: IdentityActions = {
   setPassword: done,
   signIn: done,
   signOut: done,
+  signInMethods: offers(false),
+  requestSignInLink: done,
+  signInWithLink: done,
 };
 const unauthenticated: ListMusicWorks = failing("unauthenticated");
 
@@ -41,12 +46,14 @@ const show = (
   listMusicWorks: ListMusicWorks,
   identity: Partial<IdentityActions> = {},
   setupToken: string | null = null,
+  signInLinkToken: string | null = null,
 ) =>
   render(
     <App
       listMusicWorks={listMusicWorks}
       identity={{ ...signedIn, ...identity }}
       setupToken={setupToken}
+      signInLinkToken={signInLinkToken}
     />,
   );
 
@@ -222,4 +229,97 @@ test("stays signed in and says why when sign-out fails", async () => {
     "無法連上 selah。請檢查網路連線後再試一次。",
   );
   expect(screen.getByText("Work 1 · 1 個版本")).toBeDefined();
+});
+
+test("offers no sign-in link when the deployment has no SMTP", async () => {
+  show(unauthenticated);
+  await screen.findByRole("heading", { level: 1, name: "登入" });
+
+  expect(screen.queryByRole("button", { name: "寄登入連結給我" })).toBeNull();
+});
+
+// jsdom ignores formNoValidate, so these tests fill the password; the E2E test requests a link without one.
+const requestLink = async () => {
+  await screen.findByRole("heading", { level: 1, name: "登入" });
+  fill("Email", "admin@selah.test");
+  fill("密碼", "unused password");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "寄登入連結給我" }),
+  );
+};
+
+test("requests a sign-in link for the email", async () => {
+  const requests: string[] = [];
+  show(unauthenticated, {
+    signInMethods: offers(true),
+    requestSignInLink: (email: string) => {
+      requests.push(email);
+      return done();
+    },
+  });
+  await requestLink();
+
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "如果這個 email 屬於一位成員，selah 會把登入連結寄到這個 email。請在 10 分鐘內用這個瀏覽器開啟連結。",
+  );
+  expect(requests).toEqual(["admin@selah.test"]);
+});
+
+test.each<[AppErrorKind, string]>([
+  ["rateLimited", "這個 email 要求了太多次登入連結。請 1 小時後再試。"],
+  ["invalid", "請輸入有效的 email。"],
+])("says why a %s sign-in link request failed", async (kind, why) => {
+  show(unauthenticated, {
+    signInMethods: offers(true),
+    requestSignInLink: failing(kind),
+  });
+
+  await requestLink();
+
+  expect((await screen.findByRole("alert")).textContent).toBe(why);
+});
+
+test("signs in with a sign-in link when the member presses the button", async () => {
+  const tokens: string[] = [];
+  show(
+    listing(pages),
+    {
+      signInWithLink: (token: string) => {
+        tokens.push(token);
+        return done();
+      },
+    },
+    null,
+    "t1",
+  );
+
+  expect(tokens).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "登入" }));
+
+  expect(await screen.findByText("Work 1 · 1 個版本")).toBeDefined();
+  expect(tokens).toEqual(["t1"]);
+});
+
+test("shows the sign-in page and says why when a sign-in link is unusable", async () => {
+  show(unauthenticated, { signInWithLink: failing("notFound") }, null, "t1");
+
+  fireEvent.click(screen.getByRole("button", { name: "登入" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "這個登入連結已使用過、已超過 10 分鐘，或屬於另一個瀏覽器。請在開啟連結的瀏覽器重新要求連結。",
+  );
+  expect(screen.getByLabelText("Email")).toBeDefined();
+});
+
+test("stays on the sign-in link page and says why when the server cannot be reached", async () => {
+  show(unauthenticated, { signInWithLink: failing("unavailable") }, null, "t1");
+
+  fireEvent.click(screen.getByRole("button", { name: "登入" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "無法連上 selah。請檢查網路連線後再試一次。",
+  );
+  expect(
+    screen.getByRole("heading", { level: 1, name: "以連結登入" }),
+  ).toBeDefined();
 });
