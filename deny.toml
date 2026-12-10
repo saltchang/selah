@@ -27,6 +27,8 @@ allow = [
   "Unlicense",
   "Zlib",
 ]
+# Lighthouse CI depends on sentry through @sentry/node, and it only runs in CI to measure performance.
+exceptions = [{ allow = ["FSL-1.1-Apache-2.0"], crate = "sentry" }]
 private = { ignore = true }
 # Python-2.0 is only used by npm packages.
 unused-allowed-license = "allow"

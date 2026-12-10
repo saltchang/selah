@@ -41,13 +41,15 @@ jobs:
           python3 - "$RUNNER_TEMP/licenses.json" <<'PY'
           import json, sys, tomllib
 
-          allowed = set(tomllib.load(open("deny.toml", "rb"))["licenses"]["allow"])
+          policy = tomllib.load(open("deny.toml", "rb"))["licenses"]
+          exceptions = {e["crate"]: set(e["allow"]) for e in policy.get("exceptions", [])}
           # shortcut: reads "A OR B" and "A AND B" without parentheses, extend it when a package uses a nested expression.
-          def ok(expression):
+          def ok(expression, name):
+              allowed = set(policy["allow"]) | exceptions.get(name, set())
               return any(all(part in allowed for part in alternative.split(" AND "))
                          for alternative in expression.strip("()").split(" OR "))
-          rejected = {license: sorted(p["name"] for p in packages)
-                      for license, packages in json.load(open(sys.argv[1])).items() if not ok(license)}
+          rejected = {license: names for license, packages in json.load(open(sys.argv[1])).items()
+                      if (names := sorted(p["name"] for p in packages if not ok(license, p["name"])))}
           for license, names in rejected.items():
               print(f"::error::license {license} is not in deny.toml: {', '.join(names)}")
           sys.exit(1 if rejected else 0)
