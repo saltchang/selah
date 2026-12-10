@@ -23,6 +23,9 @@ pub struct Config {
 pub struct Http {
     pub addr: SocketAddr,
     pub hsts_include_subdomains: bool,
+    /// The URL that members open selah at, which only `selah create-admin` reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public_url: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -66,6 +69,7 @@ impl Default for Defaults {
             http: Http {
                 addr: SocketAddr::from(([0, 0, 0, 0], 8080)),
                 hsts_include_subdomains: false,
+                public_url: None,
             },
             metrics: Metrics {
                 addr: SocketAddr::from(([0, 0, 0, 0], 9090)),

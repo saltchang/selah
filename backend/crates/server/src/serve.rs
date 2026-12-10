@@ -49,7 +49,7 @@ async fn start(config_file: Option<&Path>) -> Result<(), Failure> {
 
 /// Stops when PostgreSQL answers and lacks a migration. When it does not answer, the server starts and readiness
 /// fails until it does.
-async fn check_migrations(pool: &PgPool) -> Result<(), Failure> {
+pub(crate) async fn check_migrations(pool: &PgPool) -> Result<(), Failure> {
     match pending_migrations(pool).await {
         Ok(missing) if !missing.is_empty() => Err(Failure::MissingMigrations(missing)),
         Ok(_) => Ok(()),

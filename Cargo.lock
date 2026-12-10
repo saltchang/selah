@@ -1984,6 +1984,7 @@ dependencies = [
  "application",
  "axum",
  "clap",
+ "domain",
  "figment",
  "infrastructure",
  "json-subscriber",

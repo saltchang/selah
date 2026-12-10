@@ -13,6 +13,7 @@ api.workspace = true
 application.workspace = true
 axum.workspace = true
 clap.workspace = true
+domain.workspace = true
 figment.workspace = true
 infrastructure.workspace = true
 json-subscriber.workspace = true

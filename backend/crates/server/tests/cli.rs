@@ -13,12 +13,12 @@ const APP_ROLE: &str = "selah_test_app";
 const PASSWORD: &str = "selah-test";
 
 fn serve(envs: &[(&str, &str)]) -> Child {
-    selah("serve", envs)
+    selah(&["serve"], envs)
 }
 
-fn selah(command: &str, envs: &[(&str, &str)]) -> Child {
+fn selah(args: &[&str], envs: &[(&str, &str)]) -> Child {
     Command::new(env!("CARGO_BIN_EXE_selah"))
-        .arg(command)
+        .args(args)
         .env("SELAH_HTTP__ADDR", "127.0.0.1:0")
         .env("SELAH_METRICS__ADDR", "127.0.0.1:0")
         .env("SELAH_DATABASE__URL", UNREACHABLE_DATABASE)
@@ -35,11 +35,11 @@ fn read_until(stdout: &mut BufReader<ChildStdout>, message: &str) {
 }
 
 fn exit_and_log(envs: &[(&str, &str)]) -> (bool, String) {
-    run_and_log("serve", envs)
+    run_and_log(&["serve"], envs)
 }
 
-fn run_and_log(command: &str, envs: &[(&str, &str)]) -> (bool, String) {
-    let output = selah(command, envs).wait_with_output().unwrap();
+fn run_and_log(args: &[&str], envs: &[(&str, &str)]) -> (bool, String) {
+    let output = selah(args, envs).wait_with_output().unwrap();
     (output.status.success(), String::from_utf8(output.stdout).unwrap())
 }
 
@@ -127,7 +127,7 @@ async fn serve_stops_and_names_the_missing_migrations(_: PgPoolOptions, connect:
 async fn serve_starts_after_migrate(options: PgPoolOptions, connect: PgConnectOptions) {
     let (migration_url, app_url) = as_deployed(options, connect).await;
     let (success, log) = run_and_log(
-        "migrate",
+        &["migrate"],
         &[
             ("SELAH_DATABASE__URL", &app_url),
             ("SELAH_DATABASE__MIGRATION_URL", &migration_url),
@@ -145,14 +145,97 @@ async fn serve_starts_after_migrate(options: PgPoolOptions, connect: PgConnectOp
 
 #[test]
 fn migrate_fails_and_names_the_missing_migration_url() {
-    let (success, log) = run_and_log("migrate", &[]);
+    let (success, log) = run_and_log(&["migrate"], &[]);
     assert!(!success);
     assert!(log.contains("\"key\":\"database.migration_url\""), "{log}");
 }
 
 #[test]
 fn migrate_fails_when_the_database_is_unreachable() {
-    let (success, log) = run_and_log("migrate", &[("SELAH_DATABASE__MIGRATION_URL", UNREACHABLE_DATABASE)]);
+    let (success, log) = run_and_log(&["migrate"], &[("SELAH_DATABASE__MIGRATION_URL", UNREACHABLE_DATABASE)]);
     assert!(!success);
     assert!(log.contains("\"message\":\"migration failed\""), "{log}");
+}
+
+const CREATE_ADMIN: [&str; 3] = ["create-admin", "--email", "Admin@Example.com"];
+const PUBLIC_URL: (&str, &str) = ("SELAH_HTTP__PUBLIC_URL", "https://selah.example/");
+
+async fn migrated(options: PgPoolOptions, connect: PgConnectOptions) -> String {
+    let (migration_url, app_url) = as_deployed(options, connect).await;
+    let (success, log) = run_and_log(
+        &["migrate"],
+        &[
+            ("SELAH_DATABASE__URL", &app_url),
+            ("SELAH_DATABASE__MIGRATION_URL", &migration_url),
+        ],
+    );
+    assert!(success, "{log}");
+    app_url
+}
+
+fn setup_token(output: &str) -> &str {
+    let token = output
+        .trim_end()
+        .strip_prefix("https://selah.example/setup-password#token=")
+        .unwrap();
+    assert_eq!(token.len(), 64, "{output}");
+    token
+}
+
+#[sqlx::test(migrations = false)]
+async fn create_admin_prints_a_new_setup_link_each_time(options: PgPoolOptions, connect: PgConnectOptions) {
+    let pool = options.clone().connect_with(connect.clone()).await.unwrap();
+    let app_url = migrated(options, connect).await;
+    let envs = [("SELAH_DATABASE__URL", app_url.as_str()), PUBLIC_URL];
+
+    let (first_success, first) = run_and_log(&CREATE_ADMIN, &envs);
+    let (second_success, second) = run_and_log(&CREATE_ADMIN, &envs);
+
+    assert!(first_success && second_success, "{first}{second}");
+    assert_ne!(setup_token(&first), setup_token(&second));
+    let (members, unused_links, events): (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM member WHERE email = 'admin@example.com'),
+                (SELECT count(*) FROM setup_link),
+                (SELECT count(*) FROM audit_event WHERE action = 'setup_link.created')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((members, unused_links, events), (1, 1, 2));
+}
+
+#[test]
+fn create_admin_fails_and_names_the_missing_public_url() {
+    let (success, log) = run_and_log(&CREATE_ADMIN, &[]);
+    assert!(!success);
+    assert!(log.contains("\"key\":\"http.public_url\""), "{log}");
+}
+
+#[test]
+fn create_admin_fails_and_names_a_public_url_that_is_not_http() {
+    let (success, log) = run_and_log(&CREATE_ADMIN, &[("SELAH_HTTP__PUBLIC_URL", "selah.example")]);
+    assert!(!success);
+    assert!(log.contains("\"key\":\"http.public_url\""), "{log}");
+}
+
+#[test]
+fn create_admin_fails_on_an_invalid_email() {
+    let (success, log) = run_and_log(&["create-admin", "--email", "not an email"], &[PUBLIC_URL]);
+    assert!(!success);
+    assert!(!log.contains("setup-password"), "{log}");
+}
+
+#[test]
+fn create_admin_fails_when_the_database_is_unreachable() {
+    let (success, log) = run_and_log(&CREATE_ADMIN, &[PUBLIC_URL]);
+    assert!(!success);
+    assert!(log.contains("\"message\":\"create-admin failed\""), "{log}");
+}
+
+#[sqlx::test(migrations = false)]
+async fn create_admin_stops_and_names_the_missing_migrations(_: PgPoolOptions, connect: PgConnectOptions) {
+    let url = connect.to_url_lossy().to_string();
+    let (success, log) = run_and_log(&CREATE_ADMIN, &[("SELAH_DATABASE__URL", &url), PUBLIC_URL]);
+    assert!(!success);
+    assert!(log.contains("run selah migrate"), "{log}");
 }
