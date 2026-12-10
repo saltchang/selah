@@ -12,12 +12,19 @@
     "lighthouse:report": "node scripts/first-page.ts"
   },
   "dependencies": {
+    "@lingui/core": "6.12.0",
+    "@lingui/react": "6.12.0",
+    "@selah/api-client": "workspace:*",
+    "@selah/core": "workspace:*",
+    "@selah/i18n": "workspace:*",
+    "@tanstack/react-query": "5.108.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@lhci/cli": "0.16.1",
+    "@lingui/vite-plugin": "6.12.0",
     "@playwright/test": "1.65.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.11",

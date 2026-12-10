@@ -10,7 +10,7 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": false,
     "skipLibCheck": true,
-    "types": ["vite/client"]
+    "types": []
   },
   "include": ["src", "lingui.config.ts"]
 }

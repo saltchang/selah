@@ -85,6 +85,8 @@ jobs:
       - run: pnpm lint:layers
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Check that every message is extracted and translated
+        run: pnpm --filter @selah/i18n check
       - run: pnpm openapi:lint
       - name: Check that the bundled contract and the api-client types match openapi/
         run: |

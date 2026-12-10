@@ -7,8 +7,12 @@ RUN npm ci --prefix /opt/pnpm --no-audit --no-fund
 ENV PATH=/opt/pnpm/node_modules/.bin:$PATH
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY frontend/apps/web/package.json frontend/apps/web/
-RUN pnpm install --frozen-lockfile --ignore-scripts --filter web
+COPY frontend/packages/api-client/package.json frontend/packages/api-client/
+COPY frontend/packages/core/package.json frontend/packages/core/
+COPY frontend/packages/i18n/package.json frontend/packages/i18n/
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter "web..."
 COPY frontend/apps/web frontend/apps/web
+COPY frontend/packages frontend/packages
 RUN pnpm --filter web build
 
 FROM rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS backend
