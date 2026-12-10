@@ -1,4 +1,4 @@
-# Starts selah and PostgreSQL for development and the E2E tests.
+# Starts selah, PostgreSQL and a test SMTP server for development and the E2E tests.
 name: selah
 
 x-selah: &selah
@@ -24,12 +24,22 @@ services:
     environment:
       SELAH_DATABASE__URL: postgres://selah_app:${POSTGRES_PASSWORD:-selah}@postgres:5432/selah
       SELAH_HTTP__PUBLIC_URL: http://127.0.0.1:8080
+      SELAH_SMTP__HOST: mailpit
+      SELAH_SMTP__PORT: 1025
+      SELAH_SMTP__TLS: none
+      SELAH_SMTP__FROM: selah <selah@selah.test>
     ports:
       - 127.0.0.1:8080:8080
       - 127.0.0.1:9090:9090
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  # A test SMTP server: it keeps every mail, and its API on port 8025 lets the E2E tests read them.
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports:
+      - 127.0.0.1:8025:8025
 
   postgres:
     image: postgres:19-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e

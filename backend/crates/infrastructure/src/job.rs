@@ -42,7 +42,7 @@ impl PgJobQueue {
             "UPDATE job SET tries = tries + 1, run_at = $2
              WHERE id = (
                  SELECT id FROM job WHERE status = 'pending' AND run_at <= $1
-                 ORDER BY run_at LIMIT 1 FOR UPDATE SKIP LOCKED
+                 ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
              )
              RETURNING id, kind, sign_in_attempt_id, tries",
             OffsetDateTime::from(now),
