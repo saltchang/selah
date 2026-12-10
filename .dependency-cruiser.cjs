@@ -9,6 +9,7 @@ const INFRASTRUCTURE = [
 const UI = [`${CLIENT}/ui/`, "^frontend/packages/ui/"];
 const API_CLIENT = "^frontend/packages/api-client/";
 const ENTRY = `${CLIENT}/main\\.tsx$`;
+const SCRIPTS = "^frontend/apps/[^/]+/scripts/";
 const npm = (...packages) => `node_modules/(@types/)?(${packages.join("|")})/`;
 
 const allow = (from, to) => ({ from: { path: from }, to: { path: to } });
@@ -43,6 +44,8 @@ module.exports = {
       ...UI,
       npm("react", "react-dom"),
     ]),
+    allow(SCRIPTS, SCRIPTS),
+    { from: { path: SCRIPTS }, to: { dependencyTypes: ["core"] } },
   ],
   allowedSeverity: "error",
   options: {
@@ -50,15 +53,10 @@ module.exports = {
     parser: "swc",
     tsPreCompilationDeps: true,
     doNotFollow: { path: "node_modules" },
-    // Tool configuration files and the CI scripts under scripts/ sit outside the layers.
+    // Tool configuration files sit outside the layers.
     // shortcut: tests are not checked, so a test can import across layers; check them once a layer has tests that could.
     exclude: {
-      path: [
-        "\\.test\\.tsx?$",
-        "/e2e/",
-        "^frontend/apps/[^/]+/scripts/",
-        "\\.config\\.ts$",
-      ],
+      path: ["\\.test\\.tsx?$", "/e2e/", "\\.config\\.ts$"],
     },
   },
 };
