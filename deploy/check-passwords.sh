@@ -14,7 +14,7 @@ login() {
   docker compose exec -T postgres psql "postgres://$1:$SELAH_APP_PASSWORD@postgres:5432/selah" --command 'SELECT 1' 2>&1
 }
 
-login selah_app >/dev/null
+login selah_app >/dev/null || { echo "selah_app rejected"; exit 1; }
 echo "selah_app accepted"
 for role in selah_migrator postgres; do
   if output=$(login "$role"); then echo "$role accepted"; exit 1; fi
@@ -23,8 +23,9 @@ for role in selah_migrator postgres; do
 done
 
 environment=$(docker inspect --format '{{json .Config.Env}}' "$(docker compose ps --quiet selah)")
-grep --quiet --fixed-strings "$SELAH_APP_PASSWORD" <<<"$environment"
-if grep --quiet --fixed-strings --regexp "$POSTGRES_PASSWORD" --regexp "$SELAH_MIGRATOR_PASSWORD" <<<"$environment"; then
+# A password is the whole value of a variable or the password part of a URL: a host name such as postgres is neither.
+held() { grep --quiet --fixed-strings --regexp "=$1\"" --regexp ":$1@" <<<"$environment"; }
+if held "$POSTGRES_PASSWORD" || held "$SELAH_MIGRATOR_PASSWORD"; then
   echo "the selah container holds the password of another role"; exit 1
 fi
 echo "selah holds the password of the app role only"

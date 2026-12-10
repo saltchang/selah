@@ -28,7 +28,7 @@
    | `SELAH_MIGRATOR_PASSWORD` | Migration role 的密碼 |
    | `SELAH_APP_PASSWORD` | App role 的密碼 |
 
-   3 個密碼各用不同的值，只用英文字母與數字。`openssl rand -hex 32` 產生一個。selah 的 container 只取得 app role 的密碼，所以它不能以 migration role 或 superuser 登入 PostgreSQL。
+   3 個密碼各用不同的值，只用英文字母與數字。`openssl rand -hex 32` 產生一個。
 
 4. 啟動 selah：
 

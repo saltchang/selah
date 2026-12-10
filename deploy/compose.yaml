@@ -22,7 +22,6 @@ services:
   selah:
     <<: *selah
     restart: unless-stopped
-    # selah gets the password of the app role only, so it cannot log in as the migration role or the superuser.
     environment:
       SELAH_DATABASE__URL: postgres://selah_app:${SELAH_APP_PASSWORD:?set SELAH_APP_PASSWORD in .env}@postgres:5432/selah
     # Only this host reaches the HTTP port and the metrics port: members come in through the reverse proxy.
