@@ -10,7 +10,7 @@
 docker compose --file deploy/compose.yaml up --build
 ```
 
-這個指令建置 image，啟動 PostgreSQL，以 `selah migrate` 套用 migration，再啟動 selah。PostgreSQL 第一次建立資料目錄時，建立 migration role 與 app role。在 #13 之前建立的 volume 沒有這兩個 role，先以 `docker compose --file deploy/compose.yaml down --volumes` 刪除它。
+這個指令建置 image，啟動 PostgreSQL，以 `selah migrate` 套用 migration，再啟動 selah。PostgreSQL 第一次建立資料目錄時，建立 migration role 與 app role。沒有這兩個 role 的舊 volume 使 `selah migrate` 失敗，先以 `docker compose --file deploy/compose.yaml down --volumes` 刪除它。
 
 要在曲庫放規模上限的資料（5,000 筆作品），執行：
 
