@@ -40,6 +40,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm --filter web build
+      - name: Check the size of the first page's JavaScript
+        run: pnpm --filter web size
 
   image:
     runs-on: ubuntu-24.04
@@ -78,6 +81,18 @@ jobs:
           docker compose --file deploy/compose.yaml up --detach --no-build --wait
           curl --silent --show-error --fail --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health/ready
       - run: pnpm e2e
+      - name: Run Lighthouse CI
+        run: |
+          export LHCI_COLLECT__CHROME_PATH="$(pnpm --filter web exec node --print "require('@playwright/test').chromium.executablePath()")"
+          pnpm --filter web lighthouse
+      - name: Show the Lighthouse results
+        if: ${{ !cancelled() }}
+        run: pnpm --filter web lighthouse:summary
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: lighthouse
+          path: frontend/apps/web/.lighthouseci/reports
       - name: Print the logs
         if: failure()
         run: docker compose --file deploy/compose.yaml logs
