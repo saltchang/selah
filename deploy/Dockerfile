@@ -7,7 +7,7 @@ RUN npm ci --prefix /opt/pnpm --no-audit --no-fund
 ENV PATH=/opt/pnpm/node_modules/.bin:$PATH
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY frontend/apps/web/package.json frontend/apps/web/
-RUN pnpm install --frozen-lockfile --filter web
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter web
 COPY frontend/apps/web frontend/apps/web
 RUN pnpm --filter web build
 

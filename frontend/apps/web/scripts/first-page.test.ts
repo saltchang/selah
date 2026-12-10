@@ -1,5 +1,14 @@
-import { expect, test } from "vitest";
-import { bundleSummary, lighthouseSummary, scriptUrls } from "./first-page";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import {
+  bundleSummary,
+  lighthouseSummary,
+  run,
+  scriptUrls,
+} from "./first-page";
 
 const report = {
   categories: { performance: { score: 0.98 } },
@@ -62,4 +71,68 @@ test("fails when the compressed scripts total more than 200 KB", () => {
 
   expect(result.withinBudget).toBe(false);
   expect(result.markdown).toContain("超過上限");
+});
+
+const created: string[] = [];
+
+const reportsWith = (isRepresentativeRun: boolean): string => {
+  const reports = mkdtempSync(join(tmpdir(), "first-page-"));
+  created.push(reports);
+  const jsonPath = join(reports, "report.json");
+  writeFileSync(jsonPath, JSON.stringify(report));
+  writeFileSync(
+    join(reports, "manifest.json"),
+    JSON.stringify([
+      { url: "http://127.0.0.1:8080/", isRepresentativeRun, jsonPath },
+    ]),
+  );
+  return reports;
+};
+
+const serveScripts = (status: number, bytes: number): void => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(new Uint8Array(randomBytes(bytes)), {
+          status,
+        }),
+      ),
+    ),
+  );
+};
+
+beforeEach(() => {
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  for (const dir of created.splice(0)) rmSync(dir, { recursive: true });
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+test("writes the summary of the representative run and passes within the budget", async () => {
+  serveScripts(200, 1_000);
+  const reports = reportsWith(true);
+  const summaryFile = join(reports, "summary.md");
+
+  expect(await run(reports, summaryFile)).toBe(0);
+  expect(readFileSync(summaryFile, "utf8")).toContain("| LCP | 1.2 s |");
+});
+
+test("fails when the scripts the first page loads exceed the budget", async () => {
+  serveScripts(200, 120_000);
+
+  expect(await run(reportsWith(true), undefined)).toBe(1);
+});
+
+test("fails when Lighthouse marked no run as representative", async () => {
+  expect(await run(reportsWith(false), undefined)).toBe(1);
+});
+
+test("stops when a script of the first page cannot be downloaded", async () => {
+  serveScripts(404, 0);
+
+  await expect(run(reportsWith(true), undefined)).rejects.toThrow("HTTP 404");
 });

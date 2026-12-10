@@ -8,5 +8,10 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.tsx", "scripts/**/*.test.ts"],
     retry: 0,
+    coverage: {
+      enabled: true,
+      include: ["src/**", "scripts/**"],
+      thresholds: { lines: 95 },
+    },
   },
 });
