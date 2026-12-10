@@ -23,7 +23,7 @@ Preconditions:
 
 Scenario：
 
-- **開啟頁面且沒有 CSP 違規**：執行 `SELAH_URL=http://127.0.0.1:18080 pnpm e2e`，再以 `pnpm --filter web exec playwright screenshot --browser chromium --full-page http://127.0.0.1:18080/ "$EVIDENCE/web-client.png"` 截圖。E2E 通過，console 沒有 error 或 warning；截圖的 h1 是 `作品`。
+- **開啟頁面且沒有 CSP 違規**：執行 `SELAH_URL=http://127.0.0.1:18080 pnpm e2e`，再以 `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --wait-for-selector "main li" --full-page http://127.0.0.1:18080/ "$EVIDENCE/web-client.png"` 截圖。E2E 通過，console 沒有 error 或 warning；截圖的 h1 是 `作品`。
 - **任何路徑都帶安全標頭**：對 `/`、`/health/live`、`/assets/` 下的一個檔案與 `/no-such-page` 各執行 `curl -sS -D - -o /dev/null <網址>`。每個回應都有 `content-security-policy`、`content-security-policy-report-only`、`strict-transport-security`、`x-content-type-options`、`referrer-policy`、`permissions-policy`、`cross-origin-opener-policy`、`cross-origin-resource-policy` 與 `x-frame-options`，值與「HTTP 安全標頭」表相同。
 - **前端路由回到 index.html**：執行 `curl -sS -D - http://127.0.0.1:18080/songs/1`。回應是 `200`，body 是 `index.html` 的內容，`cache-control` 是 `no-cache`。
 - **assets 可長期快取**：從 `index.html` 找出一個 `/assets/` 的檔案，執行 `curl -sS -D - -o /dev/null http://127.0.0.1:18080/assets/<檔名>`。`cache-control` 是 `public, max-age=31536000, immutable`。
