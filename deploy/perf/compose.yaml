@@ -1,0 +1,11 @@
+# Limits selah and PostgreSQL to the smallest self-hosting host in docs/architecture/README.md: 1 vCPU and 1 GB of RAM in total.
+services:
+  selah:
+    cpus: 0.5
+    mem_limit: 256m
+    memswap_limit: 256m
+
+  postgres:
+    cpus: 0.5
+    mem_limit: 768m
+    memswap_limit: 768m
