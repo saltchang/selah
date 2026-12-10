@@ -151,9 +151,10 @@ jobs:
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web exec playwright install --with-deps chromium
-      - name: Start selah and PostgreSQL
+      - name: Start selah and PostgreSQL with the library at its scale limits
         run: |
           docker compose --file deploy/compose.yaml up --detach --no-build --wait
+          docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username postgres --dbname selah < deploy/seed.sql
           curl --silent --show-error --fail --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health/ready
       - run: pnpm e2e
       - name: Run Lighthouse CI

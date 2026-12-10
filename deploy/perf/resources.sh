@@ -23,7 +23,7 @@ check() {
 usage=$(docker stats --no-stream --format '{{.MemUsage}}' "$($compose ps --quiet selah)")
 memory=$(echo "${usage%%B *}" | numfmt --from=iec-i)
 image=$(docker save "${SELAH_IMAGE:-selah:dev}" | gzip | wc -c)
-database=$($compose exec -T postgres psql --username selah --tuples-only --no-align --command "SELECT pg_database_size('selah')")
+database=$($compose exec -T postgres psql --username postgres --tuples-only --no-align --command "SELECT pg_database_size('selah')")
 
 check "API server memory (idle)" "$memory" $((64 * 1024 * 1024))
 check "container image (gzip)" "$image" 60000000

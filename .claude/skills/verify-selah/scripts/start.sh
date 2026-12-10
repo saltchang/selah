@@ -9,13 +9,25 @@ pg_port=${4:-15432}
 : "${PG_BIN:?set PG_BIN to the directory holding initdb and pg_ctl}"
 
 mkdir -p "$state"
-"$PG_BIN/initdb" --pgdata "$state/pg" --username selah --auth trust --locale C.UTF-8 --encoding UTF8 >"$state/initdb.log"
+"$PG_BIN/initdb" --pgdata "$state/pg" --username postgres --auth trust --locale C.UTF-8 --encoding UTF8 >"$state/initdb.log"
 printf "port = %s\nunix_socket_directories = '%s'\nlisten_addresses = '127.0.0.1'\n" \
   "$pg_port" "$state" >>"$state/pg/postgresql.conf"
 "$PG_BIN/pg_ctl" --pgdata "$state/pg" --log "$state/postgres.log" --wait start >/dev/null
-"$PG_BIN/createdb" --host 127.0.0.1 --port "$pg_port" --username selah selah
+psql() { "$PG_BIN/psql" --quiet --set ON_ERROR_STOP=1 --host 127.0.0.1 --port "$pg_port" --username postgres "$@"; }
+psql --dbname postgres <<'SQL'
+CREATE ROLE selah_migrator LOGIN;
+CREATE ROLE selah_app LOGIN;
+CREATE DATABASE selah OWNER selah_migrator;
+REVOKE ALL ON DATABASE selah FROM PUBLIC;
+GRANT CONNECT ON DATABASE selah TO selah_app;
+SQL
 
-SELAH_DATABASE__URL="postgres://selah@127.0.0.1:$pg_port/selah" \
+app_url="postgres://selah_app@127.0.0.1:$pg_port/selah"
+SELAH_DATABASE__URL="$app_url" SELAH_DATABASE__MIGRATION_URL="postgres://selah_migrator@127.0.0.1:$pg_port/selah" \
+  target/release/selah migrate >"$state/migrate.jsonl" 2>&1
+psql --dbname selah --file deploy/seed.sql
+
+SELAH_DATABASE__URL="$app_url" \
   SELAH_HTTP__ADDR="127.0.0.1:$http_port" \
   SELAH_METRICS__ADDR="127.0.0.1:$metrics_port" \
   SELAH_WEB__DIR=frontend/apps/web/dist \

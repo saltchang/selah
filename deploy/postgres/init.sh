@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Creates the migration role and the app role of docs/architecture/security.md#資料庫-role, and the selah database
+# that the migration role owns. PostgreSQL runs it once, when it creates an empty data directory.
+set -euo pipefail
+
+psql --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
+  --set password="$POSTGRES_PASSWORD" <<'SQL'
+CREATE ROLE selah_migrator LOGIN PASSWORD :'password';
+CREATE ROLE selah_app LOGIN PASSWORD :'password';
+CREATE DATABASE selah OWNER selah_migrator;
+REVOKE ALL ON DATABASE selah FROM PUBLIC;
+GRANT CONNECT ON DATABASE selah TO selah_app;
+REVOKE ALL ON DATABASE postgres FROM PUBLIC;
+SQL

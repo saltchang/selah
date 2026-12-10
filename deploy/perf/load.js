@@ -7,6 +7,12 @@ const baseUrl = __ENV.SELAH_URL || "http://127.0.0.1:8080";
 const operations = [
   { name: "health-live", path: "/health/live", p95: 100, p99: 250 },
   { name: "health-ready", path: "/health/ready", p95: 100, p99: 250 },
+  {
+    name: "list-music-works",
+    path: "/api/v1/music-works?limit=50",
+    p95: 150,
+    p99: 300,
+  },
 ];
 
 export const options = {

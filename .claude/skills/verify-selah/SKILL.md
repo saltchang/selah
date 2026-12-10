@@ -35,7 +35,7 @@ The README's `docker compose --file deploy/compose.yaml up --build` also starts 
    $SKILL/scripts/start.sh "$STATE" 18080 19090 15432
    ```
 
-   It is ready when the script prints `{"checks":{"database":"pass"}}`. selah writes its log to `$STATE/selah.jsonl` and its process ID to `$STATE/selah.pid`.
+   The script creates the migration role `selah_migrator` and the app role `selah_app`, runs `selah migrate`, loads `deploy/seed.sql` (5,000 music works with 4 versions each), then starts `selah serve` as the app role. It is ready when the script prints `{"checks":{"database":"pass"}}`. selah writes its log to `$STATE/selah.jsonl` and its process ID to `$STATE/selah.pid`.
 
 ## Health check
 
