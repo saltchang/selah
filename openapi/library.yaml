@@ -28,6 +28,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MusicWorkPage"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
         "422":
           $ref: problem.yaml#/components/responses/Validation
         "500":

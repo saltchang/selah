@@ -57,6 +57,24 @@ export interface components {
         };
     };
     responses: {
+        /** @description The server did not complete the request in time. */
+        Timeout: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The request body is too large. */
+        TooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description A field of the request is not valid. */
         Validation: {
             headers: {
@@ -115,6 +133,8 @@ export interface operations {
                     "application/json": components["schemas"]["MusicWorkPage"];
                 };
             };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
