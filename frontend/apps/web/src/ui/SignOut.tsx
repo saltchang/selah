@@ -19,8 +19,9 @@ export function SignOut({
   const [failure, submit, pending] = useActionState(
     async (): Promise<AppErrorKind | null> => {
       const result = await signOut();
-      // A session that the server no longer accepts is already signed out.
-      if (result.ok || result.error.kind === "unauthenticated") {
+      const sessionAlreadyEnded =
+        !result.ok && result.error.kind === "unauthenticated";
+      if (result.ok || sessionAlreadyEnded) {
         onSignedOut();
         return null;
       }

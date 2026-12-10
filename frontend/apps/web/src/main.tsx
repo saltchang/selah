@@ -11,8 +11,10 @@ import { App } from "./ui/App";
 await activate(pickLocale(navigator.languages));
 
 const setupToken = setupTokenOf(window.location);
-// The token leaves the address bar and the history entry, so a later visitor of this browser cannot copy it.
-if (setupToken !== null) window.history.replaceState(null, "", "/");
+const removeTokenFromAddressBarAndHistory = () => {
+  window.history.replaceState(null, "", "/");
+};
+if (setupToken !== null) removeTokenFromAddressBarAndHistory();
 
 const gateway = identityGateway(window.location.origin);
 const root = document.getElementById("root");

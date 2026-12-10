@@ -9,7 +9,8 @@ use crate::config::{self, Config};
 use crate::failure::Failure;
 use crate::serve::{check_migrations, identity};
 
-/// Prints a setup link for the administrator with this email, who then has no password and no session.
+/// Prints a setup link for the administrator with this email, who then has no password and no session. The link
+/// holds the token in its fragment, which a browser sends to no server, so no access log holds the token.
 pub async fn run(config_file: Option<&Path>, email: &str) -> ExitCode {
     match setup_link(config_file, email).await {
         Ok(link) => {
@@ -33,7 +34,6 @@ async fn setup_link(config_file: Option<&Path>, email: &str) -> Result<String, F
         .create_admin(&email)
         .await
         .map_err(|error| Failure::CreateAdmin(format!("{error:?}")))?;
-    // The token is in the fragment, which the browser sends to no server, so no access log holds it.
     Ok(format!("{public_url}/setup-password#token={}", token.expose()))
 }
 

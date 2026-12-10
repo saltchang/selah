@@ -48,9 +48,11 @@ export function App({
         }),
       }),
   );
-  const showSignIn = () => {
-    // The next member on this browser must not see what the last one loaded.
+  const forgetWhatTheMemberLoaded = () => {
     queryClient.clear();
+  };
+  const showSignIn = () => {
+    forgetWhatTheMemberLoaded();
     setView("signIn");
   };
 
