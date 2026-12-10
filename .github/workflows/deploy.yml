@@ -13,6 +13,8 @@ permissions:
 jobs:
   dev:
     runs-on: ubuntu-24.04
+    # Ends the run before s10x ship stops waiting at 30 minutes; the step limits below end it first.
+    timeout-minutes: 29
     # The dev environment holds the BASE_URL secret; the job creates no deployment, so only the dev environment reports one.
     environment:
       name: dev
@@ -56,7 +58,7 @@ jobs:
         env:
           SMOKE_URL: ${{ secrets.BASE_URL }}
         run: deploy/smoke.sh
-      - name: Show the minutes from the merge to a ready dev environment
+      - name: Show the time from the merge to a ready dev environment
         run: |
           seconds=$(( $(date +%s) - $(git log -1 --format=%ct) ))
           printf 'Merge to a ready dev environment: %d min %02d s (target: 10 min)\n' $((seconds / 60)) $((seconds % 60)) | tee -a "$GITHUB_STEP_SUMMARY"
