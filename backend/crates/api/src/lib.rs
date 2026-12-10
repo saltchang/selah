@@ -50,7 +50,7 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         .route("/api/{*path}", any(problem::not_found))
         .method_not_allowed_fallback(problem::method_not_allowed)
         .with_state(state)
-        .nest_service("/assets", ServeDir::new(web_dir.join("assets")))
+        .nest_service("/assets", ServeDir::new(web_dir.join("assets")).precompressed_gzip())
         .fallback_service(ServeDir::new(web_dir).fallback(index))
         .layer(
             ServiceBuilder::new()

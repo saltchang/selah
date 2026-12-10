@@ -12,7 +12,7 @@ use tokio::sync::Semaphore;
 const MAX_CONCURRENT_HASHES: usize = 4;
 
 /// Argon2id with the parameters of docs/architecture/decisions.md: 19 MiB, 2 passes, 1 lane. Hashes on a blocking
-/// thread, at most 4 at once, so a burst of sign-ins does not fill the async runtime or the memory.
+/// thread, so a burst of sign-ins does not fill the async runtime.
 pub struct Argon2Hasher {
     permits: Arc<Semaphore>,
     /// The hash that `verify` checks when the email has no password hash.

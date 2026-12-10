@@ -5,10 +5,8 @@ import exec from "k6/execution";
 const baseUrl = __ENV.SELAH_URL || "http://127.0.0.1:8080";
 const sessionUrl = `${baseUrl}/api/v1/session`;
 const json = { headers: { "Content-Type": "application/json" } };
-const credentials = JSON.stringify({
-  email: "perf@selah.test",
-  password: "correct horse battery staple",
-});
+const password = "correct horse battery staple";
+const credentials = JSON.stringify({ email: "perf@selah.test", password });
 
 // Targets come from docs/architecture/README.md#後端回應時間. Each issue that adds an operation adds it here.
 const reads = [
@@ -51,10 +49,7 @@ export const options = {
 
 // SELAH_SETUP_TOKEN is the token of a setup link that `selah create-admin --email perf@selah.test` printed.
 export function setup() {
-  const body = JSON.stringify({
-    token: __ENV.SELAH_SETUP_TOKEN,
-    password: JSON.parse(credentials).password,
-  });
+  const body = JSON.stringify({ token: __ENV.SELAH_SETUP_TOKEN, password });
   const set = http.post(`${baseUrl}/api/v1/password-setup`, body, json);
   if (set.status !== 204) {
     fail(

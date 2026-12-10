@@ -57,6 +57,7 @@ fn web_dir() -> PathBuf {
     std::fs::create_dir_all(dir.join("assets")).unwrap();
     std::fs::write(dir.join("index.html"), "<!doctype html><title>selah</title>").unwrap();
     std::fs::write(dir.join("assets/index-abc123.js"), "export {};").unwrap();
+    std::fs::write(dir.join("assets/index-abc123.js.gz"), "gzip of the script").unwrap();
     dir
 }
 
@@ -161,6 +162,18 @@ async fn client_routes_fall_back_to_the_web_client() {
     let response = get("/songs/1", true, SecurityHeaders::default()).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert!(header_value(&response, header::CONTENT_TYPE.as_str()).starts_with("text/html"));
+}
+
+#[tokio::test]
+async fn an_asset_is_served_from_its_gzip_file_when_the_client_accepts_gzip() {
+    let (state, _) = signed_in(vec![], Arc::new(NoWorks)).await;
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let request = Request::get("/assets/index-abc123.js").header(header::ACCEPT_ENCODING, "gzip");
+    let response = app.oneshot(request.body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(header_value(&response, header::CONTENT_ENCODING.as_str()), "gzip");
+    assert!(header_value(&response, header::CONTENT_TYPE.as_str()).contains("javascript"));
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(&body[..], b"gzip of the script");
 }
 
 #[tokio::test]

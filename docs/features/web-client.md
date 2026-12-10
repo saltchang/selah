@@ -9,6 +9,7 @@
 - `web-client.csp`：頁面在 `docs/architecture/security.md`「HTTP 安全標頭」表的 CSP 之下載入，console 沒有 CSP 違規的訊息。
 - `web-client.security-headers`：每個回應帶有「HTTP 安全標頭」表的每個標頭。
 - `web-client.cache`：`/assets/` 下的檔案可長期快取，HTML 每次重新驗證，錯誤回應不快取。
+- `web-client.compression`：client 接受 gzip 時，selah 以 gzip 壓縮的內容回傳 `/assets/` 下的檔案。
 
 ## How to get to it (user POV)
 
@@ -27,6 +28,7 @@ Scenario：
 - **任何路徑都帶安全標頭**：對 `/`、`/health/live`、`/assets/` 下的一個檔案與 `/no-such-page` 各執行 `curl -sS -D - -o /dev/null <網址>`。每個回應都有 `content-security-policy`、`content-security-policy-report-only`、`strict-transport-security`、`x-content-type-options`、`referrer-policy`、`permissions-policy`、`cross-origin-opener-policy`、`cross-origin-resource-policy` 與 `x-frame-options`，值與「HTTP 安全標頭」表相同。
 - **前端路由回到 index.html**：執行 `curl -sS -D - http://127.0.0.1:18080/songs/1`。回應是 `200`，body 是 `index.html` 的內容，`cache-control` 是 `no-cache`。
 - **assets 可長期快取**：從 `index.html` 找出一個 `/assets/` 的檔案，執行 `curl -sS -D - -o /dev/null http://127.0.0.1:18080/assets/<檔名>`。`cache-control` 是 `public, max-age=31536000, immutable`。
+- **assets 以 gzip 回傳**：對同一個檔案執行 `curl -sS -D - -o /dev/null -H 'Accept-Encoding: gzip' http://127.0.0.1:18080/assets/<檔名>`。`content-encoding` 是 `gzip`，`content-length` 小於沒有 `Accept-Encoding` 時的值。
 
 ## Gotchas
 

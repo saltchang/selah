@@ -171,6 +171,20 @@ test("sets the password of a setup link, then asks the member to sign in", async
   expect(sets).toEqual([["t1", "correct horse battery"]]);
 });
 
+test("stops saying that the password is set once a sign-in fails", async () => {
+  show(unauthenticated, { signIn: failing("unauthenticated") }, "t1");
+  fill("新密碼", "correct horse battery");
+  fireEvent.click(screen.getByRole("button", { name: "設定密碼" }));
+  await screen.findByRole("status");
+
+  fill("Email", "admin@selah.test");
+  fill("密碼", "wrong password!");
+  fireEvent.click(screen.getByRole("button", { name: "登入" }));
+
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
 test("says that a used or expired setup link cannot set a password", async () => {
   show(unauthenticated, { setPassword: failing("notFound") }, "t1");
 

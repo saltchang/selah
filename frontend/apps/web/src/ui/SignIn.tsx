@@ -56,7 +56,9 @@ export function SignIn({
   return (
     <form action={submit}>
       <h1>{_(messages.title)}</h1>
-      {passwordSet && <output>{_(messages.passwordSet)}</output>}
+      {passwordSet && !attempt.failure && (
+        <output>{_(messages.passwordSet)}</output>
+      )}
       {attempt.failure && <p role="alert">{_(failures[attempt.failure])}</p>}
       <p>
         <label htmlFor="email">{_(messages.email)}</label>{" "}

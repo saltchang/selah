@@ -1,0 +1,1 @@
+GET /api/v1/music-works the endpoint no longer allows anonymous access and now only accepts `session`
