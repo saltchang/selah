@@ -147,7 +147,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | npm 套件的授權 | `pnpm licenses list` 對照 `deny.toml` 的授權允許清單 | license-checker | 不加依賴；Rust 與 npm 用同一份允許清單。 | — |
 | SAST | Semgrep CE，`p/default` 規則集 | CodeQL | Repo 是 private，CodeQL 的 code scanning 要 GitHub Advanced Security；Semgrep 掃 Rust 與 TypeScript，有發現時以結束碼讓 CI 失敗。 | — |
 | Secret 掃描 | gitleaks：PR 掃 PR 的 commit，`main` 與每週掃整個歷史 | TruffleHog；GitHub 的 secret scanning | GitHub 的 push protection 要 repo 公開才免費（#8）；TruffleHog 把找到的 secret 送到服務驗證。 | — |
-| Workflow 稽核 | zizmor，每個 action 必須以 commit SHA 釘選；`security.yml` 的 `workflows` job 列出允許的寫入權限，其他寫入權限讓 CI 失敗 | actionlint | zizmor 檢查釘選、權限、template injection 與 cache poisoning；actionlint 只檢查語法。zizmor 與 Scorecard 都接受 job 層級的 `id-token: write`，所以另以允許清單檢查。 | — |
+| Workflow 稽核 | zizmor，每個 action 必須以 commit SHA 釘選；`security.yml` 的 `workflows` job 列出允許的寫入權限，其他寫入權限讓 CI 失敗 | actionlint | zizmor 檢查釘選、權限、template injection 與 cache poisoning；actionlint 只檢查語法。 | — |
 | Repo 健康度 | OpenSSF Scorecard CLI 的 `--local` 模式，在每個 PR 與每週執行 Pinned-Dependencies、Token-Permissions 與 Dangerous-Workflow；不是滿分或有警告時 CI 失敗 | `scorecard-action` | `scorecard-action` 只在預設 branch 執行；`--local` 在 PR 就擋下。 | — |
 | 發版工具 | release-please（`release-please-action` 5）的 release PR，`backend/` 與 `frontend/` 用同一個版本號 | semantic-release；手動打 tag 加 git-cliff | 需求方：提議用 release-please。本設計：commit 已用 Conventional Commits；release PR 讓人在發版前 review 版本號與 CHANGELOG，合併後同一個 workflow 才打 tag 並建置；semantic-release 沒有這個 review 步驟。 | — |
 | 發行完整性 | GitHub Actions 的 release workflow 以 cosign keyless 簽署 image、Syft CycloneDX SBOM、SLSA build provenance；Tauri App 以各平台的機制簽署 | 只在 release notes 列 image digest；GPG 簽署 checksum 檔 | 教會能用 `cosign verify` 確認 image 來自 release workflow，不需要管理簽署金鑰；digest 不能證明來源。 | — |

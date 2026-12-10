@@ -107,7 +107,8 @@ jobs:
       # zizmor and Scorecard accept some write permissions on a job, such as id-token: write.
       - name: Allow only the listed write permissions
         run: |
-          for file in .github/workflows/*.yml; do
+          shopt -s nullglob
+          for file in .github/workflows/*.yml .github/workflows/*.yaml; do
             yq --output-format=json --indent=0 \
               '{"file": filename, "workflow": .permissions, "jobs": (.jobs | map_values(.permissions))}' "$file"
           done | python3 -c '
@@ -117,7 +118,7 @@ jobs:
           def writes(permissions):
               if permissions == "write-all":
                   return ["write-all"]
-              return [scope for scope, level in (permissions or {}).items() if level == "write"] if isinstance(permissions, dict) else []
+              return [scope for scope, level in permissions.items() if level == "write"] if isinstance(permissions, dict) else []
           found = [(os.path.basename(w["file"]), job, scope)
                    for w in map(json.loads, sys.stdin)
                    for job, permissions in [("(workflow)", w["workflow"]), *w["jobs"].items()]
