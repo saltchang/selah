@@ -221,9 +221,7 @@ fn violations(references: &[Reference], own_crate: &str, reexports: &HashMap<Str
 /// How many modules deep a file is: 0 for `src/lib.rs`, 1 for `src/library.rs` and `src/library/mod.rs`.
 fn module_depth(src: &Path, file: &Path) -> usize {
     let relative = file.strip_prefix(src).unwrap();
-    let root_file = ["lib.rs", "main.rs", "mod.rs"]
-        .iter()
-        .any(|name| relative.ends_with(name));
+    let root_file = relative.ends_with("mod.rs") || relative == Path::new("lib.rs") || relative == Path::new("main.rs");
     relative.components().count() - usize::from(root_file)
 }
 
@@ -391,4 +389,5 @@ fn counts_how_many_modules_deep_a_file_is() {
     assert_eq!(module_depth(src, &src.join("library.rs")), 1);
     assert_eq!(module_depth(src, &src.join("library/mod.rs")), 1);
     assert_eq!(module_depth(src, &src.join("library/song.rs")), 2);
+    assert_eq!(module_depth(src, &src.join("library/lib.rs")), 2);
 }
