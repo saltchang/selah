@@ -1,0 +1,137 @@
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly, to find advisories published after the last change.
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rust-dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+  npm-dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan the lockfiles for vulnerabilities
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          path: .
+          only-fixed: true
+          severity-cutoff: high
+          output-format: table
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - name: Check the licenses against deny.toml
+        run: |
+          pnpm licenses list --json > "$RUNNER_TEMP/licenses.json"
+          python3 - "$RUNNER_TEMP/licenses.json" <<'PY'
+          import json, sys, tomllib
+
+          allowed = set(tomllib.load(open("deny.toml", "rb"))["licenses"]["allow"])
+          # shortcut: reads "A OR B" and "A AND B" without parentheses, extend it when a package uses a nested expression.
+          def ok(expression):
+              return any(all(part in allowed for part in alternative.split(" AND "))
+                         for alternative in expression.strip("()").split(" OR "))
+          rejected = {license: sorted(p["name"] for p in packages)
+                      for license, packages in json.load(open(sys.argv[1])).items() if not ok(license)}
+          for license, names in rejected.items():
+              print(f"::error::license {license} is not in deny.toml: {', '.join(names)}")
+          sys.exit(1 if rejected else 0)
+          PY
+
+  sast:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run Semgrep
+        run: >
+          docker run --rm --volume "$PWD:/src" --workdir /src
+          semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+          semgrep scan --config p/default --error --metrics off
+
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run gitleaks on the commits of the PR, or on the whole history
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >
+          docker run --rm --volume "$PWD:/repo"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --no-banner --redact --verbose
+          ${BASE_SHA:+--log-opts="$BASE_SHA..$HEAD_SHA"}
+
+  workflows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          advanced-security: false
+
+  scorecard:
+    runs-on: ubuntu-24.04
+    env:
+      SCORECARD_VERSION: 5.7.0
+      SCORECARD_SHA256: 3b08ec0a8681806c3e744ec9210742a502c7d66f06f25523b70f7128738235d3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Scorecard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="scorecard_${SCORECARD_VERSION}_linux_amd64.tar.gz"
+          gh release download "v$SCORECARD_VERSION" --repo ossf/scorecard --pattern "$archive" --dir "$RUNNER_TEMP"
+          echo "$SCORECARD_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar --extract --gzip --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" scorecard
+      # A job-level write permission that Scorecard does not expect, such as contents: write, leaves the score at 10
+      # with a warning, so a warning fails the job too.
+      - name: Require 10 and no warning in Pinned-Dependencies, Token-Permissions and Dangerous-Workflow
+        env:
+          GITHUB_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/scorecard" --local . --checks Pinned-Dependencies,Token-Permissions,Dangerous-Workflow \
+            --format json --show-details > "$RUNNER_TEMP/scorecard.json"
+          python3 - "$RUNNER_TEMP/scorecard.json" <<'PY'
+          import json, sys
+
+          failed = False
+          for check in json.load(open(sys.argv[1]))["checks"]:
+              warnings = [d for d in check["details"] or [] if d.startswith("Warn:")]
+              print(f'{check["name"]}: {check["score"]} / 10, {check["reason"]}', *warnings, sep="\n")
+              failed = failed or check["score"] != 10 or bool(warnings)
+          sys.exit(failed)
+          PY

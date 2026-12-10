@@ -1,2 +1,4 @@
 packages:
   - frontend/apps/*
+# Fail the install when a dependency has a build script that allowBuilds does not list.
+strictDepBuilds: true

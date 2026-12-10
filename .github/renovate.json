@@ -1,0 +1,13 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests",
+    "group:allNonMajor",
+    "schedule:weekly"
+  ],
+  "timezone": "Asia/Taipei",
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict"
+}

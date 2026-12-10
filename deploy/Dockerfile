@@ -1,15 +1,17 @@
 # syntax=docker/dockerfile:1
 
-FROM node:26-trixie-slim AS web
+FROM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS web
 WORKDIR /src
-RUN npm install --global pnpm@12.28.0
+COPY deploy/pnpm /opt/pnpm
+RUN npm ci --prefix /opt/pnpm --no-audit --no-fund
+ENV PATH=/opt/pnpm/node_modules/.bin:$PATH
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY frontend/apps/web/package.json frontend/apps/web/
 RUN pnpm install --frozen-lockfile --filter web
 COPY frontend/apps/web frontend/apps/web
 RUN pnpm --filter web build
 
-FROM rust:1.100.1-slim-trixie AS backend
+FROM rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS backend
 ARG SELAH_COMMIT=unknown
 WORKDIR /src
 COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
