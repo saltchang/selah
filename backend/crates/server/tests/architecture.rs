@@ -26,7 +26,6 @@ fn as_context(name: &str) -> Option<&'static str> {
     CONTEXTS.into_iter().find(|context| *context == name)
 }
 
-/// A path in the code, with the context of the module that holds it.
 struct Reference {
     context: &'static str,
     segments: Vec<String>,
