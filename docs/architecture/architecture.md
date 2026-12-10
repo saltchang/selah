@@ -450,7 +450,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 
 | 目標 | 機制 | 量測 |
 | --- | --- | --- |
-| 第一頁的 JavaScript 大小 | 依 route 分割程式碼；樂譜閱讀器與後台各自在用到時才載入。 | PR 的 CI 加總 web client 首頁載入的 JavaScript 以 gzip 壓縮後的大小，超過 200 KB 時失敗。 |
+| 第一頁的 JavaScript 大小 | 依 route 分割程式碼；樂譜閱讀器與後台各自在用到時才載入。 | PR 的 CI 加總 Lighthouse CI 開啟首頁時載入的每個 JavaScript 檔（含用到時才載入的檔案）以 gzip 壓縮後的大小，超過 200 KB 時失敗。 |
 | LCP | 同上；檔名帶 hash 的靜態檔永久快取，建置時先壓縮。 | PR 的 CI 以 Lighthouse CI 量測首頁 3 次，取中位數，超過目標時失敗。 |
 | CLS | 畫面為晚到的內容預留空間。 | 同 LCP。 |
 | INP | 列表用虛擬捲動。 | Lighthouse CI 不操作頁面，量不到 INP，所以以 Total Blocking Time 代替：超過 200 ms 時警告，不失敗。 |
@@ -469,7 +469,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 1. 量測每天執行一次，不擋 PR。修改量測本身的 PR 也執行它。
 2. API server 與 PostgreSQL 的 container 合計限制在自架最小主機的 1 vCPU 與 1 GB RAM：各 0.5 vCPU，API server 256 MiB，PostgreSQL 768 MiB。
 3. k6 以尖峰請求量（每秒 50 個請求）執行 1 分鐘，請求平均分給每個操作。任一操作超過它的 p95 或 p99 目標、任一請求失敗，或 k6 送不出尖峰請求量時，該次執行失敗。
-4. 實作新操作的 issue 把操作與它的目標加進量測。需要資料的操作先把資料量填到[規模上限](README.md#規模上限)，再量測。
+4. 實作新操作的 issue 把操作與它的目標加進量測。需要資料的操作先把資料量填到[規模上限](README.md#規模上限)，再檢查資源用量與量測回應時間。
 
 ## 可靠性
 

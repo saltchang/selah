@@ -8,9 +8,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "size": "node scripts/bundle-size.ts",
     "lighthouse": "lhci autorun",
-    "lighthouse:summary": "node scripts/lighthouse-summary.ts"
+    "lighthouse:report": "node scripts/first-page.ts"
   },
   "dependencies": {
     "react": "19.3.1",

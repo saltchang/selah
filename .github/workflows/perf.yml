@@ -36,6 +36,8 @@ jobs:
       - name: Check the resource usage
         run: deploy/perf/resources.sh
       - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: 2.4.0
       - name: Measure the response times at the peak request rate
         if: ${{ !cancelled() }}
         run: k6 run deploy/perf/load.js

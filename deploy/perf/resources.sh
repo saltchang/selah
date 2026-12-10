@@ -7,6 +7,13 @@ failed=0
 
 check() {
   printf '%s: %s bytes (at most %s)\n' "$1" "$2" "$3"
+  case "$2" in
+    "" | 0 | *[!0-9]*)
+      echo "::error::$1 could not be measured"
+      failed=1
+      return
+      ;;
+  esac
   if [ "$2" -gt "$3" ]; then
     echo "::error::$1 is over its target"
     failed=1
