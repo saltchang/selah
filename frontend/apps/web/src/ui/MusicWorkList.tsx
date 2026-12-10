@@ -1,16 +1,10 @@
 import { useLingui } from "@lingui/react";
 import type { listMusicWorks } from "@selah/core/application/library";
-import type { AppError, AppErrorKind } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { errors, LoadError } from "./errors";
 
 export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
-
-class LoadError extends Error {
-  constructor(readonly appError: AppError) {
-    super(appError.kind);
-  }
-}
 
 const messages = {
   title: /*i18n*/ { id: "library.musicWorks.title", message: "Music works" },
@@ -31,21 +25,6 @@ const messages = {
     message: "Load more",
   },
   retry: /*i18n*/ { id: "common.retry", message: "Try again" },
-};
-
-const errors: Record<AppErrorKind, { id: string; message: string }> = {
-  invalid: /*i18n*/ {
-    id: "error.invalid",
-    message: "The request was not valid.",
-  },
-  unavailable: /*i18n*/ {
-    id: "error.unavailable",
-    message: "selah cannot be reached. Check the connection and try again.",
-  },
-  unexpected: /*i18n*/ {
-    id: "error.unexpected",
-    message: "Something went wrong on the server.",
-  },
 };
 
 function Works({ works }: { readonly works: readonly MusicWorkSummary[] }) {

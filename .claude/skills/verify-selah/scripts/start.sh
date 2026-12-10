@@ -22,6 +22,11 @@ SELAH_DATABASE__URL="$app_url" SELAH_DATABASE__MIGRATION_URL="postgres://selah_m
   target/release/selah migrate >"$state/migrate.jsonl" 2>&1
 psql --dbname selah --file deploy/seed.sql
 
+# env -i: the caller's SELAH_ variables, such as the SELAH_URL of `pnpm e2e`, are not configuration keys.
+printf '#!/bin/sh\nexec env -i SELAH_DATABASE__URL=%s SELAH_HTTP__PUBLIC_URL=http://127.0.0.1:%s %s/target/release/selah create-admin "$@"\n' \
+  "$app_url" "$http_port" "$PWD" >"$state/create-admin"
+chmod +x "$state/create-admin"
+
 SELAH_DATABASE__URL="$app_url" \
   SELAH_HTTP__ADDR="127.0.0.1:$http_port" \
   SELAH_METRICS__ADDR="127.0.0.1:$metrics_port" \

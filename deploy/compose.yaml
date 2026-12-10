@@ -23,6 +23,7 @@ services:
     <<: *selah
     environment:
       SELAH_DATABASE__URL: postgres://selah_app:${POSTGRES_PASSWORD:-selah}@postgres:5432/selah
+      SELAH_HTTP__PUBLIC_URL: http://127.0.0.1:8080
     ports:
       - 127.0.0.1:8080:8080
       - 127.0.0.1:9090:9090

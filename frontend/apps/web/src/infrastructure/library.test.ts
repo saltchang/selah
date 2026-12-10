@@ -36,6 +36,7 @@ test("reads a page and sends the cursor", async () => {
 });
 
 test.each([
+  [401, "unauthenticated"],
   [422, "invalid"],
   [503, "unavailable"],
   [500, "unexpected"],
