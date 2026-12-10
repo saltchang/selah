@@ -28,7 +28,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Wait for the image of this commit
         id: image
-        timeout-minutes: 20
+        timeout-minutes: 15
         env:
           IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
         run: |
@@ -58,5 +58,5 @@ jobs:
         run: deploy/smoke.sh
       - name: Show the minutes from the merge to a ready dev environment
         run: |
-          minutes=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 60 ))
-          echo "Merge to a ready dev environment: $minutes minutes (target: 10)" | tee -a "$GITHUB_STEP_SUMMARY"
+          seconds=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+          printf 'Merge to a ready dev environment: %d min %02d s (target: 10 min)\n' $((seconds / 60)) $((seconds % 60)) | tee -a "$GITHUB_STEP_SUMMARY"

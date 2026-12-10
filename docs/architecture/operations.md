@@ -52,7 +52,7 @@ Image 規則：
 | Image | CI 在 `main` 的每個 commit 發布 `ghcr.io/saltchang/selah:<commit>`，並把 `main` tag 移到這個 image；image 的 label `org.opencontainers.image.revision` 是 commit |
 | 部署方式 | 拉取式：部署端主動取得新的 image。GitHub 不連進部署環境，也不用 self-hosted runner |
 | 回報 | 部署端為每次部署建立一個 GitHub Deployment，`ref` 是 commit，`environment` 是 `dev`；部署端在叢集內讀 metrics port 的 `selah_build_info`，確認 `commit` 與 Deployment 的 `ref` 相同後，再為它建立 state 為 `success` 的 Deployment status，`description` 是 `main` tag 指向的 digest（`sha256:` 開頭）。發布的 image 是多個 manifest 的 index，所以這個 digest 是 index 的 digest，即拉取後 `RepoDigests` 中的 digest，不是 image ID |
-| 確認 | `deploy` workflow 等 commit 的 image 發布，最多 20 分鐘；再等 dev 環境回報同一個 digest，image 發布後 10 分鐘內沒有回報時，workflow 失敗。成功時，job summary 顯示從合併到 dev 環境能服務的分鐘數，用來量測 10 分鐘的目標，超過也不讓 workflow 失敗 |
+| 確認 | `deploy` workflow 等 commit 的 image 發布，最多 15 分鐘；再等 dev 環境回報同一個 digest，image 發布後 10 分鐘內沒有回報時，workflow 失敗。成功時，job summary 顯示從合併到 dev 環境能服務的時間，用來量測 10 分鐘的目標，超過也不讓 workflow 失敗 |
 | 部署後的檢查 | `deploy` workflow 確認 digest 後，以 dev environment 的 secret `BASE_URL` 作為 `SMOKE_URL` 執行 `deploy/smoke.sh`，它呼叫 readiness 端點，回 `200` 時以 0 結束，否則 workflow 失敗。Job 使用 dev environment 但不建立 Deployment（`deployment: false`），所以 dev environment 不能設自訂的 deployment protection rule。版本由部署端回報前在叢集內確認，所以 metrics port 不對叢集外開放。設了 `SMOKE_METRICS_URL` 時，smoke 指令另外讀 `selah_build_info` 的 `commit`，與 `SMOKE_COMMIT`（預設是 `main` 的最新 commit）不同時以 1 結束；CI 的 `image` job 以這個方式檢查 |
 
 部署端的參考做法：
