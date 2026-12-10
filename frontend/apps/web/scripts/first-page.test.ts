@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   bundleSummary,
   lighthouseSummary,
@@ -102,6 +102,10 @@ const serveScripts = (status: number, bytes: number): void => {
   );
 };
 
+beforeEach(() => {
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
+});
+
 afterEach(() => {
   for (const dir of created.splice(0)) rmSync(dir, { recursive: true });
   vi.unstubAllGlobals();
@@ -109,7 +113,6 @@ afterEach(() => {
 });
 
 test("writes the summary of the representative run and passes within the budget", async () => {
-  vi.spyOn(console, "log").mockImplementation(() => undefined);
   serveScripts(200, 1_000);
   const reports = reportsWith(true);
   const summaryFile = join(reports, "summary.md");
@@ -119,15 +122,12 @@ test("writes the summary of the representative run and passes within the budget"
 });
 
 test("fails when the scripts the first page loads exceed the budget", async () => {
-  vi.spyOn(console, "log").mockImplementation(() => undefined);
   serveScripts(200, 120_000);
 
   expect(await run(reportsWith(true), undefined)).toBe(1);
 });
 
 test("fails when Lighthouse marked no run as representative", async () => {
-  vi.spyOn(console, "log").mockImplementation(() => undefined);
-
   expect(await run(reportsWith(false), undefined)).toBe(1);
 });
 
