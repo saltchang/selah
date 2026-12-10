@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use application::library::list_music_works;
@@ -65,10 +66,12 @@ fn page_request(parameters: Vec<(String, String)>) -> Result<PageRequest<MusicWo
         after: None,
         limit: Limit::MAX,
     };
+    let mut seen = BTreeSet::new();
     let errors: Vec<FieldError> = parameters
         .into_iter()
         .filter_map(|(name, value)| {
             let applied = match name.as_str() {
+                "limit" | "cursor" if !seen.insert(name.clone()) => Err("duplicate"),
                 "limit" => value
                     .parse()
                     .ok()
@@ -81,7 +84,7 @@ fn page_request(parameters: Vec<(String, String)>) -> Result<PageRequest<MusicWo
                 _ => Err("unknown"),
             };
             applied.err().map(|code| FieldError {
-                pointer: format!("/{name}"),
+                pointer: format!("/{}", name.replace('~', "~0").replace('/', "~1")),
                 code,
             })
         })

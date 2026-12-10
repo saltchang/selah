@@ -69,6 +69,14 @@ impl Problem {
         )
     }
 
+    const fn method_not_allowed() -> Self {
+        Self::new(
+            StatusCode::METHOD_NOT_ALLOWED,
+            "/problems/method-not-allowed",
+            "The resource does not support the method.",
+        )
+    }
+
     pub const fn internal() -> Self {
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -112,6 +120,10 @@ impl IntoResponse for Problem {
 
 pub async fn not_found() -> Problem {
     Problem::not_found()
+}
+
+pub async fn method_not_allowed() -> Problem {
+    Problem::method_not_allowed()
 }
 
 /// Writes the body of a problem response, which needs the request ID that only the request holds.

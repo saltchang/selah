@@ -215,6 +215,7 @@ selah/
 | 登入工作階段已被撤銷，且裝置要刪除離線儲存（[同步](#同步)規則 5） | 401 | `/problems/session-revoked` |
 | `Forbidden` | 403 | `/problems/forbidden` |
 | `NotFound` | 404 | `/problems/not-found` |
+| route 不支援請求的 method | 405 | `/problems/method-not-allowed` |
 | `Conflict` | 409 | `/problems/conflict` |
 | revision 過期 | 412 | `/problems/precondition-failed` |
 | 修改沒有帶 `If-Match` | 428 | `/problems/precondition-required` |
