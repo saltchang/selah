@@ -83,7 +83,7 @@ jobs:
       - run: pnpm e2e
       - name: Run Lighthouse CI
         run: |
-          export LHCI_COLLECT__CHROME_PATH="$(pnpm --filter web exec node --print "require('@playwright/test').chromium.executablePath()")"
+          export CHROME_PATH="$(pnpm --filter web exec node --print "require('@playwright/test').chromium.executablePath()")"
           pnpm --filter web lighthouse
       - name: Show the Lighthouse results
         if: ${{ !cancelled() }}

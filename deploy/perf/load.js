@@ -16,8 +16,8 @@ export const options = {
       rate: 50,
       timeUnit: "1s",
       duration: "1m",
-      preAllocatedVUs: 20,
-      maxVUs: 100,
+      preAllocatedVUs: 50,
+      maxVUs: 200,
     },
   },
   thresholds: Object.fromEntries([
