@@ -136,6 +136,7 @@ flowchart TB
 | `infrastructure` | 各 client 的 `infrastructure`、`frontend/packages/offline` | `domain`、`application`、`api-client`、瀏覽器與 Tauri API |
 | `ui` | 各 client 的 `ui`、`frontend/packages/ui` | `domain`、`application`、React、UI 元件庫 |
 | `api-client` | `frontend/packages/api-client` | 只有產生的程式碼與它的 runtime |
+| `i18n` | `frontend/packages/i18n` | 只有自己與 Lingui；`ui` 與進入點可匯入它 |
 
 規則：
 

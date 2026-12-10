@@ -10,6 +10,23 @@
 6. 非必要不寫 comment。需要 comment 時，先改命名或結構，讓程式碼表達同樣的意思。只有三種 comment 可以留下：程式碼無法表達的外部限制（附連結）、`shortcut:` 開頭的已知限制，以及公開 API 的文件。
 7. 需要關掉一條 lint 規則時，只關掉一處，並寫出原因。
 
+## 新增讀取功能
+
+讀取功能照「作品列表」切片（operation `listMusicWorks`）新增。依下表的順序寫，每一層先寫測試：
+
+| 層 | 程式碼 | 測試 |
+| --- | --- | --- |
+| `openapi/` | operation、response schema，以及錯誤用的 `Problem` response。改完重新產生打包後的契約與 `api-client` 的型別並提交。 | Redocly lint |
+| 後端 `domain` | 讀出的資料的型別與 value object | Unit |
+| 後端 `application` | repository port 與 use case；分頁用 `Page` 與 `PageRequest` | Unit，以記憶體中的假 repository 代替 adapter |
+| 後端 `infrastructure` | migration、實作 port 的 adapter；查詢改了就重新產生 sqlx 的離線查詢資料 | Integration，連 PostgreSQL 18 與 19 |
+| 後端 `api` | route、response 型別，以及 query 參數的驗證錯誤 | Contract test 對 operation 的每個 status 發請求；契約中有 test 沒呼叫的 operation 時，它失敗 |
+| 後端 `server` | 把 adapter 接到 use case | `selah serve` 的 integration 測試 |
+| 前端 `domain` 與 `application` | 型別、port 與 use case | Unit，以假 port 代替 adapter |
+| 前端 `infrastructure` | 以 `api-client` 實作 port 的 adapter，把 problem 轉成 `AppError` | Integration，以假的 `fetch` 回應 |
+| 前端 `ui` | 畫面以 TanStack Query 呼叫 use case；訊息寫成 Lingui 的 message descriptor，抽出後翻譯每個語系 | 元件測試以角色與名稱找元素；E2E 走一遍主要流程並以 axe 掃描畫面 |
+| `deploy/` | 效能量測加入新的 operation 與它的回應時間目標 | 排程的 k6 量測 |
+
 ## 測試策略
 
 ### TDD 流程
