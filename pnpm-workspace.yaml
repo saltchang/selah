@@ -2,3 +2,16 @@ packages:
   - frontend/apps/*
 # Fail the install when a dependency has a build script that allowBuilds does not list.
 strictDepBuilds: true
+# Install only versions published at least 3 days ago, the delay docs/architecture/security.md sets for Renovate.
+# Semgrep's rule asks for 7 days.
+minimumReleaseAge: 4320 # nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+# Versions locked before minimumReleaseAge was set. Remove them once they are 3 days old.
+minimumReleaseAgeExclude:
+  - "@oxlint/binding-*@1.97.0"
+  - conventional-changelog-angular@9.4.1
+  - conventional-commits-parser@7.1.5
+  - oxlint@1.97.0
+  - vite@8.4.2
+  - yargs@18.2.1

@@ -3,6 +3,6 @@
   "dependencies": {
     "github-markdown-css": "5.9.0",
     "mermaid": "11.17.2",
-    "playwright": "1.49.1"
+    "playwright": "1.65.2"
   }
 }

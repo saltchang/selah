@@ -21,10 +21,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     SELAH_COMMIT=${SELAH_COMMIT} cargo build --release --locked --bin selah \
     && cp target/release/selah /selah
 
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=backend /selah /usr/local/bin/selah
 COPY --from=web /src/frontend/apps/web/dist /usr/share/selah/web
 ENV SELAH_WEB__DIR=/usr/share/selah/web
 EXPOSE 8080 9090
+USER nonroot
 ENTRYPOINT ["selah"]
 CMD ["serve"]
