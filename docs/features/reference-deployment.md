@@ -29,7 +29,7 @@ Scenario：
 - **E2E 經過 Caddy**：執行 `docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --username postgres --dbname selah < deploy/seed.sql`，再執行 `SELAH_URL=https://localhost pnpm e2e`。每個測試都通過，沒有測試被跳過。
 - **Key exchange**：在上一個 scenario 的輸出中找 `negotiates the X25519MLKEM768 key exchange with the reverse proxy`。這個測試通過。
 - **Migration 失敗時 selah 不啟動**：執行 `docker compose --file deploy/compose.yaml rm --stop --force selah migrate`，再執行 `POSTGRES_PASSWORD=wrong docker compose --file deploy/compose.yaml up --detach --wait; echo "exit $?"`，最後執行 `docker compose --file deploy/compose.yaml ps --all --format '{{.Service}} {{.State}} {{.ExitCode}}'`。`exit` 後的數字不是 0；`migrate` 一列是 `exited` 與不是 0 的 exit code；`selah` 一列不是 `running`。
-- **不啟動 Caddy**：執行 `docker compose --file deploy/compose.yaml rm --stop --force caddy`，刪除 `deploy/.env` 的 `COMPOSE_PROFILES=caddy` 一行，再執行 `docker compose --file deploy/compose.yaml up --detach --wait` 與 `docker compose --file deploy/compose.yaml ps --all --services`。輸出沒有 `caddy`；`curl -sS http://127.0.0.1:8080/health/ready` 回 `{"checks":{"database":"pass"}}`。
+- **不啟動 Caddy**：執行 `docker compose --file deploy/compose.yaml rm --stop --force caddy`，刪除 `deploy/.env` 的 `COMPOSE_PROFILES=caddy` 一行，再執行 `docker compose --file deploy/compose.yaml up --detach --wait` 與 `docker ps --all --filter name=selah-caddy`。輸出沒有 container；`curl -sS http://127.0.0.1:8080/health/ready` 回 `{"checks":{"database":"pass"}}`。
 
 ## Gotchas
 
