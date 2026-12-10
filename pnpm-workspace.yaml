@@ -1,6 +1,5 @@
 packages:
   - frontend/apps/*
-# Fail the install when a dependency has a build script that allowBuilds does not list.
 strictDepBuilds: true
 # Install only versions published at least 3 days ago, the delay docs/architecture/security.md sets for Renovate.
 # Semgrep's rule asks for 7 days.
