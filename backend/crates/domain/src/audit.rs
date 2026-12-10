@@ -9,6 +9,8 @@ pub enum AuditAction {
     SignInSucceeded,
     SignInFailed,
     SignedOut,
+    MusicWorkCreated,
+    MusicWorkUpdated,
 }
 
 impl AuditAction {
@@ -21,12 +23,15 @@ impl AuditAction {
             Self::SignInSucceeded => "sign_in.succeeded",
             Self::SignInFailed => "sign_in.failed",
             Self::SignedOut => "sign_out",
+            Self::MusicWorkCreated => "music_work.created",
+            Self::MusicWorkUpdated => "music_work.updated",
         }
     }
 }
 
-/// One record of the activity log. `member` is absent when a sign-in fails for an email that no member has.
-// shortcut: no target and no detail; add them with the first action that changes another resource.
+/// One record of the activity log. `member` is absent when a sign-in fails for an email that no member has. The store
+/// that writes the record with a change records the changed resource as its target.
+// shortcut: no detail, such as the old and the new catalog number; add it with the first action that needs one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AuditEvent {
     pub member: Option<MemberId>,

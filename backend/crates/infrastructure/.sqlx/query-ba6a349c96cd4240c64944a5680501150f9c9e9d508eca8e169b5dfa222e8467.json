@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO version (music_work_id, catalog_number)\n         SELECT $1, coalesce(max(catalog_number), 0) + 1 FROM version",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ba6a349c96cd4240c64944a5680501150f9c9e9d508eca8e169b5dfa222e8467"
+}

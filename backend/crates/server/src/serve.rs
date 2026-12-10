@@ -81,6 +81,7 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
         identity: Arc::new(identity(pool)?),
+        clock: Arc::new(SystemClock),
     };
     let headers = SecurityHeaders {
         hsts_include_subdomains: config.http.hsts_include_subdomains,
