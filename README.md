@@ -27,5 +27,5 @@ docker compose --file deploy/compose.yaml up --build
 | `pnpm install` | 安裝前端的依賴與 pre-commit hook |
 | `pnpm lint`、`pnpm lint:layers`、`pnpm format:check`、`pnpm typecheck`、`pnpm test` | 前端的檢查、分層檢查與含 coverage 的測試 |
 | `pnpm e2e` | 對 `http://127.0.0.1:8080` 執行 Playwright 的 E2E 測試 |
-| `cargo clippy --workspace --all-targets -- -D warnings`、`cargo nextest run --workspace` | 後端的檢查與測試 |
-| `cargo llvm-cov nextest --workspace` | 後端含 coverage 的測試 |
+| `cargo clippy --workspace --all-targets -- -D warnings` | 後端的檢查 |
+| `cargo llvm-cov nextest --workspace` | 後端的測試與 coverage |

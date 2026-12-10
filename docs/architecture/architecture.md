@@ -103,7 +103,7 @@ flowchart TB
 
 ### Bounded context 在程式中的位置
 
-每個 crate 為每個 [bounded context](README.md#bounded-context) 建一個模組：`library`、`planning`、`feedback`、`identity`、`search`、`audit`、`analytics`，另有只放 ID 型別的 `shared`。
+每個 crate 在 `src/` 正下方為每個 [bounded context](README.md#bounded-context) 建一個模組：`library`、`planning`、`feedback`、`identity`、`search`、`audit`、`analytics`，另有只放 ID 型別的 `shared`。
 
 1. 一個 context 模組只匯入 `shared` 的 ID 型別，以及 `search` 與 `audit` 的 port。
 2. use case 需要其他 context 的資料時呼叫自己 context 定義的 port；adapter 以唯讀查詢實作它。例：`planning` 透過一個 port 確認版本存在。

@@ -49,14 +49,18 @@ module.exports = {
   ],
   allowedSeverity: "error",
   options: {
-    // swc parses TypeScript: dependency-cruiser cannot use the TypeScript 7.0 compiler, which has no JS API.
+    // shortcut: swc does not report a type written as `import("…").Type`; check it once dependency-cruiser can use the TypeScript compiler.
     parser: "swc",
     tsPreCompilationDeps: true,
     doNotFollow: { path: "node_modules" },
     // Tool configuration files sit outside the layers.
     // shortcut: tests are not checked, so a test can import across layers; check them once a layer has tests that could.
     exclude: {
-      path: ["\\.test\\.tsx?$", "/e2e/", "\\.config\\.ts$"],
+      path: [
+        "\\.test\\.tsx?$",
+        "^frontend/apps/[^/]+/e2e/",
+        "^frontend/apps/[^/]+/[^/]+\\.config\\.ts$",
+      ],
     },
   },
 };
