@@ -1,5 +1,4 @@
-use std::collections::{HashMap, VecDeque};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use domain::audit::{AuditAction, AuditEvent};
@@ -11,6 +10,12 @@ use domain::shared::MemberId;
 use crate::audit::AuditLog;
 use crate::clock::Clock;
 use crate::error::{AppError, PortFuture};
+
+mod sign_in_link;
+mod throttle;
+
+pub use sign_in_link::{Mailer, SignInLinkStore, SignInLinks};
+use throttle::Throttle;
 
 const SIGN_IN_FAILURE_LIMIT: usize = 5;
 const SIGN_IN_FAILURE_WINDOW: Duration = Duration::from_mins(15);
@@ -66,42 +71,6 @@ pub trait PasswordHasher: Send + Sync {
     fn verify<'a>(&'a self, password: &'a Password, hash: Option<&'a str>) -> PortFuture<'a, bool>;
 }
 
-/// Counts the password sign-ins of each email that failed or are in progress: at most 5 in 15 minutes.
-// shortcut: kept in memory, so a second API server counts on its own (operations.md#發行與部署 rule 5); no limit per client IP yet.
-#[derive(Default)]
-struct SignInThrottle {
-    tries: Mutex<HashMap<Email, VecDeque<SystemTime>>>,
-}
-
-impl SignInThrottle {
-    /// Counts one try of the email, or returns how long the email must wait.
-    fn admit(&self, email: &Email, now: SystemTime) -> Result<(), Duration> {
-        let mut tries = self.tries.lock().unwrap_or_else(PoisonError::into_inner);
-        let age = |at: &SystemTime| now.duration_since(*at).unwrap_or_default();
-        tries.retain(|_, times| {
-            times.retain(|at| age(at) < SIGN_IN_FAILURE_WINDOW);
-            !times.is_empty()
-        });
-        let times = tries.entry(email.clone()).or_default();
-        if times.len() < SIGN_IN_FAILURE_LIMIT {
-            times.push_back(now);
-            return Ok(());
-        }
-        Err(times.front().map_or(SIGN_IN_FAILURE_WINDOW, |oldest| {
-            SIGN_IN_FAILURE_WINDOW.saturating_sub(age(oldest))
-        }))
-    }
-
-    /// Stops counting the try admitted at `at`, because it succeeded.
-    fn forgive(&self, email: &Email, at: SystemTime) {
-        let mut tries = self.tries.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(times) = tries.get_mut(email) else { return };
-        if let Some(index) = times.iter().position(|time| *time == at) {
-            times.remove(index);
-        }
-    }
-}
-
 /// The use cases of password sign-in, with the ports they call.
 pub struct Identity {
     store: Arc<dyn IdentityStore>,
@@ -109,7 +78,7 @@ pub struct Identity {
     tokens: Arc<dyn TokenSource>,
     hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
-    throttle: SignInThrottle,
+    throttle: Throttle,
 }
 
 impl Identity {
@@ -127,7 +96,7 @@ impl Identity {
             tokens,
             hasher,
             clock,
-            throttle: SignInThrottle::default(),
+            throttle: Throttle::new(SIGN_IN_FAILURE_LIMIT, SIGN_IN_FAILURE_WINDOW),
         }
     }
 

@@ -120,7 +120,7 @@ async fn serve_stops_and_names_the_missing_migrations(_: PgPoolOptions, connect:
     let (success, log) = exit_and_log(&[("SELAH_DATABASE__URL", &url)]);
     assert!(!success);
     assert!(log.contains("run selah migrate"), "{log}");
-    assert!(log.contains("\"missing\":\"1_library, 2_identity\""), "{log}");
+    assert!(log.contains("\"missing\":\"1_library, 2_identity, 3_mail\""), "{log}");
 }
 
 #[sqlx::test(migrations = false)]

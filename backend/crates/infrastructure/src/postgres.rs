@@ -88,6 +88,10 @@ pub async fn pending_migrations(pool: &PgPool) -> Result<Vec<String>, Error> {
         .collect())
 }
 
+pub(crate) fn port<T>(result: Result<T, Error>) -> Result<T, AppError> {
+    result.map_err(|error| to_app_error(&error))
+}
+
 pub(crate) fn to_app_error(error: &Error) -> AppError {
     match error {
         Error::PoolTimedOut | Error::PoolClosed | Error::Io(_) | Error::Tls(_) => {

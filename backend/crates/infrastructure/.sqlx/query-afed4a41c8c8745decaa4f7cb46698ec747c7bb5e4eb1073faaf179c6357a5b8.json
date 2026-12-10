@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE job SET tries = tries + 1, run_at = $2\n             WHERE id = (\n                 SELECT id FROM job WHERE status = 'pending' AND run_at <= $1\n                 ORDER BY run_at LIMIT 1 FOR UPDATE SKIP LOCKED\n             )\n             RETURNING id, kind, sign_in_attempt_id, tries",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sign_in_attempt_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "sign_in_attempt_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "tries",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "tries"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "afed4a41c8c8745decaa4f7cb46698ec747c7bb5e4eb1073faaf179c6357a5b8"
+}
