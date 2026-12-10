@@ -78,6 +78,19 @@ jobs:
           docker compose --file deploy/compose.yaml up --detach --no-build --wait
           curl --silent --show-error --fail --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health/ready
       - run: pnpm e2e
+      - name: Run Lighthouse CI
+        id: lighthouse
+        run: |
+          export CHROME_PATH="$(pnpm --filter web exec node --print "require('@playwright/test').chromium.executablePath()")"
+          pnpm --filter web lighthouse
+      - name: Show the Lighthouse results and check the size of the first page's JavaScript
+        if: ${{ !cancelled() && steps.lighthouse.outcome != 'skipped' }}
+        run: pnpm --filter web lighthouse:report
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.lighthouse.outcome != 'skipped' }}
+        with:
+          name: lighthouse
+          path: frontend/apps/web/.lighthouseci/reports
       - name: Print the logs
         if: failure()
         run: docker compose --file deploy/compose.yaml logs

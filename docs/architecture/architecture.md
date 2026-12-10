@@ -184,7 +184,7 @@ selah/
 │   └── tools/
 │       └── openapi-gen/        openapi-typescript 與 TypeScript 5.9，為 api-client 產生型別
 ├── openapi/                    API 契約（唯一來源）
-├── deploy/                     Dockerfile 與參考部署
+├── deploy/                     Dockerfile、參考部署與排程的效能量測
 ├── docs/
 │   ├── architecture/
 │   └── self-hosting/           給教會的自架指南
@@ -446,22 +446,30 @@ API 的主版本在路徑中：`/api/v1/...`。
 
 ## 效能設計
 
-[非功能需求](README.md#非功能需求)的每類目標由這些機制達成。Spike 只量過搜尋與 Argon2id 的單一請求；#7 的效能基準在規模上限、尖峰請求量與自架最小主機下量測每個目標。
+[非功能需求](README.md#非功能需求)的每個目標由下表的機制達成，並在「量測」欄的地方量測。
 
-| 目標 | 機制 |
-| --- | --- |
-| 第一頁的 JavaScript 大小、LCP | 依 route 分割程式碼；樂譜閱讀器與後台各自在用到時才載入。檔名帶 hash 的靜態檔永久快取，建置時先壓縮。 |
-| INP、CLS | 列表用虛擬捲動；畫面為晚到的內容預留空間。 |
-| 服事模式的翻頁與切換 | 樂譜閱讀器先渲染下一頁；樂譜檔來自離線儲存，不經網路。 |
-| API 回應時間 | 每個列表查詢都用 cursor 分頁並有對應的 index；一個請求的查詢次數不隨結果筆數增加；資料庫連線池有上限。 |
-| 搜尋回應時間 | GIN index（[搜尋](#搜尋)）。 |
-| 登入回應時間、API server 記憶體 | Argon2id 在 blocking thread 執行，並限制同時計算的數量，所以登入尖峰不佔滿 async runtime，記憶體也不超過上限。 |
-| 樂譜檔的第一個 byte | 串流與 `Range`（[樂譜檔儲存](#樂譜檔儲存)規則 5）。 |
-| 資料庫大小 | 樂譜檔不進資料庫；使用事件與活動紀錄有保留期限。 |
-| 離線開啟服事模式 | App shell 來自 service worker 的 precache 或 App 本身；歌單與樂譜檔來自離線儲存，不等網路逾時。 |
-| Image 大小、自架最小主機 | 一個沒有 runtime 的 Rust binary 與 distroless base；部署只有 API server 與 PostgreSQL 兩個 process，沒有 Redis、搜尋服務與 worker container。 |
+| 目標 | 機制 | 量測 |
+| --- | --- | --- |
+| 第一頁的 JavaScript 大小 | 依 route 分割程式碼；樂譜閱讀器與後台各自在用到時才載入。 | PR 的 CI 加總 Lighthouse CI 開啟首頁時載入的每個 JavaScript 檔（含用到時才載入的檔案）以 gzip 壓縮後的大小，超過 200 KB 時失敗。 |
+| LCP | 同上；檔名帶 hash 的靜態檔永久快取，建置時先壓縮。 | PR 的 CI 以 Lighthouse CI 量測首頁 3 次，取中位數，超過目標時失敗。 |
+| CLS | 畫面為晚到的內容預留空間。 | 同 LCP。 |
+| INP | 列表用虛擬捲動。 | Lighthouse CI 不操作頁面，量不到 INP，所以以 Total Blocking Time 代替：超過 200 ms 時警告，不失敗。 |
+| 服事模式的翻頁與切換 | 樂譜閱讀器先渲染下一頁；樂譜檔來自離線儲存，不經網路。 | 實作服事模式的 issue（Phase 0 之後）以 E2E 測試量測。 |
+| 離線開啟服事模式 | App shell 來自 service worker 的 precache 或 App 本身；歌單與樂譜檔來自離線儲存，不等網路逾時。 | 同服事模式的翻頁與切換。 |
+| API 回應時間 | 每個列表查詢都用 cursor 分頁並有對應的 index；一個請求的查詢次數不隨結果筆數增加；資料庫連線池有上限。 | 排程的 k6 量測（見下方規則）。「讀一筆資源」的目標目前用在 health 端點。#13 加入「讀一頁列表」，#15 加入「修改一筆資源」，#19 加入「樂譜檔的第一個 byte」。 |
+| 搜尋回應時間 | GIN index（[搜尋](#搜尋)）。 | 實作搜尋的 issue（Phase 0 之後）加進排程的 k6 量測。 |
+| 登入回應時間 | Argon2id 在 blocking thread 執行，並限制同時計算的數量，所以登入尖峰不佔滿 async runtime。 | #14 加進排程的 k6 量測。 |
+| API server 記憶體 | 同登入回應時間，所以記憶體也不超過上限。 | 排程的 k6 量測：開始前檢查閒置的記憶體；API server 的 container 記憶體上限是 256 MiB，超過時 container 被終止，請求失敗。 |
+| 樂譜檔的第一個 byte | 串流與 `Range`（[樂譜檔儲存](#樂譜檔儲存)規則 5）。 | #19 加進排程的 k6 量測。 |
+| 資料庫大小 | 樂譜檔不進資料庫；使用事件與活動紀錄有保留期限。 | 排程的 k6 量測開始前檢查。 |
+| Image 大小、自架最小主機 | 一個沒有 runtime 的 Rust binary 與 distroless base；部署只有 API server 與 PostgreSQL 兩個 process，沒有 Redis、搜尋服務與 worker container。 | 排程的 k6 量測開始前檢查 image 以 gzip 壓縮後的大小；量測在自架最小主機的限制下執行。 |
 
-CI 檢查第一頁的 JavaScript 大小；超過上限時失敗。
+排程的 k6 量測的規則：
+
+1. 量測每天執行一次，不擋 PR。修改量測本身的 PR 也執行它。
+2. API server 與 PostgreSQL 的 container 合計限制在自架最小主機的 1 vCPU 與 1 GB RAM：各 0.5 vCPU，API server 256 MiB，PostgreSQL 768 MiB。
+3. k6 以尖峰請求量（每秒 50 個請求）執行 1 分鐘，請求平均分給每個操作。任一操作超過它的 p95 或 p99 目標、任一請求失敗，或 k6 送不出尖峰請求量時，該次執行失敗。
+4. 實作新操作的 issue 把操作與它的目標加進量測。需要資料的操作先把資料量填到[規模上限](README.md#規模上限)，再檢查資源用量與量測回應時間。
 
 ## 可靠性
 
