@@ -6,7 +6,9 @@
 
 - [web-client.md](web-client.md)：開啟 web client 的頁面，以及每個回應帶的 HTTP 安全標頭。
 - [health-and-metrics.md](health-and-metrics.md)：`/health/live`、`/health/ready` 與 metrics port。
-- [selah-serve.md](selah-serve.md)：`selah serve` 的設定、log 與 graceful shutdown。
+- [selah-serve.md](selah-serve.md)：`selah serve` 的設定、啟動時的 migration 檢查、log 與 graceful shutdown。
+- [selah-migrate.md](selah-migrate.md)：`selah migrate` 套用 migration，以及 app role 的權限。
+- [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 
 ## 所有 scenario 需要的狀態
 
