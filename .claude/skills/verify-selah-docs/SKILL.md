@@ -5,7 +5,7 @@ description: Verify selah's design documents and decision table (docs/architectu
 
 # Verify selah docs
 
-Until the project skeleton exists (#4), selah has no running app. Its user interface is the Markdown in `docs/` as GitHub shows it, plus the spikes on the `spike-*` tags. This skill renders the docs the way GitHub does and reruns spikes.
+This skill checks the Markdown in `docs/` as GitHub shows it, plus the spikes on the `spike-*` tags. It renders the docs the way GitHub does and reruns spikes. To verify the running app, use [verify-selah](../verify-selah/SKILL.md).
 
 Paths below are relative to the root of the worktree under test. `$SKILL` is `.claude/skills/verify-selah-docs`. `$EVIDENCE` is the evidence directory (see [Evidence](#evidence)). `$SCRATCH` is a directory outside the repo for temporary worktrees, such as `~/.cache/verify-selah-docs-scratch`.
 
@@ -21,6 +21,7 @@ The commands use `systemd-run --user --scope` to cap memory, so a runaway render
    ```
 
    It installs Playwright with headless Chromium, mermaid and github-markdown-css into `~/.cache/verify-selah-docs`, outside the repo (set `VERIFY_TOOLS` to change it).
+
 3. Ready when `ls $TOOLS/node_modules/mermaid/dist/mermaid.min.js` prints the path and `gh auth status` shows a logged-in account (the GitHub Markdown API needs it).
 
 ## Health check

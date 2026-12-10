@@ -233,8 +233,8 @@ erDiagram
 | 名稱 | 程式名稱 | 定義 |
 | --- | --- | --- |
 | 曲庫 | `library` | 一間教會的作品、版本、專輯與人物的集合；也是擁有它們的 bounded context。 |
-| 作品 | `MusicWork` | 一件音樂作品本身，與語言和編曲無關，可以沒有歌詞。名稱沿用 selah-design 的 *Music Work*。 |
-| 版本 | `Version` | 作品的一個具體形式：翻譯、編曲或錄音。selah-design 稱為 *Music Version*。文件中單獨寫「版本」時都指這個概念；selah 的一次發行稱為發行版，其他的版本都帶修飾語，如 API 主版本、主要版本、版本號。 |
+| 作品 | `MusicWork` | 一件音樂作品本身，與語言和編曲無關，可以沒有歌詞。名稱沿用 selah-design 的 _Music Work_。 |
+| 版本 | `Version` | 作品的一個具體形式：翻譯、編曲或錄音。selah-design 稱為 _Music Version_。文件中單獨寫「版本」時都指這個概念；selah 的一次發行稱為發行版，其他的版本都帶修飾語，如 API 主版本、主要版本、版本號。 |
 | 版本類型 | `VersionKind` | `translation`（翻譯版本）、`arrangement`（編曲版本）或 `recording`（錄音版本）。 |
 | 歌詞 | `Lyrics` | 一個版本依序排列的段落。 |
 | 編號 | `CatalogNumber` | 版本在教會內唯一的正整數，對應紙本譜集中的一份樂譜。 |

@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo nextest run --workspace --locked
+
+  frontend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          build-args: SELAH_COMMIT=${{ github.sha }}
+          tags: selah:dev
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Run the image with a read-only root file system as a non-root user
+        run: |
+          user=$(docker image inspect --format '{{.Config.User}}' selah:dev)
+          case "$user" in ""|0|root|0:*|root:*) echo "the image runs as root: '$user'"; exit 1;; esac
+          docker run --detach --name selah-readonly --read-only \
+            --env SELAH_DATABASE__URL=postgres://selah@127.0.0.1:1/selah \
+            --publish 127.0.0.1:18080:8080 selah:dev
+          for _ in $(seq 30); do curl --silent --fail http://127.0.0.1:18080/health/live && break; sleep 1; done
+          curl --silent --show-error --fail --output /dev/null --write-out '%{http_code}\n' http://127.0.0.1:18080/health/live
+          docker rm --force selah-readonly
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: Start selah and PostgreSQL
+        run: |
+          docker compose --file deploy/compose.yaml up --detach --no-build --wait
+          curl --silent --show-error --fail --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health/ready
+      - run: pnpm e2e
+      - name: Print the logs
+        if: failure()
+        run: docker compose --file deploy/compose.yaml logs
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [backend, frontend, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          build-args: SELAH_COMMIT=${{ github.sha }}
+          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          push: true
+          cache-from: type=gha

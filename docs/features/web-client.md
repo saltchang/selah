@@ -1,0 +1,34 @@
+# Web client
+
+使用者在瀏覽器開啟 selah 的網址，看到 web client 的頁面。selah 在每個回應加上 HTTP 安全標頭，頁面在 CSP 之下執行。
+
+## Sub-features
+
+- `web-client.page`：`/` 回傳 web client，頁面的 h1 是 `selah`。
+- `web-client.spa-fallback`：不存在的路徑也回傳 web client 的 `index.html`，讓前端處理路由。
+- `web-client.csp`：頁面在 `docs/architecture/security.md`「HTTP 安全標頭」表的 CSP 之下載入，console 沒有 CSP 違規的訊息。
+- `web-client.security-headers`：每個回應帶有「HTTP 安全標頭」表的每個標頭。
+- `web-client.cache`：`/assets/` 下的檔案可長期快取，HTML 每次重新驗證，錯誤回應不快取。
+
+## How to get to it (user POV)
+
+在瀏覽器開啟 `http://127.0.0.1:18080/`。
+
+## Driving it with verify-selah
+
+Preconditions:
+
+- `frontend/apps/web/dist/` 是這個 commit 建置的 web client。
+- Playwright 的 Chromium 已安裝。
+
+Scenario：
+
+- **開啟頁面且沒有 CSP 違規**：執行 `SELAH_URL=http://127.0.0.1:18080 pnpm e2e`，再以 `pnpm --filter web exec playwright screenshot --browser chromium --full-page http://127.0.0.1:18080/ "$EVIDENCE/web-client.png"` 截圖。E2E 通過，console 沒有 error 或 warning；截圖的標題是 `selah`。
+- **任何路徑都帶安全標頭**：對 `/`、`/health/live`、`/assets/` 下的一個檔案與 `/no-such-page` 各執行 `curl -sS -D - -o /dev/null <網址>`。每個回應都有 `content-security-policy`、`content-security-policy-report-only`、`strict-transport-security`、`x-content-type-options`、`referrer-policy`、`permissions-policy`、`cross-origin-opener-policy`、`cross-origin-resource-policy` 與 `x-frame-options`，值與「HTTP 安全標頭」表相同。
+- **前端路由回到 index.html**：執行 `curl -sS -D - http://127.0.0.1:18080/songs/1`。回應是 `200`，body 是 `index.html` 的內容，`cache-control` 是 `no-cache`。
+- **assets 可長期快取**：從 `index.html` 找出一個 `/assets/` 的檔案，執行 `curl -sS -D - -o /dev/null http://127.0.0.1:18080/assets/<檔名>`。`cache-control` 是 `public, max-age=31536000, immutable`。
+
+## Gotchas
+
+- `frontend/apps/web/dist/` 不存在或是舊的建置時，頁面是 404 或舊內容，scenario 失敗，原因不在 feature。
+- Playwright 的版本與已安裝的 Chromium 不符時，E2E 在開啟瀏覽器時就失敗。
