@@ -107,6 +107,7 @@ jobs:
       # zizmor and Scorecard accept some write permissions on a job, such as id-token: write.
       - name: Allow only the listed write permissions
         run: |
+          set -o pipefail
           shopt -s nullglob
           for file in .github/workflows/*.yml .github/workflows/*.yaml; do
             yq --output-format=json --indent=0 \
