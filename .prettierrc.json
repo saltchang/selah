@@ -2,7 +2,11 @@
   "overrides": [
     {
       "files": "*.md",
-      "options": { "proseWrap": "never", "printWidth": 1 }
+      "options": {
+        "proseWrap": "never",
+        "printWidth": 1,
+        "embeddedLanguageFormatting": "off"
+      }
     }
   ]
 }
