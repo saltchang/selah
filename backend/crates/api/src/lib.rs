@@ -1,5 +1,7 @@
 mod access_log;
 mod health;
+mod identity;
+mod json;
 mod library;
 mod problem;
 mod security_headers;
@@ -8,12 +10,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use application::identity::Identity;
 use application::library::MusicWorkRepository;
 use application::readiness::DependencyProbe;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::routing::{any, get};
+use axum::routing::{any, get, post};
 use tower::ServiceBuilder;
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::limit::RequestBodyLimitLayer;
@@ -29,19 +32,24 @@ const BODY_LIMIT_BYTES: usize = 1024 * 1024;
 pub struct AppState {
     pub probes: Vec<Arc<dyn DependencyProbe>>,
     pub music_works: Arc<dyn MusicWorkRepository>,
+    pub identity: Arc<Identity>,
 }
 
 pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Router {
     let index = ServeFile::new(web_dir.join("index.html"));
+    let state = Arc::new(state);
+    let require_session = axum::middleware::from_fn_with_state(state.clone(), identity::require_session);
     Router::new()
         .route("/health/live", get(health::live))
         .route("/health/ready", get(health::ready))
-        .route("/api/v1/music-works", get(library::list))
+        .route("/api/v1/password-setup", post(identity::set_password))
+        .route("/api/v1/session", post(identity::sign_in).delete(identity::sign_out))
+        .route("/api/v1/music-works", get(library::list).route_layer(require_session))
         .route("/api", any(problem::not_found))
         .route("/api/", any(problem::not_found))
         .route("/api/{*path}", any(problem::not_found))
         .method_not_allowed_fallback(problem::method_not_allowed)
-        .with_state(Arc::new(state))
+        .with_state(state)
         .nest_service("/assets", ServeDir::new(web_dir.join("assets")))
         .fallback_service(ServeDir::new(web_dir).fallback(index))
         .layer(

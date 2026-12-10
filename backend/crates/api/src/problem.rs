@@ -29,6 +29,15 @@ pub struct FieldError {
     pub code: &'static str,
 }
 
+impl FieldError {
+    pub fn invalid(pointer: &str) -> Self {
+        Self {
+            pointer: pointer.to_owned(),
+            code: "invalid",
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct Body<'a> {
     #[serde(flatten)]
@@ -66,7 +75,15 @@ impl Problem {
         )
     }
 
-    const fn too_large() -> Self {
+    pub const fn bad_request() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            "/problems/bad-request",
+            "The request body is not JSON, or its content type is not application/json.",
+        )
+    }
+
+    pub const fn too_large() -> Self {
         Self::new(
             StatusCode::PAYLOAD_TOO_LARGE,
             "/problems/too-large",

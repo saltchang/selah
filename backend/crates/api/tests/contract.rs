@@ -2,16 +2,19 @@
 //! schema, and the test calls every operation of the contract.
 #![expect(clippy::unwrap_used, reason = "a failed unwrap in a test helper fails the test")]
 
+mod common;
+
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use api::{AppState, SecurityHeaders, router};
 use application::error::{AppError, PortFuture};
+use application::identity::Identity;
 use application::library::MusicWorkRepository;
 use axum::Router;
 use axum::body::Body;
-use axum::http::{Request, header};
+use axum::http::{HeaderMap, Request, header};
 use domain::library::{MusicWorkSummary, WorkTitle};
 use domain::shared::MusicWorkId;
 use http_body_util::BodyExt;
@@ -49,12 +52,13 @@ fn contract() -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-fn app(works: Works) -> Router {
+fn app(works: Works, identity: &Arc<Identity>) -> Router {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("contract-web");
     std::fs::create_dir_all(&dir).unwrap();
     let state = AppState {
         probes: Vec::new(),
         music_works: Arc::new(works),
+        identity: identity.clone(),
     };
     router(state, &dir, &SecurityHeaders::default())
 }
@@ -70,33 +74,56 @@ fn resolve<'a>(contract: &'a Value, value: &'a Value) -> &'a Value {
 struct Checker {
     contract: Value,
     called: BTreeSet<String>,
+    identity: Arc<Identity>,
+    cookie: String,
 }
 
 impl Checker {
-    /// Sends `GET path` and checks the response against the operation `template` documents.
-    async fn get(&mut self, app: Router, template: &str, path: &str) -> (u16, Value) {
-        let operation = &self.contract["paths"][template]["get"];
-        assert!(operation.is_object(), "the contract has no GET {template}");
+    /// Sends `GET path` with the session cookie and checks the response against the operation of `template`.
+    async fn get(&mut self, works: Works, template: &str, path: &str) -> (u16, Value) {
+        let request = Request::get(path).header(header::COOKIE, &self.cookie);
+        let (status, body, _) = self.call(works, template, request.body(Body::empty()).unwrap()).await;
+        (status, body)
+    }
+
+    /// Sends `POST path` with the JSON `body`.
+    async fn post(&mut self, path: &str, body: &Value) -> (u16, Value, HeaderMap) {
+        let request = Request::post(path).header(header::CONTENT_TYPE, "application/json");
+        self.call(
+            Works::Count(0),
+            path,
+            request.body(Body::from(body.to_string())).unwrap(),
+        )
+        .await
+    }
+
+    /// Sends `request` and checks the response against the operation that `template` and its method document.
+    async fn call(&mut self, works: Works, template: &str, request: Request<Body>) -> (u16, Value, HeaderMap) {
+        let call = format!("{} {}", request.method(), request.uri());
+        let operation = &self.contract["paths"][template][request.method().as_str().to_lowercase()];
+        assert!(operation.is_object(), "the contract has no operation for {call}");
         self.called
             .insert(operation["operationId"].as_str().unwrap().to_owned());
 
-        let response = app
-            .oneshot(Request::get(path).body(Body::empty()).unwrap())
-            .await
-            .unwrap();
+        let response = app(works, &self.identity).oneshot(request).await.unwrap();
         let status = response.status().as_u16();
-        let content_type = response.headers()[header::CONTENT_TYPE].to_str().unwrap().to_owned();
+        let headers = response.headers().clone();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
 
         let documented = resolve(&self.contract, &operation["responses"][status.to_string()]);
         assert!(
             documented.is_object(),
-            "GET {path} returned the undocumented status {status}"
+            "{call} returned the undocumented status {status}"
         );
-        let schema = &documented["content"][&content_type]["schema"];
+        if documented.get("content").is_none() {
+            assert!(bytes.is_empty(), "{call} {status} returned an undocumented body");
+            return (status, Value::Null, headers);
+        }
+        let content_type = headers[header::CONTENT_TYPE].to_str().unwrap();
+        let schema = &documented["content"][content_type]["schema"];
         assert!(
             schema.is_object(),
-            "GET {path} {status} returned the undocumented content type {content_type}"
+            "{call} {status} returned the undocumented content type {content_type}"
         );
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         let root = json!({ "$ref": schema["$ref"], "components": self.contract["components"] });
@@ -104,9 +131,9 @@ impl Checker {
         let errors: Vec<String> = validator.iter_errors(&body).map(|error| error.to_string()).collect();
         assert!(
             errors.is_empty(),
-            "GET {path} {status} body {body} breaks the schema: {errors:?}"
+            "{call} {status} body {body} breaks the schema: {errors:?}"
         );
-        (status, body)
+        (status, body, headers)
     }
 
     fn operations(&self) -> BTreeSet<String> {
@@ -124,29 +151,84 @@ impl Checker {
     }
 }
 
+/// Calls `setPassword` and `signIn` with each documented status, and leaves the session cookie in `checker`.
+async fn sets_a_password_and_signs_in(checker: &mut Checker, link: &str) {
+    let setup = "/api/v1/password-setup";
+    let session = "/api/v1/session";
+
+    let (status, short, _) = checker.post(setup, &json!({ "token": "x", "password": "short" })).await;
+    assert_eq!(status, 422);
+    assert_eq!(
+        short["errors"],
+        json!([
+            { "pointer": "/token", "code": "invalid" },
+            { "pointer": "/password", "code": "invalid" },
+        ])
+    );
+    let (status, ..) = checker.post(setup, &json!({ "token": link })).await;
+    assert_eq!(status, 422);
+    let not_json = Request::post(setup).body(Body::from("token")).unwrap();
+    let (status, bad_request, _) = checker.call(Works::Count(0), setup, not_json).await;
+    assert_eq!((status, &bad_request["type"]), (400, &json!("/problems/bad-request")));
+    let set = json!({ "token": link, "password": common::PASSWORD });
+    assert_eq!(checker.post(setup, &set).await.0, 204);
+    assert_eq!(checker.post(setup, &set).await.0, 404);
+
+    let sign_in = json!({ "email": common::EMAIL, "password": common::PASSWORD });
+    let (status, _, headers) = checker.post(session, &sign_in).await;
+    assert_eq!(status, 204);
+    let cookie = headers[header::SET_COOKIE].to_str().unwrap();
+    let (pair, attributes) = cookie.split_once("; ").unwrap();
+    assert!(pair.starts_with("__Host-selah_session="), "{cookie}");
+    assert_eq!(attributes, "Path=/; Max-Age=7776000; Secure; HttpOnly; SameSite=Lax");
+    pair.clone_into(&mut checker.cookie);
+
+    let (status, ..) = checker.post(session, &json!({ "email": "x", "password": "y" })).await;
+    assert_eq!(status, 422);
+    let wrong = json!({ "email": common::EMAIL, "password": "an incorrect password" });
+    let mut statuses = Vec::new();
+    let mut retry_after = None;
+    for _ in 0..6 {
+        let (status, _, headers) = checker.post(session, &wrong).await;
+        statuses.push(status);
+        retry_after = headers.get(header::RETRY_AFTER).cloned();
+    }
+    assert_eq!(statuses, [401, 401, 401, 401, 401, 429]);
+    assert_eq!(retry_after.unwrap(), "900");
+}
+
 #[tokio::test]
 async fn every_operation_conforms_to_the_contract() {
+    let identity = common::identity(&Arc::default());
+    let link = common::setup_link(&identity).await;
     let mut checker = Checker {
         contract: contract(),
         called: BTreeSet::new(),
+        identity,
+        cookie: String::new(),
     };
     let list = "/api/v1/music-works";
+    let session = "/api/v1/session";
 
-    let (status, first) = checker.get(app(Works::Count(51)), list, list).await;
+    let (status, unauthenticated) = checker.get(Works::Count(1), list, list).await;
+    assert_eq!(
+        (status, &unauthenticated["type"]),
+        (401, &json!("/problems/unauthenticated"))
+    );
+
+    sets_a_password_and_signs_in(&mut checker, &link).await;
+
+    let (status, first) = checker.get(Works::Count(51), list, list).await;
     assert_eq!((status, first["items"].as_array().unwrap().len()), (200, 50));
     let cursor = first["next_cursor"].as_str().unwrap();
     let (status, final_page) = checker
-        .get(app(Works::Count(51)), list, &format!("{list}?cursor={cursor}&limit=50"))
+        .get(Works::Count(51), list, &format!("{list}?cursor={cursor}&limit=50"))
         .await;
     assert_eq!((status, final_page["items"].as_array().unwrap().len()), (200, 1));
     assert_eq!(final_page["next_cursor"], Value::Null);
 
     let (status, invalid) = checker
-        .get(
-            app(Works::Count(0)),
-            list,
-            &format!("{list}?limit=51&cursor=x&sort=title"),
-        )
+        .get(Works::Count(0), list, &format!("{list}?limit=51&cursor=x&sort=title"))
         .await;
     assert_eq!((status, &invalid["type"]), (422, &json!("/problems/validation")));
     assert_eq!(
@@ -159,12 +241,29 @@ async fn every_operation_conforms_to_the_contract() {
     );
 
     let refused = || AppError::Unavailable("connection refused".to_owned());
-    let (status, _) = checker.get(app(Works::Failing(refused)), list, list).await;
+    let (status, _) = checker.get(Works::Failing(refused), list, list).await;
     assert_eq!(status, 503);
     let bad_row = || AppError::Unexpected("invalid row".to_owned());
-    let (status, internal) = checker.get(app(Works::Failing(bad_row)), list, list).await;
+    let (status, internal) = checker.get(Works::Failing(bad_row), list, list).await;
     assert_eq!(status, 500);
     assert!(!internal.to_string().contains("invalid row"), "{internal}");
+
+    let sign_out = |cookie: &str| {
+        Request::delete(session)
+            .header(header::COOKIE, cookie)
+            .body(Body::empty())
+            .unwrap()
+    };
+    let cookie = checker.cookie.clone();
+    let (status, _, headers) = checker.call(Works::Count(0), session, sign_out(&cookie)).await;
+    assert_eq!(status, 204);
+    assert_eq!(
+        headers[header::SET_COOKIE],
+        "__Host-selah_session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+    );
+    assert_eq!(checker.get(Works::Count(1), list, list).await.0, 401);
+    let (status, ..) = checker.call(Works::Count(0), session, sign_out("other=1")).await;
+    assert_eq!(status, 401);
 
     assert_eq!(
         checker.called,

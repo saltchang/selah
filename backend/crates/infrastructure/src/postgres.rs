@@ -41,6 +41,7 @@ pub fn role_of(url: &str) -> Result<String, Error> {
 }
 
 /// Applies the migrations this release embeds, then lets `app_role` read and write rows but not change the schema.
+/// In the activity log, `app_role` can only add and read rows.
 ///
 /// `sqlx` holds an advisory lock while it migrates, so two runs never apply the same migration, and it runs each
 /// migration in its own transaction.
@@ -54,7 +55,8 @@ pub async fn migrate(pool: &PgPool, app_role: &str) -> Result<(), Error> {
         r#"SELECT format(
             'GRANT USAGE ON SCHEMA public TO %1$I;
              GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %1$I;
-             REVOKE INSERT, UPDATE, DELETE ON _sqlx_migrations FROM %1$I;',
+             REVOKE INSERT, UPDATE, DELETE ON _sqlx_migrations FROM %1$I;
+             REVOKE UPDATE, DELETE ON audit_event FROM %1$I;',
             $1::text
         ) AS "grants!""#,
         app_role,

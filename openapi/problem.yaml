@@ -31,6 +31,18 @@ components:
           type: string
           description: A message code that the client translates.
   responses:
+    BadRequest:
+      description: The request body is not JSON, or its content type is not `application/json`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Unauthenticated:
+      description: The request has no session cookie, or its session ended or timed out.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     Timeout:
       description: The server did not complete the request in time.
       content:
