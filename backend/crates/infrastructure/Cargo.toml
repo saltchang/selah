@@ -6,8 +6,10 @@ publish.workspace = true
 
 [dependencies]
 application.workspace = true
-sqlx.workspace = true
+domain.workspace = true
+sqlx = { workspace = true, features = ["macros", "migrate", "uuid"] }
 tokio.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

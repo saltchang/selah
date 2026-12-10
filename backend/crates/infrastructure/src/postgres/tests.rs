@@ -1,4 +1,42 @@
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{Executor, PgPool};
+
 use super::*;
+
+const MIGRATION_ROLE: &str = "selah_test_migrate";
+const APP_ROLE: &str = "selah_test_app";
+const PASSWORD: &str = "selah-test";
+const INSUFFICIENT_PRIVILEGE: &str = "42501";
+
+/// Creates the two roles once per cluster, and makes the migration role own the test database, as a deployment does.
+async fn as_deployed(options: PgPoolOptions, connect: &PgConnectOptions) -> (PgPool, PgPool) {
+    let admin = options.connect_with(connect.clone()).await.unwrap();
+    for role in [MIGRATION_ROLE, APP_ROLE] {
+        admin
+            .execute(sqlx::AssertSqlSafe(format!(
+                "DO $$ BEGIN CREATE ROLE {role} LOGIN PASSWORD '{PASSWORD}';
+                 EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$"
+            )))
+            .await
+            .unwrap();
+    }
+    let database = connect.get_database().unwrap();
+    admin
+        .execute(sqlx::AssertSqlSafe(format!(
+            "ALTER DATABASE \"{database}\" OWNER TO {MIGRATION_ROLE}"
+        )))
+        .await
+        .unwrap();
+    let pool_as = |role| PgPool::connect_lazy_with(connect.clone().username(role).password(PASSWORD));
+    (pool_as(MIGRATION_ROLE), pool_as(APP_ROLE))
+}
+
+fn sql_state(error: &Error) -> Option<String> {
+    error
+        .as_database_error()
+        .and_then(sqlx::error::DatabaseError::code)
+        .map(std::borrow::Cow::into_owned)
+}
 
 #[tokio::test]
 async fn probe_fails_within_a_second_when_postgres_is_unreachable() {
@@ -16,4 +54,73 @@ fn rejects_an_invalid_url() {
 #[test]
 fn rejects_a_url_of_another_database() {
     assert!(lazy_pool("mysql://selah@127.0.0.1/selah", 1).is_err());
+}
+
+#[sqlx::test(migrations = false)]
+async fn lists_every_migration_before_the_first_run(pool: PgPool) {
+    assert_eq!(pending_migrations(&pool).await.unwrap(), vec!["1_library".to_owned()]);
+    assert!(!PostgresProbe::new(pool).probe().await);
+}
+
+#[sqlx::test(migrations = false)]
+async fn migrate_applies_every_migration(options: PgPoolOptions, connect: PgConnectOptions) {
+    let (migration, app) = as_deployed(options, &connect).await;
+    migrate(&migration, APP_ROLE).await.unwrap();
+    assert_eq!(pending_migrations(&app).await.unwrap(), Vec::<String>::new());
+    assert!(PostgresProbe::new(app).probe().await);
+}
+
+#[sqlx::test(migrations = false)]
+async fn migrate_can_run_again(options: PgPoolOptions, connect: PgConnectOptions) {
+    let (migration, _) = as_deployed(options, &connect).await;
+    migrate(&migration, APP_ROLE).await.unwrap();
+    migrate(&migration, APP_ROLE).await.unwrap();
+}
+
+#[sqlx::test(migrations = false)]
+async fn migrate_fails_when_the_app_role_does_not_exist(options: PgPoolOptions, connect: PgConnectOptions) {
+    let (migration, _) = as_deployed(options, &connect).await;
+    assert!(migrate(&migration, "selah_no_such_role").await.is_err());
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_app_role_reads_and_writes_rows(options: PgPoolOptions, connect: PgConnectOptions) {
+    let (migration, app) = as_deployed(options, &connect).await;
+    migrate(&migration, APP_ROLE).await.unwrap();
+    app.execute("INSERT INTO music_work (title) VALUES ('Amazing Grace')")
+        .await
+        .unwrap();
+    app.execute("UPDATE music_work SET title = 'Be Thou My Vision'")
+        .await
+        .unwrap();
+    app.execute("DELETE FROM music_work").await.unwrap();
+}
+
+#[sqlx::test(migrations = false)]
+async fn postgres_refuses_schema_changes_by_the_app_role(options: PgPoolOptions, connect: PgConnectOptions) {
+    let (migration, app) = as_deployed(options, &connect).await;
+    migrate(&migration, APP_ROLE).await.unwrap();
+    for statement in [
+        "CREATE TABLE intruder (id int)",
+        "ALTER TABLE music_work ADD COLUMN intruder int",
+        "DROP TABLE version",
+        "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES (99, 'x', true, '', 0)",
+    ] {
+        let error = app.execute(statement).await.unwrap_err();
+        assert_eq!(
+            sql_state(&error).as_deref(),
+            Some(INSUFFICIENT_PRIVILEGE),
+            "{statement}: {error}"
+        );
+    }
+}
+
+#[test]
+fn an_unreachable_database_is_unavailable() {
+    assert!(matches!(to_app_error(&Error::PoolTimedOut), AppError::Unavailable(_)));
+}
+
+#[test]
+fn another_database_error_is_unexpected() {
+    assert!(matches!(to_app_error(&Error::RowNotFound), AppError::Unexpected(_)));
 }

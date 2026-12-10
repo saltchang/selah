@@ -4,6 +4,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use api::{AppState, SecurityHeaders, router};
+use application::error::PortFuture;
+use application::library::MusicWorkRepository;
 use application::readiness::{DependencyProbe, ProbeFuture};
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
@@ -36,6 +38,18 @@ impl DependencyProbe for Fixed {
     }
 }
 
+struct NoWorks;
+
+impl MusicWorkRepository for NoWorks {
+    fn list(
+        &self,
+        _after: Option<domain::shared::MusicWorkId>,
+        _count: usize,
+    ) -> PortFuture<'_, Vec<domain::library::MusicWorkSummary>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+}
+
 fn web_dir() -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("api-web");
     std::fs::create_dir_all(dir.join("assets")).unwrap();
@@ -47,6 +61,7 @@ fn web_dir() -> PathBuf {
 async fn get(path: &str, database_up: bool, headers: SecurityHeaders) -> Response {
     let state = AppState {
         probes: vec![Arc::new(Fixed(database_up))],
+        music_works: Arc::new(NoWorks),
     };
     let app = router(state, &web_dir(), &headers);
     app.oneshot(Request::get(path).body(Body::empty()).unwrap())

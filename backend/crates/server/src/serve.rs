@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use api::{AppState, SecurityHeaders};
 use axum::Router;
+use infrastructure::library::PgMusicWorkRepository;
 use infrastructure::postgres::{PostgresProbe, lazy_pool};
 use secrecy::ExposeSecret;
 use tokio::net::TcpListener;
@@ -58,7 +59,8 @@ fn build(config: &Config) -> Result<Router, Failure> {
         })
     })?;
     let state = AppState {
-        probes: vec![Arc::new(PostgresProbe::new(pool))],
+        probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
+        music_works: Arc::new(PgMusicWorkRepository::new(pool)),
     };
     let headers = SecurityHeaders {
         hsts_include_subdomains: config.http.hsts_include_subdomains,
