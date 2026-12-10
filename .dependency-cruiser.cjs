@@ -9,7 +9,6 @@ const INFRASTRUCTURE = [
 const UI = [`${CLIENT}/ui/`, "^frontend/packages/ui/"];
 const API_CLIENT = "^frontend/packages/api-client/";
 const ENTRY = `${CLIENT}/main\\.tsx$`;
-// A package, or the @types package of its type declarations.
 const npm = (...packages) => `node_modules/(@types/)?(${packages.join("|")})/`;
 
 const allow = (from, to) => ({ from: { path: from }, to: { path: to } });
