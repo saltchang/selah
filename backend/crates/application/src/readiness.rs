@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 pub type ProbeFuture<'a> = Pin<Box<dyn Future<Output = bool> + Send + 'a>>;
 
-/// A dependency the server needs before it can serve requests, such as the database.
 pub trait DependencyProbe: Send + Sync {
     fn name(&self) -> &'static str;
     /// Resolves to `true` when the dependency answers in time.
