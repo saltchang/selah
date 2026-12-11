@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 import type { MusicWorkReader, MusicWorkWriter } from "./library";
-import { createMusicWork, listMusicWorks, updateMusicWork } from "./library";
+import {
+  createMusicWork,
+  getMusicWork,
+  listMusicWorks,
+  updateMusicWork,
+} from "./library";
 
 const page = {
   items: [{ id: "w1", title: "Amazing Grace", versionCount: 2, revision: 1 }],
@@ -10,6 +15,7 @@ const page = {
 test("reads the page after the cursor from the reader", async () => {
   const cursors: (string | null)[] = [];
   const reader: MusicWorkReader = {
+    get: () => Promise.reject(new Error("not read")),
     list: (cursor) => {
       cursors.push(cursor);
       return Promise.resolve({ ok: true, value: page });
@@ -24,6 +30,7 @@ test("reads the page after the cursor from the reader", async () => {
 
 test("returns the reader's error", async () => {
   const reader: MusicWorkReader = {
+    get: () => Promise.reject(new Error("not read")),
     list: () =>
       Promise.resolve({
         ok: false,
@@ -38,6 +45,20 @@ test("returns the reader's error", async () => {
 });
 
 const work = { id: "w1", title: "Amazing Grace", versionCount: 1, revision: 1 };
+
+test("reads one work by its ID from the reader", async () => {
+  const ids: string[] = [];
+  const reader: MusicWorkReader = {
+    list: () => Promise.reject(new Error("not listed")),
+    get: (id) => {
+      ids.push(id);
+      return Promise.resolve({ ok: true, value: work });
+    },
+  };
+
+  expect(await getMusicWork(reader)("w1")).toEqual({ ok: true, value: work });
+  expect(ids).toEqual(["w1"]);
+});
 
 const recording = () => {
   const calls: unknown[] = [];

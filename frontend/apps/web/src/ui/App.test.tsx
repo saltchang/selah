@@ -46,6 +46,7 @@ const signedIn: IdentityActions = {
 const unauthenticated: ListMusicWorks = failing("unauthenticated");
 
 const writes: Omit<LibraryActions, "list"> = {
+  get: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
 };
@@ -365,6 +366,46 @@ test("reloads the list when someone else changed the work first", async () => {
       screen.getByRole("form", { name: "修改「Work 1」" }),
     ).getByLabelText<HTMLInputElement>("標題").value,
   ).toBe("Grace");
+});
+
+test("reads back a created work that someone else changed first", async () => {
+  const theirs = { ...created, title: "Theirs", revision: 2 };
+  const revisions: number[] = [];
+  show(listing(pages), {}, null, {
+    create: () => Promise.resolve({ ok: true, value: created }),
+    get: (id) =>
+      Promise.resolve(
+        id === created.id
+          ? { ok: true, value: theirs }
+          : { ok: false, error: { kind: "notFound" } },
+      ),
+    update: ({ revision }, title) => {
+      revisions.push(revision);
+      return Promise.resolve(
+        revision === theirs.revision
+          ? { ok: true, value: { ...theirs, title, revision: 3 } }
+          : { ok: false, error: { kind: "conflict" } },
+      );
+    },
+  });
+  await screen.findByText("Work 1 · 1 個版本");
+  fill("標題", "New work");
+  fireEvent.click(screen.getByRole("button", { name: "新增" }));
+
+  await edit("New work", "Mine");
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+  const createdWorks = screen.getByRole("region", {
+    name: "在這個頁面新增的作品",
+  });
+  expect(
+    await within(createdWorks).findByText("Theirs · 1 個版本"),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+  expect(
+    await within(createdWorks).findByText("Mine · 1 個版本"),
+  ).toBeDefined();
+  expect(revisions).toEqual([1, 2]);
 });
 
 test.each<[AppErrorKind, string]>([

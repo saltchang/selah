@@ -39,6 +39,19 @@ test("reads a page and sends the cursor", async () => {
   expect(request.url).toBe("http://selah.test/api/v1/music-works?cursor=w0");
 });
 
+test("reads one work by its ID", async () => {
+  respond(200, { id: "w1", title: "Grace", version_count: 1, revision: 3 });
+
+  const result = await musicWorkReader("http://selah.test").get("w1");
+
+  expect(result).toEqual({
+    ok: true,
+    value: { id: "w1", title: "Grace", versionCount: 1, revision: 3 },
+  });
+  const [request] = vi.mocked(fetch).mock.calls[0] as [Request];
+  expect(request.url).toBe("http://selah.test/api/v1/music-works/w1");
+});
+
 test.each([
   [401, "unauthenticated"],
   [422, "invalid"],

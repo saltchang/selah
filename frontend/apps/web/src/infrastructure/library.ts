@@ -59,6 +59,10 @@ export const musicWorkReader = (baseUrl: string): MusicWorkReader => {
         return unreachable;
       }
     },
+    get: (id) =>
+      workOf(
+        client.GET("/api/v1/music-works/{id}", { params: { path: { id } } }),
+      ),
   };
 };
 

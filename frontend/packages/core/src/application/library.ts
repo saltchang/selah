@@ -10,6 +10,8 @@ export interface MusicWorkReader {
   readonly list: (
     cursor: string | null,
   ) => Promise<Result<Page<MusicWorkSummary>>>;
+  /** Fails with `notFound` when no work has the ID. */
+  readonly get: (id: string) => Promise<Result<MusicWorkSummary>>;
 }
 
 export interface MusicWorkWriter {
@@ -29,6 +31,11 @@ export const listMusicWorks =
   (reader: MusicWorkReader) =>
   (cursor: string | null): Promise<Result<Page<MusicWorkSummary>>> =>
     reader.list(cursor);
+
+export const getMusicWork =
+  (reader: MusicWorkReader) =>
+  (id: string): Promise<Result<MusicWorkSummary>> =>
+    reader.get(id);
 
 export const createMusicWork =
   (writer: MusicWorkWriter) =>

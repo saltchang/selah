@@ -1,6 +1,7 @@
 import { setPassword, signIn, signOut } from "@selah/core/application/identity";
 import {
   createMusicWork,
+  getMusicWork,
   listMusicWorks,
   updateMusicWork,
 } from "@selah/core/application/library";
@@ -21,6 +22,7 @@ const removeTokenFromAddressBarAndHistory = () => {
 if (setupToken !== null) removeTokenFromAddressBarAndHistory();
 
 const gateway = identityGateway(window.location.origin);
+const reader = musicWorkReader(window.location.origin);
 const writer = musicWorkWriter(window.location.origin);
 const root = document.getElementById("root");
 if (root) {
@@ -28,7 +30,8 @@ if (root) {
     <StrictMode>
       <App
         library={{
-          list: listMusicWorks(musicWorkReader(window.location.origin)),
+          list: listMusicWorks(reader),
+          get: getMusicWork(reader),
           create: createMusicWork(writer),
           update: updateMusicWork(writer),
         }}

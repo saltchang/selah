@@ -1,5 +1,8 @@
 import { useLingui } from "@lingui/react";
-import type { listMusicWorks } from "@selah/core/application/library";
+import type {
+  getMusicWork,
+  listMusicWorks,
+} from "@selah/core/application/library";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -12,9 +15,11 @@ import {
 } from "./MusicWork";
 
 export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
+export type GetMusicWork = ReturnType<typeof getMusicWork>;
 
 export interface LibraryActions {
   readonly list: ListMusicWorks;
+  readonly get: GetMusicWork;
   readonly create: CreateMusicWork;
   readonly update: UpdateMusicWork;
 }
@@ -105,13 +110,19 @@ export function MusicWorkList({
     setCreated(replace(work));
     refresh();
   };
+  // The list query reloads the works it shows; a work created here is read back on its own.
+  const onStale = async (id: string) => {
+    refresh();
+    const result = await library.get(id);
+    if (result.ok) setCreated(replace(result.value));
+  };
   const item: Item = (work) => (
     <MusicWorkItem
       key={work.id}
       work={work}
       update={library.update}
       onChanged={onChanged}
-      onStale={refresh}
+      onStale={() => void onStale(work.id)}
     />
   );
 
