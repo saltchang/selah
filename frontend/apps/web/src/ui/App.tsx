@@ -22,6 +22,8 @@ export interface IdentityActions {
   readonly signInMethods: SignInMethodsAction;
   readonly requestSignInLink: RequestSignInLinkAction;
   readonly signInWithLink: SignInWithLinkAction;
+  /** Deletes the device's offline storage. */
+  readonly forgetDevice: () => Promise<unknown>;
 }
 
 type View =
@@ -76,6 +78,7 @@ export function App({
   return (
     <Shell
       onUnauthenticated={showSignIn}
+      forgetDevice={identity.forgetDevice}
       actions={
         view === "musicWorks" ? (
           <SignOut signOut={identity.signOut} onSignedOut={showSignIn} />

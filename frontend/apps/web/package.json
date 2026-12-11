@@ -22,6 +22,7 @@
     "@selah/api-client": "workspace:*",
     "@selah/core": "workspace:*",
     "@selah/i18n": "workspace:*",
+    "@selah/offline": "workspace:*",
     "@tanstack/react-query": "5.108.4",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",

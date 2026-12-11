@@ -80,6 +80,14 @@ msgid "error.rateLimited"
 msgstr "嘗試太多次。請 15 分鐘後再試。"
 
 #. js-lingui-explicit-id
+msgid "error.sessionRevoked"
+msgstr "這台裝置已被登出，離線資料已刪除。請重新登入。"
+
+#. js-lingui-explicit-id
+msgid "error.storageFailed"
+msgstr "這台裝置無法儲存 selah 的離線資料。"
+
+#. js-lingui-explicit-id
 msgid "error.unauthenticated"
 msgstr "請先登入。"
 
@@ -306,6 +314,26 @@ msgstr "修改「{title}」"
 #. js-lingui-explicit-id
 msgid "library.updateMusicWork.save"
 msgstr "儲存"
+
+#. js-lingui-explicit-id
+msgid "offline.notSaved"
+msgstr "「{title}」無法離線使用。"
+
+#. js-lingui-explicit-id
+msgid "offline.save"
+msgstr "把「{title}」存到裝置"
+
+#. js-lingui-explicit-id
+msgid "offline.saved"
+msgstr "已把「{title}」存到裝置。"
+
+#. js-lingui-explicit-id
+msgid "offline.scores"
+msgstr "「{title}」已存的樂譜"
+
+#. js-lingui-explicit-id
+msgid "offline.title"
+msgstr "已存到裝置"
 
 #. js-lingui-explicit-id
 msgid "settings.locale"

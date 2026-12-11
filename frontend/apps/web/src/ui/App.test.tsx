@@ -49,6 +49,7 @@ const signedIn: IdentityActions = {
   signInMethods: offers(false),
   requestSignInLink: done,
   signInWithLink: done,
+  forgetDevice: done,
 };
 const withGoogle: Partial<IdentityActions> = {
   listSignInProviders: () => Promise.resolve({ ok: true, value: ["google"] }),
@@ -63,6 +64,15 @@ const writes: Omit<LibraryActions, "list"> = {
     versions: failing("unexpected"),
     upload: failing("unexpected"),
     read: failing("unexpected"),
+  },
+  offline: {
+    save: failing("unexpected"),
+    works: () => Promise.resolve({ ok: true, value: [] }),
+    scoreFiles: {
+      versions: failing("unexpected"),
+      upload: null,
+      read: failing("unexpected"),
+    },
   },
 };
 
@@ -242,6 +252,7 @@ test("says that a used or expired setup link cannot set a password", async () =>
 test.each<[string, IdentityActions["signOut"]]>([
   ["signs out", done],
   ["treats an ended session as signed out", failing("unauthenticated")],
+  ["treats a revoked session as signed out", failing("sessionRevoked")],
 ])("%s and shows the sign-in page", async (_name, signOut) => {
   show(listing(pages), { signOut });
   await screen.findByText("Work 1 · 1 個版本");
@@ -728,4 +739,103 @@ test("closes the edit form without a change", async () => {
   fireEvent.click(screen.getByRole("button", { name: "取消" }));
 
   expect(screen.queryByRole("button", { name: "儲存" })).toBeNull();
+});
+
+const savedVersion = {
+  id: "v1",
+  catalogNumber: 7,
+  scoreFiles: [{ id: "f1", scoreType: "staff", format: "pdf", size: 3 }],
+} as const;
+
+const drawsPage: LibraryActions["scoreFiles"]["read"] = (_id, label) => {
+  const page = document.createElement("canvas");
+  page.setAttribute("role", "img");
+  page.setAttribute("aria-label", label(1));
+  return Promise.resolve({ ok: true, value: [page] });
+};
+
+test("saves a work to the device and reads its score file from the device", async () => {
+  const saved: MusicWorkSummary[] = [];
+  const offline: LibraryActions["offline"] = {
+    save: (work) => {
+      saved.push(work);
+      return done();
+    },
+    works: () =>
+      Promise.resolve({
+        ok: true,
+        value: saved.map((work) => ({ work, versions: [savedVersion] })),
+      }),
+    scoreFiles: {
+      versions: () => Promise.resolve({ ok: true, value: [savedVersion] }),
+      upload: null,
+      read: drawsPage,
+    },
+  };
+  show(listing(pages), {}, {}, { offline });
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "把「Work 1」存到裝置" }),
+  );
+
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "已把「Work 1」存到裝置。",
+  );
+  const device = await screen.findByRole("region", { name: "已存到裝置" });
+  fireEvent.click(
+    within(device).getByRole("button", { name: "「Work 1」已存的樂譜" }),
+  );
+  fireEvent.click(
+    await within(device).findByRole("button", { name: "閱讀五線譜" }),
+  );
+  expect(
+    await within(device).findByRole("img", { name: "第 1 頁" }),
+  ).toBeDefined();
+  expect(within(device).queryByRole("form")).toBeNull();
+});
+
+test("says that a work is not available offline when saving fails", async () => {
+  show(
+    listing(pages),
+    {},
+    {},
+    { offline: { ...writes.offline, save: failing("storageFailed") } },
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "把「Work 1」存到裝置" }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "「Work 1」無法離線使用。",
+  );
+  expect(screen.queryByRole("region", { name: "已存到裝置" })).toBeNull();
+});
+
+test("says why the device cannot list the saved works", async () => {
+  show(
+    listing(pages),
+    {},
+    {},
+    { offline: { ...writes.offline, works: failing("storageFailed") } },
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "這台裝置無法儲存 selah 的離線資料。",
+  );
+});
+
+test("deletes the offline storage and shows the sign-in page when the server revoked the session", async () => {
+  const forgotten: string[] = [];
+  show(failing("sessionRevoked"), {
+    forgetDevice: () => {
+      forgotten.push("all");
+      return done();
+    },
+  });
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "登入" }),
+  ).toBeDefined();
+  expect(forgotten).toEqual(["all"]);
 });

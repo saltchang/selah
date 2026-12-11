@@ -9,16 +9,22 @@ import { useState, type ReactElement } from "react";
 import { LoadError } from "./errors";
 import { LocalePicker } from "./LocalePicker";
 
-const isUnauthenticated = (error: Readonly<Error>) =>
-  error instanceof LoadError && error.appError.kind === "unauthenticated";
+const kindOf = (error: Readonly<Error>) =>
+  error instanceof LoadError ? error.appError.kind : null;
 
-/** The page frame of a client. It calls `onUnauthenticated` when a query finds no signed-in member. */
+/**
+ * The page frame of a client. It calls `onUnauthenticated` when a query finds no signed-in member.
+ * When the server revoked the device's session, it first deletes the offline storage with `forgetDevice`
+ * (docs/architecture/architecture.md#同步 rule 5).
+ */
 export function Shell({
   onUnauthenticated,
+  forgetDevice,
   actions,
   children,
 }: {
   readonly onUnauthenticated: () => void;
+  readonly forgetDevice: () => Promise<unknown>;
   readonly actions: Readonly<ReactElement> | null;
   readonly children: Readonly<ReactElement>;
 }) {
@@ -28,8 +34,11 @@ export function Shell({
       new QueryClient({
         defaultOptions: { queries: { retry: false } },
         queryCache: new QueryCache({
-          onError: (error: Readonly<Error>) => {
-            if (isUnauthenticated(error)) onUnauthenticated();
+          onError: async (error: Readonly<Error>) => {
+            const kind = kindOf(error);
+            if (kind === "sessionRevoked") await forgetDevice();
+            if (kind === "unauthenticated" || kind === "sessionRevoked")
+              onUnauthenticated();
           },
         }),
       }),

@@ -4,15 +4,21 @@ import {
   listMusicWorks,
   updateMusicWork,
 } from "@selah/core/application/library";
+import { saveMusicWork, savedVersions } from "@selah/core/application/offline";
 import {
   listVersions,
   uploadScoreFile,
 } from "@selah/core/application/scoreFile";
+import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { musicWorkReader, musicWorkWriter } from "web/infrastructure/library";
-import { scoreFileReader, scoreFileWriter } from "web/infrastructure/scoreFile";
+import {
+  scoreFileContent,
+  scoreFileReader,
+  scoreFileWriter,
+} from "web/infrastructure/scoreFile";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
 import { appConnection, appFetch } from "./infrastructure/tauri";
 import { App } from "./ui/App";
@@ -24,6 +30,9 @@ const origin = window.location.origin;
 const fetch = appFetch();
 const reader = musicWorkReader(origin, fetch);
 const writer = musicWorkWriter(origin, fetch);
+const versionReader = scoreFileReader(origin, fetch);
+const content = scoreFileContent(origin, fetch);
+const storage = indexedDbStorage();
 const root = document.getElementById("root");
 if (root) {
   createRoot(root).render(
@@ -35,14 +44,22 @@ if (root) {
           create: createMusicWork(writer),
           update: updateMusicWork(writer),
           scoreFiles: {
-            versions: listVersions(scoreFileReader(origin, fetch)),
+            versions: listVersions(versionReader),
             upload: uploadScoreFile(scoreFileWriter(origin, fetch)),
-            // shortcut: PDF.js fetches the score file itself, without the App's token, so the App cannot open score
-            // files yet; read them through appFetch once an issue adds score files to the App.
-            read: pdfScoreReader(origin),
+            read: pdfScoreReader(content),
+          },
+          offline: {
+            save: saveMusicWork(versionReader, content, storage),
+            works: storage.works,
+            scoreFiles: {
+              versions: savedVersions(storage),
+              upload: null,
+              read: pdfScoreReader(storage.scoreFile),
+            },
           },
         }}
         connection={appConnection()}
+        forgetDevice={storage.clear}
       />
     </StrictMode>,
   );

@@ -14,6 +14,7 @@ import {
   type CreateMusicWork,
   type UpdateMusicWork,
 } from "./MusicWork";
+import { SavedMusicWorks, type OfflineActions } from "./Offline";
 import type { ScoreFileActions } from "./ScoreFiles";
 
 export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
@@ -25,6 +26,7 @@ export interface LibraryActions {
   readonly create: CreateMusicWork;
   readonly update: UpdateMusicWork;
   readonly scoreFiles: ScoreFileActions;
+  readonly offline: OfflineActions;
 }
 
 const queryKey = ["music-works"];
@@ -127,6 +129,7 @@ export function MusicWorkList({
       work={work}
       update={library.update}
       scoreFiles={library.scoreFiles}
+      save={library.offline.save}
       onChanged={onChanged}
       onStale={() => onStale(work.id)}
     />
@@ -135,6 +138,7 @@ export function MusicWorkList({
   return (
     <>
       <h1>{_(messages.title)}</h1>
+      <SavedMusicWorks offline={library.offline} />
       <CreateMusicWorkForm
         create={library.create}
         onCreated={(work) => {
