@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT w.id, w.title, w.revision,\n                (SELECT count(*) FROM version v WHERE v.music_work_id = w.id) AS \"version_count!\"\n            FROM music_work w\n            WHERE w.id = $1\n            ",
+  "query": "\n        SELECT w.id, w.title, w.revision,\n            (SELECT count(*) FROM version v WHERE v.music_work_id = w.id) AS \"version_count!\"\n        FROM music_work w\n        WHERE w.id = $1\n        ",
   "describe": {
     "columns": [
       {
@@ -55,5 +55,5 @@
       null
     ]
   },
-  "hash": "be84092775e74ed77b4e9dd25f6deb5218c68bf0806b57ffd2db3bb5fe199f2b"
+  "hash": "edd2019ea1667e53fae531ed56fa3569e136a0b8f99a8853c0e66e0f523e2ac4"
 }

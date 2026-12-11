@@ -191,3 +191,22 @@ async fn a_failing_update_record_keeps_the_old_title(pool: PgPool) {
     let works = PgMusicWorkRepository::new(pool).list(None, 10).await.unwrap();
     assert_eq!((works[0].title.as_str(), works[0].revision), ("One", Revision(1)));
 }
+
+#[sqlx::test]
+async fn a_stale_update_needs_no_second_connection(
+    options: sqlx::postgres::PgPoolOptions,
+    connect: sqlx::postgres::PgConnectOptions,
+) {
+    let pool = options
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(1))
+        .connect_with(connect)
+        .await
+        .unwrap();
+    let id = insert(&pool, "One", &[1]).await;
+    let member = member(&pool).await;
+    let repository = PgMusicWorkRepository::new(pool);
+    let stale = event(member, domain::audit::AuditAction::MusicWorkUpdated, NOW);
+    let error = repository.update(id, Revision(2), &title("Two"), stale).await;
+    assert_eq!(error, Err(AppError::PreconditionFailed));
+}

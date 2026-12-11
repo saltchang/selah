@@ -68,7 +68,7 @@ impl PgMusicWorkRepository {
             .unwrap_or(SystemTime::UNIX_EPOCH);
         let since = OffsetDateTime::from(since);
         if let Some(existing) = self.created_with(member, key, since).await? {
-            return self.one(&self.pool, existing).await;
+            return one(&self.pool, existing).await;
         }
         let mut transaction = self.pool.begin().await.map_err(|error| to_app_error(&error))?;
         let id = insert_work(&mut transaction, title, event)
@@ -98,7 +98,7 @@ impl PgMusicWorkRepository {
         // A request with the same key committed while this one waited, so this one changes nothing.
         transaction.rollback().await.map_err(|error| to_app_error(&error))?;
         let existing = self.created_with(member, Some(key), since).await?;
-        self.one(
+        one(
             &self.pool,
             existing.ok_or_else(|| AppError::Unexpected("the idempotency key vanished".to_owned()))?,
         )
@@ -128,26 +128,9 @@ impl PgMusicWorkRepository {
         mut transaction: sqlx::Transaction<'_, sqlx::Postgres>,
         id: Uuid,
     ) -> Result<MusicWorkSummary, AppError> {
-        let work = self.one(&mut *transaction, id).await?;
+        let work = one(&mut *transaction, id).await?;
         transaction.commit().await.map_err(|error| to_app_error(&error))?;
         Ok(work)
-    }
-
-    async fn one(&self, executor: impl PgExecutor<'_>, id: Uuid) -> Result<MusicWorkSummary, AppError> {
-        let row = sqlx::query_as!(
-            Row,
-            r#"
-            SELECT w.id, w.title, w.revision,
-                (SELECT count(*) FROM version v WHERE v.music_work_id = w.id) AS "version_count!"
-            FROM music_work w
-            WHERE w.id = $1
-            "#,
-            id,
-        )
-        .fetch_one(executor)
-        .await
-        .map_err(|error| to_app_error(&error))?;
-        summary(&row)
     }
 
     async fn rename(
@@ -169,27 +152,44 @@ impl PgMusicWorkRepository {
         .await
         .map_err(|error| to_app_error(&error))?;
         let Some(updated) = updated else {
-            return Err(self.why_not_updated(id).await);
+            return Err(why_not_updated(&mut *transaction, id).await);
         };
         audit::insert(&mut *transaction, event, Some(updated))
             .await
             .map_err(|error| to_app_error(&error))?;
         self.commit_with(transaction, updated).await
     }
+}
 
-    async fn why_not_updated(&self, id: MusicWorkId) -> AppError {
-        let exists = sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM music_work WHERE id = $1) AS "exists!""#,
-            id.as_uuid()
-        )
-        .fetch_one(&self.pool)
-        .await;
-        match exists {
-            Ok(true) => AppError::PreconditionFailed,
-            Ok(false) => AppError::NotFound,
-            Err(error) => to_app_error(&error),
-        }
+async fn why_not_updated(executor: impl PgExecutor<'_>, id: MusicWorkId) -> AppError {
+    let exists = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM music_work WHERE id = $1) AS "exists!""#,
+        id.as_uuid()
+    )
+    .fetch_one(executor)
+    .await;
+    match exists {
+        Ok(true) => AppError::PreconditionFailed,
+        Ok(false) => AppError::NotFound,
+        Err(error) => to_app_error(&error),
     }
+}
+
+async fn one(executor: impl PgExecutor<'_>, id: Uuid) -> Result<MusicWorkSummary, AppError> {
+    let row = sqlx::query_as!(
+        Row,
+        r#"
+        SELECT w.id, w.title, w.revision,
+            (SELECT count(*) FROM version v WHERE v.music_work_id = w.id) AS "version_count!"
+        FROM music_work w
+        WHERE w.id = $1
+        "#,
+        id,
+    )
+    .fetch_one(executor)
+    .await
+    .map_err(|error| to_app_error(&error))?;
+    summary(&row)
 }
 
 /// Inserts the work, its first version and the event's record, and returns the work's ID.
