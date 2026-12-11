@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.id, v.catalog_number, f.id AS \"file_id?\", f.score_type AS \"score_type?\",\n                   f.format AS \"format?\", f.sha256 AS \"sha256?\", s.size AS \"size?\"\n               FROM version v\n               LEFT JOIN score_file f ON f.version_id = v.id\n               LEFT JOIN stored_file s ON s.sha256 = f.sha256\n               WHERE v.music_work_id = $1\n               ORDER BY v.catalog_number, f.score_type, f.format",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "version",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "catalog_number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "version",
+            "name": "catalog_number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "file_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "score_file",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "score_type?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "score_file",
+            "name": "score_type"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "format?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "score_file",
+            "name": "format"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "sha256?",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "score_file",
+            "name": "sha256"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "size?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "stored_file",
+            "name": "size"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a5daf13e86cddd159fe6bb091808bef18d1217370605bf26c7b7aa6e9e9d077b"
+}

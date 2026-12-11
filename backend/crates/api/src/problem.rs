@@ -177,6 +177,11 @@ impl From<AppError> for Problem {
             AppError::Forbidden => Self::forbidden(),
             AppError::PreconditionFailed => Self::precondition_failed(),
             AppError::RateLimited(retry_after) => Self::rate_limited(retry_after),
+            AppError::TooLarge => Self::too_large(),
+            AppError::UnsupportedFormat => Self::validation(vec![FieldError {
+                pointer: String::new(),
+                code: "unsupported_format",
+            }]),
             AppError::Unavailable(reason) => {
                 tracing::error!(reason, "a dependency is unavailable");
                 Self::unavailable()
