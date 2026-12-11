@@ -305,6 +305,13 @@ jobs:
           echo "$state"
           grep --extended-regexp --quiet '^migrate exited [1-9]' <<<"$state"
           if grep --quiet '^selah running' <<<"$state"; then exit 1; fi
+      - name: Upgrade from the latest release, back up and restore as docs/self-hosting/README.md says
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker rm --force oidc-mock
+          docker compose --file deploy/compose.yaml --file deploy/compose.mailpit.yaml down --volumes --remove-orphans
+          deploy/drill.sh "$RUNNER_TEMP/drill"
       - name: Print the logs
         if: failure()
         run: docker compose --file deploy/compose.yaml logs

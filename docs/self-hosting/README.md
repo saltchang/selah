@@ -12,7 +12,7 @@
 
 步驟：
 
-1. 從 repo 的 [Releases](https://github.com/saltchang/selah/releases) 下載發行版附的 `selah-deploy-X.Y.Z.tar.gz`，在主機上解開，再進入解開的目錄。這個目錄有 `compose.yaml`、`.env.example`、`Caddyfile`、`postgres/init.sh` 與 `verify-release.sh`；`compose.yaml` 釘選同一個發行版的 image。
+1. 從 repo 的 [Releases](https://github.com/saltchang/selah/releases) 下載發行版附的 `selah-deploy-X.Y.Z.tar.gz`，在主機上解開，再進入解開的目錄。這個目錄有 `compose.yaml`、`.env.example`、`Caddyfile`、`postgres/init.sh`、`verify-release.sh`、`backup.sh` 與 `restore.sh`；`compose.yaml` 釘選同一個發行版的 image。
 
    ```sh
    tar --extract --gzip --file selah-deploy-X.Y.Z.tar.gz
@@ -110,3 +110,119 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 3. 讓反向 proxy 把請求轉給 `127.0.0.1:8080`。selah 的 HTTP port 只對這台主機開放。成員開啟的網址不是 `https://<SELAH_DOMAIN>` 時，把 `.env` 的 `SELAH_PUBLIC_URL` 改成該網址。
 4. 反向 proxy 的 TLS 設定遵守[後量子密碼](../architecture/security.md#後量子密碼)的規則 1。
 5. 反向 proxy 覆寫 selah 送出的標頭時，遵守[發行與部署](../architecture/operations.md#發行與部署)的規則 4。
+
+## 升級
+
+升級前讀新發行版的 release notes 的「升級」一節。它列出能直接升到這個發行版的最舊發行版；目前的發行版比它舊時，先升到它。
+
+以下步驟在各發行版目錄的上一層目錄執行。升級後保留舊的目錄，[回退](#回退)時要用。
+
+1. 設定目前的版本號與新的版本號，如：
+
+   ```sh
+   OLD=0.2.0
+   NEW=0.3.0
+   ```
+
+2. 下載並解開新的發行版，再把設定複製到新的目錄：
+
+   ```sh
+   curl --fail --location --remote-name "https://github.com/saltchang/selah/releases/download/v$NEW/selah-deploy-$NEW.tar.gz"
+   tar --extract --gzip --file "selah-deploy-$NEW.tar.gz"
+   cp "selah-deploy-$OLD/.env" "selah-deploy-$NEW/"
+   if [ -f "selah-deploy-$OLD/google.env" ]; then cp "selah-deploy-$OLD/google.env" "selah-deploy-$NEW/"; fi
+   ```
+
+3. [備份](#備份)。指令最後印出 dump 的路徑；release notes 不允許以 image 回退時，回退要用這個 dump。
+
+   ```sh
+   sudo "selah-deploy-$NEW/backup.sh" /var/backups/selah
+   ```
+
+4. 驗證新的 image，方法同[安裝](#安裝)的第 4 步：
+
+   ```sh
+   cd "selah-deploy-$NEW"
+   ./verify-release.sh "$NEW"
+   ```
+
+5. 啟動新的發行版。Docker Compose 先執行新發行版的 migration，成功後才以新的 image 重新建立 selah 的 container。Migration 失敗時，指令以非 0 的 exit code 結束；這時照[回退](#回退)改回舊的發行版。
+
+   ```sh
+   docker compose up --detach --wait
+   ```
+
+6. 確認 selah 能服務。輸出 `200` 時，升級完成：
+
+   ```sh
+   curl --silent --output /dev/null --write-out '%{http_code}\n' http://127.0.0.1:8080/health/ready
+   ```
+
+## 回退
+
+回退在新發行版的目錄執行，`OLD` 與 `NEW` 是[升級](#升級)第 1 步的值。
+
+Migration 失敗，或新的發行版有 bug 而 release notes 允許以 image 回退到 `OLD` 時，以舊的目錄啟動舊的發行版：
+
+```sh
+cd "../selah-deploy-$OLD"
+docker compose up --detach --wait
+```
+
+Release notes 不允許以 image 回退到 `OLD` 時，舊的發行版不能在新的 schema 上執行。這時以舊的發行版還原升級前的備份。把 `<dump>` 換成升級第 3 步印出的路徑；舊的目錄沒有 `restore.sh` 時，先從新的目錄複製一份：
+
+```sh
+cd "../selah-deploy-$OLD"
+if [ ! -f restore.sh ]; then cp "../selah-deploy-$NEW/restore.sh" .; fi
+sudo ./restore.sh /var/backups/selah <dump>
+```
+
+[還原](#還原)說明 `restore.sh` 的輸出。升級後新增或修改的資料不在這個備份中，回退後就不存在。
+
+## 備份
+
+`backup.sh` 先以 PostgreSQL container 中的 `pg_dump` 把資料庫 dump 成一個檔案，再把備份目錄還沒有的樂譜檔複製到備份目錄的 `score-files/`。備份目錄保留最近 14 份 dump。指令需要 Docker 的權限，以下以 `sudo` 執行。
+
+1. 在目前發行版的目錄備份一次，確認指令成功。指令最後印出 dump 的路徑：
+
+   ```sh
+   sudo ./backup.sh /var/backups/selah
+   ```
+
+2. 以 root 的 crontab 每天 3 點備份：
+
+   ```sh
+   (sudo crontab -l 2>/dev/null; echo "0 3 * * * $PWD/backup.sh /var/backups/selah") | sudo crontab -
+   ```
+
+3. 把備份加密，再複製到另一台主機或雲端儲存。`gpg` 詢問一個密碼，這個密碼與 `.env` 一起存在密碼管理工具：
+
+   ```sh
+   sudo tar --create --directory /var/backups selah | gpg --symmetric --cipher-algo AES256 --output selah-backup.tar.gpg
+   scp selah-backup.tar.gpg <另一台主機>:
+   ```
+
+備份不包含 `.env` 與 `google.env`。把這兩個檔案存在密碼管理工具；還原時需要相同的 `.env`。
+
+## 還原
+
+`restore.sh` 停止 selah，以 dump 重新建立資料庫，以備份中的樂譜檔取代 volume 中的樂譜檔，再啟動 selah。最後它檢查 readiness 端點回 `200`，並執行 `selah check-storage`。任何一項失敗時，指令以非 0 的 exit code 結束。
+
+還原要用做備份時的發行版。每季在另一台主機演練一次還原，確認備份能用。
+
+1. 在新的主機上，照[安裝](#安裝)的第 1 步下載並解開做備份時的發行版，再把密碼管理工具中的 `.env` 與 `google.env` 放進這個目錄。在原來的主機上還原時，跳過這一步。
+2. 在新的主機上解密並解開備份：
+
+   ```sh
+   gpg --decrypt selah-backup.tar.gpg | sudo tar --extract --directory /var/backups
+   ```
+
+3. 在發行版的目錄還原最新的 dump。要還原較早的 dump 時，在指令最後加上 dump 的路徑：
+
+   ```sh
+   sudo ./restore.sh /var/backups/selah
+   ```
+
+   輸出 `readiness: 200`，最後一行是 `restored` 開頭時，資料庫與樂譜檔已還原。輸出有 `missing` 開頭的行時，備份缺少這一行的樂譜檔，還原失敗。
+
+4. 管理者開啟 `https://<SELAH_DOMAIN>`，以 email 與密碼登入，確認作品列表與樂譜檔都在。

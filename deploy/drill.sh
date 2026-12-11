@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# The drill of docs/self-hosting/README.md: installs the latest release as an operator does, adds a music work with a
+# score file, upgrades to the image of this commit, then backs up and restores. A restore from a backup that lacks one
+# score file must fail. CI runs it in the image job after the other scenarios of the reference deployment.
+# Environment: SELAH_IMAGE, the image of this commit; GH_TOKEN and GITHUB_REPOSITORY, to download the release.
+# Usage: deploy/drill.sh <work directory>
+set -euo pipefail
+
+: "${SELAH_IMAGE:?set SELAH_IMAGE to the image of this commit}"
+deploy=$(realpath "$(dirname "$0")")
+work=$(realpath --canonicalize-missing "$1")
+pdf=$(realpath "$deploy/../frontend/apps/web/e2e/scores/jbig2-jpx.pdf")
+url=http://127.0.0.1:8080
+email=drill@selah.test
+password="correct horse battery staple"
+mkdir -p "$work"
+cd "$work"
+
+api() { curl --silent --show-error --fail-with-body "$@"; }
+step() { printf '\n== %s\n' "$1"; }
+sign_in() {
+  api --dump-header - --output /dev/null --header 'Content-Type: application/json' \
+    --data "{\"email\":\"$email\",\"password\":\"$password\"}" "$url/api/v1/session" |
+    sed -n 's/^set-cookie: \(__Host-selah_session=[^;]*\).*/\1/Ip'
+}
+# Prints the ID of the work's score file after checking that its content is the uploaded PDF.
+check_library() {
+  local cookie score_file
+  cookie=$(sign_in)
+  [ -n "$cookie" ] || { echo "the administrator cannot sign in"; return 1; }
+  echo "the administrator signed in"
+  score_file=$(api --cookie "$cookie" "$url/api/v1/music-works/$work_id/versions" | jq --raw-output '.items[0].score_files[0].id')
+  api --cookie "$cookie" "$url/api/v1/score-files/$score_file/content" | cmp - "$pdf"
+  echo "music work $work_id and its score file $score_file are readable"
+}
+
+step "Install the latest release as docs/self-hosting/README.md#安裝 says"
+gh release download --repo "$GITHUB_REPOSITORY" --pattern 'selah-deploy-*.tar.gz' --dir "$work" --clobber
+release=$(find "$work" -maxdepth 1 -name 'selah-deploy-*.tar.gz' -printf '%f\n' | sed 's/\.tar\.gz$//')
+echo "$release"
+tar --extract --gzip --file "$release.tar.gz"
+cp "$release/.env.example" "$release/.env"
+sed --in-place --expression '/^COMPOSE_PROFILES=/d' --expression "s|^SELAH_PUBLIC_URL=.*|SELAH_PUBLIC_URL=$url|" \
+  --expression "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" \
+  --expression "s/^SELAH_MIGRATOR_PASSWORD=.*/SELAH_MIGRATOR_PASSWORD=$(openssl rand -hex 32)/" \
+  --expression "s/^SELAH_APP_PASSWORD=.*/SELAH_APP_PASSWORD=$(openssl rand -hex 32)/" "$release/.env"
+# The release's compose.yaml pins its image unless SELAH_IMAGE is set.
+old() { (cd "$work/$release" && env --unset SELAH_IMAGE docker compose "$@"); }
+old up --detach --wait
+link=$(old run --rm --no-deps -T selah create-admin --email "$email" | tail --lines=1)
+api --header 'Content-Type: application/json' \
+  --data "{\"token\":\"${link##*#token=}\",\"password\":\"$password\"}" "$url/api/v1/password-setup"
+cookie=$(sign_in)
+work_id=$(api --cookie "$cookie" --header 'Content-Type: application/json' --data '{"title":"升級演練"}' \
+  "$url/api/v1/music-works" | jq --raw-output .id)
+version_id=$(api --cookie "$cookie" "$url/api/v1/music-works/$work_id/versions" | jq --raw-output '.items[0].id')
+api --cookie "$cookie" --upload-file "$pdf" --header 'Content-Type: application/pdf' \
+  "$url/api/v1/versions/$version_id/score-files/staff" >/dev/null
+check_library
+
+step "Upgrade to this commit as docs/self-hosting/README.md#升級 says"
+cp "$release/.env" "$deploy/.env"
+"$deploy/backup.sh" "$work/backup"
+docker compose --file "$deploy/compose.yaml" up --detach --wait
+docker compose --file "$deploy/compose.yaml" ps --all --format '{{.Service}} {{.Image}} {{.State}} {{.ExitCode}}'
+check_library
+
+step "Back up, lose the volumes and restore as docs/self-hosting/README.md#還原 says"
+"$deploy/backup.sh" "$work/backup"
+docker compose --file "$deploy/compose.yaml" down --volumes
+"$deploy/restore.sh" "$work/backup"
+check_library
+
+step "Restore a backup that lacks one score file"
+# The copied files belong to selah's user in the container, so a container removes one.
+removed=$(docker run --rm --volume "$work/backup/score-files:/backup" \
+  "$(docker compose --file "$deploy/compose.yaml" config --images postgres)" \
+  sh -c 'file=$(find /backup -type f | head -n 1) && rm "$file" && echo "${file#/backup/}"')
+echo "removed $removed from the backup"
+docker compose --file "$deploy/compose.yaml" down --volumes
+if output=$("$deploy/restore.sh" "$work/backup" 2>&1); then
+  echo "$output"
+  echo "the restore succeeded without $removed"
+  exit 1
+fi
+echo "$output"
+grep --quiet "^missing .*$removed\$" <<<"$output"
+echo "the restore failed and selah check-storage named the missing file"
