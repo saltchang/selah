@@ -7,9 +7,6 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     branches: [main]
-  # A maintainer runs this on the release PR before merging it, because a pull_request event does not reach it:
-  # docs/architecture/operations.md#發版
-  workflow_dispatch:
   schedule:
     # Weekly, to find advisories published after the last change.
     - cron: "0 3 * * 1"
