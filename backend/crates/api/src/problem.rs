@@ -67,7 +67,7 @@ impl Problem {
         }
     }
 
-    const fn timeout() -> Self {
+    pub const fn timeout() -> Self {
         Self::new(
             StatusCode::REQUEST_TIMEOUT,
             "/problems/timeout",

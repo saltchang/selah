@@ -72,10 +72,11 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 
 成員能以 Google 帳號登入。Google 帳號的 email 必須和一位成員的 email 相同；selah 不以 Google 帳號建立成員。
 
-1. 在 [Google Cloud console](https://console.cloud.google.com/) 選一個 project，在「Google Auth Platform」設定 OAuth 同意畫面。Scope 只需要 `openid` 與 `email`。
-2. 在「Clients」建立一個 OAuth client，類型選「Web application」。
-3. 在 client 的「Authorized redirect URIs」加入 `<SELAH_PUBLIC_URL>/api/v1/sign-in/google/callback`，如 `https://selah.example.org/api/v1/sign-in/google/callback`。這個 URL 必須和 `.env` 的 `SELAH_PUBLIC_URL` 一致。
-4. 在 `compose.yaml` 的目錄建立 `google.env`，寫入 client 的 ID 與 secret：
+1. 在 [Google Cloud console](https://console.cloud.google.com/) 選一個 project，開啟「Google Auth Platform」。Project 還沒有設定時，在「Overview」按「Get started」，填寫 app 名稱與 user support email，「Audience」選「External」。
+2. selah 只要求 `openid` 與 `email` 兩個 scope，所以不用在「Data Access」加入 scope。只要求這兩個 scope 的 app 在「Audience」的「Publishing status」為「Testing」時，成員不必是 test user 也能登入。
+3. 在「Clients」按「Create client」，「Application type」選「Web application」。
+4. 在 client 的「Authorized redirect URIs」加入 `<SELAH_PUBLIC_URL>/api/v1/sign-in/google/callback`，如 `https://selah.example.org/api/v1/sign-in/google/callback`。這個 URL 必須和 `.env` 的 `SELAH_PUBLIC_URL` 一致。
+5. 按「Create」。Google 只在這時顯示 client secret，之後只顯示它的最後 4 個字元。在 `compose.yaml` 的目錄建立 `google.env`，寫入 client 的 ID 與 secret：
 
    ```sh
    SELAH_AUTH__GOOGLE__CLIENT_ID=<client ID>
@@ -84,13 +85,13 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 
    以 `chmod 600 google.env` 讓其他使用者讀不到 client secret。
 
-5. 重新建立 selah 的 container：
+6. 重新建立 selah 的 container：
 
    ```sh
    docker compose up --detach --wait
    ```
 
-6. 開啟登入頁，確認頁面有「以 Google 登入」。以一位成員的 Google 帳號登入，selah 顯示作品列表。
+7. 開啟登入頁，確認頁面有「以 Google 登入」。以一位成員的 Google 帳號登入，selah 顯示作品列表。
 
 要關閉 Google 登入，刪除 `google.env` 並重新建立 selah 的 container；登入頁就不再顯示「以 Google 登入」。selah 連不上 Google 時，只有 Google 登入失敗，密碼登入照常運作。
 

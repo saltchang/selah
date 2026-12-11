@@ -13,6 +13,7 @@ use domain::library::{SCORE_FILE_MAX_BYTES, ScoreFile, ScoreType, VersionSummary
 use domain::shared::{Actor, MusicWorkId, ScoreFileId, VersionId};
 use futures_util::StreamExt;
 use serde::Serialize;
+use tower_http::timeout::TimeoutError;
 use uuid::Uuid;
 
 use crate::AppState;
@@ -86,6 +87,10 @@ pub async fn upload(
     if declared.is_some_and(|length| length > SCORE_FILE_MAX_BYTES) {
         return Err(Problem::too_large());
     }
+    let mut bytes = RequestBytes {
+        body: body.into_data_stream(),
+        idle: false,
+    };
     let file = upload_score_file(
         state.score_files.as_ref(),
         state.score_store.as_ref(),
@@ -93,9 +98,10 @@ pub async fn upload(
         &actor,
         version,
         score_type,
-        &mut RequestBytes(body.into_data_stream()),
+        &mut bytes,
     )
-    .await?;
+    .await
+    .map_err(|error| if bytes.idle { Problem::timeout() } else { error.into() })?;
     Ok(Json(file.into()))
 }
 
@@ -175,14 +181,22 @@ fn byte_range(value: &str, size: u64) -> Result<Option<Range<u64>>, Unsatisfiabl
     }
 }
 
-struct RequestBytes(BodyDataStream);
+struct RequestBytes {
+    body: BodyDataStream,
+    /// The client sent no data for the upload idle timeout.
+    idle: bool,
+}
 
 impl ByteStream for RequestBytes {
     fn next_chunk(&mut self) -> PortFuture<'_, Option<Vec<u8>>> {
         Box::pin(async move {
-            match self.0.next().await {
+            match self.body.next().await {
                 Some(Ok(bytes)) => Ok(Some(bytes.to_vec())),
-                Some(Err(error)) => Err(AppError::Unexpected(format!("the request body broke off: {error}"))),
+                Some(Err(error)) => {
+                    let error = error.into_inner();
+                    self.idle = error.is::<TimeoutError>();
+                    Err(AppError::Unexpected(format!("the request body broke off: {error}")))
+                }
                 None => Ok(None),
             }
         })
