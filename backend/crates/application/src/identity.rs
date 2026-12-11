@@ -18,7 +18,7 @@ mod throttle;
 
 use provider::SignInAttempt;
 pub use sign_in_link::{Mailer, SignInLinkStore, SignInLinks};
-use throttle::Throttle;
+pub use throttle::Throttle;
 
 const SIGN_IN_FAILURE_LIMIT: usize = 5;
 const SIGN_IN_FAILURE_WINDOW: Duration = Duration::from_mins(15);
@@ -34,8 +34,8 @@ pub trait IdentityStore: Send + Sync {
     /// The administrator with this email. Creates the member when no member has the email, and fails with
     /// `AppError::Forbidden` when the member of the email has another role.
     fn administrator<'a>(&'a self, email: &'a Email) -> PortFuture<'a, MemberId>;
-    /// Removes the member's password, sessions, App authorization codes and earlier setup links, then stores `link` as
-    /// the member's setup link.
+    /// Removes the member's password, sessions, App authorization codes, linked provider accounts and earlier setup
+    /// links, then stores `link` as the member's setup link.
     fn replace_credentials(
         &self,
         member: MemberId,
@@ -123,7 +123,7 @@ pub struct Identity {
     tokens: Arc<dyn TokenSource>,
     hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
-    throttle: Throttle,
+    throttle: Throttle<Email>,
 }
 
 impl Identity {

@@ -86,11 +86,29 @@ fn google_is_off_until_its_client_is_set() {
 }
 
 #[test]
+fn the_server_trusts_no_proxy_until_the_operator_lists_one() {
+    figment::Jail::expect_with(|jail| {
+        jail.set_env("SELAH_DATABASE__URL", "postgres://env/selah");
+        assert_eq!(load(None).unwrap().http.trusted_proxies, Vec::<IpAddr>::new());
+        jail.set_env("SELAH_HTTP__TRUSTED_PROXIES", "[172.31.81.2, \"fd00::2\"]");
+        let proxies = load(None).unwrap().http.trusted_proxies;
+        assert_eq!(
+            proxies,
+            ["172.31.81.2".parse::<IpAddr>().unwrap(), "fd00::2".parse().unwrap()]
+        );
+        jail.set_env("SELAH_HTTP__TRUSTED_PROXIES", "[caddy]");
+        assert_eq!(load(None).unwrap_err().key, "http.trusted_proxies.0");
+        Ok(())
+    });
+}
+
+#[test]
 fn public_url_is_an_http_url_without_the_trailing_slash() {
     let http = |url: Option<&str>| Http {
         addr: SocketAddr::from(([127, 0, 0, 1], 0)),
         hsts_include_subdomains: false,
         public_url: url.map(str::to_owned),
+        trusted_proxies: Vec::new(),
     };
     assert_eq!(
         http(Some("https://selah.example/")).public_url("x"),

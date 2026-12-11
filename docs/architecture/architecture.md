@@ -248,7 +248,7 @@ selah/
 1. Server 啟動時驗證整份設定。值不合法或缺少時，server 結束並寫出是哪個 key。
 2. Secret 有自己的型別，log 與 debug 輸出都遮蔽它。
 3. 只有 `server` 讀設定，傳一般的值給 adapter。`domain` 與 `application` 沒有設定。
-4. Server 只在連線來自設定中列出的反向 proxy 時，才相信 `X-Forwarded-For`。
+4. Server 只在連線來自 `http.trusted_proxies` 列出的反向 proxy 時，才相信 `X-Forwarded-For`，並取其中最後一個位址作為 client IP。`http.trusted_proxies` 預設是空的，所以 server 以連線對端的位址作為 client IP。
 5. 維運者的設定（本節）與管理者在後台改的[教會設定](README.md#術語表)分開：前者要重新啟動才生效，後者存在資料庫。
 6. 前端沒有建置時的 secret。Web client 用自己的 origin 呼叫 API；Tauri App 儲存成員第一次啟動時輸入的 server URL。
 

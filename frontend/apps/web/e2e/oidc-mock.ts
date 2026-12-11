@@ -1,5 +1,5 @@
 // A mock of Google's OpenID Connect provider for the E2E tests. The authorization page asks for the email of the
-// account, and for a change that makes the ID token invalid. Run it with `node e2e/oidc-mock.ts`.
+// account, its Google Workspace domain (`hd`), and for a change that makes the ID token invalid. Run it with `node e2e/oidc-mock.ts`.
 import {
   createHash,
   generateKeyPairSync,
@@ -30,6 +30,7 @@ type Tamper = (typeof tampers)[number];
 
 interface Grant {
   readonly email: string;
+  readonly hostedDomain: string;
   readonly tamper: Tamper;
   readonly nonce: string;
   readonly challenge: string;
@@ -53,6 +54,7 @@ const idToken = (grant: Grant): string => {
     sub: `subject-${grant.email}`,
     email: grant.email,
     email_verified: true,
+    ...(grant.hostedDomain === "" ? {} : { hd: grant.hostedDomain }),
     nonce: grant.tamper === "nonce" ? "another-nonce" : grant.nonce,
     iat: now,
     exp: now + 300,
@@ -82,6 +84,7 @@ const authorizationPage = (query: Readonly<URLSearchParams>): string => {
   return `<!doctype html><html lang="en"><title>Mock Google</title><main><h1>Mock Google</h1>
 <form method="post" action="/authorize">${hidden}
 <p><label for="email">Google email</label> <input id="email" name="email" type="email" required></p>
+<p><label for="hd">Workspace domain</label> <input id="hd" name="hd"></p>
 <p><label for="tamper">ID token change</label> <select id="tamper" name="tamper">${options}</select></p>
 <button type="submit">Continue</button></form></main></html>`;
 };
@@ -112,6 +115,7 @@ const grant = (form: Readonly<URLSearchParams>): string => {
   const tamper = form.get("tamper");
   grants.set(code, {
     email: form.get("email") ?? "",
+    hostedDomain: form.get("hd") ?? "",
     tamper: tampers.find((known) => known === tamper) ?? "none",
     nonce: form.get("nonce") ?? "",
     challenge: form.get("code_challenge") ?? "",

@@ -46,7 +46,7 @@ pub struct SignInLinks {
     mailer: Arc<dyn Mailer>,
     tokens: Arc<dyn TokenSource>,
     clock: Arc<dyn Clock>,
-    throttle: Throttle,
+    throttle: Throttle<Email>,
 }
 
 impl SignInLinks {

@@ -1,13 +1,16 @@
+use std::sync::Arc;
 use std::time::Duration;
 
-use application::error::AppError;
-use application::identity::provider::SignInAttempt;
+use application::error::{AppError, PortFuture};
+use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
 use application::identity::{PasswordHasher, TokenSource};
 use domain::audit::AuditAction;
 use domain::identity::{Client, CodeChallenge, CodeVerifier, Password, Provider, Token};
 use sqlx::PgPool;
 
 use super::*;
+use crate::audit::PgAuditLog;
+use crate::clock::SystemClock;
 
 const NOW: SystemTime = SystemTime::UNIX_EPOCH;
 const MINUTE: Duration = Duration::from_mins(1);
@@ -391,6 +394,19 @@ async fn an_account_links_to_one_member_once(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_new_setup_link_removes_the_linked_accounts(pool: PgPool) {
+    let (store, member) = with_link(&pool).await;
+    let linked = event(member, AuditAction::ExternalIdentityLinked, NOW);
+    store.link(member, Provider::Google, "subject", linked).await.unwrap();
+    let created = event(member, AuditAction::SetupLinkCreated, NOW);
+    store
+        .replace_credentials(member, link(3), NOW + MINUTE, created)
+        .await
+        .unwrap();
+    assert_eq!(store.linked_member(Provider::Google, "subject").await.unwrap(), None);
+}
+
+#[sqlx::test]
 async fn a_change_without_its_activity_record_is_rolled_back(pool: PgPool) {
     let (store, member) = with_link(&pool).await;
     let stranger = MemberId::new(uuid::Uuid::from_u128(1));
@@ -446,4 +462,100 @@ async fn verifies_only_the_password_of_the_hash() {
     assert!(!hasher.verify(&other, Some(&hash)).await.unwrap());
     assert!(!hasher.verify(&password, None).await.unwrap());
     assert!(hasher.verify(&password, Some("not a hash")).await.is_err());
+}
+
+/// Answers every code with the account, with the nonce of the last authorization URL. The URL is the attempt's state.
+struct FakeGoogle(std::sync::Mutex<ProviderAccount>);
+
+impl FakeGoogle {
+    fn change(&self, change: impl FnOnce(&mut ProviderAccount)) {
+        change(&mut self.0.lock().unwrap());
+    }
+}
+
+impl OpenIdProvider for FakeGoogle {
+    fn authorization_url<'a>(&'a self, state: &'a str, nonce: &'a str, _: &'a str) -> PortFuture<'a, String> {
+        self.change(|account| account.nonce = Some(nonce.to_owned()));
+        Box::pin(async move { Ok(state.to_owned()) })
+    }
+
+    fn redeem<'a>(&'a self, _: &'a str, _: &'a str) -> PortFuture<'a, Option<ProviderAccount>> {
+        let account = self.0.lock().unwrap().clone();
+        Box::pin(async move { Ok(Some(account)) })
+    }
+}
+
+/// Signing in with a Google account of `email()` in the Google Workspace domain `example.com`, with the stores on the
+/// database.
+fn google_sign_in(pool: &PgPool) -> (ProviderSignIn, Arc<FakeGoogle>) {
+    let google = Arc::new(FakeGoogle(std::sync::Mutex::new(ProviderAccount {
+        subject: "subject".to_owned(),
+        email: Some(email().as_str().to_owned()),
+        email_verified: true,
+        hosted_domain: Some("example.com".to_owned()),
+        nonce: None,
+    })));
+    let sign_in = ProviderSignIn::new(
+        Provider::Google,
+        google.clone(),
+        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgAuditLog::new(pool.clone())),
+        Arc::new(RandomTokens),
+        Arc::new(SystemClock),
+    );
+    (sign_in, google)
+}
+
+async fn sign_in_with_google(sign_in: &ProviderSignIn) -> Result<Token, AppError> {
+    let started = sign_in.start().await?;
+    sign_in.finish(Some(&started.browser), &started.url, "code").await
+}
+
+async fn linked_accounts(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM external_identity")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn a_verified_google_email_without_hd_outside_gmail_links_no_member(pool: PgPool) {
+    with_link(&pool).await;
+    let (sign_in, google) = google_sign_in(&pool);
+    google.change(|account| account.hosted_domain = None);
+    assert_eq!(
+        sign_in_with_google(&sign_in).await.err(),
+        Some(AppError::Unauthenticated)
+    );
+    assert_eq!(linked_accounts(&pool).await, 0);
+}
+
+#[sqlx::test]
+async fn a_linked_google_account_signs_in_by_its_subject(pool: PgPool) {
+    with_link(&pool).await;
+    let (sign_in, google) = google_sign_in(&pool);
+    sign_in_with_google(&sign_in).await.unwrap();
+    google.change(|account| {
+        account.email = Some("renamed@example.org".to_owned());
+        account.hosted_domain = None;
+    });
+    sign_in_with_google(&sign_in).await.unwrap();
+    assert_eq!(linked_accounts(&pool).await, 1);
+}
+
+#[sqlx::test]
+async fn a_recovered_administrator_no_longer_signs_in_with_the_linked_google_account(pool: PgPool) {
+    let (store, member) = with_link(&pool).await;
+    let (sign_in, google) = google_sign_in(&pool);
+    sign_in_with_google(&sign_in).await.unwrap();
+    let created = event(member, AuditAction::SetupLinkCreated, NOW);
+    store
+        .replace_credentials(member, link(3), NOW + MINUTE, created)
+        .await
+        .unwrap();
+    google.change(|account| account.hosted_domain = None);
+    assert_eq!(
+        sign_in_with_google(&sign_in).await.err(),
+        Some(AppError::Unauthenticated)
+    );
 }

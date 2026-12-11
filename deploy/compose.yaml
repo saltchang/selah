@@ -25,6 +25,8 @@ services:
     environment:
       SELAH_DATABASE__URL: postgres://selah_app:${SELAH_APP_PASSWORD:?set SELAH_APP_PASSWORD in .env}@postgres:5432/selah
       SELAH_HTTP__PUBLIC_URL: ${SELAH_PUBLIC_URL:-http://127.0.0.1:8080}
+      # selah counts sign-in requests by the client address that this proxy, Caddy by default, adds to X-Forwarded-For.
+      SELAH_HTTP__TRUSTED_PROXIES: ${SELAH_TRUSTED_PROXIES:-[172.31.81.2]}
     # Signing in with Google stays off until google.env, next to this file, sets the OAuth client.
     env_file:
       - path: google.env
@@ -32,6 +34,9 @@ services:
     # Only this host reaches the HTTP port and the metrics port: members come in through the reverse proxy.
     volumes:
       - score-files:/var/lib/selah/score-files
+    networks:
+      - default
+      - proxy
     ports:
       - 127.0.0.1:8080:8080
       - 127.0.0.1:9090:9090
@@ -62,6 +67,10 @@ services:
     read_only: true
     environment:
       SELAH_DOMAIN: ${SELAH_DOMAIN:-localhost}
+    # Only Caddy has this address on the proxy network, so only Caddy's X-Forwarded-For reaches selah's rate limits.
+    networks:
+      proxy:
+        ipv4_address: 172.31.81.2
     ports:
       - 80:80
       - 443:443
@@ -73,6 +82,13 @@ services:
       - /config
     depends_on:
       - selah
+
+networks:
+  default:
+  proxy:
+    ipam:
+      config:
+        - subnet: 172.31.81.0/29
 
 volumes:
   postgres:

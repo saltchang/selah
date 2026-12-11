@@ -19,7 +19,7 @@
 
 | # | 元件 | 威脅 | STRIDE | 對策 |
 | --- | --- | --- | --- | --- |
-| 1 | API server | 猜密碼 | Spoofing | Argon2id；每個 email 每 15 分鐘最多 5 次密碼登入失敗；每個 client IP 每分鐘最多 20 次；[密碼規則](#帳號) |
+| 1 | API server | 猜密碼 | Spoofing | Argon2id；每個 email 每 15 分鐘最多 5 次密碼登入失敗；每個 client IP（IPv6 以 /64 網段計算）每分鐘最多 20 次；[密碼規則](#帳號) |
 | 2 | API server | 偷登入工作階段 token | Spoofing | 見[登入工作階段](#登入工作階段)、[web client](#web-client) 與 [Tauri App](#tauri-app) |
 | 3 | Web client | CSRF | Tampering | Cookie 用 `SameSite=Lax`；server 拒絕跨站的修改請求（檢查 `Sec-Fetch-Site` 與 `Origin`）；request body 只收 JSON |
 | 4 | Web client | 經由歌詞、評論或名稱的 XSS | Tampering、Information disclosure | React 跳脫文字，client 不把內容當成 HTML 插入；[CSP](#http-安全標頭) 不允許 inline script；Trusted Types |
@@ -37,7 +37,7 @@
 | 16 | 供應鏈 | 依賴套件、Action 或建置流程被入侵；被竄改的 image 或 App 到達教會 | Tampering | 見[供應鏈](#供應鏈) |
 | 17 | 稽核 | 成員否認做過的修改；入侵者刪除紀錄 | Repudiation | 每個修改與登入都寫活動紀錄；API server 的 role 不能修改活動紀錄（[資料庫 role](#資料庫-role)） |
 | 18 | API server | 邀請的連結或共用邀請連結被轉寄 | Spoofing | 邀請的 token 單次使用、有期限，並綁定受邀的 email；共用邀請連結的限制見[帳號](#帳號) |
-| 19 | API server | 用 email 未驗證的登入身分接管成員；攔截或偽造 OAuth callback | Spoofing | 見[第三方登入](#第三方登入) |
+| 19 | API server | 用 email 未驗證、或 provider 對 email 沒有權威的登入身分接管成員；攔截或偽造 OAuth callback | Spoofing | 見[第三方登入](#第三方登入) |
 | 20 | 網路 | 現在錄下 TLS 流量，日後用量子電腦解密 | Information disclosure | 見[後量子密碼](#後量子密碼) |
 | 21 | Client 裝置 | 裝置遺失或被別人使用，讀到離線儲存的歌詞與樂譜檔 | Information disclosure | 瀏覽器的 IndexedDB 不能加密，所以依靠裝置的螢幕鎖定；離線儲存的歌單會到期；成員撤銷該裝置的登入工作階段，或管理者停權該成員後，裝置下次連線時刪除離線儲存。改密碼與重設 MFA 不刪除離線儲存（[同步](architecture.md#同步)規則 4 與 5） |
 | 22 | PostgreSQL | 使用事件洩漏成員的行為 | Information disclosure | 見[使用分析](architecture.md#使用分析)規則 4 到 7 |
@@ -110,7 +110,7 @@
 
 | 項目 | 設計 |
 | --- | --- |
-| 第一位管理者 | 維運者在 server 上執行 `selah create-admin`，取得單次使用、30 分鐘有效的設定連結。已有管理者時，維運者指定一位管理者的 email：server 移除這位管理者的密碼、passkey、TOTP 與復原碼，撤銷其所有登入工作階段，再印出設定連結。每次執行都寫入活動紀錄。 |
+| 第一位管理者 | 維運者在 server 上執行 `selah create-admin`，取得單次使用、30 分鐘有效的設定連結。已有管理者時，維運者指定一位管理者的 email：server 移除這位管理者的密碼、passkey、TOTP、復原碼與已連結的第三方登入身分，撤銷其所有登入工作階段，再印出設定連結。每次執行都寫入活動紀錄。 |
 | 邀請 | 管理者以 email 與權限角色邀請一個人。邀請的連結單次使用，7 天後過期，並綁定受邀的 email。 |
 | 共用邀請連結 | 教會設定開啟後，管理者產生不綁定 email 的連結，交給多個人註冊。管理者為每個連結指定權限角色（只能是 `viewer` 或 `contributor`）、期限（1 到 30 天，預設 7 天）與使用次數上限（1 到 100，預設 20）。以它註冊的人設定登入方法後直接成為 `active` 的成員。後台列出每個連結的建立者、權限角色、期限、已使用次數與以它註冊的成員；管理者可以隨時撤銷連結。Server 只存 token 的 hash；產生、撤銷與每次使用都寫入活動紀錄。 |
 | 自行註冊 | 教會設定的註冊方式為 `approval` 時，任何人可以註冊成為 `pending` 的成員；管理者核准並指定權限角色後才成為 `active`。預設是 `invitation`，只能用邀請。 |
@@ -132,7 +132,7 @@
 
 1. Server 用 authorization code flow，加 PKCE、`state` 與 `nonce`，並驗證 ID token。Server 只取得 subject、email 與名稱，不儲存 provider 的 token。
 2. Server 以 provider 與 subject 找登入身分。
-3. 找不到時，只有在 email 已驗證後，server 才把登入身分連到同一個 email 的成員、接受該 email 的邀請，或開始註冊。Google 與 Apple 保證 email 已驗證；Facebook 與 LINE 不保證，所以 server 先寄確認信。
+3. 找不到時，只有在 email 已驗證後，server 才把登入身分連到同一個 email 的成員、接受該 email 的邀請，或開始註冊。Apple 保證 email 已驗證；Facebook 與 LINE 不保證，所以 server 先寄確認信。Google 只對兩種 email 有權威：以 `@gmail.com` 結尾的 email，以及 `email_verified` 為 true 且 ID token 有 `hd` 的 email（[Google 的說明](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)）。其他 email 的擁有者在 Google 驗證後仍能改掉它，所以 server 不連結這種 Google 帳號，登入失敗。
 4. Provider 沒有回傳 email 時，server 只接受已連結的登入身分。沒有 SMTP 設定時，不保證 email 已驗證的 provider（Facebook 與 LINE）也只接受已連結的登入身分，因為 server 不能寄確認信。
 5. 成員在個人設定連結或移除登入身分。
 

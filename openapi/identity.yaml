@@ -44,7 +44,8 @@ paths:
       summary: Sign in with an email and a password
       description: >-
         Starts a session and sets its cookie. After 5 failures of one email in 15 minutes, the response is `429`
-        until the oldest failure is 15 minutes old.
+        until the oldest failure is 15 minutes old. After 20 requests from one client address in a minute, the
+        response is `429` until the oldest request is a minute old.
       security: []
       requestBody:
         required: true
@@ -78,17 +79,7 @@ paths:
         "422":
           $ref: problem.yaml#/components/responses/Validation
         "429":
-          description: The email failed to sign in too many times.
-          headers:
-            Retry-After:
-              description: The seconds to wait before the next try.
-              schema:
-                type: integer
-                minimum: 1
-          content:
-            application/problem+json:
-              schema:
-                $ref: problem.yaml#/components/schemas/Problem
+          $ref: problem.yaml#/components/responses/RateLimited
         "500":
           $ref: problem.yaml#/components/responses/Internal
         "503":
@@ -146,11 +137,15 @@ paths:
       description: >-
         The browser opens this URL. The server starts a sign-in attempt that expires in 10 minutes, binds it to the
         browser with the cookie `__Host-selah_sign_in`, and sends the browser to Google. When the server has no Google
-        configuration or cannot reach Google, it sends the browser to `/sign-in-failed`.
+        configuration or cannot reach Google, it sends the browser to `/sign-in-failed`. After 20 requests from one
+        client address in a minute, the response is `429` until the oldest request is a minute old, and the server
+        starts no attempt.
       security: []
       responses:
         "303":
           $ref: "#/components/responses/SignInRedirect"
+        "429":
+          $ref: problem.yaml#/components/responses/RateLimited
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -165,7 +160,8 @@ paths:
       description: >-
         Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID
         token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the
-        member with the same verified email. It never creates a member. On success it sets the session cookie and
+        member with the same email when Google is authoritative for the email: a Gmail address, or a verified email
+        with the Google Workspace claim `hd`. It never creates a member. On success it sets the session cookie and
         sends the browser to `/`; otherwise it sends the browser to `/sign-in-failed`.
       security: []
       parameters:
@@ -223,7 +219,8 @@ paths:
         Starts a sign-in attempt in this browser and queues a mail with a sign-in link to the email. The mail goes out
         only when a member has the email, but the response is the same either way. The link works once, for 10
         minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour,
-        the response is `429` until the oldest request is an hour old.
+        or 20 requests from one client address in an hour, the response is `429` until the oldest of those requests
+        is an hour old. A request that gets `429` queues no mail.
       security: []
       requestBody:
         required: true
@@ -256,17 +253,7 @@ paths:
         "422":
           $ref: problem.yaml#/components/responses/Validation
         "429":
-          description: The email asked for too many sign-in links.
-          headers:
-            Retry-After:
-              description: The seconds to wait before the next try.
-              schema:
-                type: integer
-                minimum: 1
-          content:
-            application/problem+json:
-              schema:
-                $ref: problem.yaml#/components/schemas/Problem
+          $ref: problem.yaml#/components/responses/RateLimited
         "500":
           $ref: problem.yaml#/components/responses/Internal
         "503":

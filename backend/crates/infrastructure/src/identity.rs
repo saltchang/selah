@@ -61,6 +61,9 @@ impl PgIdentityStore {
         sqlx::query!("DELETE FROM app_authorization WHERE member_id = $1", member)
             .execute(&mut *transaction)
             .await?;
+        sqlx::query!("DELETE FROM external_identity WHERE member_id = $1", member)
+            .execute(&mut *transaction)
+            .await?;
         sqlx::query!("DELETE FROM setup_link WHERE member_id = $1", member)
             .execute(&mut *transaction)
             .await?;

@@ -107,7 +107,7 @@ async fn start_fake() -> (OpenIdClient, Arc<Mutex<Answer>>) {
         discovered_issuer: None,
         claims: json!({
             "iss": issuer, "aud": CLIENT_ID, "sub": "subject", "exp": now() + 300, "iat": now(),
-            "email": "member@example.org", "email_verified": true, "nonce": "nonce",
+            "email": "member@example.org", "email_verified": true, "hd": "example.org", "nonce": "nonce",
         }),
         key: &GOOGLE_KEY,
         token_status: StatusCode::OK,
@@ -177,23 +177,24 @@ async fn a_valid_id_token_gives_the_account() {
             subject: "subject".to_owned(),
             email: Some("member@example.org".to_owned()),
             email_verified: true,
+            hosted_domain: Some("example.org".to_owned()),
             nonce: Some("nonce".to_owned()),
         })
     );
 }
 
 #[tokio::test]
-async fn an_id_token_without_email_verified_gives_an_unverified_email() {
+async fn an_id_token_without_email_verified_or_hd_gives_an_unverified_email_without_a_domain() {
     let (client, answer) = start_fake().await;
-    answer
-        .lock()
-        .unwrap()
-        .claims
-        .as_object_mut()
-        .unwrap()
-        .remove("email_verified");
+    {
+        let mut answer = answer.lock().unwrap();
+        let claims = answer.claims.as_object_mut().unwrap();
+        claims.remove("email_verified");
+        claims.remove("hd");
+    }
     let account = client.redeem(CODE, &verifier()).await.unwrap().unwrap();
     assert!(!account.email_verified);
+    assert_eq!(account.hosted_domain, None);
 }
 
 #[tokio::test]

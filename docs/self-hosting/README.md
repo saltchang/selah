@@ -98,6 +98,8 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 
 參考部署的 Caddy 終止 TLS，並把請求轉給 selah。Caddy 的預設設定就符合 selah 的 [TLS 規則](../architecture/security.md#後量子密碼)，所以 `Caddyfile` 不需要修改。
 
+Caddy 在 Docker 網路 `172.31.81.0/29` 上以固定位址 `172.31.81.2` 連到 selah，並把連線的來源位址寫進 `X-Forwarded-For`，不採用 client 送來的 `X-Forwarded-For`。selah 只相信這個位址送來的 `X-Forwarded-For`，所以以成員的 IP 計算登入次數。主機的其他網路已經使用這個網段時，`docker compose up` 會失敗；這時改 `compose.yaml` 的網段與 Caddy 的位址，並把 `.env` 的 `SELAH_TRUSTED_PROXIES` 設成新的位址。
+
 要改用自己的反向 proxy：
 
 1. 已經安裝時，先停止並刪除 Caddy 的 container：
@@ -110,6 +112,11 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 3. 讓反向 proxy 把請求轉給 `127.0.0.1:8080`。selah 的 HTTP port 只對這台主機開放。成員開啟的網址不是 `https://<SELAH_DOMAIN>` 時，把 `.env` 的 `SELAH_PUBLIC_URL` 改成該網址。
 4. 反向 proxy 的 TLS 設定遵守[後量子密碼](../architecture/security.md#後量子密碼)的規則 1。
 5. 反向 proxy 覆寫 selah 送出的標頭時，遵守[發行與部署](../architecture/operations.md#發行與部署)的規則 4。
+6. 設定 selah 計算登入次數的 client IP。selah 對每個 client IP 限制登入與寄登入連結的次數。沒有這一步時，selah 把所有經過反向 proxy 的請求算成反向 proxy 一個 client，所以所有成員共用同一個上限。只有同時符合下列條件時，才做這一步：
+   - 反向 proxy 把它收到的連線的來源位址，放在 `X-Forwarded-For` 的最後一個位址。
+   - 除了反向 proxy，沒有其他程式從同一個位址連到 selah 的 HTTP port。
+
+   符合時，把 `.env` 的 `SELAH_TRUSTED_PROXIES` 設成 selah 看到的反向 proxy 位址，例如 `[172.18.0.1]`，再執行 `docker compose up --detach`。不符合時，任何人都能送出偽造的 `X-Forwarded-For`，避開每個 client IP 的上限。
 
 ## 升級
 
