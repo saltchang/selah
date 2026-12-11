@@ -14,7 +14,6 @@ const kinds: Partial<Record<number, AppErrorKind>> = {
 export const kindOf = (status: number): AppErrorKind =>
   kinds[status] ?? "unexpected";
 
-// The server ends a revoked session with its own problem type, so the client deletes its offline storage.
 const sessionRevoked = "/problems/session-revoked";
 
 export const failure = (
