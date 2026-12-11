@@ -4,6 +4,8 @@ export type AppErrorKind =
   | "invalid"
   | "notFound"
   | "rateLimited"
+  | "sessionRevoked"
+  | "storageFailed"
   | "unauthenticated"
   | "unavailable"
   | "unexpected";
