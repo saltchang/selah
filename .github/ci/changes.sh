@@ -14,8 +14,8 @@ image_layers='^(Cargo\.lock|pnpm-lock\.yaml|deploy/Dockerfile|\.grype\.yaml)$'
 app='^frontend/(apps/(app|web)|packages)/|^openapi/|^pnpm-lock\.yaml$'
 perf='^(deploy/perf/|deploy/seed\.sql$|\.github/workflows/perf\.yml$)'
 docs='\.md$'
-# Read only by quick or security. Any other path, such as rust-toolchain or .pnpmfile.cjs, counts as an input of
-# image, so a file that the image build starts to read cannot skip it.
+# Read only by quick or security. Any other path outside docs/, such as rust-toolchain or .pnpmfile.cjs, counts as an
+# input of image, so a file that the image build starts to read cannot skip it.
 quiet="$docs|^(\.github/|\.claude/)|^(\.gitignore|\.prettier(ignore|rc\.json)|\.s10x\.toml|lefthook\.yml|commitlint\.config\.mjs|release-please-config\.json|\.release-please-manifest\.json|version\.txt|deny\.toml)\$"
 # Any path that no list names also counts as an input of backend and frontend: a new tool config can change how tests run.
 others="$deploy|$quiet"
@@ -72,7 +72,7 @@ if [ "$DRAFT" = true ]; then
 else
   image_files=$(changed_since "$(last_pass image)")
   security_files=$(changed_since "$(last_pass security)")
-  output image "$({ has "$image_files" "$ci" || lacks_only "$image_files" "$quiet"; } && echo true || echo false)"
+  output image "$({ has "$image_files" "$ci" || lacks_only "$image_files" "$quiet|^docs/"; } && echo true || echo false)"
   output image_scan "$(has "$image_files" "$ci|$image_layers" && echo true || echo false)"
   output app "$(has "$image_files" "$ci|$app" && echo true || echo false)"
   output android "$(has "$(changed_since "$(last_pass android)")" "$ci|$app" && echo true || echo false)"

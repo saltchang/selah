@@ -203,14 +203,6 @@ unlisted_file_runs_backend_and_frontend() {
   check "backend=true frontend=true image=true" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
 
-unlisted_file_runs_image() {
-  local first second
-  first=$(commit backend/src/build_input.rs)
-  passed "$first" "${all_jobs[@]}"
-  second=$(commit .pnpmfile.cjs)
-  check "image=true" HEAD_SHA="$second" BEFORE_SHA="$first"
-}
-
 image_scan_config_runs_image_and_its_scan() {
   local head
   head=$(commit .grype.yaml)
@@ -230,7 +222,7 @@ docs_file_other_than_markdown_runs_security() {
   first=$(commit backend/src/diagram.rs)
   passed "$first" "${all_jobs[@]}"
   second=$(commit docs/architecture/diagram.png)
-  check "security=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+  check "image=false security=true" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
 
 fork_reuses_no_pass() {

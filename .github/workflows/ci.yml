@@ -233,7 +233,7 @@ jobs:
           docker rm --force selah-readonly
       - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
-          # This job builds the image: it restores no package cache that another run could have written.
+          # This job builds the image: it restores no pnpm store. The App's Rust cache that it restores comes only from main runs.
           restore-cache: false
       - run: pnpm --filter web exec playwright install --with-deps chromium webkit
       - name: Build and lint the Tauri App for Linux, with WebKitGTK, its WebDriver, Secret Service and tauri-driver
@@ -647,8 +647,7 @@ jobs:
           changed=$(git diff --name-only "$BEFORE_SHA" HEAD 2>/dev/null || printf 'Cargo.lock\npnpm-lock.yaml\n')
           echo "rust=$(grep --quiet --line-regexp --extended-regexp 'Cargo\.lock|rust-toolchain\.toml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
           echo "pnpm=$(grep --quiet --line-regexp 'pnpm-lock\.yaml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
-          # A change of ci.yml can change how the App builds.
-          echo "app=$(grep --quiet --line-regexp --extended-regexp 'frontend/apps/app/src-tauri/Cargo\.lock|rust-toolchain\.toml|\.github/(workflows/ci\.yml|actions/tauri-app-linux/action\.yml)' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
+          echo "app=$(grep --quiet --line-regexp --extended-regexp 'frontend/apps/app/src-tauri/Cargo\.lock|rust-toolchain\.toml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: digest-*
@@ -886,7 +885,7 @@ jobs:
           key: android-system-image-34-default-x86_64
           lookup-only: true
       - if: steps.lookup.outputs.cache-hit != 'true'
-        run: sdkmanager --install "system-images;android-34;default;x86_64" > /dev/null
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "system-images;android-34;default;x86_64" > /dev/null'
       - if: steps.lookup.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
