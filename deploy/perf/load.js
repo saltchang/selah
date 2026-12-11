@@ -1,4 +1,5 @@
 import { fail } from "k6";
+// proof for #67
 import http from "k6/http";
 import exec from "k6/execution";
 
