@@ -55,3 +55,46 @@ test("creates a music work and changes its title", async ({
   expect(titles).toContain(`${title} renamed`);
   expect(titles).not.toContain(title);
 });
+
+test("reads back a created work that someone else changed first", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const title = `E2E stale work ${Date.now()}`;
+  await page.goto("/");
+  await page
+    .getByRole("form", { name: "新增作品" })
+    .getByLabel("標題")
+    .fill(title);
+  // The list reloads only after the create responds, so the first response is the create's.
+  const response = page.waitForResponse("**/api/v1/music-works");
+  await page.getByRole("button", { name: "新增", exact: true }).click();
+  expect((await response).request().method()).toBe("POST");
+  const { id } = (await (await response).json()) as { readonly id: string };
+  const theirs = await page.request.patch(`/api/v1/music-works/${id}`, {
+    headers: {
+      "Content-Type": "application/merge-patch+json",
+      "If-Match": '"1"',
+    },
+    data: { title: `${title} theirs` },
+  });
+  expect(theirs.status()).toBe(200);
+
+  const created = page.getByRole("region", { name: "在這個頁面新增的作品" });
+  await created.getByRole("button", { name: `修改「${title}」` }).click();
+  const edit = created.getByRole("form", { name: `修改「${title}」` });
+  await edit.getByLabel("標題").fill(`${title} mine`);
+  await edit.getByRole("button", { name: "儲存" }).click();
+
+  await expect(created.getByRole("alert")).toHaveText(
+    "其他人在這段時間修改了它。頁面已顯示他們的修改，請再試一次。",
+  );
+  await expect(created.getByRole("listitem")).toContainText(
+    `${title} theirs · 1 個版本`,
+  );
+  await created.getByRole("button", { name: "儲存" }).click();
+  await expect(created.getByRole("listitem")).toContainText(
+    `${title} mine · 1 個版本`,
+  );
+});
