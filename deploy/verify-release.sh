@@ -11,7 +11,7 @@ workflow=$repo/.github/workflows/ci.yml
 cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity "https://github.com/$workflow@refs/heads/main" "$image" |
   grep --fixed-strings '"type":"https://sigstore.dev/cosign/sign/v1"' >/dev/null ||
-  { echo "signature: not verified, see the cosign output above" >&2; exit 1; }
+  { echo "signature: not verified: cosign found no signature of type https://sigstore.dev/cosign/sign/v1, or failed with the error above" >&2; exit 1; }
 echo "signature: verified"
 for type in https://slsa.dev/provenance/v1 https://cyclonedx.org/bom; do
   gh attestation verify "oci://$image" --repo "$repo" --signer-workflow "$workflow" --predicate-type "$type" >/dev/null
