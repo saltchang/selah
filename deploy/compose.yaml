@@ -89,7 +89,7 @@ networks:
     ipam:
       config:
         - subnet: 172.31.81.0/29
-          # Docker gives the other containers addresses from .4 to .7, so .2 stays free for Caddy.
+          # Docker gives the other containers addresses from .4 to .6, so .2 stays free for Caddy.
           ip_range: 172.31.81.4/30
 
 volumes:

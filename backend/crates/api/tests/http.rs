@@ -556,21 +556,22 @@ async fn counting_clients(members: &Arc<common::Members>, trusted_proxies: &[[u8
 fn request_from(peer: [u8; 4], forwarded: &str, path: &str, n: usize) -> Request<Body> {
     let builder = Request::builder().uri(path).header("x-forwarded-for", forwarded);
     let body = match path {
-        "/api/v1/sign-in/google" => None,
-        "/api/v1/session" => Some(format!(
+        "/api/v1/sign-in/google" => return with_peer(builder.body(Body::empty()).unwrap(), peer),
+        "/api/v1/session" => format!(
             r#"{{"email":"member{n}@example.org","password":"{}"}}"#,
             common::PASSWORD
-        )),
-        _ => Some(format!(r#"{{"email":"member{n}@example.org"}}"#)),
+        ),
+        _ => format!(r#"{{"email":"member{n}@example.org"}}"#),
     };
-    let mut request = match body {
-        None => builder.body(Body::empty()).unwrap(),
-        Some(body) => builder
-            .method(Method::POST)
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(body))
-            .unwrap(),
-    };
+    let request = builder
+        .method(Method::POST)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body))
+        .unwrap();
+    with_peer(request, peer)
+}
+
+fn with_peer(mut request: Request<Body>, peer: [u8; 4]) -> Request<Body> {
     request
         .extensions_mut()
         .insert(ConnectInfo(SocketAddr::from((peer, 40000))));
