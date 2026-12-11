@@ -18,7 +18,18 @@ export default defineConfig({
     {
       name: "member",
       dependencies: ["setup"],
-      use: { storageState: memberSession },
+      use: {
+        storageState: memberSession,
+        // Chromium registers no service worker on a certificate error, even with ignoreHTTPSErrors.
+        launchOptions: { args: ["--ignore-certificate-errors"] },
+      },
+    },
+    // Members also use Safari on iPadOS and iOS, so the offline slice runs in WebKit too.
+    {
+      name: "webkit",
+      dependencies: ["setup"],
+      testMatch: /offline\.spec\.ts$/,
+      use: { browserName: "webkit", storageState: memberSession },
     },
   ],
 });

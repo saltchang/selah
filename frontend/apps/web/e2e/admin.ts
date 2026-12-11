@@ -8,6 +8,11 @@ const createAdmin =
   process.env["SELAH_CREATE_ADMIN"] ??
   "docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-admin";
 
+// The default runs psql as the superuser in the PostgreSQL container of `deploy/compose.yaml`.
+const psql =
+  process.env["SELAH_PSQL"] ??
+  "docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username postgres --dbname selah";
+
 export const password = "correct horse battery staple";
 export const memberSession = "test-results/member-session.json";
 
@@ -20,6 +25,14 @@ export const setupLink = (email: string): string =>
     .trim()
     .split("\n")
     .at(-1) ?? "";
+
+/** Revokes every session of the member with this email, as a member who removes a device will. */
+export const revokeSessions = (email: string): void => {
+  execSync(psql, {
+    cwd: repoRoot,
+    input: `UPDATE session SET revoked_at = now() WHERE member_id = (SELECT id FROM member WHERE email = '${email}');`,
+  });
+};
 
 export const setPassword = async (page: Page, link: string): Promise<void> => {
   await page.goto(link);
