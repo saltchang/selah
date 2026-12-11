@@ -31,7 +31,7 @@ Scenario：
 - **Release notes**：執行 `gh release view "$TAG" --json body,isPrerelease --jq '.isPrerelease, .body'`。`0.x` 的發行版是 `true`；內文有 `## 升級` 一節，列出 migration、`支援的 PostgreSQL 主要版本：18 與 19。`，以及能升級與回退的最舊發行版。
 - **升級限制的計算**：執行 `deploy/release-notes.test.sh`。輸出 `release-notes.sh: every test passed`。
 - **Release PR 的檢查**：照[發版](../architecture/operations.md#發版)的步驟在 release PR 核准 CI run，等 run 結束，再開啟 release PR 的 Checks 分頁。`quick`、`backend`、`frontend`、`image` 與 `security` 都有結果，它們來自 `pull_request` 的 CI run，其中 `backend`、`image` 與 `security` 有執行，不是 skipped。
-- **重跑時判斷已完成的步驟**：執行 `deploy/release-signed.test.sh`。輸出 `release-signed.sh: every test passed`。
+- **簽章的判斷與重跑**：執行 `deploy/release-signed.test.sh`。輸出 `release-signed.sh: every test passed`。
 
 ## Gotchas
 
