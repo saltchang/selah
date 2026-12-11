@@ -35,7 +35,9 @@ check_library() {
 }
 
 step "Install the latest release as docs/self-hosting/README.md#安裝 says"
-gh release download --repo "$GITHUB_REPOSITORY" --pattern 'selah-deploy-*.tar.gz' --dir "$work" --clobber
+# A 0.x release is a pre-release, which GitHub does not count as the latest release.
+tag=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')
+gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'selah-deploy-*.tar.gz' --dir "$work" --clobber
 release=$(find "$work" -maxdepth 1 -name 'selah-deploy-*.tar.gz' -printf '%f\n' | sed 's/\.tar\.gz$//')
 echo "$release"
 tar --extract --gzip --file "$release.tar.gz"
