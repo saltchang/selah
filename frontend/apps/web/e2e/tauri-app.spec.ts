@@ -5,7 +5,7 @@ import { setPassword, setupLink, signIn } from "./admin";
 
 // The Linux build of the Tauri App, which tauri-driver starts. Without it, as in `pnpm e2e`, this test is skipped.
 const application = process.env["SELAH_APP"];
-// The App opens the sign-in page with BROWSER, which writes each URL to this file instead of a system browser.
+// The App opens the sign-in page with xdg-open; the xdg-open on PATH writes each URL to this file instead of a browser.
 const opened = process.env["SELAH_APP_OPENED"] ?? "";
 // The App calls selah directly: it does not trust the certificate authority of Caddy.
 const server = process.env["SELAH_APP_SERVER"] ?? "http://127.0.0.1:8080";

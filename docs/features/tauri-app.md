@@ -31,8 +31,9 @@ Scenario：
   ```sh
   export SELAH_URL=http://127.0.0.1:18080 SELAH_APP_SERVER=http://127.0.0.1:18080 \
     SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_APP="$PWD/frontend/apps/app/src-tauri/target/debug/selah-app" \
-    SELAH_APP_OPENED="$STATE/opened.txt" BROWSER="$STATE/browser"
-  printf '#!/bin/sh\necho "$1" >> "$SELAH_APP_OPENED"\n' > "$BROWSER" && chmod +x "$BROWSER"
+    SELAH_APP_OPENED="$STATE/opened.txt" PATH="$STATE/bin:$PATH"
+  mkdir -p "$STATE/bin"
+  printf '#!/bin/sh\necho "$1" >> "$SELAH_APP_OPENED"\n' > "$STATE/bin/xdg-open" && chmod +x "$STATE/bin/xdg-open"
   xvfb-run --auto-servernum dbus-run-session -- sh -c '
     printf selah | gnome-keyring-daemon --unlock --components=secrets > /dev/null
     tauri-driver &
@@ -52,7 +53,7 @@ Scenario：
 
 - 沒有 X 顯示或 D-Bus session 時，App 無法啟動，Linux 的 scenario 失敗，原因不在 feature。`xvfb-run` 與 `dbus-run-session` 提供兩者。
 - Secret Service 沒有解鎖時，App 存不了 token，Linux 的 scenario 停在登入，原因不在 feature。
-- 系統瀏覽器以 `BROWSER` 指定。沒有設定時，`xdg-open` 開啟真的瀏覽器，`opened.txt` 沒有網址，Linux 的 scenario 失敗。
+- App 以 `xdg-open` 開啟登入頁。`$STATE/bin` 不在 `PATH` 的最前面時，系統的 `xdg-open` 開啟真的瀏覽器，`opened.txt` 沒有網址，Linux 的 scenario 失敗。`xdg-open` 在有 X 顯示時先用桌面預設的瀏覽器，不讀 `BROWSER`。
 - App 不信任 Caddy 的 certificate authority，所以 `SELAH_APP_SERVER` 指向 selah 的 HTTP port，不經過 Caddy。
 - 手機與平板連不到 server 時，實機檢查表停在步驟 2 或 4，原因不在 feature。
 - `server-outdated` 的 scenario 只測 App 對 `Selah-Version` 的判斷與畫面，沒有讓真的 server 回報舊的發行版。

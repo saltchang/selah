@@ -1,0 +1,15 @@
+// Maven Central answers the runners of GitHub with 429 Too Many Requests at times, so every build of the Android App,
+// buildSrc included, tries Google's mirror of Maven Central first. Each Gradle build in ~/.gradle/init.d runs this file.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = mirror }
+        gradlePluginPortal()
+    }
+}
+
+allprojects {
+    buildscript.repositories { maven { url = mirror } }
+    repositories { maven { url = mirror } }
+}
