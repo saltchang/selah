@@ -128,14 +128,16 @@ function EditTitleForm({
   readonly update: UpdateMusicWork;
   readonly onDone: () => void;
   readonly onChanged: (work: MusicWorkSummary) => void;
-  readonly onStale: () => void;
+  /** Reloads the work and resolves to the reason it could not, or `null`. */
+  readonly onStale: () => Promise<AppErrorKind | null>;
 }) {
   const { _ } = useLingui();
   const [attempt, submit, pending] = useActionState(
     async (_previous: Attempt, form: Readonly<FormData>): Promise<Attempt> => {
       const title = textOf(form, "title");
       const result = await update(work, title);
-      if (!result.ok && result.error.kind === "conflict") onStale();
+      if (!result.ok && result.error.kind === "conflict")
+        return { title, failure: (await onStale()) ?? "conflict" };
       if (!result.ok) return { title, failure: result.error.kind };
       onChanged(result.value);
       onDone();
@@ -170,7 +172,7 @@ export function MusicWorkItem({
   readonly work: MusicWorkSummary;
   readonly update: UpdateMusicWork;
   readonly onChanged: (work: MusicWorkSummary) => void;
-  readonly onStale: () => void;
+  readonly onStale: () => Promise<AppErrorKind | null>;
 }) {
   const { _ } = useLingui();
   const [editing, setEditing] = useState(false);

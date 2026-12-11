@@ -368,7 +368,7 @@ test("reloads the list when someone else changed the work first", async () => {
   ).toBe("Grace");
 });
 
-test("reads back a created work that someone else changed first", async () => {
+test("reads back a created work that someone else changed first (#15)", async () => {
   const theirs = { ...created, title: "Theirs", revision: 2 };
   const revisions: number[] = [];
   show(listing(pages), {}, null, {
@@ -400,12 +400,49 @@ test("reads back a created work that someone else changed first", async () => {
   expect(
     await within(createdWorks).findByText("Theirs · 1 個版本"),
   ).toBeDefined();
+  await within(createdWorks).findByRole("alert");
   fireEvent.click(screen.getByRole("button", { name: "儲存" }));
 
   expect(
     await within(createdWorks).findByText("Mine · 1 個版本"),
   ).toBeDefined();
   expect(revisions).toEqual([1, 2]);
+});
+
+test("says why it could not read back a work that someone else changed first", async () => {
+  const reads: string[] = [];
+  show(listing(pages), {}, null, {
+    create: () => Promise.resolve({ ok: true, value: created }),
+    get: (id) => {
+      reads.push(id);
+      return failing("unavailable")();
+    },
+    update: failing("conflict"),
+  });
+  await screen.findByText("Work 1 · 1 個版本");
+  fill("標題", "New work");
+  fireEvent.click(screen.getByRole("button", { name: "新增" }));
+
+  await edit("Work 1", "Grace");
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+  await screen.findByRole("alert");
+  await edit("New work", "Mine");
+  fireEvent.click(
+    within(screen.getByRole("form", { name: "修改「New work」" })).getByRole(
+      "button",
+      { name: "儲存" },
+    ),
+  );
+
+  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+  const [readBack, conflict] = screen.getAllByRole("alert");
+  expect(readBack?.textContent).toBe(
+    "無法連上 selah。請檢查網路連線後再試一次。",
+  );
+  expect(conflict?.textContent).toBe(
+    "其他人在這段時間修改了它。頁面已顯示他們的修改，請再試一次。",
+  );
+  expect(reads).toEqual([created.id]);
 });
 
 test.each<[AppErrorKind, string]>([

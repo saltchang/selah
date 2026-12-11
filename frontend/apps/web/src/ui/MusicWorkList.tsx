@@ -3,6 +3,7 @@ import type {
   getMusicWork,
   listMusicWorks,
 } from "@selah/core/application/library";
+import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -110,10 +111,13 @@ export function MusicWorkList({
     setCreated(replace(work));
     refresh();
   };
-  const onStale = async (id: string) => {
+  const onStale = async (id: string): Promise<AppErrorKind | null> => {
     refresh();
+    if (!created.some((work) => work.id === id)) return null;
     const result = await library.get(id);
-    if (result.ok) setCreated(replace(result.value));
+    if (!result.ok) return result.error.kind;
+    setCreated(replace(result.value));
+    return null;
   };
   const item: Item = (work) => (
     <MusicWorkItem
@@ -121,7 +125,7 @@ export function MusicWorkList({
       work={work}
       update={library.update}
       onChanged={onChanged}
-      onStale={() => void onStale(work.id)}
+      onStale={() => onStale(work.id)}
     />
   );
 
