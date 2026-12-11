@@ -11,7 +11,7 @@ const languageAndScript = (tag: string): string => {
   return `${language}-${script ?? ""}`;
 };
 
-// A Linux desktop without a locale gives tags such as "c", which Intl.Locale refuses.
+// WebKitGTK on a Linux desktop without a locale lists tags that Intl.Locale refuses.
 const isValid = (tag: string): boolean => {
   try {
     return Intl.getCanonicalLocales(tag).length > 0;
