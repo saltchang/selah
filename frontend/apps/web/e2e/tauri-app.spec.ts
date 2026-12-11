@@ -70,11 +70,19 @@ const startApp = async () => {
     attachScreen: async () => {
       const source = (await webDriver("GET", `${session}/source`)) as string;
       const png = (await webDriver("GET", `${session}/screenshot`)) as string;
-      // The webview keeps the error of a module that failed to load, so importing it again returns that error.
+      // The errors of the first start are gone, so the App starts again under another URL while the script records them.
       const script = (await webDriver("POST", `${session}/execute/async`, {
         script: `const done = arguments[arguments.length - 1];
+          const errors = [];
+          const record = (e) => errors.push(String(e?.error ?? e) + "\\n" + (e?.error?.stack ?? e?.stack ?? ""));
+          const consoleError = console.error;
+          console.error = (...args) => { errors.push(args.map((a) => String(a) + "\\n" + (a?.stack ?? "")).join(" ")); consoleError(...args); };
+          addEventListener("error", record);
+          addEventListener("unhandledrejection", (e) => record(e.reason));
           const src = document.querySelector("script[type=module]")?.src ?? "";
-          import(src).then(() => done("loaded " + src), (e) => done(src + "\\n" + e + "\\n" + e?.stack));`,
+          import(src + "?again").then(
+            () => setTimeout(() => done(["root: " + document.getElementById("root")?.innerHTML, ...errors].join("\\n---\\n")), 3000),
+            (e) => done(String(e) + "\\n" + e?.stack));`,
         args: [],
       })) as string;
       console.log(`The App's script: ${script}`);
