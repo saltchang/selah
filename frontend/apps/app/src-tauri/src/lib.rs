@@ -85,11 +85,19 @@ fn forget_token(server: &Url) {
     let _ = token_entry(server).map(|entry| entry.delete_credential());
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes the arguments of a command by value"
+)]
 #[tauri::command]
 fn server(state: State<'_, Arc<Selah>>) -> Option<String> {
     state.server().ok().map(String::from)
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes the arguments of a command by value"
+)]
 #[tauri::command]
 fn set_server(state: State<'_, Arc<Selah>>, url: &str) -> Result<(), Failure> {
     let origin = server::origin_of(url).ok_or(Failure::InvalidServer)?;
@@ -101,11 +109,19 @@ fn set_server(state: State<'_, Arc<Selah>>, url: &str) -> Result<(), Failure> {
     Ok(())
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes the arguments of a command by value"
+)]
 #[tauri::command]
 fn signed_in(state: State<'_, Arc<Selah>>) -> bool {
     state.server().ok().and_then(|server| token(&server)).is_some()
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes the arguments of a command by value"
+)]
 #[tauri::command]
 fn sign_in(app: AppHandle, state: State<'_, Arc<Selah>>) -> Result<(), Failure> {
     let server = state.server()?;
@@ -116,6 +132,10 @@ fn sign_in(app: AppHandle, state: State<'_, Arc<Selah>>) -> Result<(), Failure> 
         .map_err(|_| Failure::Unreachable)
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes the arguments of a command by value"
+)]
 #[tauri::command(async)]
 fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest) -> Result<ApiResponse, Failure> {
     let server = state.server()?;
