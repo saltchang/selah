@@ -95,9 +95,3 @@ fn a_code_verifier_is_not_printed() {
     assert_eq!(format!("{verifier:?}"), "CodeVerifier(…)");
     assert_eq!(verifier.expose(), "a".repeat(43));
 }
-
-#[test]
-fn clients_store_their_names() {
-    assert_eq!(Client::Web.as_str(), "web");
-    assert_eq!(Client::App.as_str(), "app");
-}

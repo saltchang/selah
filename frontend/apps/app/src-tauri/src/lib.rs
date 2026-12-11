@@ -192,17 +192,15 @@ fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest
     })
 }
 
+/// The App authorization code of a deep link that answers the pending sign-in, with that sign-in, which it ends.
+fn answer_of(state: &Selah, link: &Url) -> Option<(String, PendingSignIn)> {
+    let mut slot = state.pending.lock().ok()?;
+    let code = slot.as_ref()?.code_in(link)?;
+    Some((code, slot.take()?))
+}
+
 /// Trades the App authorization code of the deep link for the token of an App session.
-fn finish_sign_in(state: &Selah, link: &Url) -> Result<(), Failure> {
-    let mut slot = state.pending.lock().map_err(|_| Failure::Storage)?;
-    // A link that does not answer this sign-in, such as one from another web page, leaves the sign-in pending.
-    let code = slot
-        .as_ref()
-        .ok_or(Failure::NoServer)?
-        .code_in(link)
-        .ok_or(Failure::InvalidServer)?;
-    let pending = slot.take().ok_or(Failure::NoServer)?;
-    drop(slot);
+fn finish_sign_in(state: &Selah, code: &str, pending: &PendingSignIn) -> Result<(), Failure> {
     let server = state.server()?;
     let url = server.join("/api/v1/app-sessions").map_err(|_| Failure::NotApi)?;
     let mut response = state
@@ -223,8 +221,9 @@ fn on_deep_links(app: &AppHandle, links: Vec<Url>) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Arc<Selah>>();
-        for link in links {
-            let event = if finish_sign_in(&state, &link).is_ok() {
+        // A link that does not answer the pending sign-in, such as a second tap on the same web page, changes nothing.
+        for (code, pending) in links.iter().filter_map(|link| answer_of(&state, link)) {
+            let event = if finish_sign_in(&state, &code, &pending).is_ok() {
                 SIGNED_IN
             } else {
                 SIGN_IN_FAILED

@@ -19,7 +19,7 @@ interface ApiResponse {
   readonly body: readonly number[];
 }
 
-const withoutBody = new Set([101, 204, 205, 304]);
+const withoutBody = new Set([204, 205, 304]);
 
 /**
  * A `fetch` that sends each API request through the App's Rust process, which adds the token of the App session.

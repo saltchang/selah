@@ -16,12 +16,21 @@ fn keeps_the_port_of_a_server_url() {
 }
 
 #[test]
+fn accepts_http_only_for_a_server_on_this_device() {
+    for typed in ["http://localhost:8080", "http://127.0.0.1:8080", "http://[::1]:8080"] {
+        assert!(origin_of(typed).is_some(), "{typed}");
+    }
+}
+
+#[test]
 fn refuses_a_server_url_that_is_not_http_or_https() {
     for typed in [
         "selah.example.org",
         "ftp://selah.example.org",
         "file:///etc/passwd",
         "selah://app-sign-in",
+        "http://selah.example.org",
+        "http://192.168.1.10:8080",
     ] {
         assert_eq!(origin_of(typed), None, "{typed}");
     }
@@ -49,6 +58,8 @@ fn sends_only_api_requests() {
         "/app-sign-in",
         "/api/v2/music-works",
         "/api/v1/../health/live",
+        "/api/v1/%2e%2e/%2E%2E/health/live",
+        "/api/v1/.%2e/.%2e/health/live",
         "//elsewhere/api/v1/",
     ] {
         assert!(!is_api(path), "{path}");
