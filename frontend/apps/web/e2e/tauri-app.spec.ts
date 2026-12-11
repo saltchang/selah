@@ -34,6 +34,8 @@ const webDriver = async (
 
 const driverReady = async (): Promise<boolean> => {
   try {
+    // tauri-driver serves WebDriver only over HTTP on this host.
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
     return (await fetch(`${driver}/status`)).ok;
   } catch {
     return false;

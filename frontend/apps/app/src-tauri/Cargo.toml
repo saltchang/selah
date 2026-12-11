@@ -30,7 +30,8 @@ ureq = { version = "3.6.0", features = ["json"] }
 url = "2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-dbus-secret-service-keyring-store = "1.1.0"
+# Pure Rust encryption of the session with Secret Service, so the App does not link OpenSSL.
+dbus-secret-service-keyring-store = { version = "1.1.0", features = ["crypto-rust"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-native-keyring-store = "2.0.0"

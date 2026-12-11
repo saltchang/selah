@@ -236,7 +236,7 @@ jobs:
         if: needs.quick.outputs.app == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev webkit2gtk-driver \
+          sudo apt-get install --yes --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev webkit2gtk-driver \
             xvfb gnome-keyring dbus-daemon xdg-utils desktop-file-utils
           rustup show active-toolchain || rustup toolchain install
           cargo install --locked tauri-driver --version 2.2.0
