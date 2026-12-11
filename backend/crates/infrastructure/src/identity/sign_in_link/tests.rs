@@ -59,6 +59,30 @@ async fn an_attempt_and_its_job_are_stored_together(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_new_attempt_deletes_the_attempts_that_expired_a_day_before_it_expires(pool: PgPool) {
+    let store = PgIdentityStore::new(pool.clone());
+    let day = Duration::from_hours(24);
+    for (browser, expires_at) in [(1, NOW), (2, NOW + MINUTE)] {
+        store
+            .start_attempt(hash(browser), &email("stranger@example.org"), expires_at)
+            .await
+            .unwrap();
+    }
+
+    store
+        .start_attempt(hash(3), &email("stranger@example.org"), NOW + day + MINUTE / 2)
+        .await
+        .unwrap();
+
+    let left = sqlx::query_scalar!(r#"SELECT browser_hash AS "hash!" FROM sign_in_attempt ORDER BY browser_hash"#)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, [hash(2).0.to_vec(), hash(3).0.to_vec()]);
+    assert_eq!(queued_attempts(&pool).await.len(), 2);
+}
+
+#[sqlx::test]
 async fn an_attempt_whose_job_cannot_be_stored_is_not_stored(pool: PgPool) {
     sqlx::query!("ALTER TABLE job ADD CONSTRAINT no_jobs CHECK (false) NOT VALID")
         .execute(&pool)

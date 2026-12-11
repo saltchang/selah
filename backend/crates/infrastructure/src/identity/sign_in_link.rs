@@ -19,6 +19,13 @@ impl PgIdentityStore {
         expires_at: SystemTime,
     ) -> Result<(), sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
+        // shortcut: deletes old attempts here instead of in a cleanup job; move it to that job when selah has one.
+        sqlx::query!(
+            "DELETE FROM sign_in_attempt WHERE expires_at < $1::timestamptz - interval '1 day'",
+            OffsetDateTime::from(expires_at),
+        )
+        .execute(&mut *transaction)
+        .await?;
         let attempt = sqlx::query_scalar!(
             "INSERT INTO sign_in_attempt (browser_hash, email, expires_at) VALUES ($1, $2, $3) RETURNING id",
             browser.0.as_slice(),
