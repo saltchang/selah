@@ -200,7 +200,29 @@ unlisted_file_runs_backend_and_frontend() {
   first=$(commit backend/src/toolchain.rs)
   passed "$first" "${all_jobs[@]}"
   second=$(commit rust-toolchain)
-  check "backend=true frontend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+  check "backend=true frontend=true image=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+image_scan_config_runs_image_and_its_scan() {
+  local head
+  head=$(commit .grype.yaml)
+  check "image=true image_scan=true" HEAD_SHA="$head"
+}
+
+repo_tool_config_skips_image() {
+  local first second
+  first=$(commit backend/src/tool_config.rs)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit .s10x.toml)
+  check "backend=false frontend=false image=false security=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+docs_file_other_than_markdown_runs_security() {
+  local first second
+  first=$(commit backend/src/diagram.rs)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit docs/architecture/diagram.png)
+  check "image=false security=true" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
 
 fork_reuses_no_pass() {

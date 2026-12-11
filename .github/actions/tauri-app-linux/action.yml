@@ -1,0 +1,34 @@
+name: Build the Tauri App for Linux
+description: >
+  Installs the system packages and tauri-driver, then builds the App, its lint and its tests. Restores the App's Rust
+  cache, which also holds tauri-driver; only the cache-app job of a main run saves it.
+
+inputs:
+  save-cache:
+    description: Whether to save the App's Rust cache.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev webkit2gtk-driver \
+          xvfb gnome-keyring dbus-daemon xdg-utils desktop-file-utils
+        rustup show active-toolchain || rustup toolchain install
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        shared-key: app
+        workspaces: frontend/apps/app/src-tauri -> target
+        save-if: ${{ inputs.save-cache }}
+    # Skips the build when the restored cache holds the same version.
+    - shell: bash
+      run: cargo install --locked tauri-driver --version 2.2.0
+    - shell: bash
+      run: pnpm --filter app tauri build --debug --bundles deb
+    - shell: bash
+      working-directory: frontend/apps/app/src-tauri
+      run: |
+        cargo clippy --all-targets --locked -- -D warnings
+        cargo test --locked --no-run
