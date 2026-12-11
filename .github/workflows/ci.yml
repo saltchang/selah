@@ -111,6 +111,9 @@ jobs:
 
   image:
     runs-on: ubuntu-24.04
+    env:
+      # The reference deployment runs the image that this job builds.
+      SELAH_IMAGE: selah:dev
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,12 +154,29 @@ jobs:
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web exec playwright install --with-deps chromium
-      - name: Start selah and PostgreSQL with the library at its scale limits
+      - name: Install the reference deployment as docs/self-hosting/README.md says
         run: |
-          docker compose --file deploy/compose.yaml up --detach --no-build --wait
-          docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username postgres --dbname selah < deploy/seed.sql
-          curl --silent --show-error --fail --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health/ready
-      - run: pnpm e2e
+          cp deploy/.env.example deploy/.env
+          sed --in-place --expression 's/^SELAH_DOMAIN=.*/SELAH_DOMAIN=localhost/' \
+            --expression "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" \
+            --expression "s/^SELAH_MIGRATOR_PASSWORD=.*/SELAH_MIGRATOR_PASSWORD=$(openssl rand -hex 32)/" \
+            --expression "s/^SELAH_APP_PASSWORD=.*/SELAH_APP_PASSWORD=$(openssl rand -hex 32)/" deploy/.env
+          # The E2E tests read the sign-in link mails from a test SMTP server.
+          docker compose --file deploy/compose.yaml --file deploy/compose.mailpit.yaml up --detach --wait
+          # Caddy signs the certificate of localhost with its own certificate authority.
+          curl --silent --show-error --fail --insecure --retry 30 --retry-all-errors --retry-delay 1 \
+            --output /dev/null --write-out '%{http_code}\n' https://localhost/health/ready
+          # The setup link holds a token, so the step prints only whether it starts with the public URL.
+          link=$(docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-admin --email guide@selah.test)
+          case "$link" in "https://localhost/setup-password#token="*) echo "the setup link starts with https://localhost";; *) exit 1;; esac
+      - name: Check that the password of the app role logs in as no other role
+        run: deploy/check-passwords.sh
+      - name: Fill the library up to its scale limits
+        run: docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username postgres --dbname selah < deploy/seed.sql
+      - name: Run the E2E tests through Caddy
+        env:
+          SELAH_URL: https://localhost
+        run: pnpm e2e
       - name: Run Lighthouse CI
         id: lighthouse
         run: |
@@ -170,6 +190,14 @@ jobs:
         with:
           name: lighthouse
           path: frontend/apps/web/.lighthouseci/reports
+      - name: Check that the reference deployment runs without Caddy
+        run: |
+          docker compose --file deploy/compose.yaml rm --stop --force caddy
+          sed --in-place '/^COMPOSE_PROFILES=/d' deploy/.env
+          docker compose --file deploy/compose.yaml up --detach --wait
+          # docker ps also lists a container that Docker Compose no longer manages.
+          if [ -n "$(docker ps --all --quiet --filter name=selah-caddy)" ]; then exit 1; fi
+          curl --silent --show-error --fail --output /dev/null http://127.0.0.1:8080/health/ready
       - name: Run the smoke command against a matching, a different and an unready deployment
         env:
           SMOKE_URL: http://127.0.0.1:8080
@@ -180,6 +208,15 @@ jobs:
           if SMOKE_COMMIT=0000000 deploy/smoke.sh; then exit 1; fi
           docker compose --file deploy/compose.yaml stop postgres
           if deploy/smoke.sh; then exit 1; fi
+      - name: Check that selah does not start when the migration container fails
+        run: |
+          docker compose --file deploy/compose.yaml rm --stop --force selah migrate
+          # The database keeps the passwords of the install step, so the migration role cannot log in with another one.
+          if SELAH_MIGRATOR_PASSWORD=wrong docker compose --file deploy/compose.yaml up --detach --wait; then exit 1; fi
+          state=$(docker compose --file deploy/compose.yaml ps --all --format '{{.Service}} {{.State}} {{.ExitCode}}')
+          echo "$state"
+          grep --extended-regexp --quiet '^migrate exited [1-9]' <<<"$state"
+          if grep --quiet '^selah running' <<<"$state"; then exit 1; fi
       - name: Print the logs
         if: failure()
         run: docker compose --file deploy/compose.yaml logs

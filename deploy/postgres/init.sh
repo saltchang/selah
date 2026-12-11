@@ -4,9 +4,9 @@
 set -euo pipefail
 
 psql --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
-  --set password="$POSTGRES_PASSWORD" <<'SQL'
-CREATE ROLE selah_migrator LOGIN PASSWORD :'password';
-CREATE ROLE selah_app LOGIN PASSWORD :'password';
+  --set migrator_password="$SELAH_MIGRATOR_PASSWORD" --set app_password="$SELAH_APP_PASSWORD" <<'SQL'
+CREATE ROLE selah_migrator LOGIN PASSWORD :'migrator_password';
+CREATE ROLE selah_app LOGIN PASSWORD :'app_password';
 CREATE DATABASE selah OWNER selah_migrator;
 REVOKE ALL ON DATABASE selah FROM PUBLIC;
 GRANT CONNECT ON DATABASE selah TO selah_app;

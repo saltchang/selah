@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-// The default is the Mailpit that `deploy/compose.yaml` starts.
+// The default is the Mailpit that `deploy/compose.mailpit.yaml` adds to the reference deployment.
 const mailpit = process.env["SELAH_MAILPIT_URL"] ?? "http://127.0.0.1:8025";
 
 const search = (to: string) =>

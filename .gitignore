@@ -6,3 +6,4 @@ playwright-report/
 coverage/
 mutants.out*/
 .lighthouseci/
+deploy/.env

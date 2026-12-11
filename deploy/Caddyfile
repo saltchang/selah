@@ -1,0 +1,4 @@
+# Caddy gets a certificate for the domain and keeps its default TLS settings, which offer X25519MLKEM768.
+{$SELAH_DOMAIN} {
+	reverse_proxy selah:8080
+}
