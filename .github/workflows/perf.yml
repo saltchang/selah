@@ -46,7 +46,7 @@ jobs:
           build-args: SELAH_COMMIT=${{ github.sha }}
           tags: selah:dev
           load: true
-          cache-from: type=gha,scope=amd64
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache-amd64
       - if: ${{ !inputs.build }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

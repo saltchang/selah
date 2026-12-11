@@ -16,16 +16,27 @@ PR 合併前要通過五個 required check：`quick`、`backend`、`frontend`、
 | Check | 執行的時機 | 內容 |
 | --- | --- | --- |
 | `quick` | PR 的每次 push、開啟、重新開啟、轉成 ready，以及 PR 的 title 或描述修改時 | Commit message 與 PR title 的檢查；secret 掃描與 Prettier，在同一個 commit 已通過時不重跑；判斷其他 job 是否執行 |
-| `backend` | 後端、`openapi/`，或沒有列為任何檢查的輸入的檔案有變更 | Rust 的 format、lint、分層、測試與 coverage |
-| `frontend` | 前端、`openapi/`，或沒有列為任何檢查的輸入的檔案有變更 | 前端的 lint、分層、型別、測試、翻譯與 API 契約 |
-| `image` | PR 不是 draft，而且後端、前端或 `deploy/` 有變更 | Image build、E2E、Lighthouse CI、參考部署的檢查，以及從最新、已附參考部署的發行版升級、備份與還原的演練；lockfile 或 `deploy/Dockerfile` 有變更時另外掃描 image 的弱點；App 的輸入（見 `android`）有變更時另外建置 Linux 桌面版的 App、執行它的 Rust 測試，並以 tauri-driver 執行登入的 E2E |
+| `backend` | 後端、`openapi/`，或 `.github/ci/changes.sh` 沒有列在任何清單的檔案有變更 | Rust 的 format、lint、分層、測試與 coverage |
+| `frontend` | 前端、`openapi/`，或 `.github/ci/changes.sh` 沒有列在任何清單的檔案有變更 | 前端的 lint、分層、型別、測試、翻譯與 API 契約 |
+| `image` | PR 不是 draft，而且有變更的檔案不全是 `docs/` 的檔案或只有 `quick` 與 `security` 讀取的檔案。只有 `quick` 與 `security` 讀取的檔案是 Markdown、`.github/` 與 `.claude/` 的檔案，以及 repo 根目錄中 Git、Prettier、s10x、lefthook、commitlint、release-please 與 cargo-deny 的設定檔。`docs/` 以外的其他檔案，包括沒有列在任何清單的檔案，都是 `image` 的輸入 | Image build、E2E、Lighthouse CI、參考部署的檢查，以及從最新、已附參考部署的發行版升級、備份與還原的演練；lockfile 或 `deploy/Dockerfile` 有變更時另外掃描 image 的弱點；App 的輸入（見 `android`）有變更時另外建置 Linux 桌面版的 App、執行它的 Rust 測試，並以 tauri-driver 執行登入的 E2E |
 | `android` | PR 不是 draft，而且 App 的輸入有變更。App 的輸入是 Tauri App、web client 的程式碼、`frontend/packages/` 與 `openapi/` | 建置 Android 的 debug APK，在模擬器安裝並確認 App 顯示第一個畫面。它不是 required check |
-| `security` | PR 不是 draft，而且 `docs/` 與 Markdown 以外的檔案有變更 | SAST；lockfile 有變更時另外執行依賴的政策檢查與弱點掃描；`.github/` 有變更時另外執行 workflow 稽核與 Scorecard |
+| `security` | PR 不是 draft，而且 Markdown 以外的檔案有變更 | SAST；lockfile 有變更時另外執行依賴的政策檢查與弱點掃描；`.github/` 有變更時另外執行 workflow 稽核與 Scorecard |
 
 規則：
 
 1. `main` 的 run 只建置並發布 image、更新 release PR 與發版（[發版](../operations.md#發版)），不重跑測試與掃描。
 2. Release PR 的 CI run 等維護者在發版時核准後才執行（[發版](../operations.md#發版)）。
 3. 每週的排程執行依賴的弱點掃描、`main` 的 image 弱點掃描、Scorecard、整個歷史的 secret 掃描與 mutation testing。k6 每天排程。PR 修改 k6 的輸入時，k6 與其他 job 一樣，在輸入與上一次成功時不同才執行。
-4. 快取只由 `main` 的 run 寫入，PR 的 run 只讀取，因為 PR 寫入的快取只有該 PR 讀得到。每次 `main` 的 run 寫入 image layer 的快取；合併的 commit 修改了 `Cargo.lock` 時寫入 Rust 的快取，修改了 `pnpm-lock.yaml` 時寫入 pnpm 的快取；每週的排程寫入兩者。
+4. 快取只由 `main` 的 run 寫入，PR 的 run 只讀取，因為 PR 寫入的快取只有該 PR 讀得到。
+
+   | 快取 | 存放的位置 | `main` 的 run 寫入的時機 |
+   | --- | --- | --- |
+   | Image layer | GHCR 的 `buildcache-amd64` 與 `buildcache-arm64` tag，每次寫入把 tag 移到新的快取 | 每次 |
+   | 後端的 Rust | Actions 快取 | 合併的 commit 修改了 `Cargo.lock` 或 `rust-toolchain.toml`，以及每週的排程 |
+   | pnpm | Actions 快取 | 合併的 commit 修改了 `pnpm-lock.yaml`，以及每週的排程 |
+   | App 的 Rust 與 tauri-driver | Actions 快取 | 合併的 commit 修改了 App 的 `Cargo.lock` 或 `rust-toolchain.toml`，以及每週的排程 |
+   | Android 的 system image | Actions 快取 | 每次的 run 與每週的排程發現快取不存在時 |
+
+   每次 `main` 的 run 與每週的排程寫入快取之後，`prune-caches` 刪除後端的 Rust、App 的 Rust 與 pnpm 各自較舊的 Actions 快取，只留最新的一份，讓總量低於 GitHub 給一個 repo 的 10 GB。
+
 5. 開發者在 review 之前把 PR 轉成 ready，`image` 與 `security` 才會執行。
