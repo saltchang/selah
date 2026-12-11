@@ -253,7 +253,7 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 | 登入憑證與登入身分 | 密碼的 hash、passkey 的公鑰、加密的 TOTP secret、provider 的 subject | 到管理者移除成員 |
 | 登入工作階段 | Token 的 hash、client 類型、user agent、時間 | 到絕對逾時 |
 | 邀請 | 受邀的 email、權限角色 | 邀請被接受、過期或撤銷後 30 天 |
-| 登入嘗試 | 要求登入連結的 email、瀏覽器 cookie 與連結的 token hash、到期時間 | 到期 1 天後，下一次有人要求登入連結時刪除 |
+| 登入嘗試 | 要求登入連結的 email、瀏覽器 cookie 與連結的 token hash、到期時間 | 到期約 1 天後，下一次有人要求登入連結時刪除 |
 | 活動紀錄 | 成員 ID、動作、對象、動作的細節、時間 | 5 年 |
 | 使用事件 | 成員 ID、事件種類、client 類型、client 的發行版、時間 | 25 個月；server 清除超過 13 個月的使用事件中的成員 ID |
 | Log | 成員 ID、route、status、時間 | 由維運者的 log 系統決定 |

@@ -21,5 +21,6 @@ CREATE TABLE job (
     CHECK ((kind = 'send_sign_in_link') = (sign_in_attempt_id IS NOT NULL))
 );
 
+CREATE INDEX sign_in_attempt_expires_at ON sign_in_attempt (expires_at);
 CREATE INDEX job_due ON job (run_at) WHERE status = 'pending';
 CREATE INDEX job_sign_in_attempt_id ON job (sign_in_attempt_id);
