@@ -147,7 +147,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | Rust 依賴政策 | cargo-deny：RustSec 弱點、授權允許清單、wildcard 依賴、只用 crates.io | cargo-audit 加 cargo-license | 一個設定檔檢查四項；任何 RustSec 弱點都讓 CI 失敗，比 critical 或 high 的門檻嚴。 | — |
 | 依賴與 image 的弱點掃描 | Grype，只算已有修補的弱點，high 以上讓 CI 失敗；掃描 lockfile 與 container image | Trivy；`pnpm audit`；OSV-Scanner | 同一個工具與門檻掃 lockfile 與 image；`pnpm audit` 與 OSV-Scanner 不能只算已有修補的弱點。 | — |
 | npm 套件的授權 | `pnpm licenses list` 對照 `deny.toml` 的授權允許清單 | license-checker | 不加依賴；Rust 與 npm 用同一份允許清單。 | — |
-| SAST | Semgrep CE，`p/default` 規則集 | CodeQL | Repo 是 private，CodeQL 的 code scanning 要 GitHub Advanced Security；Semgrep 掃 Rust 與 TypeScript，有發現時以結束碼讓 CI 失敗。 | — |
+| SAST | Semgrep CE，`p/default` 規則集 | CodeQL | Semgrep 在 CI 的 `security` job 中掃 Rust 與 TypeScript，有發現時以結束碼讓 CI 失敗，不依賴 GitHub code scanning 的設定。 | — |
 | Secret 掃描 | gitleaks：PR 掃 PR 的 commit，每週掃整個歷史 | TruffleHog；GitHub 的 secret scanning | Repo 公開後另外開啟 GitHub 的 push protection，在 GitHub 拒絕含有 secret 的 push；TruffleHog 把找到的 secret 送到服務驗證。 | — |
 | CI 的執行範圍 | 每個 job 以 `if:` 判斷它的輸入與同一個 PR 上一次成功的 commit 是否不同；`image` 與 `security` 只在 PR 不是 draft 時執行（[CI 的檢查](conventions/git.md#ci-的檢查)） | workflow 層級的 `paths`；只比對前一次 push；每次 push 執行每個 job | 被 `paths` 跳過的 required check 停在 Pending 並擋住合併；只比對前一次 push 時，失敗的 job 在下一次無關的 push 被跳過並回報成功。以 `if:` 跳過的 job 也回報結果，所以五個 required check 不變。 | — |
 | Workflow 稽核 | zizmor，每個 action 必須以 commit SHA 釘選；`ci.yml` 的 `security` job 以 workflow 檔、job 與權限列出允許的寫入權限，其他寫入權限讓 CI 失敗 | actionlint | zizmor 檢查釘選、權限、template injection 與 cache poisoning；actionlint 只檢查語法。 | — |
