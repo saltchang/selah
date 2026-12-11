@@ -110,7 +110,6 @@ export function MusicWorkList({
     setCreated(replace(work));
     refresh();
   };
-  // The list query reloads the works it shows; a work created here is read back on its own.
   const onStale = async (id: string) => {
     refresh();
     const result = await library.get(id);
