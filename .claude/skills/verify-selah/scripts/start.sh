@@ -42,6 +42,7 @@ env "${smtp[@]}" SELAH_DATABASE__URL="$app_url" \
   SELAH_HTTP__ADDR="127.0.0.1:$http_port" \
   SELAH_METRICS__ADDR="127.0.0.1:$metrics_port" \
   SELAH_WEB__DIR=frontend/apps/web/dist \
+  SELAH_STORAGE__DIR="$state/score-files" \
   target/release/selah serve >"$state/selah.jsonl" 2>&1 &
 echo $! >"$state/selah.pid"
 

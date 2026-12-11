@@ -5,10 +5,14 @@ const kinds: Partial<Record<number, AppErrorKind>> = {
   403: "forbidden",
   404: "notFound",
   412: "conflict",
+  413: "invalid",
   422: "invalid",
   429: "rateLimited",
   503: "unavailable",
 };
+
+export const kindOf = (status: number): AppErrorKind =>
+  kinds[status] ?? "unexpected";
 
 export const failure = (
   status: number,
@@ -16,7 +20,7 @@ export const failure = (
 ): Result<never> => ({
   ok: false,
   error: {
-    kind: kinds[status] ?? "unexpected",
+    kind: kindOf(status),
     requestId: problem?.request_id,
   },
 });

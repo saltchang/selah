@@ -24,7 +24,7 @@ module.exports = {
       APPLICATION,
       ...INFRASTRUCTURE,
       API_CLIENT,
-      npm("@tauri-apps/[^/]+"),
+      npm("@tauri-apps/[^/]+", "pdfjs-dist"),
     ]),
     allow(UI, [
       DOMAIN,

@@ -181,6 +181,189 @@ paths:
           $ref: problem.yaml#/components/responses/Internal
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
+  versions:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The ID of the music work.
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listVersions
+      tags: [library]
+      summary: List the versions of a music work
+      description: Returns every version of the music work in catalog number order, each with its score files.
+      responses:
+        "200":
+          description: The versions of the music work.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionList"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  score-file-upload:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The ID of the version.
+        schema:
+          type: string
+          format: uuid
+      - name: score_type
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ScoreType"
+    put:
+      operationId: uploadScoreFile
+      tags: [library]
+      summary: Upload a score file
+      description: >-
+        Stores the request body as the version's score file of the score type. The new file replaces the version's
+        file of the same score type and format. Only an administrator or an editor uploads a score file. The server
+        decides the format from the file's content and ignores `Content-Type`. The server accepts only PDF files of at
+        most 52428800 bytes (50 MB).
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              contentMediaType: application/pdf
+      responses:
+        "200":
+          description: The version's score file after the upload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScoreFileItem"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/VersionNotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          description: >-
+            The file is not a PDF, with the code `unsupported_format`, or the score type is not valid, with the code
+            `invalid`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: "#/components/responses/StorageUnavailable"
+  score-file-content:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The ID of the score file.
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: downloadScoreFile
+      tags: [library]
+      summary: Download a score file
+      description: >-
+        Returns the content of the score file. A request with `Range` receives the requested bytes. The browser
+        revalidates the file with `If-None-Match` before each use, so a member who loses access reads no cached
+        file.
+      parameters:
+        - name: Range
+          in: header
+          description: One byte range, such as `bytes=0-1023`. The server returns the whole file for more than one range.
+          schema:
+            type: string
+        - name: If-None-Match
+          in: header
+          description: The `ETag` of the cached file.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The whole score file.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ScoreFileETag"
+            Accept-Ranges:
+              $ref: "#/components/headers/AcceptRanges"
+            Cache-Control:
+              $ref: "#/components/headers/ScoreFileCacheControl"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        "206":
+          description: The bytes of the score file in `Range`.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ScoreFileETag"
+            Content-Range:
+              description: The returned bytes and the file's size, such as `bytes 0-1023/52428`.
+              schema:
+                type: string
+            Cache-Control:
+              $ref: "#/components/headers/ScoreFileCacheControl"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        "304":
+          description: The cached file in `If-None-Match` is the current one.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ScoreFileETag"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "404":
+          description: No score file has the ID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "416":
+          description: The range lies outside the file.
+          headers:
+            Content-Range:
+              description: The file's size, such as `bytes */52428`.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: "#/components/responses/StorageUnavailable"
 components:
   responses:
     NotFound:
@@ -189,7 +372,31 @@ components:
         application/problem+json:
           schema:
             $ref: problem.yaml#/components/schemas/Problem
+    VersionNotFound:
+      description: No version has the ID.
+      content:
+        application/problem+json:
+          schema:
+            $ref: problem.yaml#/components/schemas/Problem
+    StorageUnavailable:
+      description: The score file storage or the database is unavailable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: problem.yaml#/components/schemas/Problem
   headers:
+    ScoreFileETag:
+      description: The SHA-256 of the file's content in hex, in quotes.
+      schema:
+        type: string
+    AcceptRanges:
+      description: Always `bytes`.
+      schema:
+        type: string
+    ScoreFileCacheControl:
+      description: Always `private, no-cache`.
+      schema:
+        type: string
     ETag:
       description: The revision of the music work, such as `"3"`. Each change adds 1.
       schema:
@@ -236,3 +443,52 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+    VersionList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Version"
+    Version:
+      type: object
+      additionalProperties: false
+      required: [id, catalog_number, score_files]
+      properties:
+        id:
+          type: string
+          format: uuid
+        catalog_number:
+          type: integer
+          minimum: 1
+        score_files:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreFileItem"
+    ScoreFileItem:
+      type: object
+      additionalProperties: false
+      required: [id, score_type, format, size]
+      properties:
+        id:
+          type: string
+          format: uuid
+        score_type:
+          $ref: "#/components/schemas/ScoreType"
+        format:
+          description: The file format. Clients treat a value they do not know as a file to download.
+          type: string
+          enum: [pdf]
+        size:
+          description: The file's size in bytes.
+          type: integer
+          minimum: 1
+          maximum: 52428800
+    ScoreType:
+      description: >-
+        The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or
+        `lead` (lead sheet).
+      type: string
+      enum: [staff, numbered, chord, lead]

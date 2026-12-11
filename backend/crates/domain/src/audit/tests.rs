@@ -10,6 +10,7 @@ fn each_action_has_its_own_name() {
         AuditAction::SignedOut,
         AuditAction::MusicWorkCreated,
         AuditAction::MusicWorkUpdated,
+        AuditAction::ScoreFileUploaded,
     ]
     .map(AuditAction::as_str);
     assert_eq!(
@@ -21,7 +22,8 @@ fn each_action_has_its_own_name() {
             "sign_in.failed",
             "sign_out",
             "music_work.created",
-            "music_work.updated"
+            "music_work.updated",
+            "score_file.uploaded"
         ]
     );
 }
