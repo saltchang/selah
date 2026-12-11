@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The drill of docs/self-hosting/README.md: installs the latest release as an operator does, adds a music work with a
-# score file, upgrades to the image of this commit, then backs up and restores. A restore from a backup that lacks one
-# score file must fail. CI runs it in the image job after the other scenarios of the reference deployment.
+# The drill of docs/self-hosting/README.md: installs the latest release with the reference deployment as an operator
+# does, adds a music work with a score file, upgrades to the image of this commit, then backs up and restores. A restore
+# from a backup that lacks one score file must fail. CI runs it in the image job after the other scenarios of the
+# reference deployment.
 # Environment: SELAH_IMAGE, the image of this commit; GH_TOKEN and GITHUB_REPOSITORY, to download the release.
 # Usage: deploy/drill.sh <work directory>
 set -euo pipefail
@@ -35,8 +36,11 @@ check_library() {
 }
 
 step "Install the latest release as docs/self-hosting/README.md#安裝 says"
-# A 0.x release is a pre-release, which GitHub does not count as the latest release.
-tag=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')
+# A 0.x release is a pre-release, which GitHub does not count as the latest release. The release job uploads the
+# reference deployment some time after release-please creates the release, so a release without it is skipped.
+tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select((.draft | not)
+  and any(.assets[]; .name | test("^selah-deploy-.*\\.tar\\.gz$")))] | sort_by(.created_at) | last | .tag_name')
+[ -n "$tag" ] || { echo "no release has the reference deployment"; exit 1; }
 gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'selah-deploy-*.tar.gz' --dir "$work" --clobber
 release=$(find "$work" -maxdepth 1 -name 'selah-deploy-*.tar.gz' -printf '%f\n' | sed 's/\.tar\.gz$//')
 echo "$release"
@@ -68,6 +72,9 @@ docker compose --file "$deploy/compose.yaml" ps --all --format '{{.Service}} {{.
 check_library
 
 step "Roll back with the image as docs/self-hosting/README.md#回退 says, then upgrade again"
+# A migration that the previous release cannot run on fails this step. Such a PR replaces this step with the restore
+# of the pre-upgrade backup that docs/self-hosting/README.md#回退 gives, and its release notes forbid rolling back with
+# the image.
 old up --detach --wait --no-deps selah
 rolled_back=$(old ps --format '{{.Image}}' selah)
 echo "selah runs $rolled_back"

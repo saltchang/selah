@@ -37,7 +37,7 @@ Scenario：
 - **Key exchange**：在上一個 scenario 的輸出中找 `negotiates the X25519MLKEM768 key exchange with the reverse proxy`。這個測試通過。
 - **Migration 失敗時 selah 不啟動**：執行 `docker compose --file deploy/compose.yaml rm --stop --force selah migrate`，再執行 `SELAH_MIGRATOR_PASSWORD=wrong docker compose --file deploy/compose.yaml up --detach --wait; echo "exit $?"`，最後執行 `docker compose --file deploy/compose.yaml ps --all --format '{{.Service}} {{.State}} {{.ExitCode}}'`。`exit` 後的數字不是 0；`migrate` 一列是 `exited` 與不是 0 的 exit code；`selah` 一列不是 `running`。
 - **不啟動 Caddy**：執行 `docker compose --file deploy/compose.yaml rm --stop --force caddy`，刪除 `deploy/.env` 的 `COMPOSE_PROFILES=caddy` 一行，再執行 `docker compose --file deploy/compose.yaml up --detach --wait` 與 `docker ps --all --filter name=selah-caddy`。輸出沒有 container；`curl -sS http://127.0.0.1:8080/health/ready` 回 `{"checks":{"database":"pass"}}`。
-- **升級、備份與還原的演練**：先執行 `docker rm --force oidc-mock` 與 `docker compose --file deploy/compose.yaml --file deploy/compose.mailpit.yaml down --volumes --remove-orphans`，再執行 `GITHUB_REPOSITORY=saltchang/selah deploy/drill.sh "$(mktemp -d)"; echo "exit $?"`。輸出依序有：最新發行版的 `the administrator signed in` 與 `music work ... and its score file ... are readable`；升級後 `migrate` 一列是 `exited` 與 exit code 0，作品與樂譜檔仍可讀取；以 image 回退後作品與樂譜檔仍可讀取；還原後 `readiness: 200`、`every stored file is present and intact` 與 `restored` 開頭的一行，管理者能登入；再備份一次後 `the backup deleted the file that no dump names`；拿掉一個樂譜檔後 `missing` 開頭的一行與 `the restore failed and selah check-storage named the missing file`。`exit` 後的數字是 0。
+- **升級、備份與還原的演練**：先執行 `docker rm --force oidc-mock` 與 `docker compose --file deploy/compose.yaml --file deploy/compose.mailpit.yaml down --volumes --remove-orphans`，再執行 `GITHUB_REPOSITORY=saltchang/selah deploy/drill.sh "$(mktemp -d)"; echo "exit $?"`。輸出依序有：演練起點的發行版的 `the administrator signed in` 與 `music work ... and its score file ... are readable`；升級後 `migrate` 一列是 `exited` 與 exit code 0，作品與樂譜檔仍可讀取；以 image 回退後作品與樂譜檔仍可讀取；還原後 `readiness: 200`、`every stored file is present and intact` 與 `restored` 開頭的一行，管理者能登入；再備份一次後 `the backup deleted the file that no dump names`；拿掉一個樂譜檔後 `missing` 開頭的一行與 `the restore failed and selah check-storage named the missing file`。`exit` 後的數字是 0。
 
 ## Gotchas
 
@@ -47,4 +47,4 @@ Scenario：
 - `SELAH_DOMAIN` 是 `localhost` 時，Caddy 以自己的憑證機構簽發憑證，所以 `curl` 需要 `--insecure`。
 - 「Migration 失敗時 selah 不啟動」與「升級、備份與還原的演練」改變狀態，放在最後執行，演練在最後。之後以 `docker compose --file deploy/compose.yaml down --volumes` 清除。
 - 沒有設定 `SELAH_IMAGE` 時，Docker Compose 拉取 `main` 的 image，scenario 測到的不是這個 commit。
-- 演練以 `gh release download` 取得最新的發行版，所以 `gh` 要能讀 repo 的 Releases；GHCR 的 `selah` package 不是 public 時，拉取發行版的 image 失敗，演練也失敗。
+- 演練從最新、不是 draft，而且已附 `selah-deploy-*.tar.gz` 的發行版開始，所以 `gh` 要能讀 repo 的 Releases。Release job 上傳參考部署之前，演練從前一個發行版開始。GHCR 的 `selah` package 不是 public 時，拉取發行版的 image 失敗，演練也失敗。
