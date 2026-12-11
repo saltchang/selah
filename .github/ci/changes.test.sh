@@ -217,13 +217,11 @@ schedule_runs_the_weekly_scans_only() {
     HEAD_SHA="$base" EVENT=schedule
 }
 
-release_pr_dispatch_compares_with_main() {
+release_pr_runs_backend_image_and_security() {
   local head
-  git update-ref refs/remotes/origin/main "$base"
-  commit Cargo.toml >/dev/null
-  head=$(commit .release-please-manifest.json)
-  check "quick=true backend=true frontend=false image=true security=true" \
-    HEAD_SHA="$head" EVENT=workflow_dispatch ACTION= DRAFT= FORK=true BASE_SHA=
+  for file in .release-please-manifest.json CHANGELOG.md Cargo.toml; do commit "$file" >/dev/null; done
+  head=$(commit Cargo.lock)
+  check "quick=true backend=true frontend=false image=true security=true" HEAD_SHA="$head" ACTION=opened
 }
 
 for test in $(declare -F | awk '{ print $3 }' | grep -vE '^(check|commit|passed|passed_elsewhere)$'); do
