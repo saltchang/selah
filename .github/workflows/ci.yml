@@ -1,20 +1,95 @@
 name: CI
 
+# Which job runs on which event: docs/architecture/conventions/git.md#ci-的檢查
 on:
   pull_request:
+    # ready_for_review starts image and security; edited checks a changed PR title.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     branches: [main]
+  schedule:
+    # Weekly, to find advisories published after the last change.
+    - cron: "0 3 * * 1"
 
 permissions:
   contents: read
 
+# Only a new commit cancels the run of the old one. Another event of the PR waits, so the jobs that run finish and count as passed.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
 
 jobs:
-  backend:
+  quick:
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Reads which jobs succeeded on the earlier commits of the PR.
+      actions: read
+    outputs:
+      backend: ${{ steps.changes.outputs.backend }}
+      frontend: ${{ steps.changes.outputs.frontend }}
+      image: ${{ steps.changes.outputs.image }}
+      image_scan: ${{ steps.changes.outputs.image_scan }}
+      image_scan_main: ${{ steps.changes.outputs.image_scan_main }}
+      security: ${{ steps.changes.outputs.security }}
+      dependencies: ${{ steps.changes.outputs.dependencies }}
+      workflows: ${{ steps.changes.outputs.workflows }}
+      perf: ${{ steps.changes.outputs.perf }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Test the script that decides which jobs run
+        run: .github/ci/changes.test.sh
+      - name: Decide which jobs run
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: .github/ci/changes.sh
+      - name: Run gitleaks on the commits of the PR, or weekly on the whole history
+        if: steps.changes.outputs.secrets == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >
+          docker run --rm --volume "$PWD:/repo"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --no-banner --redact --verbose
+          ${BASE_SHA:+--log-opts="$BASE_SHA..$HEAD_SHA"}
+      - if: github.event_name == 'pull_request'
+        # $/ refers to this repo at the commit of the run; Semgrep reads it as a mutable tag.
+        uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      - name: Check the PR title
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint
+      - name: Check the commit messages
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA"
+      # Prettier also formats docs/, so it runs here and not in the frontend job.
+      - if: steps.changes.outputs.quick == 'true'
+        run: pnpm format:check
+
+  backend:
+    needs: quick
+    if: needs.quick.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     # The integration tests run on the lowest and the highest PostgreSQL that docs/architecture/decisions.md#資料庫 supports.
     services:
       postgres18:
@@ -41,6 +116,9 @@ jobs:
           persist-credentials: false
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: backend
+          save-if: false
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: cargo-nextest,cargo-llvm-cov
@@ -67,20 +145,17 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/sqlx_prepare" backend/scripts/sqlx-prepare.sh --check
 
   frontend:
+    needs: quick
+    if: needs.quick.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # The breaking-change check reads the contract of the last release and of the base branch.
           fetch-depth: 0
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
       - run: pnpm lint
       - run: pnpm lint:layers
       - run: pnpm typecheck
@@ -110,7 +185,10 @@ jobs:
         run: openapi/breaking.sh "$BASE_REF"
 
   image:
+    needs: quick
+    if: needs.quick.outputs.image == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       # The reference deployment runs the image that this job builds.
       SELAH_IMAGE: selah:dev
@@ -127,9 +205,10 @@ jobs:
           build-args: SELAH_COMMIT=${{ github.sha }}
           tags: selah:dev
           load: true
+          # Only the main run writes the layer cache: docs/architecture/conventions/git.md#ci-的檢查
           cache-from: type=gha
-          cache-to: type=gha,mode=max
       - name: Scan the image for vulnerabilities
+        if: needs.quick.outputs.image_scan == 'true'
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: selah:dev
@@ -146,13 +225,10 @@ jobs:
           for _ in $(seq 30); do curl --silent --fail http://127.0.0.1:18080/health/live && break; sleep 1; done
           curl --silent --show-error --fail --output /dev/null --write-out '%{http_code}\n' http://127.0.0.1:18080/health/live
           docker rm --force selah-readonly
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
-          node-version-file: .node-version
           # This job builds the image: it restores no package cache that another run could have written.
-          package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
+          restore-cache: false
       - run: pnpm --filter web exec playwright install --with-deps chromium
       - name: Install the reference deployment as docs/self-hosting/README.md says
         run: |
@@ -221,17 +297,172 @@ jobs:
         if: failure()
         run: docker compose --file deploy/compose.yaml logs
 
-  publish:
-    if: github.event_name == 'push'
-    needs: [backend, frontend, image]
+  security:
+    needs: quick
+    if: needs.quick.outputs.security == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
-      packages: write
+      # Pulls the image of main for the weekly scan.
+      packages: read
+    env:
+      SCORECARD_VERSION: 5.7.0
+      SCORECARD_SHA256: 3b08ec0a8681806c3e744ec9210742a502c7d66f06f25523b70f7128738235d3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Run Semgrep
+        if: github.event_name == 'pull_request'
+        run: >
+          docker run --rm --volume "$PWD:/src" --workdir /src
+          semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+          semgrep scan --config p/default --error --metrics off
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+        if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
+      - name: Check the licenses against deny.toml
+        if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
+        run: |
+          pnpm licenses list --json --recursive > "$RUNNER_TEMP/licenses.json"
+          python3 - "$RUNNER_TEMP/licenses.json" <<'PY'
+          import json, sys, tomllib
+
+          policy = tomllib.load(open("deny.toml", "rb"))["licenses"]
+          # Lighthouse CI depends on sentry through @sentry/node, and it only runs in CI to measure performance.
+          # cargo-deny cannot parse FSL-1.1-Apache-2.0, so this exception is not in deny.toml.
+          # browserslist reads caniuse-lite, a data package, while Lingui and Vite build. The image does not hold it.
+          exceptions = {"sentry": {"FSL-1.1-Apache-2.0"}, "caniuse-lite": {"CC-BY-4.0"}}
+          # shortcut: reads "A OR B" and "A AND B" without parentheses, extend it when a package uses a nested expression.
+          def ok(expression, name):
+              allowed = set(policy["allow"]) | exceptions.get(name, set())
+              return any(all(part in allowed for part in alternative.split(" AND "))
+                         for alternative in expression.strip("()").split(" OR "))
+          rejected = {license: names for license, packages in json.load(open(sys.argv[1])).items()
+                      if (names := sorted(p["name"] for p in packages if not ok(license, p["name"])))}
+          for license, names in rejected.items():
+              print(f"::error::license {license} is not in deny.toml: {', '.join(names)}")
+          sys.exit(1 if rejected else 0)
+          PY
+      - name: Scan the lockfiles for vulnerabilities
+        if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          path: .
+          only-fixed: true
+          severity-cutoff: high
+          output-format: table
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        if: ${{ !cancelled() && needs.quick.outputs.workflows == 'true' }}
+        with:
+          version: 1.33.1
+          advanced-security: false
+      # zizmor and Scorecard accept some write permissions on a job, such as id-token: write.
+      - name: Allow only the listed write permissions
+        if: ${{ !cancelled() && needs.quick.outputs.workflows == 'true' }}
+        run: |
+          set -o pipefail
+          shopt -s nullglob
+          for file in .github/workflows/*.yml .github/workflows/*.yaml; do
+            yq --output-format=json --indent=0 \
+              '{"file": filename, "workflow": .permissions, "jobs": (.jobs | map_values(.permissions))}' "$file"
+          done | python3 -c '
+          import json, os, sys
+
+          allowed = {("ci.yml", "publish", "packages")}
+          def writes(permissions):
+              if permissions == "write-all":
+                  return ["write-all"]
+              return [scope for scope, level in permissions.items() if level == "write"] if isinstance(permissions, dict) else []
+          found = [(os.path.basename(w["file"]), job, scope)
+                   for w in map(json.loads, sys.stdin)
+                   for job, permissions in [("(workflow)", w["workflow"]), *w["jobs"].items()]
+                   for scope in writes(permissions)]
+          rejected = [f for f in found if f not in allowed]
+          for file, job, scope in rejected:
+              print(f"::error file=.github/workflows/{file}::job {job} has {scope}: write, which is not in the allowlist")
+          sys.exit(bool(rejected))
+          '
+      - name: Install Scorecard
+        if: ${{ !cancelled() && needs.quick.outputs.workflows == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="scorecard_${SCORECARD_VERSION}_linux_amd64.tar.gz"
+          gh release download "v$SCORECARD_VERSION" --repo ossf/scorecard --pattern "$archive" --dir "$RUNNER_TEMP"
+          echo "$SCORECARD_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar --extract --gzip --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" scorecard
+      # A job-level write permission that Scorecard does not expect, such as contents: write, leaves the score at 10
+      # with a warning, so a warning fails the job too.
+      - name: Require 10 and no warning in Pinned-Dependencies, Token-Permissions and Dangerous-Workflow
+        if: ${{ !cancelled() && needs.quick.outputs.workflows == 'true' }}
+        env:
+          GITHUB_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/scorecard" --local . --checks Pinned-Dependencies,Token-Permissions,Dangerous-Workflow \
+            --format json --show-details > "$RUNNER_TEMP/scorecard.json"
+          python3 - "$RUNNER_TEMP/scorecard.json" <<'PY'
+          import json, sys
+
+          failed = False
+          for check in json.load(open(sys.argv[1]))["checks"]:
+              warnings = [d for d in check["details"] or [] if d.startswith("Warn:")]
+              print(f'{check["name"]}: {check["score"]} / 10, {check["reason"]}', *warnings, sep="\n")
+              failed = failed or check["score"] != 10 or bool(warnings)
+          sys.exit(failed)
+          PY
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: ${{ !cancelled() && needs.quick.outputs.image_scan_main == 'true' }}
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Scan the image of main for vulnerabilities
+        if: ${{ !cancelled() && needs.quick.outputs.image_scan_main == 'true' }}
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ghcr.io/${{ github.repository }}:main
+          only-fixed: true
+          severity-cutoff: high
+          output-format: table
+
+  # k6 runs on the push that changes its inputs; perf.yml also runs it daily on the image of main.
+  perf:
+    needs: quick
+    if: needs.quick.outputs.perf == 'true'
+    uses: $/.github/workflows/perf.yml
+    with:
+      build: true
+    permissions:
+      contents: read
+      packages: read
+
+  publish:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      rust: ${{ steps.lockfiles.outputs.rust }}
+      pnpm: ${{ steps.lockfiles.outputs.pnpm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Find the lockfiles that the push changed
+        id: lockfiles
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          # Without the previous commit, such as on the first push, both cache jobs run.
+          changed=$(git diff --name-only "$BEFORE_SHA" HEAD 2>/dev/null || printf 'Cargo.lock\npnpm-lock.yaml\n')
+          echo "rust=$(grep --quiet --line-regexp --extended-regexp 'Cargo\.lock|rust-toolchain\.toml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
+          echo "pnpm=$(grep --quiet --line-regexp 'pnpm-lock\.yaml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -249,3 +480,45 @@ jobs:
           labels: org.opencontainers.image.revision=${{ github.sha }}
           push: true
           cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Saves the Rust and pnpm caches that the PR runs restore: docs/architecture/conventions/git.md#ci-的檢查
+  cache-rust:
+    needs: publish
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.publish.outputs.rust == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SQLX_OFFLINE: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: backend
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        with:
+          tool: cargo-nextest,cargo-llvm-cov
+      - name: Compile what the backend job compiles, without running the tests
+        run: |
+          cargo clippy --workspace --all-targets --locked
+          cargo llvm-cov nextest --workspace --locked --no-report -E 'none()' --no-tests=pass
+          cargo nextest run --locked --package infrastructure --package server --no-run
+
+  cache-pnpm:
+    needs: publish
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.publish.outputs.pnpm == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pnpm
+        uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.store-path }}
+          key: ${{ steps.pnpm.outputs.cache-key }}

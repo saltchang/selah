@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+# Tests changes.sh on a scratch repo. A stub gh lists the jobs that succeeded on each commit:
+# checks/<sha> in ci.yml, checks/<sha>.other in another workflow.
+set -euo pipefail
+
+script="$(cd "$(dirname "$0")" && pwd)/changes.sh"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/bin" "$work/checks"
+cat >"$work/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+url=$(printf '%s\n' "$@" | grep '^repos/')
+case "$url" in
+  */actions/workflows/ci.yml/runs\?head_sha=*) sha=${url#*head_sha=} && sha=${sha%%&*} && [ -e "$CHECKS/$sha" ] && echo "$sha" ;;
+  */actions/runs/*/jobs*) run=${url#*/actions/runs/} && cat "$CHECKS/${run%%/*}" 2>/dev/null ;;
+  */commits/*/check-runs*) sha=${url#*/commits/} && cat "$CHECKS/${sha%%/*}"* 2>/dev/null ;;
+esac
+exit 0
+EOF
+chmod +x "$work/bin/gh"
+export PATH="$work/bin:$PATH" CHECKS="$work/checks" GITHUB_REPOSITORY=owner/repo
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
+
+cd "$work" && git init --quiet --initial-branch main repo && cd repo
+commit() { mkdir -p "$(dirname "$1")" && echo "$RANDOM" >>"$1" && git add "$1" && git commit --quiet -m "$1" && git rev-parse HEAD; }
+passed() { printf '%s\n' "${@:2}" >"$CHECKS/$1"; }
+passed_elsewhere() { printf '%s\n' "${@:2}" >"$CHECKS/$1.other"; }
+
+base=$(commit README.md)
+failures=0
+# check <expected outputs> -- <environment>: runs changes.sh and compares the named outputs.
+check() {
+  local expected=$1 name actual
+  shift
+  : >"$work/output"
+  env EVENT=pull_request ACTION=synchronize DRAFT=false FORK=false BASE_SHA="$base" BEFORE_SHA= GITHUB_OUTPUT="$work/output" "$@" \
+    "$script" >/dev/null
+  for pair in $expected; do
+    name=${pair%=*}
+    actual=$(sed -n "s/^$name=//p" "$work/output")
+    if [ "$actual" != "${pair#*=}" ]; then
+      echo "FAIL ${FUNCNAME[1]}: $name is $actual, expected ${pair#*=}"
+      failures=$((failures + 1))
+    fi
+  done
+}
+
+all_jobs=(quick backend frontend image security)
+
+docs_only_push_runs_only_quick() {
+  local first second
+  first=$(commit backend/src/lib.rs)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit docs/guide.md)
+  check "quick=true secrets=true backend=false frontend=false image=false security=false perf=false" \
+    HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+frontend_push_skips_backend_after_backend_passed() {
+  local first second
+  first=$(commit backend/src/main.rs)
+  passed "$first" quick backend
+  second=$(commit frontend/src/app.ts)
+  check "backend=false frontend=true" HEAD_SHA="$second" DRAFT=true
+}
+
+draft_skips_image_and_security() {
+  local head
+  head=$(commit backend/src/draft.rs)
+  check "backend=true frontend=false image=false security=false" HEAD_SHA="$head" DRAFT=true
+}
+
+ready_runs_image_and_sast_without_scans() {
+  local head
+  head=$(commit backend/src/ready.rs)
+  passed "$head" quick backend frontend
+  check "quick=false backend=false image=true image_scan=false security=true dependencies=false workflows=false" \
+    HEAD_SHA="$head" ACTION=ready_for_review
+}
+
+lockfile_runs_dependency_and_image_scans() {
+  local head
+  head=$(commit Cargo.lock)
+  check "dependencies=true image_scan=true workflows=false" HEAD_SHA="$head"
+}
+
+workflow_change_runs_the_workflow_audit() {
+  local head
+  head=$(commit .github/workflows/perf.yml)
+  check "workflows=true dependencies=false backend=false perf=true" HEAD_SHA="$head"
+}
+
+failed_backend_runs_again_after_docs_push() {
+  local first second
+  first=$(commit backend/src/broken.rs)
+  passed "$first" quick frontend image security
+  second=$(commit docs/notes.md)
+  check "backend=true frontend=false" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+readme_push_on_ready_pr_skips_every_job() {
+  local first second
+  first=$(commit frontend/src/ready.ts)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit README.md)
+  check "backend=false frontend=false image=false security=false" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+title_edit_runs_only_the_commit_check() {
+  local head
+  head=$(commit backend/src/title.rs)
+  passed "$head" "${all_jobs[@]}"
+  check "quick=false secrets=false backend=false frontend=false image=false security=false perf=false" \
+    HEAD_SHA="$head" ACTION=edited
+}
+
+perf_runs_only_on_the_push_that_changes_its_inputs() {
+  local first second
+  first=$(commit deploy/perf/load.js)
+  check "perf=true image=true" HEAD_SHA="$first" ACTION=opened
+  passed "$first" "perf / k6"
+  second=$(commit backend/src/after_perf.rs)
+  check "perf=false" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+perf_skips_a_force_push_that_changes_no_perf_input() {
+  local first old new
+  first=$(commit deploy/perf/load.js)
+  git clone --quiet --no-checkout "$PWD" "$work/remote" && git -C "$work/remote" checkout --quiet --detach "$first"
+  old=$(cd "$work/remote" && commit backend/src/reworded.rs)
+  passed "$old" "perf / k6"
+  git remote add origin "$work/remote"
+  new=$(commit backend/src/reworded.rs)
+  check "perf=false" HEAD_SHA="$new" BEFORE_SHA="$old"
+  git remote remove origin && rm -rf "$work/remote"
+}
+
+perf_runs_again_after_a_run_that_did_not_finish_k6() {
+  local first
+  first=$(commit deploy/perf/cancelled.js)
+  check "perf=true" HEAD_SHA="$first" ACTION=ready_for_review BEFORE_SHA="$first"
+}
+
+perf_skips_the_perf_change_that_a_base_merge_brings() {
+  local first new_base merge
+  first=$(commit backend/src/before_merge.rs)
+  git checkout --quiet --detach "$base"
+  new_base=$(commit deploy/perf/load.js)
+  git checkout --quiet --detach "$first"
+  git merge --quiet --no-edit "$new_base"
+  merge=$(git rev-parse HEAD)
+  check "perf=false" HEAD_SHA="$merge" BASE_SHA="$new_base" BEFORE_SHA="$first"
+}
+
+openapi_change_runs_backend() {
+  local first second
+  first=$(commit backend/src/contract.rs)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit openapi/bundled.json)
+  check "backend=true frontend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+cargo_config_change_runs_backend() {
+  local first second
+  first=$(commit .cargo/config.toml)
+  passed "$first" "${all_jobs[@]}"
+  git rm --quiet .cargo/config.toml && git commit --quiet -m remove
+  second=$(git rev-parse HEAD)
+  check "backend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+unlisted_file_runs_backend_and_frontend() {
+  local first second
+  first=$(commit backend/src/toolchain.rs)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit rust-toolchain)
+  check "backend=true frontend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+fork_reuses_no_pass() {
+  local first second
+  first=$(commit backend/src/fork.rs)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit docs/fork.md)
+  check "quick=true backend=true frontend=false image=true security=true" HEAD_SHA="$second" BEFORE_SHA="$first" FORK=true
+}
+
+moving_a_file_out_of_backend_runs_backend() {
+  local first second
+  first=$(commit backend/src/moved.rs)
+  passed "$first" "${all_jobs[@]}"
+  mkdir -p docs && git mv backend/src/moved.rs docs/moved.rs && git commit --quiet -m move
+  second=$(git rev-parse HEAD)
+  check "backend=true image=true security=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+a_backend_job_of_another_workflow_is_not_a_pass() {
+  local first second
+  first=$(commit backend/src/elsewhere.rs)
+  passed "$first" quick
+  passed_elsewhere "$first" backend
+  second=$(commit docs/elsewhere.md)
+  check "backend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+ci_change_runs_every_job() {
+  local first second
+  first=$(commit docs/before_ci.md)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit .github/ci/changes.sh)
+  check "backend=true frontend=true image=true image_scan=true security=true dependencies=true workflows=true" \
+    HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+schedule_runs_the_weekly_scans_only() {
+  check "secrets=true security=true dependencies=true workflows=true image_scan_main=true backend=false image=false" \
+    HEAD_SHA="$base" EVENT=schedule
+}
+
+for test in $(declare -F | awk '{ print $3 }' | grep -vE '^(check|commit|passed|passed_elsewhere)$'); do
+  git checkout --quiet --detach "$base"
+  "$test"
+done
+[ "$failures" -eq 0 ] && echo "changes.sh: every test passed"
+exit "$((failures > 0))"
