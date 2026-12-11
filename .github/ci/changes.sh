@@ -8,8 +8,10 @@ ci='^\.github/(workflows/ci\.yml|ci/|actions/)'
 rust='^(backend/|openapi/|\.config/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|clippy\.toml$)'
 web='^(frontend/|openapi/|package\.json$|pnpm-(lock|workspace)\.yaml$|\.node-version$|\.oxlintrc\.json$|\.dependency-cruiser\.cjs$)'
 image="^(deploy/|\.dockerignore$)|$rust|$web"
-lockfiles='^(Cargo\.lock|pnpm-lock\.yaml|deny\.toml|\.grype\.yaml)$'
+lockfiles='^(Cargo\.lock|frontend/apps/app/src-tauri/Cargo\.lock|pnpm-lock\.yaml|deny\.toml|\.grype\.yaml)$'
 image_layers='^(Cargo\.lock|pnpm-lock\.yaml|deploy/Dockerfile|\.grype\.yaml)$'
+# The Tauri App, the web client code it shares and the API it calls.
+app='^frontend/(apps/(app|web)|packages)/|^openapi/|^pnpm-lock\.yaml$'
 perf='^(deploy/perf/|deploy/seed\.sql$|\.github/workflows/perf\.yml$)'
 docs='\.md$'
 # Read only by quick, image or security. Any path that no list names, such as rust-toolchain or
@@ -20,7 +22,7 @@ output() { echo "$1=$2" | tee -a "$GITHUB_OUTPUT"; }
 
 if [ "$EVENT" = schedule ]; then
   for name in secrets security dependencies workflows image_scan_main; do output "$name" true; done
-  for name in quick backend frontend image image_scan perf; do output "$name" false; done
+  for name in quick backend frontend image image_scan app android perf; do output "$name" false; done
   exit 0
 fi
 
@@ -64,12 +66,14 @@ output backend "$({ has "$backend" "$ci|$rust" || lacks_only "$backend" "$image|
 output frontend "$({ has "$frontend" "$ci|$web" || lacks_only "$frontend" "$image|$lockfiles|$others"; } && echo true || echo false)"
 
 if [ "$DRAFT" = true ]; then
-  for name in image image_scan security dependencies workflows; do output "$name" false; done
+  for name in image image_scan app android security dependencies workflows; do output "$name" false; done
 else
   image_files=$(changed_since "$(last_pass image)")
   security_files=$(changed_since "$(last_pass security)")
   output image "$(has "$image_files" "$ci|$image" && echo true || echo false)"
   output image_scan "$(has "$image_files" "$ci|$image_layers" && echo true || echo false)"
+  output app "$(has "$image_files" "$ci|$app" && echo true || echo false)"
+  output android "$(has "$(changed_since "$(last_pass android)")" "$ci|$app" && echo true || echo false)"
   output security "$(lacks_only "$security_files" "$docs" && echo true || echo false)"
   output dependencies "$(has "$security_files" "$ci|$lockfiles" && echo true || echo false)"
   output workflows "$(has "$security_files" '^\.github/' && echo true || echo false)"

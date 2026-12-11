@@ -6,7 +6,7 @@
 
 - `music-works.first-page`：列表頁依作品建立的順序顯示前 50 筆作品，每筆寫出標題與版本數。
 - `music-works.next-page`：還有下一頁時，頁面有「載入更多」按鈕；按下後在列表後面接上下一頁，最後一頁沒有這個按鈕。
-- `music-works.locale`：頁首的「語言」選單切換介面語系，不重新載入頁面；`html` 的 `lang` 跟著改變。瀏覽器語言沒有 selah 支援的語系時，介面用 `zh-Hant-TW`。
+- `music-works.locale`：頁首的「語言」選單切換介面語系，不重新載入頁面；`html` 的 `lang` 跟著改變。瀏覽器語言沒有 selah 支援的語系時，介面用 `zh-Hant-TW`。介面略過瀏覽器語言中無效的語言標籤，例如 CI 的 Linux 桌面上 WebKitGTK 給的標籤。
 - `music-works.a11y`：列表頁沒有 WCAG 2.2 AA 的違規。
 - `music-works.api`：`GET /api/v1/music-works` 回傳一頁作品與 `next_cursor`；query 參數不合法時回 `422` 與 `application/problem+json`；沒有登入工作階段時回 `401`（[密碼登入](identity.md)）。
 

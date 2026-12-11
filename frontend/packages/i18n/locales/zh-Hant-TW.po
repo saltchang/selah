@@ -8,6 +8,50 @@ msgstr ""
 "Language: zh-Hant-TW\n"
 
 #. js-lingui-explicit-id
+msgid "app.server.connect"
+msgstr "連線"
+
+#. js-lingui-explicit-id
+msgid "app.server.invalid"
+msgstr "請輸入以 https:// 開頭的網址，例如 https://selah.example.org。"
+
+#. js-lingui-explicit-id
+msgid "app.server.title"
+msgstr "連線到教會的 selah"
+
+#. js-lingui-explicit-id
+msgid "app.server.url"
+msgstr "Server 網址"
+
+#. js-lingui-explicit-id
+msgid "app.serverOutdated.body"
+msgstr "這個 App 不支援教會目前執行的 selah 發行版。請教會 selah 的維運者升級。"
+
+#. js-lingui-explicit-id
+msgid "app.serverOutdated.title"
+msgstr "selah server 需要升級"
+
+#. js-lingui-explicit-id
+msgid "app.signIn.browserFailed"
+msgstr "App 無法開啟瀏覽器。"
+
+#. js-lingui-explicit-id
+msgid "app.signIn.failed"
+msgstr "登入沒有完成。請再登入一次。"
+
+#. js-lingui-explicit-id
+msgid "app.signIn.hint"
+msgstr "你在瀏覽器中登入，瀏覽器再開回 App。"
+
+#. js-lingui-explicit-id
+msgid "app.signIn.openBrowser"
+msgstr "在瀏覽器登入"
+
+#. js-lingui-explicit-id
+msgid "app.signIn.title"
+msgstr "登入"
+
+#. js-lingui-explicit-id
 msgid "common.cancel"
 msgstr "取消"
 
@@ -46,6 +90,18 @@ msgstr "無法連上 selah。請檢查網路連線後再試一次。"
 #. js-lingui-explicit-id
 msgid "error.unexpected"
 msgstr "伺服器發生錯誤。"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.allow"
+msgstr "允許 App 登入"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.open"
+msgstr "開啟 selah App"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.title"
+msgstr "登入 selah App"
 
 #. js-lingui-explicit-id
 msgid "identity.email"

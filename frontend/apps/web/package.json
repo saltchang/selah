@@ -2,6 +2,11 @@
   "name": "web",
   "private": true,
   "type": "module",
+  "exports": {
+    "./ui/form": "./src/ui/form.ts",
+    "./ui/*": "./src/ui/*.tsx",
+    "./infrastructure/*": "./src/infrastructure/*.ts"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

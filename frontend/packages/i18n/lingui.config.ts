@@ -10,7 +10,11 @@ export default defineConfig({
   catalogs: [
     {
       path: "<rootDir>/locales/{locale}",
-      include: ["<rootDir>/../../apps/web/src", "<rootDir>/../core/src"],
+      include: [
+        "<rootDir>/../../apps/web/src",
+        "<rootDir>/../../apps/app/src",
+        "<rootDir>/../core/src",
+      ],
       exclude: ["**/*.test.*"],
     },
   ],

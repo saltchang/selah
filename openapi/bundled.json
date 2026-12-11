@@ -13,6 +13,9 @@
   "security": [
     {
       "session": []
+    },
+    {
+      "bearer": []
     }
   ],
   "tags": [
@@ -196,6 +199,125 @@
           },
           "413": {
             "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/app-authorizations": {
+      "post": {
+        "operationId": "authorizeApp",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Authorize the Tauri App to start a session",
+        "description": "Returns a single-use App authorization code for the member of the web session. The code is valid for 5 minutes. `createAppSession` exchanges it for an App session with the verifier of the code challenge (RFC 7636). Only the cookie of a web session authorizes this request.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppAuthorizationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The App authorization code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppAuthorization"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/app-sessions": {
+      "post": {
+        "operationId": "createAppSession",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Start an App session with an App authorization code",
+        "description": "Uses the App authorization code up and returns the token of a new App session when the code verifier matches the code challenge of `authorizeApp`. The Tauri App sends the token as a bearer token.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The token of the App session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "The App authorization code is unknown, used or older than 5 minutes, or the code verifier does not match.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -522,6 +644,14 @@
         "responses": {
           "200": {
             "description": "One page of music works.",
+            "headers": {
+              "Selah-Version": {
+                "description": "The release of the server, such as `0.1.0`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1046,7 +1176,12 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "__Host-selah_session",
-        "description": "The cookie that `signIn` sets."
+        "description": "The cookie of a web session, which `signIn` sets."
+      },
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token of an App session, which `createAppSession` returns."
       }
     },
     "schemas": {
@@ -1143,6 +1278,66 @@
           },
           "password": {
             "$ref": "#/components/schemas/Password"
+          }
+        }
+      },
+      "AppAuthorizationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code_challenge"
+        ],
+        "properties": {
+          "code_challenge": {
+            "description": "The base64url SHA-256 of the code verifier, without padding (`S256` of RFC 7636).",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        }
+      },
+      "Token": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "AppAuthorization": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/Token"
+          }
+        }
+      },
+      "AppSessionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "code_verifier"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/Token"
+          },
+          "code_verifier": {
+            "description": "The code verifier of RFC 7636.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._~-]{43,128}$"
+          }
+        }
+      },
+      "AppSession": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "$ref": "#/components/schemas/Token"
           }
         }
       },

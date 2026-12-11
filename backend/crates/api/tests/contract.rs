@@ -166,9 +166,14 @@ impl Checker {
         (status, body)
     }
 
-    /// Sends `POST path` with the JSON `body`.
+    /// Sends `POST path` with the JSON `body`, and the session cookie once the member signed in.
     async fn post(&mut self, path: &str, body: &Value) -> (u16, Value, HeaderMap) {
         let request = Request::post(path).header(header::CONTENT_TYPE, "application/json");
+        let request = if self.cookie.is_empty() {
+            request
+        } else {
+            request.header(header::COOKIE, &self.cookie)
+        };
         self.call(
             Works::Count(0),
             path,
@@ -312,6 +317,66 @@ async fn sets_a_password_and_signs_in(checker: &mut Checker, link: &str) {
     }
     assert_eq!(statuses, [401, 401, 401, 401, 401, 429]);
     assert_eq!(retry_after.unwrap(), "900");
+}
+
+/// Calls `authorizeApp` and `createAppSession` with each documented status, then lists music works with the App
+/// session's bearer token.
+async fn signs_the_app_in(checker: &mut Checker) {
+    let authorize = "/api/v1/app-authorizations";
+    let start = "/api/v1/app-sessions";
+    let list = "/api/v1/music-works";
+    let verifier = "v".repeat(43);
+    let request = json!({ "code_challenge": common::challenge_of(&verifier) });
+
+    let (status, invalid, _) = checker.post(authorize, &json!({ "code_challenge": "x" })).await;
+    assert_eq!(
+        (status, &invalid["errors"]),
+        (422, &json!([{ "pointer": "/code_challenge", "code": "invalid" }]))
+    );
+    let (status, authorized, _) = checker.post(authorize, &request).await;
+    assert_eq!(status, 201);
+    let code = authorized["code"].as_str().unwrap();
+
+    let (status, invalid, _) = checker.post(start, &json!({ "code": "x", "code_verifier": "y" })).await;
+    assert_eq!(
+        (status, &invalid["errors"]),
+        (
+            422,
+            &json!([
+                { "pointer": "/code", "code": "invalid" },
+                { "pointer": "/code_verifier", "code": "invalid" },
+            ])
+        )
+    );
+    let wrong = json!({ "code": code, "code_verifier": "w".repeat(43) });
+    assert_eq!(checker.post(start, &wrong).await.0, 401);
+    let (_, authorized, _) = checker.post(authorize, &request).await;
+    let exchange = json!({ "code": authorized["code"], "code_verifier": verifier });
+    let (status, session, _) = checker.post(start, &exchange).await;
+    assert_eq!(status, 201);
+    assert_eq!(checker.post(start, &exchange).await.0, 401);
+
+    let as_app = |token: &str| {
+        Request::get(list)
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    let token = session["token"].as_str().unwrap();
+    let (status, _, headers) = checker.call(Works::Count(1), list, as_app(token)).await;
+    assert_eq!(
+        (status, headers["selah-version"].to_str().unwrap()),
+        (200, env!("CARGO_PKG_VERSION"))
+    );
+    let web_token = checker.cookie.split_once('=').unwrap().1.to_owned();
+    let (status, _, headers) = checker.call(Works::Count(1), list, as_app(&web_token)).await;
+    assert_eq!(status, 401);
+    assert!(!headers.contains_key("selah-version"));
+
+    let app_cookie = format!("{}={token}", common::SESSION_COOKIE);
+    let web_cookie = std::mem::replace(&mut checker.cookie, app_cookie);
+    assert_eq!(checker.post(authorize, &request).await.0, 401);
+    checker.cookie = web_cookie;
 }
 
 /// Calls the Google sign-in operations: first without a Google configuration, then with one. Each request is
@@ -615,7 +680,13 @@ async fn every_operation_conforms_to_the_contract() {
         (401, &json!("/problems/unauthenticated"))
     );
 
+    let (status, ..) = checker
+        .post("/api/v1/app-authorizations", &json!({ "code_challenge": "x" }))
+        .await;
+    assert_eq!(status, 401);
+
     sets_a_password_and_signs_in(&mut checker, &link).await;
+    signs_the_app_in(&mut checker).await;
     signs_in_with_a_link(&mut checker).await;
     creates_and_updates_a_music_work(&mut checker).await;
     lists_versions(&mut checker).await;

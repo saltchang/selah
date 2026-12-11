@@ -1,4 +1,5 @@
 import {
+  authorizeApp,
   listSignInProviders,
   requestSignInLink,
   setPassword,
@@ -20,6 +21,7 @@ import {
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { appLinkFor, appSignInRequestOf } from "./infrastructure/appSignIn";
 import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
 import { scoreFileReader, scoreFileWriter } from "./infrastructure/scoreFile";
@@ -43,6 +45,7 @@ if (setupToken !== null || signInLinkToken !== null || signInFailed)
   removeArrivalFromAddressBarAndHistory();
 
 const gateway = identityGateway(window.location.origin);
+const appSignInRequest = appSignInRequestOf(window.location);
 const reader = musicWorkReader(window.location.origin);
 const writer = musicWorkWriter(window.location.origin);
 const root = document.getElementById("root");
@@ -71,6 +74,10 @@ if (root) {
           signInWithLink: signInWithLink(gateway),
         }}
         setupToken={setupToken}
+        authorizeApp={
+          appSignInRequest &&
+          appLinkFor(authorizeApp(gateway), appSignInRequest)
+        }
         signInLinkToken={signInLinkToken}
         signInFailed={signInFailed}
       />

@@ -71,6 +71,39 @@ test("deletes the session to sign out", async () => {
   });
 });
 
+test("sends the code challenge and returns the App authorization code", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ code: "c1" }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    ),
+  );
+
+  expect(await gateway().authorizeApp("x".repeat(43))).toEqual({
+    ok: true,
+    value: "c1",
+  });
+  expect(await sent()).toEqual({
+    method: "POST",
+    url: "http://selah.test/api/v1/app-authorizations",
+    body: JSON.stringify({ code_challenge: "x".repeat(43) }),
+  });
+});
+
+test("returns the error of a refused App authorization", async () => {
+  respond(401, { type: "/problems/x", title: "x", status: 401 });
+
+  expect(await gateway().authorizeApp("x".repeat(43))).toEqual({
+    ok: false,
+    error: { kind: "unauthenticated" },
+  });
+});
+
 test("reads whether the deployment offers a sign-in link", async () => {
   respond(200, { sign_in_link: true });
 
@@ -150,6 +183,10 @@ test("returns an unavailable error when the request fails", async () => {
   );
 
   expect(await gateway().signOut()).toEqual({
+    ok: false,
+    error: { kind: "unavailable" },
+  });
+  expect(await gateway().authorizeApp("x".repeat(43))).toEqual({
     ok: false,
     error: { kind: "unavailable" },
   });

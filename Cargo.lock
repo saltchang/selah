@@ -87,6 +87,7 @@ version = "0.2.0"
 dependencies = [
  "application",
  "axum",
+ "base64 0.22.1",
  "domain",
  "futures-util",
  "http-body-util",

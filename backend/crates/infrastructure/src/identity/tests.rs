@@ -4,7 +4,7 @@ use application::error::AppError;
 use application::identity::provider::SignInAttempt;
 use application::identity::{PasswordHasher, TokenSource};
 use domain::audit::AuditAction;
-use domain::identity::{Password, Provider, Token};
+use domain::identity::{Client, CodeChallenge, CodeVerifier, Password, Provider, Token};
 use sqlx::PgPool;
 
 use super::*;
@@ -60,7 +60,10 @@ async fn with_session(pool: &PgPool) -> (PgIdentityStore, MemberId) {
     let set = event(member, AuditAction::PasswordSet, NOW);
     assert!(store.set_password(link(1), "hash", set).await.unwrap());
     let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
-    store.start_session(member, link(2), signed_in).await.unwrap();
+    store
+        .start_session(member, link(2), Client::Web, signed_in)
+        .await
+        .unwrap();
     (store, member)
 }
 
@@ -90,7 +93,7 @@ async fn a_session_tells_the_role_of_its_member(pool: PgPool) {
         .await
         .unwrap();
     let actor = store
-        .touch_session(link(2), NOW, NOW - MINUTE, NOW - MINUTE)
+        .touch_session(link(2), Client::Web, NOW, NOW - MINUTE, NOW - MINUTE)
         .await
         .unwrap();
     assert_eq!(actor.map(|actor| actor.role), Some(Role::Editor));
@@ -147,7 +150,7 @@ async fn a_new_setup_link_removes_the_password_the_sessions_and_the_earlier_link
     assert_eq!(store.credential(&email()).await.unwrap().unwrap().password_hash, None);
     assert_eq!(
         store
-            .touch_session(link(2), NOW, NOW - MINUTE, NOW - MINUTE)
+            .touch_session(link(2), Client::Web, NOW, NOW - MINUTE, NOW - MINUTE)
             .await
             .unwrap(),
         None
@@ -157,26 +160,141 @@ async fn a_new_setup_link_removes_the_password_the_sessions_and_the_earlier_link
 }
 
 #[sqlx::test]
+async fn a_new_setup_link_removes_the_app_authorization_codes(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    store
+        .authorize_app(link(5), member, CodeChallenge([7; 32]), NOW + MINUTE)
+        .await
+        .unwrap();
+    let created = event(member, AuditAction::SetupLinkCreated, NOW);
+    store
+        .replace_credentials(member, link(3), NOW + MINUTE, created)
+        .await
+        .unwrap();
+    assert_eq!(store.use_app_authorization(link(5), NOW).await.unwrap(), None);
+}
+
+#[sqlx::test]
+async fn an_app_authorization_code_works_once_before_it_expires(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    let challenge = CodeChallenge([7; 32]);
+    store
+        .authorize_app(link(5), member, challenge, NOW + MINUTE)
+        .await
+        .unwrap();
+    store
+        .authorize_app(link(6), member, challenge, NOW + MINUTE)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        store.use_app_authorization(link(5), NOW).await.unwrap(),
+        Some((member, challenge))
+    );
+    assert_eq!(store.use_app_authorization(link(5), NOW).await.unwrap(), None);
+    assert_eq!(store.use_app_authorization(link(6), NOW + MINUTE).await.unwrap(), None);
+}
+
+#[sqlx::test]
+async fn using_a_code_removes_the_expired_ones(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    let challenge = CodeChallenge([7; 32]);
+    store.authorize_app(link(5), member, challenge, NOW).await.unwrap();
+    store
+        .authorize_app(link(6), member, challenge, NOW + MINUTE)
+        .await
+        .unwrap();
+    assert_eq!(store.use_app_authorization(link(9), NOW).await.unwrap(), None);
+    let codes = sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM app_authorization"#)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(codes, 1);
+}
+
+#[sqlx::test]
+async fn a_session_authenticates_only_its_client(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
+    store
+        .start_session(member, link(8), Client::App, signed_in)
+        .await
+        .unwrap();
+    let before = NOW - MINUTE;
+    assert_eq!(
+        store
+            .touch_session(link(8), Client::App, NOW, before, before)
+            .await
+            .unwrap(),
+        Some(administrator(member))
+    );
+    assert_eq!(
+        store
+            .touch_session(link(8), Client::Web, NOW, before, before)
+            .await
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        store
+            .touch_session(link(2), Client::App, NOW, before, before)
+            .await
+            .unwrap(),
+        None
+    );
+}
+
+#[sqlx::test]
 async fn a_session_lasts_until_a_timeout_or_its_end(pool: PgPool) {
     let (store, member) = with_session(&pool).await;
     let before = NOW - MINUTE;
     let later = NOW + MINUTE;
 
     assert_eq!(
-        store.touch_session(link(2), later, before, before).await.unwrap(),
+        store
+            .touch_session(link(2), Client::Web, later, before, before)
+            .await
+            .unwrap(),
         Some(administrator(member))
     );
     assert_eq!(
-        store.touch_session(link(2), later, before, NOW).await.unwrap(),
+        store
+            .touch_session(link(2), Client::Web, later, before, NOW)
+            .await
+            .unwrap(),
         Some(administrator(member))
     );
-    assert_eq!(store.touch_session(link(2), later, before, later).await.unwrap(), None);
-    assert_eq!(store.touch_session(link(2), later, NOW, before).await.unwrap(), None);
-    assert_eq!(store.touch_session(link(9), later, before, before).await.unwrap(), None);
+    assert_eq!(
+        store
+            .touch_session(link(2), Client::Web, later, before, later)
+            .await
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        store
+            .touch_session(link(2), Client::Web, later, NOW, before)
+            .await
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        store
+            .touch_session(link(9), Client::Web, later, before, before)
+            .await
+            .unwrap(),
+        None
+    );
 
     let signed_out = event(member, AuditAction::SignedOut, later);
     store.end_session(link(2), signed_out).await.unwrap();
-    assert_eq!(store.touch_session(link(2), later, before, before).await.unwrap(), None);
+    assert_eq!(
+        store
+            .touch_session(link(2), Client::Web, later, before, before)
+            .await
+            .unwrap(),
+        None
+    );
     assert_eq!(
         actions(&pool).await,
         ["setup_link.created", "password.set", "sign_in.succeeded", "sign_out"]
@@ -278,6 +396,16 @@ fn tokens_are_random_and_hash_to_sha_256() {
         tokens.hash(&token).0[..4],
         [0x60, 0xe0, 0x5b, 0xd1],
         "the SHA-256 of 64 zeros starts with 60e05bd1"
+    );
+}
+
+#[test]
+fn the_code_challenge_is_the_sha_256_of_the_verifier() {
+    let verifier = CodeVerifier::parse("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".to_owned()).unwrap();
+    assert_eq!(
+        RandomTokens.challenge(&verifier).0[..3],
+        [0x13, 0xd3, 0x1e],
+        "RFC 7636 appendix B: the challenge starts with E9Me in base64url"
     );
 }
 

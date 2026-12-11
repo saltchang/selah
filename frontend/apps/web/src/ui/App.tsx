@@ -1,15 +1,8 @@
-import { I18nProvider } from "@lingui/react";
-import { i18n } from "@selah/i18n";
-import {
-  QueryCache,
-  QueryClient,
-  QueryClientProvider,
-} from "@tanstack/react-query";
 import { useState } from "react";
-import { LoadError } from "./errors";
-import { LocalePicker } from "./LocalePicker";
+import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
 import { MusicWorkList, type LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
+import { Shell } from "./Shell";
 import {
   SignIn,
   type ListSignInProviders,
@@ -35,20 +28,24 @@ type View =
   | "setPassword"
   | "signInWithLink"
   | { readonly signIn: SignInNotice }
-  | "musicWorks";
+  | "musicWorks"
+  | "appSignIn";
+
+const viewAfterSignIn = (authorizeApp: AuthorizeAppAction | null): View =>
+  authorizeApp === null ? "musicWorks" : "appSignIn";
 
 const firstView = (
   setupToken: string | null,
   signInLinkToken: string | null,
   signInFailed: boolean,
+  authorizeApp: AuthorizeAppAction | null,
 ): View => {
   if (setupToken !== null) return "setPassword";
   if (signInLinkToken !== null) return "signInWithLink";
-  return signInFailed ? { signIn: "providerFailed" } : "musicWorks";
+  return signInFailed
+    ? { signIn: "providerFailed" }
+    : viewAfterSignIn(authorizeApp);
 };
-
-const isUnauthenticated = (error: Readonly<Error>) =>
-  error instanceof LoadError && error.appError.kind === "unauthenticated";
 
 export function App({
   library,
@@ -56,75 +53,69 @@ export function App({
   setupToken,
   signInLinkToken,
   signInFailed,
+  authorizeApp,
 }: {
   readonly library: LibraryActions;
   readonly identity: IdentityActions;
   readonly setupToken: string | null;
   readonly signInLinkToken: string | null;
   readonly signInFailed: boolean;
+  /** Set when the Tauri App opened `/app-sign-in` to sign in. */
+  readonly authorizeApp: AuthorizeAppAction | null;
 }) {
   const [view, setView] = useState<View>(() =>
-    firstView(setupToken, signInLinkToken, signInFailed),
+    firstView(setupToken, signInLinkToken, signInFailed, authorizeApp),
   );
-  // The list shows a retry button, so a failed request is not retried behind the member's back.
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-        queryCache: new QueryCache({
-          onError: (error: Readonly<Error>) => {
-            if (isUnauthenticated(error)) setView({ signIn: null });
-          },
-        }),
-      }),
-  );
-  const forgetWhatTheMemberLoaded = () => {
-    queryClient.clear();
-  };
   const showSignIn = () => {
-    forgetWhatTheMemberLoaded();
     setView({ signIn: null });
+  };
+  const signedIn = () => {
+    setView(viewAfterSignIn(authorizeApp));
   };
 
   return (
-    <I18nProvider i18n={i18n}>
-      <QueryClientProvider client={queryClient}>
-        <header>
-          <p>selah</p>
-          <LocalePicker />
-          {view === "musicWorks" && (
-            <SignOut signOut={identity.signOut} onSignedOut={showSignIn} />
-          )}
-        </header>
-        <main>
-          {view === "setPassword" && setupToken !== null && (
-            <SetPassword
-              setPassword={identity.setPassword}
-              token={setupToken}
-              onPasswordSet={() => setView({ signIn: "passwordSet" })}
-            />
-          )}
-          {view === "signInWithLink" && signInLinkToken !== null && (
-            <SignInWithLink
-              signInWithLink={identity.signInWithLink}
-              token={signInLinkToken}
-              onSignedIn={() => setView("musicWorks")}
-              onUnusable={() => setView({ signIn: "linkUnusable" })}
-            />
-          )}
-          {typeof view === "object" && (
-            <SignIn
-              signIn={identity.signIn}
-              listProviders={identity.listSignInProviders}
-              signInMethods={identity.signInMethods}
-              requestSignInLink={identity.requestSignInLink}
-              notice={view.signIn}
-              onSignedIn={() => setView("musicWorks")}
-            />
-          )}
-          {view === "musicWorks" && <MusicWorkList library={library} />}
-        </main>
-      </QueryClientProvider>
-    </I18nProvider>
+    <Shell
+      onUnauthenticated={showSignIn}
+      actions={
+        view === "musicWorks" ? (
+          <SignOut signOut={identity.signOut} onSignedOut={showSignIn} />
+        ) : null
+      }
+    >
+      <>
+        {view === "setPassword" && setupToken !== null && (
+          <SetPassword
+            setPassword={identity.setPassword}
+            token={setupToken}
+            onPasswordSet={() => setView({ signIn: "passwordSet" })}
+          />
+        )}
+        {view === "signInWithLink" && signInLinkToken !== null && (
+          <SignInWithLink
+            signInWithLink={identity.signInWithLink}
+            token={signInLinkToken}
+            onSignedIn={signedIn}
+            onUnusable={() => setView({ signIn: "linkUnusable" })}
+          />
+        )}
+        {typeof view === "object" && (
+          <SignIn
+            signIn={identity.signIn}
+            listProviders={identity.listSignInProviders}
+            signInMethods={identity.signInMethods}
+            requestSignInLink={identity.requestSignInLink}
+            notice={view.signIn}
+            onSignedIn={signedIn}
+          />
+        )}
+        {view === "appSignIn" && authorizeApp !== null && (
+          <AppSignIn
+            authorizeApp={authorizeApp}
+            onUnauthenticated={showSignIn}
+          />
+        )}
+        {view === "musicWorks" && <MusicWorkList library={library} />}
+      </>
+    </Shell>
   );
 }

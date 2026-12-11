@@ -78,6 +78,32 @@ ready_runs_image_and_sast_without_scans() {
     HEAD_SHA="$head" ACTION=ready_for_review
 }
 
+app_change_runs_the_tauri_app_checks() {
+  local head
+  head=$(commit frontend/apps/app/src-tauri/src/lib.rs)
+  check "app=true android=true image=true image_scan=false" HEAD_SHA="$head"
+}
+
+backend_change_skips_the_tauri_app_checks() {
+  local head
+  head=$(commit backend/src/no_app.rs)
+  check "app=false android=false image=true" HEAD_SHA="$head"
+}
+
+android_runs_again_after_a_run_that_passed_only_image() {
+  local first second
+  first=$(commit frontend/packages/core/src/shared.ts)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit docs/after_app.md)
+  check "app=false android=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+draft_skips_the_tauri_app_checks() {
+  local head
+  head=$(commit frontend/apps/app/src/main.tsx)
+  check "app=false android=false" HEAD_SHA="$head" DRAFT=true
+}
+
 lockfile_runs_dependency_and_image_scans() {
   local head
   head=$(commit Cargo.lock)

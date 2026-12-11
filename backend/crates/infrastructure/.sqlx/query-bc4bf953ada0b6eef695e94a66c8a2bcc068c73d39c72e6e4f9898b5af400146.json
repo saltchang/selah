@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM app_authorization WHERE code_hash = $1 RETURNING member_id, code_challenge",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "app_authorization",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "code_challenge",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "app_authorization",
+            "name": "code_challenge"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "bc4bf953ada0b6eef695e94a66c8a2bcc068c73d39c72e6e4f9898b5af400146"
+}

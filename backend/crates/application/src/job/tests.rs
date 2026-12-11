@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use domain::audit::AuditEvent;
-use domain::identity::{Email, SIGN_IN_ATTEMPT_LIFETIME, Token, TokenHash};
+use domain::identity::{CodeChallenge, CodeVerifier, Email, SIGN_IN_ATTEMPT_LIFETIME, Token, TokenHash};
 use domain::shared::MemberId;
 use uuid::Uuid;
 
@@ -146,6 +146,10 @@ impl TokenSource for Fake {
 
     fn hash(&self, _: &Token) -> TokenHash {
         TokenHash([0; 32])
+    }
+
+    fn challenge(&self, _: &CodeVerifier) -> CodeChallenge {
+        CodeChallenge([0; 32])
     }
 }
 

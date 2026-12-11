@@ -34,6 +34,8 @@ jobs:
       image: ${{ steps.changes.outputs.image }}
       image_scan: ${{ steps.changes.outputs.image_scan }}
       image_scan_main: ${{ steps.changes.outputs.image_scan_main }}
+      app: ${{ steps.changes.outputs.app }}
+      android: ${{ steps.changes.outputs.android }}
       security: ${{ steps.changes.outputs.security }}
       dependencies: ${{ steps.changes.outputs.dependencies }}
       workflows: ${{ steps.changes.outputs.workflows }}
@@ -192,7 +194,7 @@ jobs:
     needs: quick
     if: needs.quick.outputs.image == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       # The reference deployment runs the image that this job builds.
       SELAH_IMAGE: selah:dev
@@ -234,6 +236,31 @@ jobs:
           # This job builds the image: it restores no package cache that another run could have written.
           restore-cache: false
       - run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: Install WebKitGTK, its WebDriver, Secret Service and tauri-driver for the Tauri App
+        if: needs.quick.outputs.app == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev webkit2gtk-driver \
+            xvfb gnome-keyring dbus-daemon xdg-utils desktop-file-utils
+          rustup show active-toolchain || rustup toolchain install
+          cargo install --locked tauri-driver --version 2.2.0
+      # shortcut: builds the App without a Rust cache, add a cache that main writes once the build takes too long.
+      - name: Build the Tauri App for Linux
+        if: needs.quick.outputs.app == 'true'
+        run: pnpm --filter app tauri build --debug --bundles deb
+      - name: Check the format and lint of the Tauri App's Rust code, and run its tests
+        if: needs.quick.outputs.app == 'true'
+        working-directory: frontend/apps/app/src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.quick.outputs.app == 'true'
+        with:
+          name: selah-app-linux
+          path: frontend/apps/app/src-tauri/target/debug/bundle/deb/*.deb
+          if-no-files-found: error
       - name: Install the reference deployment as docs/self-hosting/README.md says
         run: |
           cp deploy/.env.example deploy/.env
@@ -265,6 +292,28 @@ jobs:
         env:
           SELAH_URL: https://localhost
         run: pnpm e2e
+      - name: Sign in to the Tauri App on Linux through tauri-driver and the system browser
+        if: needs.quick.outputs.app == 'true'
+        env:
+          SELAH_URL: https://localhost
+          SELAH_APP: ${{ github.workspace }}/frontend/apps/app/src-tauri/target/debug/selah-app
+          SELAH_APP_OPENED: ${{ runner.temp }}/opened.txt
+        run: |
+          # The App opens the sign-in page with xdg-open, which prefers the browser of the desktop over BROWSER.
+          # This xdg-open writes each URL to a file instead.
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\necho "$1" >> "$SELAH_APP_OPENED"\n' > "$RUNNER_TEMP/bin/xdg-open" && chmod +x "$RUNNER_TEMP/bin/xdg-open"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          # The App keeps its token in Secret Service, which gnome-keyring serves on the D-Bus session bus.
+          xvfb-run --auto-servernum dbus-run-session -- sh -c '
+            printf selah | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+            tauri-driver &
+            pnpm --filter web exec playwright test --project member --no-deps e2e/tauri-app.spec.ts'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() && needs.quick.outputs.app == 'true' }}
+        with:
+          name: tauri-app-e2e
+          path: frontend/apps/web/test-results
       - name: Run Lighthouse CI
         id: lighthouse
         run: |
@@ -315,6 +364,52 @@ jobs:
       - name: Print the logs
         if: failure()
         run: docker compose --file deploy/compose.yaml logs
+
+  android:
+    needs: quick
+    if: needs.quick.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      - run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-linux-android x86_64-linux-android
+      # The Android project is generated from tauri.conf.json, so the repo does not keep it.
+      # One APK for both: phones and tablets run arm64, the emulator runs x86_64.
+      - name: Build the debug APK of the Tauri App
+        working-directory: frontend/apps/app
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/.github/ci/maven-central-mirror.gradle" ~/.gradle/init.d/
+          pnpm tauri android init --ci
+          pnpm tauri android build --debug --apk --target aarch64 --target x86_64 --ci
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selah-app-android
+          path: frontend/apps/app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # shortcut: downloads the system image on each run, cache the AVD from main once the job takes too long.
+      - name: Install the debug APK on the emulator and check the App's first screen
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: .github/ci/android-first-screen.sh "$RUNNER_TEMP/android"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: android-first-screen
+          path: ${{ runner.temp }}/android
 
   security:
     needs: quick

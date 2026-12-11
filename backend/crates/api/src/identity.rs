@@ -3,11 +3,16 @@ use std::sync::Arc;
 use application::error::AppError;
 use axum::Json;
 use axum::extract::{Query, Request, State};
-use axum::http::header::{COOKIE, LOCATION, SET_COOKIE};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::header::{AUTHORIZATION, COOKIE, LOCATION, SET_COOKIE};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::Next;
 use axum::response::{AppendHeaders, IntoResponse, Response};
-use domain::identity::{Email, IdentityError, Password, SESSION_ABSOLUTE_TIMEOUT, SIGN_IN_ATTEMPT_LIFETIME, Token};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use domain::identity::{
+    Client, CodeChallenge, CodeVerifier, Email, IdentityError, Password, SESSION_ABSOLUTE_TIMEOUT,
+    SIGN_IN_ATTEMPT_LIFETIME, Token,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
@@ -15,6 +20,7 @@ use crate::json::JsonBody;
 use crate::problem::{FieldError, Problem};
 
 const SESSION_COOKIE: &str = "__Host-selah_session";
+const SELAH_VERSION: &str = "selah-version";
 const SIGN_IN_COOKIE: &str = "__Host-selah_sign_in";
 const ATTEMPT_COOKIE: &str = "__Host-selah_sign_in_attempt";
 const SIGNED_IN: &str = "/";
@@ -32,6 +38,29 @@ pub struct PasswordSetup {
 pub struct SignIn {
     email: String,
     password: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AppAuthorizationRequest {
+    code_challenge: String,
+}
+
+#[derive(Serialize)]
+pub struct AppAuthorization {
+    code: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AppSessionRequest {
+    code: String,
+    code_verifier: String,
+}
+
+#[derive(Serialize)]
+pub struct AppSession {
+    token: String,
 }
 
 #[derive(Deserialize)]
@@ -97,6 +126,22 @@ fn cookie_token(headers: &HeaderMap, cookie: &str) -> Option<Token> {
         .find_map(|(_, value)| Token::parse(value.to_owned()).ok())
 }
 
+/// The bearer token of an App session, or else the cookie of a web session (docs/architecture/security.md#tauri-app
+/// rule 5).
+fn credentials(headers: &HeaderMap) -> Option<(Token, Client)> {
+    let Some(authorization) = headers.get(AUTHORIZATION) else {
+        return session_token(headers).map(|token| (token, Client::Web));
+    };
+    let token = authorization.to_str().ok()?.strip_prefix("Bearer ")?;
+    Token::parse(token.to_owned()).ok().map(|token| (token, Client::App))
+}
+
+/// The SHA-256 hash in a base64url `S256` code challenge.
+fn code_challenge(raw: &str) -> Option<CodeChallenge> {
+    let bytes = URL_SAFE_NO_PAD.decode(raw).ok()?;
+    bytes.try_into().ok().map(CodeChallenge)
+}
+
 fn redirect<const N: usize>(location: &str, cookies: [String; N]) -> Response {
     (
         StatusCode::SEE_OTHER,
@@ -142,6 +187,32 @@ pub async fn sign_out(State(state): State<Arc<AppState>>, headers: HeaderMap) ->
     let session = session_token(&headers).ok_or_else(Problem::unauthenticated)?;
     state.identity.sign_out(&session).await?;
     Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, session_cookie("", 0))]))
+}
+
+pub async fn authorize_app(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    JsonBody(body): JsonBody<AppAuthorizationRequest>,
+) -> Result<impl IntoResponse, Problem> {
+    let session = session_token(&headers).ok_or_else(Problem::unauthenticated)?;
+    let challenge = code_challenge(&body.code_challenge)
+        .ok_or_else(|| Problem::validation(vec![FieldError::invalid("/code_challenge")]))?;
+    let code = state.identity.authorize_app(&session, challenge).await?;
+    let code = code.expose().to_owned();
+    Ok((StatusCode::CREATED, Json(AppAuthorization { code })))
+}
+
+pub async fn create_app_session(
+    State(state): State<Arc<AppState>>,
+    JsonBody(body): JsonBody<AppSessionRequest>,
+) -> Result<impl IntoResponse, Problem> {
+    let (code, verifier) = fields(
+        ("/code", Token::parse(body.code)),
+        ("/code_verifier", CodeVerifier::parse(body.code_verifier)),
+    )?;
+    let session = state.identity.start_app_session(&code, &verifier).await?;
+    let token = session.expose().to_owned();
+    Ok((StatusCode::CREATED, Json(AppSession { token })))
 }
 
 pub async fn providers(State(state): State<Arc<AppState>>) -> Json<SignInProviders> {
@@ -235,14 +306,19 @@ pub async fn sign_in_with_link(
     Ok((StatusCode::NO_CONTENT, cookies))
 }
 
-/// Lets the request through when its cookie holds a valid session, with the session's `Actor` as an extension.
+/// Lets the request through when it holds a valid session, with the session's `Actor` as an extension, and adds the
+/// server's release as `Selah-Version` to the response (docs/architecture/architecture.md#版本策略 rule 6).
 pub async fn require_session(
     State(state): State<Arc<AppState>>,
     mut request: Request,
     next: Next,
 ) -> Result<Response, Problem> {
-    let session = session_token(request.headers()).ok_or_else(Problem::unauthenticated)?;
-    let actor = state.identity.authenticate(&session).await?;
+    let (session, client) = credentials(request.headers()).ok_or_else(Problem::unauthenticated)?;
+    let actor = state.identity.authenticate(&session, client).await?;
     request.extensions_mut().insert(actor);
-    Ok(next.run(request).await)
+    let mut response = next.run(request).await;
+    response
+        .headers_mut()
+        .insert(SELAH_VERSION, HeaderValue::from_static(env!("CARGO_PKG_VERSION")));
+    Ok(response)
 }

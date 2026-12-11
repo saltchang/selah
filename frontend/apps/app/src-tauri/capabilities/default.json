@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window may listen to the App's events and call the App's own commands, and nothing else.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-server",
+    "allow-set-server",
+    "allow-signed-in",
+    "allow-sign-in",
+    "allow-api-request"
+  ]
+}

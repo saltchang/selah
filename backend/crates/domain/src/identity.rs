@@ -5,16 +5,19 @@ pub const SETUP_LINK_LIFETIME: Duration = Duration::from_mins(30);
 pub const SIGN_IN_ATTEMPT_LIFETIME: Duration = Duration::from_mins(10);
 pub const SESSION_IDLE_TIMEOUT: Duration = Duration::from_hours(30 * 24);
 pub const SESSION_ABSOLUTE_TIMEOUT: Duration = Duration::from_hours(90 * 24);
+pub const APP_AUTHORIZATION_LIFETIME: Duration = Duration::from_mins(5);
 
 const EMAIL_MAX_CHARS: usize = 254;
 const PASSWORD_CHARS: std::ops::RangeInclusive<usize> = 12..=128;
 const TOKEN_CHARS: usize = 64;
+const CODE_VERIFIER_CHARS: std::ops::RangeInclusive<usize> = 43..=128;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IdentityError {
     InvalidEmail,
     InvalidPassword,
     InvalidToken,
+    InvalidCodeVerifier,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -98,6 +101,59 @@ impl Token {
 impl fmt::Debug for Token {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("Token(…)")
+    }
+}
+
+/// The PKCE code verifier of RFC 7636 that the App keeps while the member signs in. `Debug` does not print it.
+pub struct CodeVerifier(String);
+
+impl CodeVerifier {
+    /// # Errors
+    ///
+    /// Returns `IdentityError::InvalidCodeVerifier` unless the verifier holds 43 to 128 characters, each a letter, a
+    /// digit, `-`, `.`, `_` or `~`.
+    pub fn parse(raw: String) -> Result<Self, IdentityError> {
+        let is_unreserved = raw
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~'));
+        if !CODE_VERIFIER_CHARS.contains(&raw.len()) || !is_unreserved {
+            return Err(IdentityError::InvalidCodeVerifier);
+        }
+        Ok(Self(raw))
+    }
+
+    #[must_use]
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for CodeVerifier {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("CodeVerifier(…)")
+    }
+}
+
+/// The SHA-256 hash of a code verifier: the `S256` code challenge of RFC 7636 before base64url encoding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CodeChallenge(pub [u8; 32]);
+
+/// The kind of client a session belongs to. The web client sends its token in a cookie, the Tauri App as a bearer
+/// token (docs/architecture/security.md#tauri-app rule 5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Client {
+    Web,
+    App,
+}
+
+impl Client {
+    /// The name the database stores.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Web => "web",
+            Self::App => "app",
+        }
     }
 }
 

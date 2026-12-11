@@ -19,7 +19,7 @@ use application::library::score_file::{
     ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
 };
 use domain::audit::AuditEvent;
-use domain::identity::{Email, Password, Provider, Token, TokenHash};
+use domain::identity::{Client, CodeChallenge, CodeVerifier, Email, Password, Provider, Token, TokenHash};
 use domain::library::{ContentHash, ScoreFile, ScoreFormat, VersionSummary};
 use domain::shared::{Actor, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId};
 use uuid::Uuid;
@@ -34,7 +34,8 @@ pub const CODE: &str = "google code";
 struct State {
     password_hash: Option<String>,
     link: Option<TokenHash>,
-    sessions: Vec<TokenHash>,
+    sessions: Vec<(TokenHash, Client)>,
+    app_authorizations: Vec<(TokenHash, CodeChallenge)>,
     provider_attempts: Vec<(TokenHash, SignInAttempt)>,
     nonce: Option<String>,
     attempts: Vec<Attempt>,
@@ -106,13 +107,14 @@ impl IdentityStore for Members {
         })
     }
 
-    fn start_session(&self, _: MemberId, session: TokenHash, _: AuditEvent) -> PortFuture<'_, ()> {
-        self.respond(move |state| state.sessions.push(session))
+    fn start_session(&self, _: MemberId, session: TokenHash, client: Client, _: AuditEvent) -> PortFuture<'_, ()> {
+        self.respond(move |state| state.sessions.push((session, client)))
     }
 
     fn touch_session(
         &self,
         session: TokenHash,
+        client: Client,
         _: SystemTime,
         _: SystemTime,
         _: SystemTime,
@@ -123,11 +125,32 @@ impl IdentityStore for Members {
             Role::Administrator
         };
         let actor = Actor { member: MEMBER, role };
-        self.respond(move |state| state.sessions.contains(&session).then_some(actor))
+        self.respond(move |state| state.sessions.contains(&(session, client)).then_some(actor))
     }
 
     fn end_session(&self, session: TokenHash, _: AuditEvent) -> PortFuture<'_, ()> {
-        self.respond(move |state| state.sessions.retain(|known| *known != session))
+        self.respond(move |state| state.sessions.retain(|(known, _)| *known != session))
+    }
+
+    fn authorize_app(
+        &self,
+        code: TokenHash,
+        _: MemberId,
+        challenge: CodeChallenge,
+        _: SystemTime,
+    ) -> PortFuture<'_, ()> {
+        self.respond(move |state| state.app_authorizations.push((code, challenge)))
+    }
+
+    fn use_app_authorization(
+        &self,
+        code: TokenHash,
+        _: SystemTime,
+    ) -> PortFuture<'_, Option<(MemberId, CodeChallenge)>> {
+        self.respond(move |state| {
+            let index = state.app_authorizations.iter().position(|(known, _)| *known == code)?;
+            Some((MEMBER, state.app_authorizations.remove(index).1))
+        })
     }
 
     fn start_provider_attempt(&self, browser: TokenHash, attempt: SignInAttempt, _: SystemTime) -> PortFuture<'_, ()> {
@@ -220,7 +243,7 @@ impl SignInLinkStore for Members {
                 return false;
             };
             attempt.used = true;
-            state.sessions.push(session);
+            state.sessions.push((session, Client::Web));
             true
         })
     }
@@ -249,6 +272,19 @@ impl TokenSource for Members {
         hash.copy_from_slice(&token.expose().as_bytes()[32..]);
         TokenHash(hash)
     }
+
+    /// The first 32 bytes of the verifier, which `challenge_of` encodes.
+    fn challenge(&self, verifier: &CodeVerifier) -> CodeChallenge {
+        let mut challenge = [0; 32];
+        challenge.copy_from_slice(&verifier.expose().as_bytes()[..32]);
+        CodeChallenge(challenge)
+    }
+}
+
+/// The `code_challenge` that matches `verifier` with these ports.
+pub fn challenge_of(verifier: &str) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&verifier.as_bytes()[..32])
 }
 
 impl PasswordHasher for Members {

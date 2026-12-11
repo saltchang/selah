@@ -4,7 +4,7 @@ import type {
 } from "@selah/core/application/library";
 import type { Result } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
-import { createApiClient, type Schemas } from "@selah/api-client";
+import { createApiClient, type Fetch, type Schemas } from "@selah/api-client";
 import { failure, unreachable } from "./problem";
 
 type Item = Readonly<Schemas["MusicWorkItem"]>;
@@ -35,8 +35,11 @@ const workOf = async (
   }
 };
 
-export const musicWorkReader = (baseUrl: string): MusicWorkReader => {
-  const client = createApiClient(baseUrl);
+export const musicWorkReader = (
+  baseUrl: string,
+  fetch?: Fetch,
+): MusicWorkReader => {
+  const client = createApiClient(baseUrl, fetch);
   return {
     list: async (cursor) => {
       try {
@@ -66,8 +69,11 @@ export const musicWorkReader = (baseUrl: string): MusicWorkReader => {
   };
 };
 
-export const musicWorkWriter = (baseUrl: string): MusicWorkWriter => {
-  const client = createApiClient(baseUrl);
+export const musicWorkWriter = (
+  baseUrl: string,
+  fetch?: Fetch,
+): MusicWorkWriter => {
+  const client = createApiClient(baseUrl, fetch);
   return {
     create: (title, idempotencyKey) =>
       workOf(

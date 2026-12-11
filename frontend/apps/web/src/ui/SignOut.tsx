@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react";
 import type { signOut } from "@selah/core/application/identity";
 import type { AppErrorKind } from "@selah/core/application/result";
+import { useQueryClient } from "@tanstack/react-query";
 import { useActionState } from "react";
 import { errors } from "./errors";
 
@@ -16,12 +17,14 @@ export function SignOut({
   readonly onSignedOut: () => void;
 }) {
   const { _ } = useLingui();
+  const queryClient = useQueryClient();
   const [failure, submit, pending] = useActionState(
     async (): Promise<AppErrorKind | null> => {
       const result = await signOut();
       const sessionAlreadyEnded =
         !result.ok && result.error.kind === "unauthenticated";
       if (result.ok || sessionAlreadyEnded) {
+        queryClient.clear();
         onSignedOut();
         return null;
       }

@@ -31,6 +31,19 @@ export const identityGateway = (baseUrl: string): IdentityGateway => {
     signIn: (email, password) =>
       done(client.POST("/api/v1/session", { body: { email, password } })),
     signOut: () => done(client.DELETE("/api/v1/session")),
+    authorizeApp: async (codeChallenge) => {
+      try {
+        const { data, error, response } = await client.POST(
+          "/api/v1/app-authorizations",
+          { body: { code_challenge: codeChallenge } },
+        );
+        return data
+          ? { ok: true, value: data.code }
+          : failure(response.status, error);
+      } catch {
+        return unreachable;
+      }
+    },
     signInProviders: async () => {
       try {
         const { data, error, response } = await client.GET(
