@@ -50,11 +50,13 @@ enum Call {
     Sweep(SystemTime, SystemTime),
 }
 
-/// A store and a repository in one, which records every call. Each attach fails with `attach_error` when it is set.
+/// A store and a repository in one, which records every call. Each attach fails with `attach_error`, and each
+/// discard of old staged files with `staged_error`, when it is set.
 #[derive(Default)]
 struct Recorder {
     calls: Mutex<Vec<Call>>,
     attach_error: Option<AppError>,
+    staged_error: Option<AppError>,
     broken: Vec<(ContentHash, StoredState)>,
 }
 
@@ -108,7 +110,8 @@ impl ScoreFileStore for Recorder {
 
     fn discard_staged_before(&self, before: SystemTime) -> PortFuture<'_, ()> {
         self.record(Call::DiscardStagedBefore(before));
-        Box::pin(async { Ok(()) })
+        let result = self.staged_error.clone().map_or(Ok(()), Err);
+        Box::pin(async move { result })
     }
 
     fn read(&self, hash: ContentHash, range: Range<u64>) -> PortFuture<'_, Box<dyn ByteStream>> {
@@ -305,6 +308,17 @@ fn sweeps_the_staged_files_older_than_an_hour_and_the_files_unused_for_24_hours(
             Call::Sweep(Fixed.now(), NOW + Duration::from_hours(76))
         ]
     );
+}
+
+#[test]
+fn a_failed_discard_of_staged_files_still_sweeps_the_unused_files() {
+    let failure = AppError::Unavailable("permission denied".to_owned());
+    let recorder = Recorder {
+        staged_error: Some(failure.clone()),
+        ..Recorder::default()
+    };
+    assert_eq!(block_on(sweep_unused_files(&recorder, &recorder, &Fixed)), Err(failure));
+    assert!(matches!(recorder.calls().last(), Some(Call::Sweep(..))));
 }
 
 #[test]

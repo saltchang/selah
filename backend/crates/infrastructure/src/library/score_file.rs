@@ -84,6 +84,8 @@ impl PgScoreFileRepository {
             .await
             .map_err(|error| to_app_error(&error))?;
         // Last before the commit, so that a failed insert leaves no file in the store that no row names.
+        // shortcut: a commit that fails, or a request dropped, after `keep` leaves a file that no row names; sweep the
+        // files with no row once that happens.
         store.keep(file).await?;
         transaction.commit().await.map_err(|error| to_app_error(&error))?;
         score_file(&row)
@@ -141,6 +143,8 @@ impl PgScoreFileRepository {
         store: &dyn ScoreFileStore,
     ) -> Result<usize, AppError> {
         // A mark can be wrong: the marking update rechecks a row that an upload committed with its old snapshot.
+        // shortcut: a file replaced within the hour after a wrong mark is kept up to 1 hour less than 24 hours; record
+        // the time a file was last used once that matters.
         sqlx::query!(
             "UPDATE stored_file s SET unused_since = NULL
              WHERE unused_since IS NOT NULL AND EXISTS (SELECT 1 FROM score_file f WHERE f.sha256 = s.sha256)"

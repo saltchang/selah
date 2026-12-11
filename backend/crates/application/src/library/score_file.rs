@@ -173,7 +173,7 @@ pub async fn list_versions(
 ///
 /// # Errors
 ///
-/// Returns a port's error.
+/// Returns a port's error, after it has tried both deletions.
 pub async fn sweep_unused_files(
     repository: &dyn ScoreFileRepository,
     store: &dyn ScoreFileStore,
@@ -181,8 +181,10 @@ pub async fn sweep_unused_files(
 ) -> Result<usize, AppError> {
     let now = clock.now();
     let before = |age| now.checked_sub(age).unwrap_or(SystemTime::UNIX_EPOCH);
-    store.discard_staged_before(before(STAGED_FILE_RETENTION)).await?;
-    repository.sweep(now, before(UNUSED_FILE_RETENTION), store).await
+    // A staged file the store cannot delete must not keep the unused files from being deleted.
+    let discarded = store.discard_staged_before(before(STAGED_FILE_RETENTION)).await;
+    let deleted = repository.sweep(now, before(UNUSED_FILE_RETENTION), store).await;
+    discarded.and(deleted)
 }
 
 /// Each hash the store should hold but does not hold intact, with what the store found.
