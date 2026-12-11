@@ -69,6 +69,9 @@ check_library
 
 step "Roll back with the image as docs/self-hosting/README.md#回退 says, then upgrade again"
 old up --detach --wait --no-deps selah
+rolled_back=$(old ps --format '{{.Image}}' selah)
+echo "selah runs $rolled_back"
+[ "$rolled_back" != "$SELAH_IMAGE" ]
 check_library
 docker compose --file "$deploy/compose.yaml" up --detach --wait
 
