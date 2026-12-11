@@ -140,6 +140,10 @@ msgid "library.musicWork.invalidTitle"
 msgstr "Enter a title of 1 to 200 characters."
 
 #. js-lingui-explicit-id
+msgid "library.musicWork.scores"
+msgstr "Scores of “{title}”"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.title"
 msgstr "Title"
 
@@ -166,6 +170,70 @@ msgstr "Music works"
 #. js-lingui-explicit-id
 msgid "library.musicWorks.versions"
 msgstr "{count, plural, one {# version} other {# versions}}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.file"
+msgstr "PDF file"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.invalidFile"
+msgstr "Choose a PDF file of at most 50 MB."
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.loading"
+msgstr "Loading versions…"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.none"
+msgstr "No score files yet."
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.page"
+msgstr "Page {page}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.read"
+msgstr "Read {type}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.reading"
+msgstr "Opening the score file…"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.scoreType"
+msgstr "Score type"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.submit"
+msgstr "Upload"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.upload"
+msgstr "Upload a PDF score file"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.uploaded"
+msgstr "Uploaded the {type}."
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.version"
+msgstr "Catalog number {number}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.chord"
+msgstr "chord chart"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.lead"
+msgstr "lead sheet"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.numbered"
+msgstr "numbered notation"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.staff"
+msgstr "staff notation"
 
 #. js-lingui-explicit-id
 msgid "library.updateMusicWork.edit"

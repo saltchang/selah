@@ -29,6 +29,12 @@ paths:
     $ref: library.yaml#/paths/music-works
   /api/v1/music-works/{id}:
     $ref: library.yaml#/paths/music-work
+  /api/v1/music-works/{id}/versions:
+    $ref: library.yaml#/paths/versions
+  /api/v1/versions/{id}/score-files/{score_type}:
+    $ref: library.yaml#/paths/score-file-upload
+  /api/v1/score-files/{id}/content:
+    $ref: library.yaml#/paths/score-file-content
 components:
   securitySchemes:
     session:

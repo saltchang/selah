@@ -34,12 +34,15 @@ COPY backend backend
 # Declared after the dependency layer, so a new commit rebuilds only the workspace crates.
 ARG SELAH_COMMIT=unknown
 RUN SELAH_COMMIT=${SELAH_COMMIT} cargo build --release --locked --bin selah \
-    && cp target/release/selah /selah
+    && cp target/release/selah /selah \
+    && mkdir /score-files
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=backend /selah /usr/local/bin/selah
 COPY --from=web /src/frontend/apps/web/dist /usr/share/selah/web
-ENV SELAH_WEB__DIR=/usr/share/selah/web
+# The volume of the score files takes the owner of this directory when Docker creates it.
+COPY --from=backend --chown=nonroot:nonroot /score-files /var/lib/selah/score-files
+ENV SELAH_WEB__DIR=/usr/share/selah/web SELAH_STORAGE__DIR=/var/lib/selah/score-files
 EXPOSE 8080 9090
 USER nonroot
 ENTRYPOINT ["selah"]

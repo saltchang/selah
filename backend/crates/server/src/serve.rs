@@ -7,12 +7,15 @@ use std::time::{Duration, SystemTime};
 use api::{AppState, SecurityHeaders};
 use application::identity::{Identity, SignInLinks};
 use application::job::{Outcome, Worker};
+use application::library::score_file::sweep_unused_files;
 use axum::Router;
 use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
 use infrastructure::identity::{Argon2Hasher, PgIdentityStore, RandomTokens};
 use infrastructure::job::PgJobQueue;
 use infrastructure::library::PgMusicWorkRepository;
+use infrastructure::library::file_store::FsScoreFileStore;
+use infrastructure::library::score_file::PgScoreFileRepository;
 use infrastructure::mail::{SmtpMailer, SmtpSettings, SmtpTls};
 use infrastructure::postgres::{PgPool, PostgresProbe, lazy_pool, pending_migrations};
 use secrecy::ExposeSecret;
@@ -23,6 +26,8 @@ use crate::config::{self, Config, Smtp};
 use crate::create_admin::public_url;
 use crate::failure::Failure;
 
+/// How often the server deletes the stored files that no score file has used for 24 hours.
+const SWEEP_INTERVAL: Duration = Duration::from_hours(1);
 /// How long the worker waits before it looks for a due job again.
 const WORKER_POLL: Duration = Duration::from_secs(1);
 
@@ -41,7 +46,8 @@ async fn start(config_file: Option<&Path>) -> Result<(), Failure> {
     let pool = lazy_pool(config.database.url.expose_secret(), config.database.max_connections)
         .map_err(Failure::invalid("database.url"))?;
     check_migrations(&pool).await?;
-    let app = build(&config, pool)?;
+    let app = build(&config, pool.clone())?;
+    tokio::spawn(sweep_every_hour(pool, store(&config)));
     crate::metrics::install(config.metrics.addr).map_err(|error| Failure::Startup(error.to_string()))?;
     let listener = TcpListener::bind(config.http.addr)
         .await
@@ -82,6 +88,26 @@ pub fn identity(pool: PgPool) -> Result<Identity, Failure> {
         Arc::new(hasher),
         Arc::new(SystemClock),
     ))
+}
+
+pub(crate) fn store(config: &Config) -> Arc<FsScoreFileStore> {
+    Arc::new(FsScoreFileStore::new(config.storage.dir.clone()))
+}
+
+/// Runs the sweep once an hour, starting now. A failed sweep only logs, and the next one retries.
+// shortcut: a task in each server, not a job in the `job` table: the worker runs only the sign-in link job and starts
+// only with SMTP configured, and the table has no recurring job. Move the sweep there once the worker runs recurring
+// jobs without SMTP. The sweep's row locks keep two servers from deleting one file twice.
+async fn sweep_every_hour(pool: PgPool, store: Arc<FsScoreFileStore>) {
+    let repository = PgScoreFileRepository::new(pool);
+    let mut interval = tokio::time::interval(SWEEP_INTERVAL);
+    loop {
+        interval.tick().await;
+        match sweep_unused_files(&repository, store.as_ref(), &SystemClock).await {
+            Ok(deleted) => tracing::info!(deleted, "deleted the unused score files"),
+            Err(error) => tracing::warn!(?error, "deleting the unused score files failed; the next sweep retries"),
+        }
+    }
 }
 
 /// The sign-in link use cases when the operator configured SMTP. Starts the worker that mails the links.
@@ -164,6 +190,8 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
     let state = AppState {
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
+        score_files: Arc::new(PgScoreFileRepository::new(pool.clone())),
+        score_store: store(config),
         sign_in_links: sign_in_links(config, &pool)?,
         identity: Arc::new(identity(pool)?),
         clock: Arc::new(SystemClock),
@@ -202,4 +230,5 @@ fn shutdown_signal() -> std::io::Result<impl Future<Output = ()> + Send + 'stati
 }
 
 #[cfg(test)]
+#[expect(clippy::result_large_err, reason = "figment::Jail closures return figment::Error")]
 mod tests;
