@@ -223,7 +223,7 @@ async fn a_new_attempt_deletes_the_expired_ones(pool: PgPool) {
         .await
         .unwrap();
 
-    let states: Vec<String> = sqlx::query_scalar("SELECT state FROM sign_in_attempt")
+    let states: Vec<String> = sqlx::query_scalar("SELECT state FROM provider_sign_in_attempt")
         .fetch_all(&pool)
         .await
         .unwrap();
