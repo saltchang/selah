@@ -206,6 +206,181 @@
         }
       }
     },
+    "/api/v1/sign-in-methods": {
+      "get": {
+        "operationId": "getSignInMethods",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Read which sign-in methods the deployment offers",
+        "description": "Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The sign-in methods besides the password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInMethods"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/sign-in-links": {
+      "post": {
+        "operationId": "requestSignInLink",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Mail a sign-in link",
+        "description": "Starts a sign-in attempt in this browser and queues a mail with a sign-in link to the email. The mail goes out only when a member has the email, but the response is the same either way. The link works once, for 10 minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour, the response is `429` until the oldest request is an hour old.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInLinkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The attempt is started and the mail is queued.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The attempt cookie `__Host-selah_sign_in_attempt`, with `Path=/`, `Max-Age=600`, `Secure`, `HttpOnly` and `SameSite=Lax`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "description": "The deployment has no SMTP configuration, so it offers no sign-in link.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "429": {
+            "description": "The email asked for too many sign-in links.",
+            "headers": {
+              "Retry-After": {
+                "description": "The seconds to wait before the next try.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/sign-in-links/session": {
+      "post": {
+        "operationId": "signInWithLink",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Sign in with a sign-in link",
+        "description": "Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInLinkUse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The member is signed in.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of the attempt cookie.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "description": "The link is unknown, used or older than 10 minutes, the request has no attempt cookie of the attempt, or the deployment offers no sign-in link.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/music-works": {
       "get": {
         "operationId": "listMusicWorks",
@@ -840,6 +1015,12 @@
           }
         }
       },
+      "Email": {
+        "type": "string",
+        "format": "email",
+        "minLength": 3,
+        "maxLength": 254
+      },
       "SignIn": {
         "type": "object",
         "additionalProperties": false,
@@ -849,13 +1030,49 @@
         ],
         "properties": {
           "email": {
-            "type": "string",
-            "format": "email",
-            "minLength": 3,
-            "maxLength": 254
+            "$ref": "#/components/schemas/Email"
           },
           "password": {
             "$ref": "#/components/schemas/Password"
+          }
+        }
+      },
+      "SignInMethods": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sign_in_link"
+        ],
+        "properties": {
+          "sign_in_link": {
+            "description": "Whether members can sign in with a link sent by email.",
+            "type": "boolean"
+          }
+        }
+      },
+      "SignInLinkRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/Email"
+          }
+        }
+      },
+      "SignInLinkUse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "description": "The token after `#token=` in the sign-in link.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           }
         }
       },

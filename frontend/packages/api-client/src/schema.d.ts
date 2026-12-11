@@ -48,6 +48,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sign-in-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which sign-in methods the deployment offers
+         * @description Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP.
+         */
+        get: operations["getSignInMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a sign-in link
+         * @description Starts a sign-in attempt in this browser and queues a mail with a sign-in link to the email. The mail goes out only when a member has the email, but the response is the same either way. The link works once, for 10 minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour, the response is `429` until the oldest request is an hour old.
+         */
+        post: operations["requestSignInLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in-links/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with a sign-in link
+         * @description Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie.
+         */
+        post: operations["signInWithLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/music-works": {
         parameters: {
             query?: never;
@@ -195,10 +255,22 @@ export interface components {
             /** @description Each invalid field, for a `/problems/validation` problem. */
             errors?: components["schemas"]["FieldError"][];
         };
+        /** Format: email */
+        Email: string;
         SignIn: {
-            /** Format: email */
-            email: string;
+            email: components["schemas"]["Email"];
             password: components["schemas"]["Password"];
+        };
+        SignInMethods: {
+            /** @description Whether members can sign in with a link sent by email. */
+            sign_in_link: boolean;
+        };
+        SignInLinkRequest: {
+            email: components["schemas"]["Email"];
+        };
+        SignInLinkUse: {
+            /** @description The token after `#token=` in the sign-in link. */
+            token: string;
         };
         MusicWorkItem: {
             /** Format: uuid */
@@ -489,6 +561,118 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getSignInMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-in methods besides the password. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInMethods"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    requestSignInLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description The attempt is started and the mail is queued. */
+            202: {
+                headers: {
+                    /** @description The attempt cookie `__Host-selah_sign_in_attempt`, with `Path=/`, `Max-Age=600`, `Secure`, `HttpOnly` and `SameSite=Lax`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The deployment has no SMTP configuration, so it offers no sign-in link. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            /** @description The email asked for too many sign-in links. */
+            429: {
+                headers: {
+                    /** @description The seconds to wait before the next try. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    signInWithLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInLinkUse"];
+            };
+        };
+        responses: {
+            /** @description The member is signed in. */
+            204: {
+                headers: {
+                    /** @description The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of the attempt cookie. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The link is unknown, used or older than 10 minutes, the request has no attempt cookie of the attempt, or the deployment offers no sign-in link. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };

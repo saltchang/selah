@@ -31,5 +31,21 @@ export const identityGateway = (baseUrl: string): IdentityGateway => {
     signIn: (email, password) =>
       done(client.POST("/api/v1/session", { body: { email, password } })),
     signOut: () => done(client.DELETE("/api/v1/session")),
+    signInMethods: async () => {
+      try {
+        const { data, error, response } = await client.GET(
+          "/api/v1/sign-in-methods",
+        );
+        return data
+          ? { ok: true, value: { signInLink: data.sign_in_link } }
+          : failure(response.status, error);
+      } catch {
+        return unreachable;
+      }
+    },
+    requestSignInLink: (email) =>
+      done(client.POST("/api/v1/sign-in-links", { body: { email } })),
+    signInWithLink: (token) =>
+      done(client.POST("/api/v1/sign-in-links/session", { body: { token } })),
   };
 };

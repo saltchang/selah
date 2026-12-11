@@ -1,4 +1,11 @@
-import { setPassword, signIn, signOut } from "@selah/core/application/identity";
+import {
+  requestSignInLink,
+  setPassword,
+  signIn,
+  signInMethods,
+  signInWithLink,
+  signOut,
+} from "@selah/core/application/identity";
 import {
   createMusicWork,
   getMusicWork,
@@ -16,16 +23,18 @@ import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
 import { scoreFileReader, scoreFileWriter } from "./infrastructure/scoreFile";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
-import { setupTokenOf } from "./infrastructure/setupLink";
+import { setupTokenOf, signInLinkTokenOf } from "./infrastructure/setupLink";
 import { App } from "./ui/App";
 
 await activate(pickLocale(navigator.languages));
 
 const setupToken = setupTokenOf(window.location);
+const signInLinkToken = signInLinkTokenOf(window.location);
 const removeTokenFromAddressBarAndHistory = () => {
   window.history.replaceState(null, "", "/");
 };
-if (setupToken !== null) removeTokenFromAddressBarAndHistory();
+if (setupToken !== null || signInLinkToken !== null)
+  removeTokenFromAddressBarAndHistory();
 
 const gateway = identityGateway(window.location.origin);
 const reader = musicWorkReader(window.location.origin);
@@ -50,8 +59,12 @@ if (root) {
           setPassword: setPassword(gateway),
           signIn: signIn(gateway),
           signOut: signOut(gateway),
+          signInMethods: signInMethods(gateway),
+          requestSignInLink: requestSignInLink(gateway),
+          signInWithLink: signInWithLink(gateway),
         }}
         setupToken={setupToken}
+        signInLinkToken={signInLinkToken}
       />
     </StrictMode>,
   );

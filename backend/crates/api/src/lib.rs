@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use application::clock::Clock;
-use application::identity::Identity;
+use application::identity::{Identity, SignInLinks};
 use application::library::MusicWorkRepository;
 use application::library::score_file::{ScoreFileRepository, ScoreFileStore};
 use application::readiness::DependencyProbe;
@@ -39,6 +39,8 @@ pub struct AppState {
     pub score_files: Arc<dyn ScoreFileRepository>,
     pub score_store: Arc<dyn ScoreFileStore>,
     pub identity: Arc<Identity>,
+    /// `None` when the deployment has no SMTP configuration, so it offers no sign-in link.
+    pub sign_in_links: Option<Arc<SignInLinks>>,
     pub clock: Arc<dyn Clock>,
 }
 
@@ -51,6 +53,9 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         .route("/health/ready", get(health::ready))
         .route("/api/v1/password-setup", post(identity::set_password))
         .route("/api/v1/session", post(identity::sign_in).delete(identity::sign_out))
+        .route("/api/v1/sign-in-methods", get(identity::sign_in_methods))
+        .route("/api/v1/sign-in-links", post(identity::request_sign_in_link))
+        .route("/api/v1/sign-in-links/session", post(identity::sign_in_with_link))
         .route(
             "/api/v1/music-works",
             get(library::list)

@@ -17,6 +17,9 @@ pub struct Config {
     pub database: Database,
     pub web: Web,
     pub storage: Storage,
+    /// Without it, members have no sign-in link.
+    #[serde(default)]
+    pub smtp: Option<Smtp>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -24,7 +27,7 @@ pub struct Config {
 pub struct Http {
     pub addr: SocketAddr,
     pub hsts_include_subdomains: bool,
-    /// The URL that members open selah at, which only `selah create-admin` reads.
+    /// The URL that members open selah at. `selah create-admin` and the sign-in link mail read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_url: Option<String>,
 }
@@ -61,6 +64,29 @@ pub struct Web {
 #[serde(deny_unknown_fields)]
 pub struct Storage {
     pub dir: PathBuf,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Smtp {
+    pub host: String,
+    pub port: u16,
+    pub tls: SmtpTls,
+    #[serde(default)]
+    pub username: Option<String>,
+    #[serde(default)]
+    pub password: Option<SecretString>,
+    /// The sender, such as `selah <selah@example.org>`.
+    pub from: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SmtpTls {
+    Tls,
+    Starttls,
+    /// Only for a test SMTP server on the same host.
+    None,
 }
 
 #[derive(Serialize)]
