@@ -26,7 +26,7 @@
 | 5 | Web client | 惡意 PDF 攻擊樂譜閱讀器 | Elevation of privilege | 樂譜閱讀器關閉 PDF 中的 script 與 `eval`；CSP 限制它能載入的來源 |
 | 6 | API server | 成員讀到別人的歌單或筆記 | Information disclosure | 見[角色與權限](#角色與權限)的規則 |
 | 7 | API server | 成員改自己的權限角色（mass assignment） | Elevation of privilege | Request schema 拒絕未知欄位；改權限角色有管理者專用的 use case |
-| 8 | API server | 請求耗盡資源 | Denial of service | Body 大小上限、請求逾時（上傳樂譜檔為 30 秒沒有收到資料或超過 10 分鐘）、rate limit、同時上傳數量上限、資料庫連線池上限；寄信的端點每個 email 每小時最多 5 封、每個 client IP 每小時最多 20 封 |
+| 8 | API server | 請求耗盡資源 | Denial of service | Body 大小上限、請求逾時（[可靠性](architecture.md#可靠性)規則 2）、rate limit、同時上傳數量上限、資料庫連線池上限；寄信的端點每個 email 每小時最多 5 封、每個 client IP 每小時最多 20 封 |
 | 9 | API server | 列舉成員 email | Information disclosure | 登入、重設密碼與寄登入連結對已知與未知 email 的回應與耗時相同 |
 | 10 | PostgreSQL | SQL injection | Tampering | 查詢一律用 bind 參數（[資料存取](architecture.md#資料存取)）；API server 的 role 不能改 schema（[資料庫 role](#資料庫-role)） |
 | 11 | PostgreSQL | 備份外洩 | Information disclosure | 只存密碼與 token 的 hash；TOTP secret 以不在資料庫中的金鑰加密；維運者加密備份（[備份與還原](operations.md#備份與還原)） |

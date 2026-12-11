@@ -580,27 +580,26 @@ async fn an_upload_that_sends_data_at_least_every_30_seconds_takes_longer_than_3
     assert_eq!((status, took), (StatusCode::OK, Duration::from_mins(2)));
 }
 
+/// What `upload_with` answers when the client sends no data for 30 seconds.
+fn idle_timeout() -> (StatusCode, serde_json::Value, Duration) {
+    (
+        StatusCode::REQUEST_TIMEOUT,
+        serde_json::json!("/problems/timeout"),
+        Duration::from_secs(30),
+    )
+}
+
 #[tokio::test(start_paused = true)]
 async fn an_upload_that_sends_no_data_for_30_seconds_is_a_problem() {
     let first = futures_util::stream::once(async { Ok::<_, std::io::Error>(common::PDF.to_vec()) });
     let body = Body::from_stream(first.chain(futures_util::stream::pending()));
-    let timed_out = (
-        StatusCode::REQUEST_TIMEOUT,
-        serde_json::json!("/problems/timeout"),
-        Duration::from_secs(30),
-    );
-    assert_eq!(upload_with(body).await, timed_out);
+    assert_eq!(upload_with(body).await, idle_timeout());
 }
 
 #[tokio::test(start_paused = true)]
 async fn an_upload_whose_client_sends_no_body_is_a_problem() {
     let body = Body::from_stream(futures_util::stream::pending::<Result<Vec<u8>, std::io::Error>>());
-    let timed_out = (
-        StatusCode::REQUEST_TIMEOUT,
-        serde_json::json!("/problems/timeout"),
-        Duration::from_secs(30),
-    );
-    assert_eq!(upload_with(body).await, timed_out);
+    assert_eq!(upload_with(body).await, idle_timeout());
 }
 
 #[tokio::test(start_paused = true)]

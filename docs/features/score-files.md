@@ -49,7 +49,7 @@ Preconditions:
 - 清理 task 第一次發現沒有樂譜檔使用一個檔案時只寫入 `unused_since`，24 小時後才刪除。沒有把 `unused_since` 改早就重新啟動時，檔案仍在，這是正確的結果。
 - verify-selah 的 Launch 會重建 `$STATE`，所以「取代與清理」不重新 Launch，而以 `kill -TERM $(cat "$STATE/selah.pid")` 停止 selah，再以 `scripts/start.sh` 中啟動 `selah serve` 的同一個指令啟動它。
 - `curl -T -` 等 stdin 結束才印出回應，所以「上傳途中停止傳送」與「其他請求仍在 30 秒逾時」的 `time_total` 約 45 秒；以 log 的 `latency_ms` 判斷 server 何時回應。
-- 「慢速上傳」與「上傳超過 10 分鐘」各要等 4 到 10 分鐘，可以同時執行。兩者經過反向 proxy 時，proxy 自己的逾時（如 nginx 的 `client_body_timeout`）比 selah 短就先回錯誤，原因不在 feature。
+- 「慢速上傳」與「上傳超過 10 分鐘」各要等 4 到 10 分鐘，可以同時執行。
 - 「上傳並閱讀」需要 Chromium 能解碼 WebAssembly。CSP 擋下 WebAssembly 時 PDF.js 改用 JavaScript 版的解碼器，畫面相同；scenario 以下載的 `/pdfjs/` 檔案分辨兩者。
 - `viewer` 的 scenario 沒有把角色改回 `administrator` 時，之後以同一個 email 執行 README 的建立指令會失敗。
 - k6 的「樂譜檔的第一個 byte」量測在 `.github/workflows/perf.yml` 排程執行，以 `k6 run deploy/perf/load.js` 在本機重跑時，結果受主機的負載影響。
