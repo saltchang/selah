@@ -550,13 +550,34 @@ fn a_session_in_use_ends_90_days_after_the_sign_in() {
 fn signing_out_ends_the_session_and_writes_one_event() {
     let (identity, ports) = with_admin();
     let session = block_on(identity.sign_in(&email(), &right())).unwrap();
-    assert_eq!(block_on(identity.sign_out(&session)), Ok(()));
+    assert_eq!(block_on(identity.sign_out(&session, Client::Web)), Ok(()));
     assert_eq!(
         block_on(identity.authenticate(&session, Client::Web)),
         Err(AppError::Unauthenticated)
     );
     assert_eq!(ports.events()[3..], [(Some(member_id(0)), AuditAction::SignedOut)]);
-    assert_eq!(block_on(identity.sign_out(&session)), Err(AppError::Unauthenticated));
+    assert_eq!(
+        block_on(identity.sign_out(&session, Client::Web)),
+        Err(AppError::Unauthenticated)
+    );
+}
+
+#[test]
+fn signing_out_ends_an_app_session_only_with_its_client() {
+    let (identity, _) = with_admin();
+    let web = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let code = block_on(identity.authorize_app(&web, challenge_of(&verifier("v")))).unwrap();
+    let app = block_on(identity.start_app_session(&code, &verifier("v"))).unwrap();
+    assert_eq!(
+        block_on(identity.sign_out(&app, Client::Web)),
+        Err(AppError::Unauthenticated)
+    );
+    assert_eq!(block_on(identity.sign_out(&app, Client::App)), Ok(()));
+    assert_eq!(
+        block_on(identity.authenticate(&app, Client::App)),
+        Err(AppError::Unauthenticated)
+    );
+    assert!(block_on(identity.authenticate(&web, Client::Web)).is_ok());
 }
 
 #[test]
@@ -575,7 +596,7 @@ fn each_use_case_passes_on_the_store_error() {
         block_on(identity.authenticate(&session, Client::Web)),
         Err(down.clone())
     );
-    assert_eq!(block_on(identity.sign_out(&session)), Err(down.clone()));
+    assert_eq!(block_on(identity.sign_out(&session, Client::Web)), Err(down.clone()));
     assert_eq!(
         block_on(identity.authorize_app(&session, challenge_of(&verifier("v")))).err(),
         Some(down.clone())

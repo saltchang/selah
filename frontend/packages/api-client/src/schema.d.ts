@@ -40,7 +40,7 @@ export interface paths {
         post: operations["signIn"];
         /**
          * Sign out
-         * @description Ends the session of the cookie and removes the cookie.
+         * @description Ends the session of the cookie, or the App session of the bearer token, and removes the cookie. After that the server refuses the cookie or the token.
          */
         delete: operations["signOut"];
         options?: never;
@@ -117,7 +117,7 @@ export interface paths {
         };
         /**
          * Start signing in with Google
-         * @description The browser opens this URL. The server starts a sign-in attempt that expires in 10 minutes, binds it to the browser with the cookie `__Host-selah_sign_in`, and sends the browser to Google. When the server has no Google configuration or cannot reach Google, it sends the browser to `/sign-in-failed`. After 20 requests from one client address in a minute, the response is `429` until the oldest request is a minute old, and the server starts no attempt.
+         * @description The browser opens this URL. The server starts a sign-in attempt that expires in 10 minutes, binds it to the browser with the cookie `__Host-selah_sign_in`, and sends the browser to Google. When the server has no Google configuration or cannot reach Google, it sends the browser to `/sign-in-failed`. After 20 requests from one client address in a minute, the response is `429` until the oldest request is a minute old, and the server starts no attempt. With `code_challenge` and `state`, the browser comes from `/app-sign-in`: the server sets the cookie `__Host-selah_app_sign_in` with both values, and `finishGoogleSignIn` sends the browser back to `/app-sign-in`. Without them, the server removes that cookie. When only one of them is set or a value is invalid, the server sends the browser to `/sign-in-failed` and starts no attempt.
          */
         get: operations["startGoogleSignIn"];
         put?: never;
@@ -137,7 +137,7 @@ export interface paths {
         };
         /**
          * Finish signing in with Google
-         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same email when Google is authoritative for the email: a Gmail address, or a verified email with the Google Workspace claim `hd`. It never creates a member. On success it sets the session cookie and sends the browser to `/`; otherwise it sends the browser to `/sign-in-failed`.
+         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same email when Google is authoritative for the email: a Gmail address, or a verified email with the Google Workspace claim `hd`. It never creates a member. On success it sets the session cookie and sends the browser to `/`, or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie `__Host-selah_app_sign_in` holds an App sign-in request; otherwise it sends the browser to `/sign-in-failed`. Either way it removes that cookie.
          */
         get: operations["finishGoogleSignIn"];
         put?: never;
@@ -179,7 +179,7 @@ export interface paths {
         put?: never;
         /**
          * Mail a sign-in link
-         * @description Starts a sign-in attempt in this browser and queues a mail with a sign-in link to the email. The mail goes out only when a member has the email, but the response is the same either way. The link works once, for 10 minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour, or 20 requests from one client address in an hour, the response is `429` until the oldest of those requests is an hour old. A request that gets `429` queues no mail.
+         * @description Starts a sign-in attempt in this browser and queues a mail with a sign-in link to the email. The mail goes out only when a member has the email, but the response is the same either way. The link works once, for 10 minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour, or 20 requests from one client address in an hour, the response is `429` until the oldest of those requests is an hour old. A request that gets `429` queues no mail. With `app_sign_in`, the server sets the cookie `__Host-selah_app_sign_in` with the App sign-in request, and `signInWithLink` returns it; without it, the server removes that cookie.
          */
         post: operations["requestSignInLink"];
         delete?: never;
@@ -199,7 +199,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with a sign-in link
-         * @description Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie.
+         * @description Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie. When the cookie `__Host-selah_app_sign_in` holds an App sign-in request, the response is `200` with that request, so the web client shows `/app-sign-in`; otherwise it is `204`. Either way the server removes that cookie.
          */
         post: operations["signInWithLink"];
         delete?: never;
@@ -361,9 +361,10 @@ export interface components {
             email: components["schemas"]["Email"];
             password: components["schemas"]["Password"];
         };
+        /** @description The base64url SHA-256 of the code verifier, without padding (`S256` of RFC 7636). */
+        CodeChallenge: string;
         AppAuthorizationRequest: {
-            /** @description The base64url SHA-256 of the code verifier, without padding (`S256` of RFC 7636). */
-            code_challenge: string;
+            code_challenge: components["schemas"]["CodeChallenge"];
         };
         Token: string;
         AppAuthorization: {
@@ -380,12 +381,20 @@ export interface components {
         SignInProviders: {
             items: "google"[];
         };
+        /** @description The value that the Tauri App checks in the deep link that answers its sign-in. */
+        AppSignInState: string;
         SignInMethods: {
             /** @description Whether members can sign in with a link sent by email. */
             sign_in_link: boolean;
         };
+        /** @description What the Tauri App asks for when it opens `/app-sign-in#code_challenge=<challenge>&state=<state>`. */
+        AppSignInRequest: {
+            code_challenge: components["schemas"]["CodeChallenge"];
+            state: components["schemas"]["AppSignInState"];
+        };
         SignInLinkRequest: {
             email: components["schemas"]["Email"];
+            app_sign_in?: components["schemas"]["AppSignInRequest"];
         };
         SignInLinkUse: {
             /** @description The token after `#token=` in the sign-in link. */
@@ -790,7 +799,12 @@ export interface operations {
     };
     startGoogleSignIn: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The code challenge of the App sign-in request. */
+                code_challenge?: components["schemas"]["CodeChallenge"];
+                /** @description The state of the App sign-in request. */
+                state?: components["schemas"]["AppSignInState"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -863,7 +877,7 @@ export interface operations {
             /** @description The attempt is started and the mail is queued. */
             202: {
                 headers: {
-                    /** @description The attempt cookie `__Host-selah_sign_in_attempt`, with `Path=/`, `Max-Age=600`, `Secure`, `HttpOnly` and `SameSite=Lax`. */
+                    /** @description The attempt cookie `__Host-selah_sign_in_attempt`, with `Path=/`, `Max-Age=600`, `Secure`, `HttpOnly` and `SameSite=Lax`, and the cookie `__Host-selah_app_sign_in` or its removal. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
@@ -900,6 +914,17 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The member is signed in, and the browser carried this App sign-in request. */
+            200: {
+                headers: {
+                    /** @description The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of the attempt cookie and of `__Host-selah_app_sign_in`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSignInRequest"];
+                };
+            };
             /** @description The member is signed in. */
             204: {
                 headers: {

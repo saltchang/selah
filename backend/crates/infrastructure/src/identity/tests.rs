@@ -268,6 +268,37 @@ async fn a_session_authenticates_only_its_client(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn an_ended_app_session_no_longer_authenticates(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
+    store
+        .start_session(member, link(8), Client::App, signed_in)
+        .await
+        .unwrap();
+    let before = NOW - MINUTE;
+
+    store
+        .end_session(link(8), event(member, AuditAction::SignedOut, NOW))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        store
+            .touch_session(link(8), Client::App, NOW, before, before)
+            .await
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        store
+            .touch_session(link(2), Client::Web, NOW, before, before)
+            .await
+            .unwrap(),
+        Some(administrator(member))
+    );
+}
+
+#[sqlx::test]
 async fn a_session_lasts_until_a_timeout_or_its_end(pool: PgPool) {
     let (store, member) = with_session(&pool).await;
     let before = NOW - MINUTE;

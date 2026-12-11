@@ -23,6 +23,7 @@ const SESSION_COOKIE: &str = "__Host-selah_session";
 const SELAH_VERSION: &str = "selah-version";
 const SIGN_IN_COOKIE: &str = "__Host-selah_sign_in";
 const ATTEMPT_COOKIE: &str = "__Host-selah_sign_in_attempt";
+const APP_SIGN_IN_COOKIE: &str = "__Host-selah_app_sign_in";
 const SIGNED_IN: &str = "/";
 const SIGN_IN_FAILED: &str = "/sign-in-failed";
 
@@ -67,6 +68,54 @@ pub struct AppSession {
 #[serde(deny_unknown_fields)]
 pub struct SignInLinkRequest {
     email: String,
+    app_sign_in: Option<AppSignInRequest>,
+}
+
+/// What the Tauri App asks for when it opens `/app-sign-in`. A sign-in with Google or with a sign-in link carries it
+/// in a cookie, so the browser comes back to `/app-sign-in` after the sign-in.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct AppSignInRequest {
+    code_challenge: String,
+    state: String,
+}
+
+impl AppSignInRequest {
+    fn valid(self) -> Option<Self> {
+        let state = (1..=64).contains(&self.state.len())
+            && self
+                .state
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+        (state && code_challenge(&self.code_challenge).is_some()).then_some(self)
+    }
+
+    fn of(headers: &HeaderMap) -> Option<Self> {
+        let (code_challenge, state) = cookie_value(headers, APP_SIGN_IN_COOKIE)?.split_once('.')?;
+        Self {
+            code_challenge: code_challenge.to_owned(),
+            state: state.to_owned(),
+        }
+        .valid()
+    }
+
+    /// The cookie that carries this request through the sign-in, or the removal of that cookie.
+    fn cookie(request: Option<&Self>) -> String {
+        request.map_or_else(
+            || cookie(APP_SIGN_IN_COOKIE, "", 0),
+            |request| {
+                let value = format!("{}.{}", request.code_challenge, request.state);
+                cookie(APP_SIGN_IN_COOKIE, &value, SIGN_IN_ATTEMPT_LIFETIME.as_secs())
+            },
+        )
+    }
+
+    fn page(&self) -> String {
+        format!(
+            "/app-sign-in#code_challenge={}&state={}",
+            self.code_challenge, self.state
+        )
+    }
 }
 
 #[derive(Deserialize)]
@@ -116,14 +165,22 @@ fn session_token(headers: &HeaderMap) -> Option<Token> {
 }
 
 fn cookie_token(headers: &HeaderMap, cookie: &str) -> Option<Token> {
+    cookie_values(headers, cookie).find_map(|value| Token::parse(value.to_owned()).ok())
+}
+
+fn cookie_value<'a>(headers: &'a HeaderMap, cookie: &str) -> Option<&'a str> {
+    cookie_values(headers, cookie).next()
+}
+
+fn cookie_values<'a>(headers: &'a HeaderMap, cookie: &str) -> impl Iterator<Item = &'a str> {
     headers
         .get_all(COOKIE)
         .iter()
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(';'))
         .filter_map(|pair| pair.trim().split_once('='))
-        .filter(|(name, _)| *name == cookie)
-        .find_map(|(_, value)| Token::parse(value.to_owned()).ok())
+        .filter(move |(name, _)| *name == cookie)
+        .map(|(_, value)| value)
 }
 
 /// The bearer token of an App session, or else the cookie of a web session (docs/architecture/security.md#tauri-app
@@ -184,8 +241,8 @@ pub async fn sign_in(
 }
 
 pub async fn sign_out(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<impl IntoResponse, Problem> {
-    let session = session_token(&headers).ok_or_else(Problem::unauthenticated)?;
-    state.identity.sign_out(&session).await?;
+    let (session, client) = credentials(&headers).ok_or_else(Problem::unauthenticated)?;
+    state.identity.sign_out(&session, client).await?;
     Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, session_cookie("", 0))]))
 }
 
@@ -220,7 +277,27 @@ pub async fn providers(State(state): State<Arc<AppState>>) -> Json<SignInProvide
     Json(SignInProviders { items })
 }
 
-pub async fn start_google(State(state): State<Arc<AppState>>) -> Response {
+/// Reads the optional `code_challenge` and `state` of the App sign-in request that the browser carries.
+pub async fn start_google(State(state): State<Arc<AppState>>, Query(query): Query<Vec<(String, String)>>) -> Response {
+    let parameter = |name: &str| {
+        query
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.clone())
+    };
+    let app = match (parameter("code_challenge"), parameter("state")) {
+        (None, None) => None,
+        (code_challenge, state) => {
+            let request = AppSignInRequest {
+                code_challenge: code_challenge.unwrap_or_default(),
+                state: state.unwrap_or_default(),
+            };
+            let Some(request) = request.valid() else {
+                return redirect(SIGN_IN_FAILED, []);
+            };
+            Some(request)
+        }
+    };
     let Some(google) = &state.google else {
         return redirect(SIGN_IN_FAILED, []);
     };
@@ -231,7 +308,7 @@ pub async fn start_google(State(state): State<Arc<AppState>>) -> Response {
                 started.browser.expose(),
                 SIGN_IN_ATTEMPT_LIFETIME.as_secs(),
             );
-            redirect(&started.url, [attempt])
+            redirect(&started.url, [attempt, AppSignInRequest::cookie(app.as_ref())])
         }
         Err(error) => {
             log_provider_failure(&error);
@@ -257,15 +334,17 @@ pub async fn finish_google(
         (Some(google), Some(code), Some(attempt_state)) => google.finish(browser.as_ref(), attempt_state, code).await,
         _ => Err(AppError::Unauthenticated),
     };
-    let clear = cookie(SIGN_IN_COOKIE, "", 0);
+    let clear = [cookie(SIGN_IN_COOKIE, "", 0), AppSignInRequest::cookie(None)];
     match result {
         Ok(session) => {
+            let [attempt, app_cookie] = clear;
             let session = session_cookie(session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs());
-            redirect(SIGNED_IN, [clear, session])
+            let page = AppSignInRequest::of(&headers).map_or_else(|| SIGNED_IN.to_owned(), |app| app.page());
+            redirect(&page, [attempt, app_cookie, session])
         }
         Err(error) => {
             log_provider_failure(&error);
-            redirect(SIGN_IN_FAILED, [clear])
+            redirect(SIGN_IN_FAILED, clear)
         }
     }
 }
@@ -281,10 +360,26 @@ pub async fn request_sign_in_link(
     JsonBody(body): JsonBody<SignInLinkRequest>,
 ) -> Result<impl IntoResponse, Problem> {
     let links = state.sign_in_links.as_ref().ok_or_else(Problem::not_found)?;
-    let email = Email::parse(&body.email).map_err(|_| Problem::validation(vec![FieldError::invalid("/email")]))?;
+    let email = Email::parse(&body.email);
+    let app = body.app_sign_in.map(AppSignInRequest::valid);
+    let invalid: Vec<_> = [
+        email.is_err().then_some("/email"),
+        matches!(app, Some(None)).then_some("/app_sign_in"),
+    ]
+    .into_iter()
+    .flatten()
+    .map(FieldError::invalid)
+    .collect();
+    let (Ok(email), true) = (email, invalid.is_empty()) else {
+        return Err(Problem::validation(invalid));
+    };
     let attempt = links.request(&email).await?;
     let cookie = cookie(ATTEMPT_COOKIE, attempt.expose(), SIGN_IN_ATTEMPT_LIFETIME.as_secs());
-    Ok((StatusCode::ACCEPTED, [(SET_COOKIE, cookie)]))
+    let app_cookie = AppSignInRequest::cookie(app.flatten().as_ref());
+    Ok((
+        StatusCode::ACCEPTED,
+        AppendHeaders([(SET_COOKIE, cookie), (SET_COOKIE, app_cookie)]),
+    ))
 }
 
 pub async fn sign_in_with_link(
@@ -302,8 +397,12 @@ pub async fn sign_in_with_link(
             session_cookie(session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs()),
         ),
         (SET_COOKIE, cookie(ATTEMPT_COOKIE, "", 0)),
+        (SET_COOKIE, AppSignInRequest::cookie(None)),
     ]);
-    Ok((StatusCode::NO_CONTENT, cookies))
+    Ok(match AppSignInRequest::of(&headers) {
+        Some(app) => (StatusCode::OK, cookies, Json(app)).into_response(),
+        None => (StatusCode::NO_CONTENT, cookies).into_response(),
+    })
 }
 
 /// Lets the request through when it holds a valid session, with the session's `Actor` as an extension, and adds the

@@ -279,8 +279,8 @@ impl Identity {
     /// # Errors
     ///
     /// Returns `AppError::Unauthenticated` when no valid web session has the token, or the store's error.
-    pub async fn sign_out(&self, session: &Token) -> Result<(), AppError> {
-        let member = self.authenticate(session, Client::Web).await?.member;
+    pub async fn sign_out(&self, session: &Token, client: Client) -> Result<(), AppError> {
+        let member = self.authenticate(session, client).await?.member;
         let event = event(Some(member), AuditAction::SignedOut, self.clock.now());
         self.store.end_session(self.tokens.hash(session), event).await
     }
