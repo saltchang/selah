@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT sha256 FROM stored_file s\n             WHERE unused_since <= $1 AND NOT EXISTS (SELECT 1 FROM score_file f WHERE f.sha256 = s.sha256)\n             ORDER BY unused_since LIMIT $2\n             FOR UPDATE SKIP LOCKED",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sha256",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "stored_file",
+            "name": "sha256"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ba62b8967b0d411b89dfab6e5c4ca809f132c5074ea996b1e2a2c1f7d5100bff"
+}

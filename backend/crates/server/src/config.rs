@@ -16,6 +16,7 @@ pub struct Config {
     pub metrics: Metrics,
     pub database: Database,
     pub web: Web,
+    pub storage: Storage,
     /// Without it, members have no sign-in link.
     #[serde(default)]
     pub smtp: Option<Smtp>,
@@ -83,6 +84,13 @@ pub struct Web {
     pub dir: PathBuf,
 }
 
+/// The score file store on the local file system.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Storage {
+    pub dir: PathBuf,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Smtp {
@@ -112,6 +120,7 @@ struct Defaults {
     metrics: Metrics,
     database: DatabaseDefaults,
     web: Web,
+    storage: Storage,
 }
 
 impl Default for Defaults {
@@ -128,6 +137,9 @@ impl Default for Defaults {
             database: DatabaseDefaults { max_connections: 10 },
             web: Web {
                 dir: PathBuf::from("frontend/apps/web/dist"),
+            },
+            storage: Storage {
+                dir: PathBuf::from("data/score-files"),
             },
         }
     }

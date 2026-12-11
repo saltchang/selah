@@ -5,6 +5,7 @@ mod identity;
 mod json;
 mod library;
 mod problem;
+mod score_file;
 mod security_headers;
 
 use std::path::Path;
@@ -15,11 +16,12 @@ use application::clock::Clock;
 use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks};
 use application::library::MusicWorkRepository;
+use application::library::score_file::{ScoreFileRepository, ScoreFileStore};
 use application::readiness::DependencyProbe;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::routing::{any, get, post};
+use axum::routing::{any, get, post, put};
 use tower::ServiceBuilder;
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::limit::RequestBodyLimitLayer;
@@ -35,6 +37,8 @@ const BODY_LIMIT_BYTES: usize = 1024 * 1024;
 pub struct AppState {
     pub probes: Vec<Arc<dyn DependencyProbe>>,
     pub music_works: Arc<dyn MusicWorkRepository>,
+    pub score_files: Arc<dyn ScoreFileRepository>,
+    pub score_store: Arc<dyn ScoreFileStore>,
     pub identity: Arc<Identity>,
     /// Signing in with Google, when the operator configured it.
     pub google: Option<Arc<ProviderSignIn>>,
@@ -66,11 +70,27 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         )
         .route(
             "/api/v1/music-works/{id}",
-            get(library::get).patch(library::update).route_layer(require_session),
+            get(library::get)
+                .patch(library::update)
+                .route_layer(require_session.clone()),
+        )
+        .route(
+            "/api/v1/music-works/{id}/versions",
+            get(score_file::versions).route_layer(require_session.clone()),
+        )
+        .route(
+            "/api/v1/score-files/{id}/content",
+            get(score_file::download).route_layer(require_session.clone()),
         )
         .route("/api", any(problem::not_found))
         .route("/api/", any(problem::not_found))
         .route("/api/{*path}", any(problem::not_found))
+        .layer(RequestBodyLimitLayer::new(BODY_LIMIT_BYTES))
+        // Added after the body limit, which it replaces with the score file limit of the upload use case.
+        .route(
+            "/api/v1/versions/{id}/score-files/{score_type}",
+            put(score_file::upload).route_layer(require_session),
+        )
         .method_not_allowed_fallback(problem::method_not_allowed)
         .with_state(state)
         .nest_service("/assets", ServeDir::new(web_dir.join("assets")).precompressed_gzip())
@@ -90,7 +110,6 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
                 .layer(TimeoutLayer::with_status_code(
                     StatusCode::REQUEST_TIMEOUT,
                     REQUEST_TIMEOUT,
-                ))
-                .layer(RequestBodyLimitLayer::new(BODY_LIMIT_BYTES)),
+                )),
         )
 }

@@ -12,6 +12,7 @@ pub enum AuditAction {
     ExternalIdentityLinked,
     MusicWorkCreated,
     MusicWorkUpdated,
+    ScoreFileUploaded,
 }
 
 impl AuditAction {
@@ -27,6 +28,7 @@ impl AuditAction {
             Self::ExternalIdentityLinked => "external_identity.linked",
             Self::MusicWorkCreated => "music_work.created",
             Self::MusicWorkUpdated => "music_work.updated",
+            Self::ScoreFileUploaded => "score_file.uploaded",
         }
     }
 }

@@ -30,6 +30,8 @@ services:
       - path: google.env
         required: false
     # Only this host reaches the HTTP port and the metrics port: members come in through the reverse proxy.
+    volumes:
+      - score-files:/var/lib/selah/score-files
     ports:
       - 127.0.0.1:8080:8080
       - 127.0.0.1:9090:9090
@@ -74,4 +76,5 @@ services:
 
 volumes:
   postgres:
+  score-files:
   caddy:

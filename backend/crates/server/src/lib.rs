@@ -1,3 +1,4 @@
+pub mod check_storage;
 pub mod config;
 pub mod create_admin;
 mod failure;

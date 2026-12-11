@@ -13,6 +13,7 @@
 - [sign-in-link.md](sign-in-link.md)：要求登入連結、以登入連結登入、寄信重試，以及沒有 SMTP 設定的部署。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 - [music-work-changes.md](music-work-changes.md)：建立作品與修改標題的表單與 API、讀取一件作品的 API、同時編輯、重送的請求、跨站的請求、權限角色與活動紀錄。
+- [score-files.md](score-files.md)：上傳 PDF 樂譜檔、以樂譜閱讀器閱讀、下載與 `Range`、取代與背景刪除，以及 `selah check-storage`。
 - [reference-deployment.md](reference-deployment.md)：以 `deploy/` 的 Docker Compose 檔啟動 selah 與 Caddy，以及 migration 失敗時不啟動 selah。它的 scenario 需要 Docker，不用 verify-selah 的 Launch。
 
 ## 所有 scenario 需要的狀態

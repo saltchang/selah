@@ -11,6 +11,7 @@ fn each_action_has_its_own_name() {
         AuditAction::ExternalIdentityLinked,
         AuditAction::MusicWorkCreated,
         AuditAction::MusicWorkUpdated,
+        AuditAction::ScoreFileUploaded,
     ]
     .map(AuditAction::as_str);
     assert_eq!(
@@ -23,7 +24,8 @@ fn each_action_has_its_own_name() {
             "sign_out",
             "external_identity.linked",
             "music_work.created",
-            "music_work.updated"
+            "music_work.updated",
+            "score_file.uploaded"
         ]
     );
 }

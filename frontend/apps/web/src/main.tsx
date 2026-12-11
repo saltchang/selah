@@ -13,11 +13,17 @@ import {
   listMusicWorks,
   updateMusicWork,
 } from "@selah/core/application/library";
+import {
+  listVersions,
+  uploadScoreFile,
+} from "@selah/core/application/scoreFile";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
+import { scoreFileReader, scoreFileWriter } from "./infrastructure/scoreFile";
+import { pdfScoreReader } from "./infrastructure/scoreReader";
 import {
   setupTokenOf,
   signInFailedAt,
@@ -49,6 +55,11 @@ if (root) {
           get: getMusicWork(reader),
           create: createMusicWork(writer),
           update: updateMusicWork(writer),
+          scoreFiles: {
+            versions: listVersions(scoreFileReader(window.location.origin)),
+            upload: uploadScoreFile(scoreFileWriter(window.location.origin)),
+            read: pdfScoreReader(window.location.origin),
+          },
         }}
         identity={{
           setPassword: setPassword(gateway),

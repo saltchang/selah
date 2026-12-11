@@ -7,6 +7,7 @@ mod common;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use api::{AppState, SecurityHeaders, router};
 use application::error::{AppError, PortFuture};
@@ -119,6 +120,7 @@ fn app(
     works: Works,
     identity: &Arc<Identity>,
     members: &Arc<common::Members>,
+    scores: &Arc<common::Scores>,
     google: Option<Arc<ProviderSignIn>>,
     sign_in_links: Option<Arc<SignInLinks>>,
 ) -> Router {
@@ -127,6 +129,8 @@ fn app(
     let state = AppState {
         probes: Vec::new(),
         music_works: Arc::new(works),
+        score_files: scores.clone(),
+        score_store: scores.clone(),
         identity: identity.clone(),
         google,
         sign_in_links,
@@ -150,6 +154,7 @@ struct Checker {
     google: Option<Arc<ProviderSignIn>>,
     sign_in_links: Option<Arc<SignInLinks>>,
     members: Arc<common::Members>,
+    scores: Arc<common::Scores>,
     cookie: String,
 }
 
@@ -204,6 +209,7 @@ impl Checker {
             works,
             &self.identity,
             &self.members,
+            &self.scores,
             self.google.clone(),
             self.sign_in_links.clone(),
         )
@@ -229,6 +235,13 @@ impl Checker {
             schema.is_object(),
             "{call} {status} returned the undocumented content type {content_type}"
         );
+        if !content_type.ends_with("json") {
+            return (
+                status,
+                Value::String(String::from_utf8_lossy(&bytes).into_owned()),
+                headers,
+            );
+        }
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         let root = json!({ "$ref": schema["$ref"], "components": self.contract["components"] });
         let validator = jsonschema::validator_for(&root).unwrap();
@@ -497,6 +510,85 @@ async fn creates_and_updates_a_music_work(checker: &mut Checker) {
     assert_eq!(checker.get(Works::Count(0), one, &format!("{list}/x")).await.0, 404);
 }
 
+const UPLOAD: &str = "/api/v1/versions/{id}/score-files/{score_type}";
+const DOWNLOAD: &str = "/api/v1/score-files/{id}/content";
+
+impl Checker {
+    /// Sends `PUT path` of `uploadScoreFile` with `headers` and `body`.
+    async fn upload(&mut self, path: &str, headers: &[(&str, &str)], body: &[u8]) -> (u16, Value) {
+        let body = std::str::from_utf8(body).unwrap();
+        let (status, body, _) = self.write(Works::Count(0), ("PUT", UPLOAD, path), headers, body).await;
+        (status, body)
+    }
+
+    /// Sends `GET path` of `downloadScoreFile` with `headers`.
+    async fn download(&mut self, path: &str, headers: &[(&str, &str)]) -> (u16, Value, HeaderMap) {
+        self.write(Works::Count(0), ("GET", DOWNLOAD, path), headers, "").await
+    }
+}
+
+/// Calls `listVersions` with each status it returns.
+async fn lists_versions(checker: &mut Checker) {
+    let versions = "/api/v1/music-works/{id}/versions";
+    let work = |n| format!("/api/v1/music-works/{}/versions", Uuid::from_u128(n));
+    let (status, listed) = checker.get(Works::Count(0), versions, &work(1)).await;
+    assert_eq!((status, &listed["items"][0]["score_files"]), (200, &json!([])));
+    assert_eq!(checker.get(Works::Count(0), versions, &work(2)).await.0, 404);
+}
+
+/// Calls `uploadScoreFile` with each status that only it returns, and resolves to the path of the uploaded file's
+/// content.
+async fn uploads_a_score_file(checker: &mut Checker) -> String {
+    let staff = format!("/api/v1/versions/{}/score-files/staff", common::VERSION.as_uuid());
+    let (status, uploaded) = checker.upload(&staff, &[], common::PDF).await;
+    assert_eq!(
+        (status, &uploaded["score_type"], &uploaded["format"]),
+        (200, &json!("staff"), &json!("pdf"))
+    );
+    let (status, not_pdf) = checker.upload(&staff, &[], b"plain text").await;
+    assert_eq!(
+        (status, &not_pdf["errors"][0]["code"]),
+        (422, &json!("unsupported_format"))
+    );
+    let unknown_type = staff.replace("staff", "tab");
+    assert_eq!(checker.upload(&unknown_type, &[], common::PDF).await.0, 422);
+    let other_version = format!("/api/v1/versions/{}/score-files/staff", Uuid::from_u128(8));
+    assert_eq!(checker.upload(&other_version, &[], common::PDF).await.0, 404);
+    let over = [("content-length", "52428801")];
+    assert_eq!(checker.upload(&staff, &over, b"").await.0, 413);
+
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    assert_eq!(checker.upload(&staff, &[], common::PDF).await.0, 403);
+    checker.members.viewer.store(false, Ordering::Relaxed);
+    checker.scores.store_down.store(true, Ordering::Relaxed);
+    assert_eq!(checker.upload(&staff, &[], common::PDF).await.0, 503);
+    checker.scores.store_down.store(false, Ordering::Relaxed);
+    format!("/api/v1/score-files/{}/content", uploaded["id"].as_str().unwrap())
+}
+
+/// Calls `downloadScoreFile` with each status that only it returns.
+async fn downloads_a_score_file(checker: &mut Checker, content: &str) {
+    let (status, whole, headers) = checker.download(content, &[]).await;
+    assert_eq!((status, whole.as_str().unwrap().as_bytes()), (200, common::PDF));
+    assert_eq!(headers[header::CACHE_CONTROL], "private, no-cache");
+    let etag = headers[header::ETAG].to_str().unwrap().to_owned();
+    let size = common::PDF.len();
+
+    let (status, part, headers) = checker.download(content, &[("range", "bytes=0-4")]).await;
+    assert_eq!((status, part), (206, json!("%PDF-")));
+    assert_eq!(headers[header::CONTENT_RANGE], format!("bytes 0-4/{size}").as_str());
+    assert_eq!(checker.download(content, &[("if-none-match", &etag)]).await.0, 304);
+    let (status, _, headers) = checker.download(content, &[("range", &format!("bytes={size}-"))]).await;
+    assert_eq!(status, 416);
+    assert_eq!(headers[header::CONTENT_RANGE], format!("bytes */{size}").as_str());
+    let missing = format!("/api/v1/score-files/{}/content", Uuid::from_u128(9));
+    assert_eq!(checker.download(&missing, &[]).await.0, 404);
+
+    checker.scores.store_down.store(true, Ordering::Relaxed);
+    assert_eq!(checker.download(content, &[]).await.0, 503);
+    checker.scores.store_down.store(false, Ordering::Relaxed);
+}
+
 #[tokio::test]
 async fn every_operation_conforms_to_the_contract() {
     let members = Arc::default();
@@ -510,6 +602,7 @@ async fn every_operation_conforms_to_the_contract() {
         google: None,
         sign_in_links: Some(common::sign_in_links(&members)),
         members,
+        scores: Arc::default(),
         cookie: String::new(),
     };
     signs_in_with_google(&mut checker, google).await;
@@ -525,6 +618,9 @@ async fn every_operation_conforms_to_the_contract() {
     sets_a_password_and_signs_in(&mut checker, &link).await;
     signs_in_with_a_link(&mut checker).await;
     creates_and_updates_a_music_work(&mut checker).await;
+    lists_versions(&mut checker).await;
+    let content = uploads_a_score_file(&mut checker).await;
+    downloads_a_score_file(&mut checker, &content).await;
 
     let (status, first) = checker.get(Works::Count(51), list, list).await;
     assert_eq!((status, first["items"].as_array().unwrap().len()), (200, 50));
