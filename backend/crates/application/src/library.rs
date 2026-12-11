@@ -34,8 +34,7 @@ pub trait MusicWorkRepository: Send + Sync {
 }
 
 /// Whether the actor may add and change music works and versions (docs/architecture/security.md#角色與權限).
-#[must_use]
-pub const fn may_edit_library(actor: &Actor) -> bool {
+const fn may_edit_library(actor: &Actor) -> bool {
     matches!(actor.role, Role::Administrator | Role::Editor)
 }
 
