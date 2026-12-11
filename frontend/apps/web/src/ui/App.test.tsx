@@ -306,7 +306,7 @@ test("shows the sign-in page and says why when a sign-in link is unusable", asyn
   fireEvent.click(screen.getByRole("button", { name: "登入" }));
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "這個登入連結已使用過、已超過 10 分鐘，或屬於另一個瀏覽器。請在開啟連結的瀏覽器重新要求連結。",
+    "這個登入連結已使用過、已超過 10 分鐘、不是這個瀏覽器最新要求的連結，或屬於另一個瀏覽器。請在開啟連結的瀏覽器重新要求連結。",
   );
   expect(screen.getByLabelText("Email")).toBeDefined();
 });

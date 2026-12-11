@@ -15,20 +15,25 @@ export const clearMail = async (page: Page, to: string): Promise<void> => {
   await page.request.delete(search(to));
 };
 
+const found = async (page: Page, to: string): Promise<Found> =>
+  (await (await page.request.get(search(to))).json()) as Found;
+
 /** The number of mails that the test SMTP server holds for this address. */
-export const mailCount = async (page: Page, to: string): Promise<number> => {
-  const found = (await (await page.request.get(search(to))).json()) as Found;
-  return found.messages.length;
-};
+export const mailCount = async (page: Page, to: string): Promise<number> =>
+  (await found(page, to)).messages.length;
 
 /** The sign-in link in the latest mail to this address, once the mail arrives. */
 export const signInLinkMailedTo = async (
   page: Page,
   to: string,
 ): Promise<string> => {
-  await expect.poll(() => mailCount(page, to)).toBeGreaterThan(0);
-  const found = (await (await page.request.get(search(to))).json()) as Found;
-  const latest = found.messages[0]?.ID ?? "";
+  let latest = "";
+  await expect
+    .poll(async () => {
+      latest = (await found(page, to)).messages[0]?.ID ?? "";
+      return latest;
+    })
+    .not.toBe("");
   const message = (await (
     await page.request.get(`${mailpit}/api/v1/message/${latest}`)
   ).json()) as Readonly<{ Text: string }>;

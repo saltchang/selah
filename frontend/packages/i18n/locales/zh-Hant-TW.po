@@ -73,7 +73,7 @@ msgstr "如果這個 email 屬於一位成員，selah 會把登入連結寄到�
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.linkUnusable"
-msgstr "這個登入連結已使用過、已超過 10 分鐘，或屬於另一個瀏覽器。請在開啟連結的瀏覽器重新要求連結。"
+msgstr "這個登入連結已使用過、已超過 10 分鐘、不是這個瀏覽器最新要求的連結，或屬於另一個瀏覽器。請在開啟連結的瀏覽器重新要求連結。"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.mismatch"

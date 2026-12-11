@@ -42,7 +42,7 @@ const messages = {
   linkUnusable: /*i18n*/ {
     id: "identity.signIn.linkUnusable",
     message:
-      "This sign-in link was used, is older than 10 minutes, or belongs to another browser. Ask for a new link in the browser that opens it.",
+      "This sign-in link was used, is older than 10 minutes, is not the latest link this browser asked for, or belongs to another browser. Ask for a new link in the browser that opens it.",
   },
   invalidEmail: /*i18n*/ {
     id: "identity.signIn.invalidEmail",
