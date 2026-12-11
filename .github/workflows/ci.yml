@@ -212,7 +212,7 @@ jobs:
           tags: selah:dev
           load: true
           # Only the main run writes the layer cache: docs/architecture/conventions/git.md#ci-的檢查
-          cache-from: type=gha,scope=amd64
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache-amd64
       - name: Scan the image for vulnerabilities
         if: needs.quick.outputs.image_scan == 'true'
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
@@ -236,24 +236,14 @@ jobs:
           # This job builds the image: it restores no package cache that another run could have written.
           restore-cache: false
       - run: pnpm --filter web exec playwright install --with-deps chromium webkit
-      - name: Install WebKitGTK, its WebDriver, Secret Service and tauri-driver for the Tauri App
+      - name: Build and lint the Tauri App for Linux, with WebKitGTK, its WebDriver, Secret Service and tauri-driver
         if: needs.quick.outputs.app == 'true'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev webkit2gtk-driver \
-            xvfb gnome-keyring dbus-daemon xdg-utils desktop-file-utils
-          rustup show active-toolchain || rustup toolchain install
-          cargo install --locked tauri-driver --version 2.2.0
-      # shortcut: builds the App without a Rust cache, add a cache that main writes once the build takes too long.
-      - name: Build the Tauri App for Linux
-        if: needs.quick.outputs.app == 'true'
-        run: pnpm --filter app tauri build --debug --bundles deb
-      - name: Check the format and lint of the Tauri App's Rust code, and run its tests
+        uses: $/.github/actions/tauri-app-linux # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      - name: Check the format of the Tauri App's Rust code, and run its tests
         if: needs.quick.outputs.app == 'true'
         working-directory: frontend/apps/app/src-tauri
         run: |
           cargo fmt --check
-          cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: needs.quick.outputs.app == 'true'
@@ -397,7 +387,13 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # shortcut: downloads the system image on each run, cache the AVD from main once the job takes too long.
+      - id: system-image
+        run: echo "path=$ANDROID_HOME/system-images/android-34/default/x86_64" | tee -a "$GITHUB_OUTPUT"
+      # The emulator runner skips the download when the system image is installed.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.system-image.outputs.path }}
+          key: android-system-image-34-default-x86_64
       - name: Install the debug APK on the emulator and check the App's first screen
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -490,6 +486,7 @@ jobs:
               *(("ci.yml", "publish", scope) for scope in ("packages", "id-token", "attestations")),
               *(("ci.yml", "release-please", scope) for scope in ("contents", "pull-requests", "issues")),
               *(("ci.yml", "release", scope) for scope in ("contents", "packages", "id-token", "attestations")),
+              ("ci.yml", "prune-caches", "actions"),
           }
           def writes(permissions):
               if permissions == "write-all":
@@ -513,7 +510,7 @@ jobs:
           gh release download "v$SCORECARD_VERSION" --repo ossf/scorecard --pattern "$archive" --dir "$RUNNER_TEMP"
           echo "$SCORECARD_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
           tar --extract --gzip --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" scorecard
-      # Scorecard warns on a job-level contents: write and leaves the score at 10, so a warning fails the job too,
+      # Scorecard warns on a job-level contents: write or actions: write and leaves the score at 10, so a warning fails the job too,
       # unless the allowlist below names the job and the permission.
       - name: Require 10 and no warning in Pinned-Dependencies, Token-Permissions and Dangerous-Workflow
         if: ${{ !cancelled() && needs.quick.outputs.workflows == 'true' }}
@@ -525,8 +522,9 @@ jobs:
           python3 - "$RUNNER_TEMP/scorecard.json" <<'PY'
           import json, re, sys
 
-          # release-please pushes the release PR branch, and release publishes the release.
-          allowed = {("ci.yml", "release-please", "contents"), ("ci.yml", "release", "contents")}
+          # release-please pushes the release PR branch, release publishes the release, and prune-caches deletes old caches.
+          allowed = {("ci.yml", "release-please", "contents"), ("ci.yml", "release", "contents"),
+                     ("ci.yml", "prune-caches", "actions")}
           def job_at(file, line):
               headers = [(n, m[1]) for n, text in enumerate(open(f".github/workflows/{file}"), 1)
                          if (m := re.match(r"  ([\w-]+):\s*$", text))]
@@ -607,8 +605,9 @@ jobs:
           outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
           # The publish job attests the build provenance with Sigstore instead.
           provenance: false
-          cache-from: type=gha,scope=${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+          # The registry keeps only the newest cache of each platform, so the layers stay out of the Actions cache.
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache-${{ matrix.arch }}
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache-${{ matrix.arch }},mode=max,image-manifest=true,oci-mediatypes=true
       - name: Save the digest
         env:
           ARCH: ${{ matrix.arch }}
@@ -633,6 +632,7 @@ jobs:
     outputs:
       rust: ${{ steps.lockfiles.outputs.rust }}
       pnpm: ${{ steps.lockfiles.outputs.pnpm }}
+      app: ${{ steps.lockfiles.outputs.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -647,6 +647,8 @@ jobs:
           changed=$(git diff --name-only "$BEFORE_SHA" HEAD 2>/dev/null || printf 'Cargo.lock\npnpm-lock.yaml\n')
           echo "rust=$(grep --quiet --line-regexp --extended-regexp 'Cargo\.lock|rust-toolchain\.toml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
           echo "pnpm=$(grep --quiet --line-regexp 'pnpm-lock\.yaml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
+          # A change of ci.yml can change how the App builds.
+          echo "app=$(grep --quiet --line-regexp --extended-regexp 'frontend/apps/app/src-tauri/Cargo\.lock|rust-toolchain\.toml|\.github/(workflows/ci\.yml|actions/tauri-app-linux/action\.yml)' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: digest-*
@@ -813,7 +815,7 @@ jobs:
           digest() { docker buildx imagetools inspect "$IMAGE:$1" --format '{{json .Manifest}}' | jq --raw-output .digest; }
           test "$(digest "$VERSION")" = "$(digest "$SHA")"
 
-  # Saves the Rust and pnpm caches that the PR runs restore: docs/architecture/conventions/git.md#ci-的檢查
+  # Saves the caches that the PR runs restore: docs/architecture/conventions/git.md#ci-的檢查
   cache-rust:
     needs: publish
     if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.publish.outputs.rust == 'true') }}
@@ -853,3 +855,60 @@ jobs:
         with:
           path: ${{ steps.pnpm.outputs.store-path }}
           key: ${{ steps.pnpm.outputs.cache-key }}
+
+  cache-app:
+    needs: publish
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.publish.outputs.app == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      - name: Compile what the image job compiles for the Tauri App, without running the tests
+        uses: $/.github/actions/tauri-app-linux # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+        with:
+          save-cache: true
+
+  # The key never changes, so the job downloads the system image only when the cache is missing.
+  cache-android:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - id: system-image
+        run: echo "path=$ANDROID_HOME/system-images/android-34/default/x86_64" | tee -a "$GITHUB_OUTPUT"
+      - id: lookup
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.system-image.outputs.path }}
+          key: android-system-image-34-default-x86_64
+          lookup-only: true
+      - if: steps.lookup.outputs.cache-hit != 'true'
+        run: sdkmanager --install "system-images;android-34;default;x86_64" > /dev/null
+      - if: steps.lookup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.system-image.outputs.path }}
+          key: android-system-image-34-default-x86_64
+
+  # A new lockfile gives a cache a new key. Only the newest cache of each kind stays, so the total stays under the
+  # 10 GB that GitHub keeps for a repo.
+  prune-caches:
+    needs: [cache-rust, cache-pnpm, cache-app]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      # Deletes the older caches.
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          for prefix in v0-rust-backend- v0-rust-app- pnpm-store-; do
+            gh cache list --ref refs/heads/main --key "$prefix" --sort created_at --order desc --limit 100 --json id --jq '.[1:][].id' |
+              xargs --no-run-if-empty --max-args 1 gh cache delete
+          done

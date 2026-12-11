@@ -7,16 +7,18 @@ set -euo pipefail
 ci='^\.github/(workflows/ci\.yml|ci/|actions/)'
 rust='^(backend/|openapi/|\.config/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|clippy\.toml$)'
 web='^(frontend/|openapi/|package\.json$|pnpm-(lock|workspace)\.yaml$|\.node-version$|\.oxlintrc\.json$|\.dependency-cruiser\.cjs$)'
-image="^(deploy/|\.dockerignore$)|$rust|$web"
+deploy='^(deploy/|\.dockerignore$)'
 lockfiles='^(Cargo\.lock|frontend/apps/app/src-tauri/Cargo\.lock|pnpm-lock\.yaml|deny\.toml|\.grype\.yaml)$'
 image_layers='^(Cargo\.lock|pnpm-lock\.yaml|deploy/Dockerfile|\.grype\.yaml)$'
 # The Tauri App, the web client code it shares and the API it calls.
 app='^frontend/(apps/(app|web)|packages)/|^openapi/|^pnpm-lock\.yaml$'
 perf='^(deploy/perf/|deploy/seed\.sql$|\.github/workflows/perf\.yml$)'
 docs='\.md$'
-# Read only by quick, image or security. Any path that no list names, such as rust-toolchain or
-# .pnpmfile.cjs, counts as an input of backend and frontend: a new tool config can change how tests run.
-others="$docs|^(deploy/|\.github/|\.claude/)|^(\.gitignore|\.prettier(ignore|rc\.json)|\.s10x\.toml|lefthook\.yml|commitlint\.config\.mjs|release-please-config\.json|\.release-please-manifest\.json|version\.txt)\$"
+# Read only by quick or security. Any other path, such as rust-toolchain or .pnpmfile.cjs, counts as an input of
+# image, so a file that the image build starts to read cannot skip it.
+quiet="$docs|^(\.github/|\.claude/)|^(\.gitignore|\.prettier(ignore|rc\.json)|\.s10x\.toml|lefthook\.yml|commitlint\.config\.mjs|release-please-config\.json|\.release-please-manifest\.json|version\.txt|deny\.toml)\$"
+# Any path that no list names also counts as an input of backend and frontend: a new tool config can change how tests run.
+others="$deploy|$quiet"
 
 output() { echo "$1=$2" | tee -a "$GITHUB_OUTPUT"; }
 
@@ -62,15 +64,15 @@ output secrets "$quick"
 
 backend=$(changed_since "$(last_pass backend)")
 frontend=$(changed_since "$(last_pass frontend)")
-output backend "$({ has "$backend" "$ci|$rust" || lacks_only "$backend" "$image|$lockfiles|$others"; } && echo true || echo false)"
-output frontend "$({ has "$frontend" "$ci|$web" || lacks_only "$frontend" "$image|$lockfiles|$others"; } && echo true || echo false)"
+output backend "$({ has "$backend" "$ci|$rust" || lacks_only "$backend" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
+output frontend "$({ has "$frontend" "$ci|$web" || lacks_only "$frontend" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
 
 if [ "$DRAFT" = true ]; then
   for name in image image_scan app android security dependencies workflows; do output "$name" false; done
 else
   image_files=$(changed_since "$(last_pass image)")
   security_files=$(changed_since "$(last_pass security)")
-  output image "$(has "$image_files" "$ci|$image" && echo true || echo false)"
+  output image "$({ has "$image_files" "$ci" || lacks_only "$image_files" "$quiet"; } && echo true || echo false)"
   output image_scan "$(has "$image_files" "$ci|$image_layers" && echo true || echo false)"
   output app "$(has "$image_files" "$ci|$app" && echo true || echo false)"
   output android "$(has "$(changed_since "$(last_pass android)")" "$ci|$app" && echo true || echo false)"
