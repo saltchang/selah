@@ -30,6 +30,13 @@ const expectSignedIn = async (page: Page) => {
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
 };
 
+const signOut = async (page: Page) => {
+  await page.getByRole("button", { name: "登出" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "登入" }),
+  ).toBeVisible();
+};
+
 const expectFailed = async (page: Page) => {
   await expect(page.getByRole("alert")).toHaveText(failed);
   expect(new URL(page.url()).pathname).toBe("/");
@@ -50,7 +57,7 @@ test("a member signs in with Google, signs out and signs in again", async ({
     await atGoogle(page, email);
     await continueAtGoogle(page);
     await expectSignedIn(page);
-    await page.getByRole("button", { name: "登出" }).click();
+    await signOut(page);
   }
 });
 
@@ -118,7 +125,7 @@ test("a sign-in link and a Google sign-in in one browser leave each other workin
   await atGoogle(page, member);
   await continueAtGoogle(page);
   await expectSignedIn(page);
-  await page.getByRole("button", { name: "登出" }).click();
+  await signOut(page);
 
   await page.goto(link);
   await page.getByRole("button", { name: "登入", exact: true }).click();
