@@ -1,0 +1,39 @@
+name: Install the pnpm workspace
+description: Installs Node.js and the workspace packages. Restores the pnpm store that a main run saved; it never saves one.
+
+inputs:
+  restore-cache:
+    description: Whether to restore the pnpm store. A job that builds the image restores none.
+    default: "true"
+
+outputs:
+  store-path:
+    description: The path of the pnpm store.
+    value: ${{ steps.store.outputs.path }}
+  cache-key:
+    description: The cache key of the pnpm store for the current pnpm-lock.yaml.
+    value: ${{ steps.store.outputs.key }}
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .node-version
+        package-manager-cache: false
+    - id: store
+      shell: bash
+      env:
+        LOCK_HASH: ${{ hashFiles('pnpm-lock.yaml') }}
+      run: |
+        echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+        echo "key=pnpm-store-$RUNNER_OS-$LOCK_HASH" >> "$GITHUB_OUTPUT"
+    - if: inputs.restore-cache == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: ${{ steps.store.outputs.key }}
+        restore-keys: pnpm-store-${{ runner.os }}-
+    - shell: bash
+      run: pnpm install --frozen-lockfile
