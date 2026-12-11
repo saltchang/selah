@@ -90,16 +90,15 @@ const lastOpened = (): string =>
     : "";
 
 // The sign-in screen: one button, and no server URL or sign-out. Clicking the button would start another sign-in, so
-// the test only waits for the screen.
+// the test only waits for the screen. A WebDriver session runs one command at a time, so the finds run in turn.
 const atSignIn = async (app: Readonly<Awaited<ReturnType<typeof startApp>>>) =>
   expect
     .poll(
-      async () =>
-        Promise.all(
-          ["main form button", "input[name=url]", "header form"].map(
-            async (css) => (await app.find(css)).length,
-          ),
-        ),
+      async () => [
+        (await app.find("main form button")).length,
+        (await app.find("input[name=url]")).length,
+        (await app.find("header form")).length,
+      ],
       { timeout: 30_000 },
     )
     .toEqual([1, 0, 0]);
