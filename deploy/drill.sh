@@ -67,17 +67,30 @@ docker compose --file "$deploy/compose.yaml" up --detach --wait
 docker compose --file "$deploy/compose.yaml" ps --all --format '{{.Service}} {{.Image}} {{.State}} {{.ExitCode}}'
 check_library
 
+step "Roll back with the image as docs/self-hosting/README.md#回退 says, then upgrade again"
+old up --detach --wait --no-deps selah
+check_library
+docker compose --file "$deploy/compose.yaml" up --detach --wait
+
 step "Back up, lose the volumes and restore as docs/self-hosting/README.md#還原 says"
 "$deploy/backup.sh" "$work/backup"
 docker compose --file "$deploy/compose.yaml" down --volumes
 "$deploy/restore.sh" "$work/backup"
 check_library
 
+step "Back up again: a file that no kept dump names leaves the backup"
+postgres_image=$(docker compose --file "$deploy/compose.yaml" config --images postgres)
+docker run --rm --volume "$work/backup/score-files:/backup" "$postgres_image" touch /backup/deleted
+"$deploy/backup.sh" "$work/backup"
+if docker run --rm --volume "$work/backup/score-files:/backup" "$postgres_image" test -e /backup/deleted; then
+  echo "the backup kept a file that no dump names"
+  exit 1
+fi
+echo "the backup deleted the file that no dump names"
+
 step "Restore a backup that lacks one score file"
 # The copied files belong to selah's user in the container, so a container removes one.
-removed=$(docker run --rm --volume "$work/backup/score-files:/backup" \
-  "$(docker compose --file "$deploy/compose.yaml" config --images postgres)" \
-  sh -c 'file=$(find /backup -type f | head -n 1) && rm "$file" && echo "${file#/backup/}"')
+removed=$(docker run --rm --volume "$work/backup/score-files:/backup" "$postgres_image" sh -c 'file=$(find /backup -type f | head -n 1) && rm "$file" && echo "${file#/backup/}"')
 echo "removed $removed from the backup"
 docker compose --file "$deploy/compose.yaml" down --volumes
 if output=$("$deploy/restore.sh" "$work/backup" 2>&1); then

@@ -152,22 +152,30 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
    docker compose up --detach --wait
    ```
 
-6. 確認 selah 能服務。輸出 `200` 時，升級完成：
+6. 確認 selah 能服務。輸出 `200` 時，selah 以新的發行版服務：
 
    ```sh
    curl --silent --output /dev/null --write-out '%{http_code}\n' http://127.0.0.1:8080/health/ready
+   ```
+
+7. 讓每天的備份改用新目錄的 `backup.sh`：
+
+   ```sh
+   sudo crontab -l | sed "s|/selah-deploy-$OLD/backup.sh|/selah-deploy-$NEW/backup.sh|" | sudo crontab -
    ```
 
 ## 回退
 
 回退在新發行版的目錄執行，`OLD` 與 `NEW` 是[升級](#升級)第 1 步的值。
 
-Migration 失敗，或新的發行版有 bug 而 release notes 允許以 image 回退到 `OLD` 時，以舊的目錄啟動舊的發行版：
+Migration 失敗，或新的發行版有 bug 而 release notes 允許以 image 回退到 `OLD` 時，以舊的目錄只啟動舊發行版的 selah。資料庫可能已有新發行版的 migration，舊發行版的 `selah migrate` 遇到它不認得的 migration 時失敗，所以 `--no-deps` 跳過 migration；舊發行版的 `selah serve` 能在新的 schema 上執行。
 
 ```sh
 cd "../selah-deploy-$OLD"
-docker compose up --detach --wait
+docker compose up --detach --wait --no-deps selah
 ```
+
+再次升級之前，在舊的目錄只以這個指令啟動 selah。
 
 Release notes 不允許以 image 回退到 `OLD` 時，舊的發行版不能在新的 schema 上執行。這時以舊的發行版還原升級前的備份。把 `<dump>` 換成升級第 3 步印出的路徑；舊的目錄沒有 `restore.sh` 時，先從新的目錄複製一份：
 
@@ -181,7 +189,7 @@ sudo ./restore.sh /var/backups/selah <dump>
 
 ## 備份
 
-`backup.sh` 先以 PostgreSQL container 中的 `pg_dump` 把資料庫 dump 成一個檔案，再把備份目錄還沒有的樂譜檔複製到備份目錄的 `score-files/`。備份目錄保留最近 14 份 dump。指令需要 Docker 的權限，以下以 `sudo` 執行。
+`backup.sh` 先以 PostgreSQL container 中的 `pg_dump` 把資料庫 dump 成一個檔案，再把備份目錄還沒有的樂譜檔複製到備份目錄的 `score-files/`。備份目錄保留最近 14 份 dump；教會刪除的樂譜檔在 14 次備份後從備份刪除。只有執行指令的使用者讀得到備份。指令需要 Docker 的權限，以下以 `sudo` 執行。
 
 1. 在目前發行版的目錄備份一次，確認指令成功。指令最後印出 dump 的路徑：
 
@@ -210,7 +218,13 @@ sudo ./restore.sh /var/backups/selah <dump>
 
 還原要用做備份時的發行版。每季在另一台主機演練一次還原，確認備份能用。
 
-1. 在新的主機上，照[安裝](#安裝)的第 1 步下載並解開做備份時的發行版，再把密碼管理工具中的 `.env` 與 `google.env` 放進這個目錄。在原來的主機上還原時，跳過這一步。
+1. 在新的主機上，下載並解開做備份時的發行版，再把密碼管理工具中的 `.env` 與 `google.env` 放進解開的目錄。把 `X.Y.Z` 換成做備份時的版本號。在原來的主機上還原時，跳過這一步。
+
+   ```sh
+   curl --fail --location --remote-name "https://github.com/saltchang/selah/releases/download/vX.Y.Z/selah-deploy-X.Y.Z.tar.gz"
+   tar --extract --gzip --file selah-deploy-X.Y.Z.tar.gz
+   ```
+
 2. 在新的主機上解密並解開備份：
 
    ```sh
@@ -220,9 +234,10 @@ sudo ./restore.sh /var/backups/selah <dump>
 3. 在發行版的目錄還原最新的 dump。要還原較早的 dump 時，在指令最後加上 dump 的路徑：
 
    ```sh
+   cd selah-deploy-X.Y.Z
    sudo ./restore.sh /var/backups/selah
    ```
 
-   輸出 `readiness: 200`，最後一行是 `restored` 開頭時，資料庫與樂譜檔已還原。輸出有 `missing` 開頭的行時，備份缺少這一行的樂譜檔，還原失敗。
+   輸出 `readiness: 200`，最後一行是 `restored` 開頭時，資料庫與樂譜檔已還原。輸出有 `missing` 開頭的行時，備份缺少這一行的樂譜檔，還原失敗；這時以另一份備份複本從第 2 步再做一次。
 
 4. 管理者開啟 `https://<SELAH_DOMAIN>`，以 email 與密碼登入，確認作品列表與樂譜檔都在。
