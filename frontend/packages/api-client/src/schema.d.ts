@@ -48,6 +48,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sign-in-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the providers that members can sign in with
+         * @description Lists each provider that the operator configured. The sign-in page shows only these.
+         */
+        get: operations["listSignInProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start signing in with Google
+         * @description The browser opens this URL. The server starts a sign-in attempt that expires in 10 minutes, binds it to the browser with the cookie `__Host-selah_sign_in`, and sends the browser to Google. When the server has no Google configuration or cannot reach Google, it sends the browser to `/sign-in-failed`.
+         */
+        get: operations["startGoogleSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish signing in with Google
+         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same verified email. It never creates a member. On success it sets the session cookie and sends the browser to `/`; otherwise it sends the browser to `/sign-in-failed`.
+         */
+        get: operations["finishGoogleSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/music-works": {
         parameters: {
             query?: never;
@@ -99,6 +159,9 @@ export interface components {
             /** Format: email */
             email: string;
             password: components["schemas"]["Password"];
+        };
+        SignInProviders: {
+            items: "google"[];
         };
         MusicWorkItem: {
             /** Format: uuid */
@@ -175,6 +238,16 @@ export interface components {
             content: {
                 "application/problem+json": components["schemas"]["Problem"];
             };
+        };
+        /** @description The browser goes to Google, to `/` signed in, or to `/sign-in-failed`. */
+        SignInRedirect: {
+            headers: {
+                Location?: string;
+                /** @description Sets or removes the sign-in attempt cookie `__Host-selah_sign_in`, and on success sets the session cookie `__Host-selah_session`. Both have `Path=/`, `Secure`, `HttpOnly` and `SameSite=Lax`. */
+                "Set-Cookie"?: string;
+                [name: string]: unknown;
+            };
+            content?: never;
         };
     };
     parameters: never;
@@ -294,6 +367,64 @@ export interface operations {
             413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    listSignInProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The configured providers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInProviders"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    startGoogleSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            303: components["responses"]["SignInRedirect"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    finishGoogleSignIn: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                /** @description The error that Google returns instead of a code, such as `access_denied`. */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            303: components["responses"]["SignInRedirect"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
         };
     };
     listMusicWorks: {

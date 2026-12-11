@@ -19,6 +19,12 @@ paths:
     $ref: identity.yaml#/paths/password-setup
   /api/v1/session:
     $ref: identity.yaml#/paths/session
+  /api/v1/sign-in-providers:
+    $ref: identity.yaml#/paths/sign-in-providers
+  /api/v1/sign-in/google:
+    $ref: identity.yaml#/paths/google-sign-in
+  /api/v1/sign-in/google/callback:
+    $ref: identity.yaml#/paths/google-callback
   /api/v1/music-works:
     $ref: library.yaml#/paths/music-works
 components:

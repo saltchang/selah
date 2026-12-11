@@ -5,10 +5,12 @@ use std::sync::Arc;
 
 use api::{AppState, SecurityHeaders};
 use application::identity::Identity;
+use application::identity::provider::ProviderSignIn;
 use axum::Router;
+use domain::identity::Provider;
 use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
-use infrastructure::identity::{Argon2Hasher, PgIdentityStore, RandomTokens};
+use infrastructure::identity::{Argon2Hasher, OpenIdClient, OpenIdSettings, PgIdentityStore, RandomTokens};
 use infrastructure::library::PgMusicWorkRepository;
 use infrastructure::postgres::{PgPool, PostgresProbe, lazy_pool, pending_migrations};
 use secrecy::ExposeSecret;
@@ -76,10 +78,38 @@ pub fn identity(pool: PgPool) -> Result<Identity, Failure> {
     ))
 }
 
+/// Signing in with Google, when `auth.google` is set. Google sends the browser back to the callback under
+/// `http.public_url`.
+fn google(config: &Config, pool: &PgPool) -> Result<Option<Arc<ProviderSignIn>>, Failure> {
+    let Some(google) = &config.auth.google else {
+        return Ok(None);
+    };
+    let public_url = config
+        .http
+        .public_url("signing in with Google")
+        .map_err(Failure::invalid("http.public_url"))?;
+    let client = OpenIdClient::new(OpenIdSettings {
+        issuer: google.issuer.trim_end_matches('/').to_owned(),
+        client_id: google.client_id.clone(),
+        client_secret: google.client_secret.expose_secret().to_owned(),
+        redirect_uri: format!("{public_url}/api/v1/sign-in/google/callback"),
+    })
+    .map_err(|error| Failure::Startup(format!("{error:?}")))?;
+    Ok(Some(Arc::new(ProviderSignIn::new(
+        Provider::Google,
+        Arc::new(client),
+        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgAuditLog::new(pool.clone())),
+        Arc::new(RandomTokens),
+        Arc::new(SystemClock),
+    ))))
+}
+
 fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
     let state = AppState {
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
+        google: google(config, &pool)?,
         identity: Arc::new(identity(pool)?),
     };
     let headers = SecurityHeaders {

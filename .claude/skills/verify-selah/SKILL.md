@@ -35,7 +35,7 @@ The README's `docker compose` command also starts selah, on ports 8080 and 9090.
    $SKILL/scripts/start.sh "$STATE" 18080 19090 15432
    ```
 
-   The script creates the migration role `selah_migrator` and the app role `selah_app`, runs `selah migrate`, loads `deploy/seed.sql` (5,000 music works with 4 versions each), then starts `selah serve` as the app role. It also writes `$STATE/create-admin`, which runs `selah create-admin` against this database with `http.public_url` set to the HTTP port. It is ready when the script prints `{"checks":{"database":"pass"}}`. selah writes its log to `$STATE/selah.jsonl` and its process ID to `$STATE/selah.pid`.
+   The script creates the migration role `selah_migrator` and the app role `selah_app`, runs `selah migrate`, loads `deploy/seed.sql` (5,000 music works with 4 versions each), then starts `selah serve` as the app role. It also writes `$STATE/create-admin`, which runs `selah create-admin` against this database with `http.public_url` set to the HTTP port. It starts `frontend/apps/web/e2e/oidc-mock.ts` on the fifth port as a mock of Google, and configures `selah serve` to sign in with it; the log is `$STATE/oidc-mock.log`. It is ready when the script prints `{"checks":{"database":"pass"}}`. selah writes its log to `$STATE/selah.jsonl` and its process ID to `$STATE/selah.pid`.
 
 ## Health check
 

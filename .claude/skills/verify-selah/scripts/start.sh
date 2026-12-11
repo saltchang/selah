@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Usage: start.sh <state dir> [http port] [metrics port] [postgres port]
+# Usage: start.sh <state dir> [http port] [metrics port] [postgres port] [mock Google port]
 set -euo pipefail
 
 state=$(realpath -m "${1:?state dir}")
 http_port=${2:-18080}
 metrics_port=${3:-19090}
 pg_port=${4:-15432}
+oidc_port=${5:-18090}
 : "${PG_BIN:?set PG_BIN to the directory holding initdb and pg_ctl}"
 
 mkdir -p "$state"
@@ -27,8 +28,18 @@ printf '#!/bin/sh\nexec env -i SELAH_DATABASE__URL=%s SELAH_HTTP__PUBLIC_URL=htt
   "$app_url" "$http_port" "$PWD" >"$state/create-admin"
 chmod +x "$state/create-admin"
 
+# frontend/apps/web/e2e/oidc-mock.ts stands in for Google.
+OIDC_MOCK_PORT="$oidc_port" node frontend/apps/web/e2e/oidc-mock.ts >"$state/oidc-mock.log" 2>&1 &
+echo $! >"$state/oidc-mock.pid"
+curl --silent --fail --retry 10 --retry-all-errors --retry-delay 1 --output /dev/null \
+  "http://127.0.0.1:$oidc_port/.well-known/openid-configuration"
+
 SELAH_DATABASE__URL="$app_url" \
   SELAH_HTTP__ADDR="127.0.0.1:$http_port" \
+  SELAH_HTTP__PUBLIC_URL="http://127.0.0.1:$http_port" \
+  SELAH_AUTH__GOOGLE__CLIENT_ID=selah-e2e \
+  SELAH_AUTH__GOOGLE__CLIENT_SECRET=selah-e2e-secret \
+  SELAH_AUTH__GOOGLE__ISSUER="http://127.0.0.1:$oidc_port" \
   SELAH_METRICS__ADDR="127.0.0.1:$metrics_port" \
   SELAH_WEB__DIR=frontend/apps/web/dist \
   target/release/selah serve >"$state/selah.jsonl" 2>&1 &

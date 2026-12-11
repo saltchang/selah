@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { IdentityGateway } from "./identity";
-import { setPassword, signIn, signOut } from "./identity";
+import { listSignInProviders, setPassword, signIn, signOut } from "./identity";
 import type { Result } from "./result";
 
 const refused: Result<null> = {
@@ -20,6 +20,10 @@ const recording = (result: Result<null>) => {
     setPassword: answer("setPassword"),
     signIn: answer("signIn"),
     signOut: answer("signOut"),
+    signInProviders: () => {
+      calls.push(["signInProviders"]);
+      return Promise.resolve({ ok: true, value: ["google"] as const });
+    },
   };
   return { calls, gateway };
 };
@@ -47,4 +51,14 @@ test("signs out through the gateway", async () => {
 
   expect(await signOut(gateway)()).toEqual({ ok: true, value: null });
   expect(calls).toEqual([["signOut"]]);
+});
+
+test("lists the configured providers through the gateway", async () => {
+  const { calls, gateway } = recording({ ok: true, value: null });
+
+  expect(await listSignInProviders(gateway)()).toEqual({
+    ok: true,
+    value: ["google"],
+  });
+  expect(calls).toEqual([["signInProviders"]]);
 });

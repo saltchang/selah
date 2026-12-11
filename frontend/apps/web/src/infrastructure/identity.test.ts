@@ -103,3 +103,36 @@ test("returns an unavailable error when the request fails", async () => {
     error: { kind: "unavailable" },
   });
 });
+
+test("lists the providers that the server configured", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ items: ["google"] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    ),
+  );
+
+  expect(await gateway().signInProviders()).toEqual({
+    ok: true,
+    value: ["google"],
+  });
+  expect(await sent()).toEqual({
+    method: "GET",
+    url: "http://selah.test/api/v1/sign-in-providers",
+    body: null,
+  });
+});
+
+test("returns the failure when the providers cannot be listed", async () => {
+  respond(500, { request_id: "r1" });
+
+  expect(await gateway().signInProviders()).toEqual({
+    ok: false,
+    error: { kind: "unexpected", requestId: "r1" },
+  });
+});

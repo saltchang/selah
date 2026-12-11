@@ -10,16 +10,23 @@ import { LoadError } from "./errors";
 import { LocalePicker } from "./LocalePicker";
 import { MusicWorkList, type ListMusicWorks } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
-import { SignIn, type SignInAction } from "./SignIn";
+import { SignIn, type ListSignInProviders, type SignInAction } from "./SignIn";
 import { SignOut, type SignOutAction } from "./SignOut";
 
 export interface IdentityActions {
   readonly setPassword: SetPasswordAction;
   readonly signIn: SignInAction;
   readonly signOut: SignOutAction;
+  readonly listSignInProviders: ListSignInProviders;
 }
 
-type View = "setPassword" | "passwordSet" | "signIn" | "musicWorks";
+type View =
+  "setPassword" | "passwordSet" | "signIn" | "providerFailed" | "musicWorks";
+
+const firstView = (setupToken: string | null, signInFailed: boolean): View => {
+  if (setupToken !== null) return "setPassword";
+  return signInFailed ? "providerFailed" : "musicWorks";
+};
 
 const isUnauthenticated = (error: Readonly<Error>) =>
   error instanceof LoadError && error.appError.kind === "unauthenticated";
@@ -28,13 +35,15 @@ export function App({
   listMusicWorks,
   identity,
   setupToken,
+  signInFailed = false,
 }: {
   readonly listMusicWorks: ListMusicWorks;
   readonly identity: IdentityActions;
   readonly setupToken: string | null;
+  readonly signInFailed?: boolean;
 }) {
-  const [view, setView] = useState<View>(
-    setupToken === null ? "musicWorks" : "setPassword",
+  const [view, setView] = useState<View>(() =>
+    firstView(setupToken, signInFailed),
   );
   // The list shows a retry button, so a failed request is not retried behind the member's back.
   const [queryClient] = useState(
@@ -74,10 +83,14 @@ export function App({
               onPasswordSet={() => setView("passwordSet")}
             />
           )}
-          {(view === "signIn" || view === "passwordSet") && (
+          {(view === "signIn" ||
+            view === "passwordSet" ||
+            view === "providerFailed") && (
             <SignIn
               signIn={identity.signIn}
+              listProviders={identity.listSignInProviders}
               passwordSet={view === "passwordSet"}
+              providerFailed={view === "providerFailed"}
               onSignedIn={() => setView("musicWorks")}
             />
           )}

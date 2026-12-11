@@ -4,6 +4,7 @@ use std::time::Duration;
 pub const SETUP_LINK_LIFETIME: Duration = Duration::from_mins(30);
 pub const SESSION_IDLE_TIMEOUT: Duration = Duration::from_hours(30 * 24);
 pub const SESSION_ABSOLUTE_TIMEOUT: Duration = Duration::from_hours(90 * 24);
+pub const SIGN_IN_ATTEMPT_LIFETIME: Duration = Duration::from_mins(10);
 
 const EMAIL_MAX_CHARS: usize = 254;
 const PASSWORD_CHARS: std::ops::RangeInclusive<usize> = 12..=128;
@@ -97,6 +98,21 @@ impl Token {
 impl fmt::Debug for Token {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("Token(…)")
+    }
+}
+
+/// A service that members sign in with, named the way the API and the database store it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Provider {
+    Google,
+}
+
+impl Provider {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Google => "google",
+        }
     }
 }
 

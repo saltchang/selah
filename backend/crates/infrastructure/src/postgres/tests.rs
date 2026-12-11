@@ -60,7 +60,11 @@ fn rejects_a_url_of_another_database() {
 async fn lists_every_migration_before_the_first_run(pool: PgPool) {
     assert_eq!(
         pending_migrations(&pool).await.unwrap(),
-        vec!["1_library".to_owned(), "2_identity".to_owned()]
+        vec![
+            "1_library".to_owned(),
+            "2_identity".to_owned(),
+            "6_external identity".to_owned()
+        ]
     );
     assert!(!PostgresProbe::new(pool).probe().await);
 }

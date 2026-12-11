@@ -120,7 +120,10 @@ async fn serve_stops_and_names_the_missing_migrations(_: PgPoolOptions, connect:
     let (success, log) = exit_and_log(&[("SELAH_DATABASE__URL", &url)]);
     assert!(!success);
     assert!(log.contains("run selah migrate"), "{log}");
-    assert!(log.contains("\"missing\":\"1_library, 2_identity\""), "{log}");
+    assert!(
+        log.contains("\"missing\":\"1_library, 2_identity, 6_external identity\""),
+        "{log}"
+    );
 }
 
 #[sqlx::test(migrations = false)]
@@ -214,6 +217,17 @@ fn create_admin_fails_and_names_the_missing_public_url() {
 #[test]
 fn create_admin_fails_and_names_a_public_url_that_is_not_http() {
     let (success, log) = run_and_log(&CREATE_ADMIN, &[("SELAH_HTTP__PUBLIC_URL", "selah.example")]);
+    assert!(!success);
+    assert!(log.contains("\"key\":\"http.public_url\""), "{log}");
+}
+
+#[test]
+fn serve_with_google_fails_and_names_the_missing_public_url() {
+    let google = [
+        ("SELAH_AUTH__GOOGLE__CLIENT_ID", "client"),
+        ("SELAH_AUTH__GOOGLE__CLIENT_SECRET", "secret"),
+    ];
+    let (success, log) = exit_and_log(&google);
     assert!(!success);
     assert!(log.contains("\"key\":\"http.public_url\""), "{log}");
 }

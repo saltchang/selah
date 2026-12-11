@@ -16,6 +16,31 @@ pub struct Config {
     pub metrics: Metrics,
     pub database: Database,
     pub web: Web,
+    #[serde(default)]
+    pub auth: Auth,
+}
+
+/// The third-party providers that members can sign in with. Each one is off until the operator configures it.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Auth {
+    #[serde(default)]
+    pub google: Option<Google>,
+}
+
+/// The OAuth client that the operator creates in the Google Cloud console.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Google {
+    pub client_id: String,
+    pub client_secret: SecretString,
+    /// The `OpenID` Connect issuer, which a test replaces with a mock provider.
+    #[serde(default = "google_issuer")]
+    pub issuer: String,
+}
+
+fn google_issuer() -> String {
+    "https://accounts.google.com".to_owned()
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -23,7 +48,7 @@ pub struct Config {
 pub struct Http {
     pub addr: SocketAddr,
     pub hsts_include_subdomains: bool,
-    /// The URL that members open selah at, which only `selah create-admin` reads.
+    /// The URL that members open selah at, which `selah create-admin` and signing in with Google read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_url: Option<String>,
 }
@@ -79,6 +104,24 @@ impl Default for Defaults {
                 dir: PathBuf::from("frontend/apps/web/dist"),
             },
         }
+    }
+}
+
+impl Http {
+    /// `public_url` without the trailing `/`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason when the URL is missing or does not start with `https://` or `http://`.
+    pub fn public_url(&self, needed_by: &str) -> Result<&str, String> {
+        let url = self
+            .public_url
+            .as_deref()
+            .ok_or_else(|| format!("{needed_by} needs the URL that members open selah at"))?;
+        if !url.starts_with("https://") && !url.starts_with("http://") {
+            return Err("must start with https:// or http://".to_owned());
+        }
+        Ok(url.trim_end_matches('/'))
     }
 }
 

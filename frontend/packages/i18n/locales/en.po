@@ -64,12 +64,20 @@ msgid "identity.setPassword.title"
 msgstr "Set your password"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.google"
+msgstr "Sign in with Google"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.mismatch"
 msgstr "The email and the password do not match."
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.passwordSet"
 msgstr "The password is set. Sign in with it."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.providerFailed"
+msgstr "Signing in with Google failed. Check that the email of the Google account is a member's email, or sign in with a password."
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.submit"

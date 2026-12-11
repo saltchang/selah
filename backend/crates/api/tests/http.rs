@@ -76,6 +76,7 @@ async fn signed_in(
         probes,
         music_works,
         identity,
+        google: None,
     };
     (state, cookie)
 }

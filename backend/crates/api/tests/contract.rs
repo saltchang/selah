@@ -11,6 +11,7 @@ use std::sync::Arc;
 use api::{AppState, SecurityHeaders, router};
 use application::error::{AppError, PortFuture};
 use application::identity::Identity;
+use application::identity::provider::ProviderSignIn;
 use application::library::MusicWorkRepository;
 use axum::Router;
 use axum::body::Body;
@@ -52,13 +53,14 @@ fn contract() -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-fn app(works: Works, identity: &Arc<Identity>) -> Router {
+fn app(works: Works, identity: &Arc<Identity>, google: Option<Arc<ProviderSignIn>>) -> Router {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("contract-web");
     std::fs::create_dir_all(&dir).unwrap();
     let state = AppState {
         probes: Vec::new(),
         music_works: Arc::new(works),
         identity: identity.clone(),
+        google,
     };
     router(state, &dir, &SecurityHeaders::default())
 }
@@ -75,6 +77,7 @@ struct Checker {
     contract: Value,
     called: BTreeSet<String>,
     identity: Arc<Identity>,
+    google: Option<Arc<ProviderSignIn>>,
     cookie: String,
 }
 
@@ -105,7 +108,10 @@ impl Checker {
         self.called
             .insert(operation["operationId"].as_str().unwrap().to_owned());
 
-        let response = app(works, &self.identity).oneshot(request).await.unwrap();
+        let response = app(works, &self.identity, self.google.clone())
+            .oneshot(request)
+            .await
+            .unwrap();
         let status = response.status().as_u16();
         let headers = response.headers().clone();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
@@ -197,16 +203,80 @@ async fn sets_a_password_and_signs_in(checker: &mut Checker, link: &str) {
     assert_eq!(retry_after.unwrap(), "900");
 }
 
+/// Calls the Google sign-in operations: first without a Google configuration, then with one.
+async fn signs_in_with_google(checker: &mut Checker, google: Arc<ProviderSignIn>) {
+    let providers = "/api/v1/sign-in-providers";
+    let start = "/api/v1/sign-in/google";
+    let callback = "/api/v1/sign-in/google/callback";
+    let send = |path: &str, cookie: &str| {
+        Request::get(path)
+            .header(header::COOKIE, cookie)
+            .body(Body::empty())
+            .unwrap()
+    };
+    let location = |headers: &HeaderMap| headers[header::LOCATION].to_str().unwrap().to_owned();
+    let cookies = |headers: &HeaderMap| -> Vec<String> {
+        headers
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .map(|value| value.to_str().unwrap().to_owned())
+            .collect()
+    };
+
+    assert_eq!(
+        checker.get(Works::Count(0), providers, providers).await,
+        (200, json!({ "items": [] }))
+    );
+    let (status, _, headers) = checker.call(Works::Count(0), start, send(start, "")).await;
+    assert_eq!((status, location(&headers)), (303, "/sign-in-failed".to_owned()));
+
+    checker.google = Some(google);
+    assert_eq!(
+        checker.get(Works::Count(0), providers, providers).await,
+        (200, json!({ "items": ["google"] }))
+    );
+    let (status, _, headers) = checker.call(Works::Count(0), start, send(start, "")).await;
+    assert_eq!(status, 303);
+    let (_, state) = location(&headers)
+        .split_once("state=")
+        .map(|(url, state)| (url.to_owned(), state.to_owned()))
+        .unwrap();
+    let [attempt] = cookies(&headers).try_into().unwrap();
+    let (pair, attributes) = attempt.split_once("; ").unwrap();
+    assert!(pair.starts_with("__Host-selah_sign_in="), "{attempt}");
+    assert_eq!(attributes, "Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax");
+
+    let finish = format!(
+        "{callback}?code={}&state={state}&scope=openid",
+        common::CODE.replace(' ', "+")
+    );
+    let (status, _, headers) = checker.call(Works::Count(0), callback, send(&finish, "")).await;
+    assert_eq!((status, location(&headers)), (303, "/sign-in-failed".to_owned()));
+    let (status, _, headers) = checker.call(Works::Count(0), callback, send(&finish, pair)).await;
+    assert_eq!((status, location(&headers)), (303, "/".to_owned()));
+    let [cleared, session] = cookies(&headers).try_into().unwrap();
+    assert_eq!(
+        cleared,
+        "__Host-selah_sign_in=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+    );
+    assert!(session.starts_with("__Host-selah_session="), "{session}");
+    let (status, _, headers) = checker.call(Works::Count(0), callback, send(&finish, pair)).await;
+    assert_eq!((status, location(&headers)), (303, "/sign-in-failed".to_owned()));
+}
+
 #[tokio::test]
 async fn every_operation_conforms_to_the_contract() {
-    let identity = common::identity(&Arc::default());
+    let members = Arc::default();
+    let identity = common::identity(&members);
     let link = common::setup_link(&identity).await;
     let mut checker = Checker {
         contract: contract(),
         called: BTreeSet::new(),
         identity,
+        google: None,
         cookie: String::new(),
     };
+    signs_in_with_google(&mut checker, common::google(&members)).await;
     let list = "/api/v1/music-works";
     let session = "/api/v1/session";
 

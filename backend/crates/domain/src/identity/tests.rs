@@ -71,3 +71,8 @@ fn debug_output_hides_a_password_and_a_token() {
     let token = Token::parse("ab".repeat(32)).unwrap();
     assert_eq!(format!("{password:?} {token:?}"), "Password(…) Token(…)");
 }
+
+#[test]
+fn google_is_stored_as_google() {
+    assert_eq!(Provider::Google.as_str(), "google");
+}

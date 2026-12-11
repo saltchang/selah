@@ -1,0 +1,100 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { setupLink } from "./admin";
+
+// e2e/oidc-mock.ts stands in for Google. `selah create-admin` creates the member that the Google account belongs to.
+const email = "e2e-google@selah.test";
+const failed =
+  "Google 登入失敗。請確認 Google 帳號的 email 是成員的 email，或改用密碼登入。";
+
+test.use({ storageState: { cookies: [], origins: [] } });
+test.describe.configure({ mode: "serial" });
+
+/** Opens the sign-in page, picks Google and continues at the mock provider with the account `as`. */
+const atGoogle = async (
+  page: Page,
+  as: string,
+  tamper = "none",
+): Promise<void> => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "以 Google 登入" }).click();
+  await page.getByLabel("Google email").fill(as);
+  await page.getByLabel("ID token change").selectOption(tamper);
+};
+
+const continueAtGoogle = (page: Page) =>
+  page.getByRole("button", { name: "Continue" }).click();
+
+const expectSignedIn = async (page: Page) => {
+  await expect(page.getByRole("button", { name: "登出" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+};
+
+const expectFailed = async (page: Page) => {
+  await expect(page.getByRole("alert")).toHaveText(failed);
+  expect(new URL(page.url()).pathname).toBe("/");
+  const list = await page.request.get("/api/v1/music-works");
+  expect(list.status()).toBe(401);
+};
+
+test.beforeAll(() => {
+  setupLink(email);
+});
+
+test("a member signs in with Google, signs out and signs in again", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  for (const _ of [1, 2]) {
+    await atGoogle(page, email);
+    await continueAtGoogle(page);
+    await expectSignedIn(page);
+    await page.getByRole("button", { name: "登出" }).click();
+  }
+});
+
+for (const tamper of ["signature", "issuer", "audience", "nonce"]) {
+  test(`an ID token with another ${tamper} signs in no one`, async ({
+    page,
+  }: {
+    readonly page: Page;
+  }) => {
+    await atGoogle(page, email, tamper);
+    await continueAtGoogle(page);
+    await expectFailed(page);
+  });
+}
+
+test("a Google account whose email is no member's signs in no one", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  await atGoogle(page, "stranger@selah.test");
+  await continueAtGoogle(page);
+  await expectFailed(page);
+});
+
+test("the callback URL opened in another browser signs in no one", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  await atGoogle(page, email);
+  const callback = page.waitForRequest("**/api/v1/sign-in/google/callback?**");
+  await page.route(
+    "**/api/v1/sign-in/google/callback?**",
+    (route: Readonly<Route>) => route.abort(),
+  );
+  await continueAtGoogle(page);
+  const url = (await callback).url();
+
+  const other = await page.context().browser()!.newContext({
+    ignoreHTTPSErrors: true,
+    locale: "zh-Hant-TW",
+  });
+  const otherPage = await other.newPage();
+  await otherPage.goto(url);
+  await expectFailed(otherPage);
+  await other.close();
+});

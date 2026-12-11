@@ -9,6 +9,7 @@ pub enum AuditAction {
     SignInSucceeded,
     SignInFailed,
     SignedOut,
+    ExternalIdentityLinked,
 }
 
 impl AuditAction {
@@ -21,6 +22,7 @@ impl AuditAction {
             Self::SignInSucceeded => "sign_in.succeeded",
             Self::SignInFailed => "sign_in.failed",
             Self::SignedOut => "sign_out",
+            Self::ExternalIdentityLinked => "external_identity.linked",
         }
     }
 }
