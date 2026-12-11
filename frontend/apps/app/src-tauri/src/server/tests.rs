@@ -1,4 +1,4 @@
-use super::{is_api, lacks_app_sign_in, origin_of, passes_on, supports};
+use super::{Outdated, framed, is_api, lacks_app_sign_in, origin_of, outdated, passes_on};
 use ureq::http::StatusCode;
 
 #[test]
@@ -39,15 +39,29 @@ fn refuses_a_server_url_that_is_not_http_or_https() {
 #[test]
 fn supports_the_oldest_supported_server_release_and_newer_ones_of_its_major_version() {
     for release in ["0.1.0", "0.1.1", "0.9.0"] {
-        assert!(supports(release), "{release}");
+        assert_eq!(outdated(release), None, "{release}");
     }
 }
 
 #[test]
-fn does_not_support_an_older_server_release_another_major_version_or_an_unreadable_one() {
-    for release in ["0.0.9", "1.0.0", "", "latest"] {
-        assert!(!supports(release), "{release}");
+fn needs_a_server_upgrade_for_an_older_server_release_or_an_unreadable_one() {
+    for release in ["0.0.9", "", "latest"] {
+        assert_eq!(outdated(release), Some(Outdated::Server), "{release}");
     }
+}
+
+#[test]
+fn needs_an_app_update_for_a_server_release_of_a_newer_major_version() {
+    for release in ["1.0.0", "2.3.4"] {
+        assert_eq!(outdated(release), Some(Outdated::App), "{release}");
+    }
+}
+
+#[test]
+fn frames_the_head_length_the_head_and_the_body() {
+    let framed = framed(b"{}", &[7, 8, 9]).unwrap();
+
+    assert_eq!(framed, [0, 0, 0, 2, b'{', b'}', 7, 8, 9]);
 }
 
 #[test]

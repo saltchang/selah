@@ -8,6 +8,14 @@ msgstr ""
 "Language: en\n"
 
 #. js-lingui-explicit-id
+msgid "app.appOutdated.body"
+msgstr "Your church runs a newer release of selah than this App works with. Update the App from the app store."
+
+#. js-lingui-explicit-id
+msgid "app.appOutdated.title"
+msgstr "The App needs an update"
+
+#. js-lingui-explicit-id
 msgid "app.server.connect"
 msgstr "Connect"
 

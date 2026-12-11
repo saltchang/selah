@@ -52,6 +52,8 @@ const library = {
     }),
 } as unknown as LibraryActions;
 
+const signOut = () => Promise.resolve({ ok: true, value: null } as const);
+
 const heading = (name: string) =>
   screen.findByRole("heading", { level: 1, name });
 
@@ -61,7 +63,7 @@ test("asks for the server URL on the first start", async () => {
     server: () => Promise.resolve(null),
     setServer,
   });
-  render(<App library={library} connection={connection} />);
+  render(<App library={library} connection={connection} signOut={signOut} />);
 
   await heading("Connect to your church's selah");
   fireEvent.change(screen.getByLabelText("Server URL"), {
@@ -78,7 +80,7 @@ test("says how to type the server URL when the Rust process refuses it", async (
     server: () => Promise.resolve(null),
     setServer: () => Promise.resolve(false),
   });
-  render(<App library={library} connection={connection} />);
+  render(<App library={library} connection={connection} signOut={signOut} />);
 
   await heading("Connect to your church's selah");
   fireEvent.change(screen.getByLabelText("Server URL"), {
@@ -94,7 +96,7 @@ test("says how to type the server URL when the Rust process refuses it", async (
 test("opens the browser to sign in and shows the music works once the deep link signed the member in", async () => {
   const signIn = vi.fn(() => Promise.resolve(true));
   const { connection, emit } = connected({ signIn });
-  render(<App library={library} connection={connection} />);
+  render(<App library={library} connection={connection} signOut={signOut} />);
 
   fireEvent.click(
     await screen.findByRole("button", { name: "Sign in in the browser" }),
@@ -110,7 +112,7 @@ test("opens the browser to sign in and shows the music works once the deep link 
 
 test("shows the music works at once when the member signed in before", async () => {
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
-  render(<App library={library} connection={connection} />);
+  render(<App library={library} connection={connection} signOut={signOut} />);
 
   expect(
     await screen.findByText(/Amazing Grace/, { selector: "span" }),
@@ -119,7 +121,7 @@ test("shows the music works at once when the member signed in before", async () 
 
 test("asks the member to sign in again when the sign-in did not finish", async () => {
   const { connection, emit } = connected();
-  render(<App library={library} connection={connection} />);
+  render(<App library={library} connection={connection} signOut={signOut} />);
 
   await heading("Sign in");
   emit("sign-in-failed");
@@ -131,7 +133,7 @@ test("asks the member to sign in again when the sign-in did not finish", async (
 
 test("says when the App cannot open the browser", async () => {
   const { connection } = connected({ signIn: () => Promise.resolve(false) });
-  render(<App library={library} connection={connection} />);
+  render(<App library={library} connection={connection} signOut={signOut} />);
 
   fireEvent.click(
     await screen.findByRole("button", { name: "Sign in in the browser" }),
@@ -146,7 +148,7 @@ test("asks for an upgrade of the server when the server's release is too old for
   const { connection, emit } = connected({
     signedIn: () => Promise.resolve(true),
   });
-  render(<App library={library} connection={connection} />);
+  render(<App library={library} connection={connection} signOut={signOut} />);
 
   await screen.findByText(/Amazing Grace/, { selector: "span" });
   emit("server-outdated");
@@ -165,6 +167,7 @@ test("asks for an upgrade of the server when the server has no App sign-in at co
     <App
       library={library}
       connection={{ ...outdated.connection, setServer }}
+      signOut={signOut}
     />,
   );
 
@@ -185,7 +188,7 @@ test("asks the member to sign in when the server ends the App session", async ()
     list: () =>
       Promise.resolve({ ok: false, error: { kind: "unauthenticated" } }),
   } as unknown as LibraryActions;
-  render(<App library={ended} connection={connection} />);
+  render(<App library={ended} connection={connection} signOut={signOut} />);
 
   expect(await heading("Sign in")).toBeDefined();
 });
@@ -197,17 +200,66 @@ test("asks the member to sign in when the server revoked the session", async () 
     list: () =>
       Promise.resolve({ ok: false, error: { kind: "sessionRevoked" } }),
   } as unknown as LibraryActions;
-  render(<App library={revoked} connection={connection} />);
+  render(<App library={revoked} connection={connection} signOut={signOut} />);
 
   expect(await heading("Sign in")).toBeDefined();
 });
 
 test("stops listening to the Rust process when the App closes", async () => {
   const { connection, handlers } = connected();
-  const { unmount } = render(<App library={library} connection={connection} />);
+  const { unmount } = render(
+    <App library={library} connection={connection} signOut={signOut} />,
+  );
   await heading("Sign in");
 
   unmount();
 
   await vi.waitFor(() => expect(handlers.size).toBe(0));
+});
+
+test("asks for an update of the App when the server's release is newer than the App supports", async () => {
+  const { connection, emit } = connected({
+    signedIn: () => Promise.resolve(true),
+  });
+  render(<App library={library} connection={connection} signOut={signOut} />);
+
+  await screen.findByText(/Amazing Grace/, { selector: "span" });
+  emit("app-outdated");
+
+  await heading("The App needs an update");
+  expect(screen.queryByText(/needs an upgrade/)).toBeNull();
+});
+
+test("signs the member out and shows the sign-in screen", async () => {
+  const signingOut = vi.fn(signOut);
+  const { connection } = connected({ signedIn: () => Promise.resolve(true) });
+  render(
+    <App library={library} connection={connection} signOut={signingOut} />,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+
+  await heading("Sign in");
+  expect(signingOut).toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+});
+
+test("stays signed in and says why when the server cannot sign the member out", async () => {
+  const { connection } = connected({ signedIn: () => Promise.resolve(true) });
+  render(
+    <App
+      library={library}
+      connection={connection}
+      signOut={() =>
+        Promise.resolve({ ok: false, error: { kind: "unavailable" } })
+      }
+    />,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Music works" }),
+  ).toBeDefined();
 });

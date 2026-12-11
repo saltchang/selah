@@ -23,10 +23,28 @@ pub fn origin_of(typed: &str) -> Option<Url> {
         .flatten()
 }
 
-/// Whether the App works with the server release that the server sends as `Selah-Version`.
-pub fn supports(server_release: &str) -> bool {
-    Version::parse(server_release)
-        .is_ok_and(|release| release.major == OLDEST_SUPPORTED_SERVER.major && release >= OLDEST_SUPPORTED_SERVER)
+/// Which side needs an update to work with the other.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Outdated {
+    Server,
+    App,
+}
+
+/// Which side needs an update for the server release that the server sends as `Selah-Version`, if any. A server
+/// release of a newer major version needs a newer App; an older or unreadable release needs a server upgrade.
+pub fn outdated(server_release: &str) -> Option<Outdated> {
+    match Version::parse(server_release) {
+        Ok(release) if release.major > OLDEST_SUPPORTED_SERVER.major => Some(Outdated::App),
+        Ok(release) if release >= OLDEST_SUPPORTED_SERVER => None,
+        _ => Some(Outdated::Server),
+    }
+}
+
+/// One API response as one block of bytes for the webview: the length of the head as 4 bytes in big-endian order,
+/// the head as JSON, then the body. The body crosses IPC as raw bytes, not as a JSON array of numbers.
+pub fn framed(head: &[u8], body: &[u8]) -> Option<Vec<u8>> {
+    let length = u32::try_from(head.len()).ok()?.to_be_bytes();
+    Some([&length, head, body].concat())
 }
 
 /// Whether the server answered `POST /api/v1/app-sessions` as a release without the App sign-in: such a release

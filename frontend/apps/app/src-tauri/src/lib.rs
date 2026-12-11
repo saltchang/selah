@@ -7,9 +7,11 @@ mod sign_in;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use keyring_core::Entry;
 use serde::{Deserialize, Serialize};
+use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
@@ -17,11 +19,15 @@ use ureq::Agent;
 use ureq::http::{Request, StatusCode};
 use url::Url;
 
+use crate::server::Outdated;
 use crate::sign_in::PendingSignIn;
 
 const SIGNED_IN: &str = "signed-in";
 const SIGN_IN_FAILED: &str = "sign-in-failed";
 const SERVER_OUTDATED: &str = "server-outdated";
+const APP_OUTDATED: &str = "app-outdated";
+/// The largest response the App reads: a score file of the server's largest size, 50 MiB, and 1 MiB to spare.
+const RESPONSE_LIMIT: u64 = 51 * 1024 * 1024;
 
 /// Why a command failed. The webview reads it as a string such as `"noServer"`.
 #[derive(Debug, Serialize)]
@@ -44,10 +50,9 @@ struct ApiRequest {
 }
 
 #[derive(Serialize)]
-struct ApiResponse {
+struct ResponseHead {
     status: u16,
     headers: Vec<(String, String)>,
-    body: Vec<u8>,
 }
 
 #[derive(Deserialize)]
@@ -58,7 +63,8 @@ struct AppSession {
 struct Selah {
     server_file: PathBuf,
     server: Mutex<Option<Url>>,
-    pending: Mutex<Option<PendingSignIn>>,
+    /// Lets one deep link at a time take the pending sign-in from the secure storage.
+    pending: Mutex<()>,
     http: Agent,
 }
 
@@ -84,6 +90,17 @@ fn token(server: &Url) -> Option<String> {
 fn forget_token(server: &Url) {
     // Nothing is left to forget when the entry is missing.
     let _ = token_entry(server).map(|entry| entry.delete_credential());
+}
+
+/// The sign-in on this server that waits for its deep link, in the operating system's secure storage.
+fn pending_entry(server: &Url) -> Result<Entry, Failure> {
+    Entry::new("selah-sign-in", server.as_str()).map_err(|_| Failure::Storage)
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
 }
 
 #[expect(
@@ -139,8 +156,11 @@ fn signed_in(state: State<'_, Arc<Selah>>) -> bool {
 #[tauri::command]
 fn sign_in(app: AppHandle, state: State<'_, Arc<Selah>>) -> Result<(), Failure> {
     let server = state.server()?;
-    let (pending, page) = sign_in::begin(&server, rand::random(), rand::random());
-    *state.pending.lock().map_err(|_| Failure::Storage)? = Some(pending);
+    let (pending, page) = sign_in::begin(&server, rand::random(), rand::random(), now());
+    let stored = pending.stored().ok_or(Failure::Storage)?;
+    pending_entry(&server)?
+        .set_password(&stored)
+        .map_err(|_| Failure::Storage)?;
     app.opener()
         .open_url(page.as_str(), None::<&str>)
         .map_err(|_| Failure::Unreachable)
@@ -150,8 +170,18 @@ fn sign_in(app: AppHandle, state: State<'_, Arc<Selah>>) -> Result<(), Failure> 
     clippy::needless_pass_by_value,
     reason = "Tauri passes the arguments of a command by value"
 )]
+#[tauri::command]
+fn forget_session(state: State<'_, Arc<Selah>>) -> Result<(), Failure> {
+    forget_token(&state.server()?);
+    Ok(())
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes the arguments of a command by value"
+)]
 #[tauri::command(async)]
-fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest) -> Result<ApiResponse, Failure> {
+fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest) -> Result<Response, Failure> {
     let server = state.server()?;
     if !server::is_api(&request.path) {
         return Err(Failure::NotApi);
@@ -174,31 +204,48 @@ fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest
         .headers()
         .get("selah-version")
         .and_then(|value| value.to_str().ok());
-    if release.is_some_and(|release| !server::supports(release)) {
-        let _ = app.emit(SERVER_OUTDATED, ());
+    if let Some(outdated) = release.and_then(server::outdated) {
+        let event = match outdated {
+            Outdated::Server => SERVER_OUTDATED,
+            Outdated::App => APP_OUTDATED,
+        };
+        let _ = app.emit(event, ());
     }
     if response.status() == StatusCode::UNAUTHORIZED {
         forget_token(&server);
     }
-    Ok(ApiResponse {
+    let head = serde_json::to_vec(&ResponseHead {
         status: response.status().as_u16(),
         headers: response
             .headers()
             .iter()
             .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_owned())))
             .collect(),
-        // shortcut: ureq reads at most 10 MB and the body crosses IPC as a JSON array of numbers, so a score
-        // file over 10 MB does not open or save; send raw bytes through tauri::ipc::Response, then raise the
-        // limit to 50 MB.
-        body: response.body_mut().read_to_vec().map_err(|_| Failure::Unreachable)?,
     })
+    .map_err(|_| Failure::Unreachable)?;
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(RESPONSE_LIMIT)
+        .read_to_vec()
+        .map_err(|_| Failure::Unreachable)?;
+    server::framed(&head, &body)
+        .map(Response::new)
+        .ok_or(Failure::Unreachable)
 }
 
-/// The App authorization code of a deep link that answers the pending sign-in, with that sign-in, which it ends.
+/// The App authorization code of a deep link that answers the pending sign-in, with that sign-in. The App takes the
+/// sign-in out of the secure storage, so it answers one deep link only, and drops it once it is too old.
 fn answer_of(state: &Selah, link: &Url) -> Option<(String, PendingSignIn)> {
-    let mut slot = state.pending.lock().ok()?;
-    let code = slot.as_ref()?.code_in(link)?;
-    Some((code, slot.take()?))
+    let _one_at_a_time = state.pending.lock().ok()?;
+    let entry = pending_entry(&state.server().ok()?).ok()?;
+    let Some(pending) = PendingSignIn::from_stored(&entry.get_password().ok()?, now()) else {
+        let _ = entry.delete_credential();
+        return None;
+    };
+    let code = pending.code_in(link)?;
+    entry.delete_credential().ok()?;
+    Some((code, pending))
 }
 
 /// Trades the App authorization code of the deep link for the token of an App session.
@@ -255,7 +302,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(Arc::new(Selah {
         server_file,
         server: Mutex::new(saved),
-        pending: Mutex::new(None),
+        pending: Mutex::new(()),
         http: Agent::new_with_config(Agent::config_builder().http_status_as_error(false).build()),
     }));
 
@@ -295,6 +342,7 @@ pub fn run() {
             set_server,
             signed_in,
             sign_in,
+            forget_session,
             api_request
         ])
         .run(tauri::generate_context!())

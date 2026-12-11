@@ -1,3 +1,4 @@
+import { signOut } from "@selah/core/application/identity";
 import {
   createMusicWork,
   getMusicWork,
@@ -19,9 +20,10 @@ import {
   scoreFileReader,
   scoreFileWriter,
 } from "web/infrastructure/scoreFile";
+import { identityGateway } from "web/infrastructure/identity";
 import { forgettingRevokedSession } from "web/infrastructure/problem";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
-import { appConnection, appFetch } from "./infrastructure/tauri";
+import { appConnection, appFetch, appSignOut } from "./infrastructure/tauri";
 import { App } from "./ui/App";
 
 await activate(pickLocale(navigator.languages));
@@ -60,6 +62,7 @@ if (root) {
           },
         }}
         connection={appConnection()}
+        signOut={signOut(appSignOut(identityGateway(origin, fetch)), storage)}
       />
     </StrictMode>,
   );

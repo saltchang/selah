@@ -55,7 +55,10 @@ export const signedOut = (result: Result<null>): boolean =>
 
 /** Signs out and then deletes the device's offline storage (docs/architecture/architecture.md#同步 rule 5). */
 export const signOut =
-  (gateway: IdentityGateway, storage: Pick<OfflineStorage<unknown>, "clear">) =>
+  (
+    gateway: Pick<IdentityGateway, "signOut">,
+    storage: Pick<OfflineStorage<unknown>, "clear">,
+  ) =>
   async (): Promise<Result<null>> => {
     const result = await gateway.signOut();
     if (signedOut(result)) await storage.clear();
