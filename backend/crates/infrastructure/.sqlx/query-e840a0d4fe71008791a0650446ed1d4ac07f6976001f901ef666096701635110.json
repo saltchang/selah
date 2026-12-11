@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT sign_in_attempt_id AS \"id!\" FROM job WHERE kind = 'send_sign_in_link' ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "sign_in_attempt_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "e840a0d4fe71008791a0650446ed1d4ac07f6976001f901ef666096701635110"
+}

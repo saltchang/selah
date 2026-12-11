@@ -19,6 +19,12 @@ paths:
     $ref: identity.yaml#/paths/password-setup
   /api/v1/session:
     $ref: identity.yaml#/paths/session
+  /api/v1/sign-in-methods:
+    $ref: identity.yaml#/paths/sign-in-methods
+  /api/v1/sign-in-links:
+    $ref: identity.yaml#/paths/sign-in-links
+  /api/v1/sign-in-links/session:
+    $ref: identity.yaml#/paths/sign-in-link-session
   /api/v1/music-works:
     $ref: library.yaml#/paths/music-works
   /api/v1/music-works/{id}:

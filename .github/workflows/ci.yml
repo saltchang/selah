@@ -235,7 +235,8 @@ jobs:
             --expression "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" \
             --expression "s/^SELAH_MIGRATOR_PASSWORD=.*/SELAH_MIGRATOR_PASSWORD=$(openssl rand -hex 32)/" \
             --expression "s/^SELAH_APP_PASSWORD=.*/SELAH_APP_PASSWORD=$(openssl rand -hex 32)/" deploy/.env
-          docker compose --file deploy/compose.yaml up --detach --wait
+          # The E2E tests read the sign-in link mails from a test SMTP server.
+          docker compose --file deploy/compose.yaml --file deploy/compose.mailpit.yaml up --detach --wait
           # Caddy signs the certificate of localhost with its own certificate authority.
           curl --silent --show-error --fail --insecure --retry 30 --retry-all-errors --retry-delay 1 \
             --output /dev/null --write-out '%{http_code}\n' https://localhost/health/ready

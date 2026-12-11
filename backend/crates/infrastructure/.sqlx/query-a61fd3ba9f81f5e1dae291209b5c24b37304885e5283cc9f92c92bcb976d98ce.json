@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id FROM sign_in_attempt a JOIN member m ON m.email = a.email\n             WHERE a.browser_hash = $1 AND a.link_hash = $2 AND a.used_at IS NULL AND a.expires_at > $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "member",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Bytea",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a61fd3ba9f81f5e1dae291209b5c24b37304885e5283cc9f92c92bcb976d98ce"
+}

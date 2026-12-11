@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sign_in_attempt WHERE expires_at < $1::timestamptz - interval '1 day'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e8f55d342416fd37041a9cae5619a9da8b0d7934d98d35d02fcf27fd21c604e1"
+}

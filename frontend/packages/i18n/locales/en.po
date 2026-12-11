@@ -76,6 +76,18 @@ msgid "identity.setPassword.title"
 msgstr "Set your password"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.invalidEmail"
+msgstr "Enter a valid email."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.linkSent"
+msgstr "If a member has this email, selah sends a sign-in link to it. Open the link in this browser within 10 minutes."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.linkUnusable"
+msgstr "This sign-in link was used, is older than 10 minutes, is not the latest link this browser asked for, or belongs to another browser. Ask for a new link in the browser that opens it."
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.mismatch"
 msgstr "The email and the password do not match."
 
@@ -84,12 +96,28 @@ msgid "identity.signIn.passwordSet"
 msgstr "The password is set. Sign in with it."
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.requestLink"
+msgstr "Email me a sign-in link"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.submit"
 msgstr "Sign in"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.title"
 msgstr "Sign in"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.tooManyLinks"
+msgstr "Too many sign-in links for this email. Try again in an hour."
+
+#. js-lingui-explicit-id
+msgid "identity.signInWithLink.submit"
+msgstr "Sign in"
+
+#. js-lingui-explicit-id
+msgid "identity.signInWithLink.title"
+msgstr "Sign in with the link"
 
 #. js-lingui-explicit-id
 msgid "identity.signOut"
