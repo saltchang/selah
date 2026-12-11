@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { setPassword, setupLink, signIn } from "./admin";
 
@@ -70,14 +70,24 @@ const startApp = async () => {
     attachScreen: async () => {
       const source = (await webDriver("GET", `${session}/source`)) as string;
       const png = (await webDriver("GET", `${session}/screenshot`)) as string;
-      await test.info().attach("app-source.html", {
-        body: source,
-        contentType: "text/html",
-      });
-      await test.info().attach("app-screen.png", {
-        body: Buffer.from(png, "base64"),
-        contentType: "image/png",
-      });
+      // The webview keeps the error of a module that failed to load, so importing it again returns that error.
+      const script = (await webDriver("POST", `${session}/execute/async`, {
+        script: `const done = arguments[arguments.length - 1];
+          const src = document.querySelector("script[type=module]")?.src ?? "";
+          import(src).then(() => done("loaded " + src), (e) => done(src + "\\n" + e + "\\n" + e?.stack));`,
+        args: [],
+      })) as string;
+      console.log(`The App's script: ${script}`);
+      const files = {
+        "app-source.html": source,
+        "app-script.txt": script,
+        "app-screen.png": Buffer.from(png, "base64"),
+      };
+      for (const [name, body] of Object.entries(files)) {
+        const path = test.info().outputPath(name);
+        writeFileSync(path, body);
+        await test.info().attach(name, { path });
+      }
     },
     quit: () => webDriver("DELETE", session),
   };
