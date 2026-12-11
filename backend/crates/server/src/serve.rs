@@ -2,7 +2,7 @@ use std::future::Future;
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use api::{AppState, SecurityHeaders};
 use application::identity::{Identity, SignInLinks};
@@ -90,7 +90,7 @@ fn sign_in_links(config: &Config, pool: &PgPool) -> Result<Option<Arc<SignInLink
         tracing::info!("no SMTP configuration; members have no sign-in link");
         return Ok(None);
     };
-    let mailer = SmtpMailer::new(smtp_settings(smtp, public_url(config)?)).map_err(Failure::invalid("smtp"))?;
+    let mailer = SmtpMailer::new(smtp_settings(smtp, public_url(config)?)?).map_err(Failure::invalid("smtp"))?;
     let links = Arc::new(SignInLinks::new(
         Arc::new(PgIdentityStore::new(pool.clone())),
         Arc::new(mailer),
@@ -106,15 +106,14 @@ fn sign_in_links(config: &Config, pool: &PgPool) -> Result<Option<Arc<SignInLink
     Ok(Some(links))
 }
 
-fn smtp_settings<'a>(smtp: &'a Smtp, public_url: &'a str) -> SmtpSettings<'a> {
-    let credentials = smtp.username.clone().map(|user| {
-        let password = smtp
-            .password
-            .as_ref()
-            .map(|password| password.expose_secret().to_owned());
-        (user, password.unwrap_or_default())
-    });
-    SmtpSettings {
+fn smtp_settings<'a>(smtp: &'a Smtp, public_url: &'a str) -> Result<SmtpSettings<'a>, Failure> {
+    let credentials = match (&smtp.username, &smtp.password) {
+        (Some(user), Some(password)) => Some((user.clone(), password.expose_secret().to_owned())),
+        (None, None) => None,
+        (Some(_), None) => return Err(Failure::invalid("smtp.password")("a user name needs a password")),
+        (None, Some(_)) => return Err(Failure::invalid("smtp.username")("a password needs a user name")),
+    };
+    Ok(SmtpSettings {
         host: &smtp.host,
         port: smtp.port,
         tls: match smtp.tls {
@@ -125,7 +124,7 @@ fn smtp_settings<'a>(smtp: &'a Smtp, public_url: &'a str) -> SmtpSettings<'a> {
         credentials,
         from: &smtp.from,
         public_url,
-    }
+    })
 }
 
 /// Runs due jobs until the process stops. A job that the process stops in the middle of runs again after its lease.
@@ -150,7 +149,8 @@ fn report(outcome: Outcome) -> bool {
         Outcome::Idle => return true,
         Outcome::Completed => {}
         Outcome::Retried { error, at } => {
-            tracing::warn!(error, retry_at = ?at, "a background job failed; it runs again later");
+            let retry_in_secs = at.duration_since(SystemTime::now()).unwrap_or_default().as_secs();
+            tracing::warn!(error, retry_in_secs, "a background job failed; it runs again later");
         }
         Outcome::Failed { error } => {
             metrics::counter!("selah_jobs_failed_total").increment(1);

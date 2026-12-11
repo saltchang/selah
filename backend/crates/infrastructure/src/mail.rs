@@ -43,8 +43,11 @@ impl SmtpMailer {
     ///
     /// # Errors
     ///
-    /// Returns the reason when the host or the sender address is invalid.
+    /// Returns the reason when the host or the sender address is invalid, or when credentials would go without TLS.
     pub fn new(settings: SmtpSettings<'_>) -> Result<Self, String> {
+        if settings.tls == SmtpTls::None && settings.credentials.is_some() {
+            return Err("a user name and a password need TLS".to_owned());
+        }
         let builder = match settings.tls {
             SmtpTls::Tls => AsyncSmtpTransport::<Tokio1Executor>::relay(settings.host),
             SmtpTls::StartTls => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(settings.host),
@@ -78,8 +81,19 @@ impl SmtpMailer {
             .send(message)
             .await
             .map(|_| ())
-            .map_err(|error| AppError::Unavailable(error.to_string()))
+            .map_err(|error| refusal(&error))
     }
+}
+
+/// The SMTP service's reply can repeat the recipient's address, so of a reply the error keeps only the code.
+fn refusal(error: &lettre::transport::smtp::Error) -> AppError {
+    let Some(code) = error.status() else {
+        return AppError::Unavailable(error.to_string());
+    };
+    if error.is_permanent() {
+        return AppError::Unexpected(format!("the SMTP service refused the mail for good ({code})"));
+    }
+    AppError::Unavailable(format!("the SMTP service did not take the mail ({code})"))
 }
 
 // shortcut: the mail holds the zh-Hant-TW and the English text, because selah does not store a member's locale yet.

@@ -10,8 +10,9 @@ use crate::identity::SignInLinks;
 /// A worker that stops in the middle of a job lets another worker claim it again after this long.
 const LEASE: Duration = Duration::from_mins(5);
 const FIRST_RETRY_DELAY: Duration = Duration::from_secs(30);
-/// With the delay doubling after each failure, the last of 9 tries starts about 2 hours after the first.
-const MAX_TRIES: u32 = 9;
+/// With the delay doubling after each failure, the last of 5 tries starts 7.5 minutes after the first, before the
+/// sign-in link in the mail expires.
+const MAX_TRIES: u32 = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Job {
@@ -68,8 +69,9 @@ impl Worker {
         }
     }
 
-    /// Runs the job due first, if any. A job that fails is retried after 30 seconds, then after a delay that doubles
-    /// each time, and marked `failed` after the 9th try.
+    /// Runs the job due first, if any. A job that fails with `AppError::Unavailable` is retried after 30 seconds,
+    /// then after a delay that doubles each time, and marked `failed` after the 5th try. Any other error marks it
+    /// `failed` at once.
     ///
     /// # Errors
     ///
@@ -83,8 +85,9 @@ impl Worker {
             self.queue.complete(claimed.id).await?;
             return Ok(Outcome::Completed);
         };
+        let retryable = matches!(error, AppError::Unavailable(_));
         let error = format!("{error:?}");
-        if claimed.tries >= MAX_TRIES {
+        if !retryable || claimed.tries >= MAX_TRIES {
             self.queue.fail(claimed.id, &error).await?;
             return Ok(Outcome::Failed { error });
         }

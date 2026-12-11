@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use domain::audit::AuditEvent;
-use domain::identity::{Email, Token, TokenHash};
+use domain::identity::{Email, SIGN_IN_ATTEMPT_LIFETIME, Token, TokenHash};
 use domain::shared::MemberId;
 use uuid::Uuid;
 
@@ -22,6 +22,7 @@ struct State {
     jobs: Vec<(Row, u32)>,
     errors: Vec<String>,
     mail_failures: u32,
+    mail_refused: bool,
     sent: u32,
     queue_down: bool,
 }
@@ -126,6 +127,9 @@ impl SignInLinkStore for Fake {
 impl Mailer for Fake {
     fn send_sign_in_link<'a>(&'a self, _: &'a Email, _: &'a Token) -> PortFuture<'a, ()> {
         let mut state = self.state.lock().unwrap();
+        if state.mail_refused {
+            return ready(Err(AppError::Unexpected("refused".to_owned())));
+        }
         if state.mail_failures > 0 {
             state.mail_failures -= 1;
             return ready(Err(AppError::Unavailable("smtp".to_owned())));
@@ -204,7 +208,7 @@ fn a_failed_job_is_retried_after_30_seconds_then_after_a_doubled_delay() {
 }
 
 #[test]
-fn a_job_that_fails_9_times_in_about_2_hours_is_marked_failed() {
+fn a_job_that_fails_5_times_before_the_link_expires_is_marked_failed() {
     let (worker, fake) = worker_with_one_job(u32::MAX);
     let mut outcome = block_on(worker.run_next()).unwrap();
     while let Outcome::Retried { at, .. } = outcome {
@@ -218,9 +222,24 @@ fn a_job_that_fails_9_times_in_about_2_hours_is_marked_failed() {
             error: r#"Unavailable("smtp")"#.to_owned()
         }
     );
-    assert_eq!(fake.rows(), vec![(Row::Failed, 9)]);
-    assert_eq!(fake.now(), SystemTime::UNIX_EPOCH + 30 * SECOND * 255);
+    assert_eq!(fake.rows(), vec![(Row::Failed, 5)]);
+    assert_eq!(fake.now(), SystemTime::UNIX_EPOCH + 30 * SECOND * 15);
+    assert!(fake.now() < SystemTime::UNIX_EPOCH + SIGN_IN_ATTEMPT_LIFETIME);
     assert_eq!(block_on(worker.run_next()), Ok(Outcome::Idle));
+}
+
+#[test]
+fn a_job_that_fails_with_an_error_other_than_unavailable_is_marked_failed_at_once() {
+    let (worker, fake) = worker_with_one_job(0);
+    fake.state.lock().unwrap().mail_refused = true;
+
+    assert_eq!(
+        block_on(worker.run_next()),
+        Ok(Outcome::Failed {
+            error: r#"Unexpected("refused")"#.to_owned()
+        })
+    );
+    assert_eq!(fake.rows(), vec![(Row::Failed, 1)]);
 }
 
 #[test]
