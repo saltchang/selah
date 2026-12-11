@@ -68,6 +68,7 @@ async fn lists_every_migration_before_the_first_run(pool: PgPool) {
             "5_mail",
             "6_external identity",
             "7_score file",
+            "8_app",
         ]
         .map(str::to_owned)
     );

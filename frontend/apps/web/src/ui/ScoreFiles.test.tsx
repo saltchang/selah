@@ -74,6 +74,7 @@ const show = (scoreFiles: Partial<ScoreFileActions>) =>
       setupToken={null}
       signInLinkToken={null}
       signInFailed={false}
+      authorizeApp={null}
     />,
   );
 

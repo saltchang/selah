@@ -14,11 +14,16 @@ tags:
     description: Members and how they sign in.
 security:
   - session: []
+  - bearer: []
 paths:
   /api/v1/password-setup:
     $ref: identity.yaml#/paths/password-setup
   /api/v1/session:
     $ref: identity.yaml#/paths/session
+  /api/v1/app-authorizations:
+    $ref: identity.yaml#/paths/app-authorizations
+  /api/v1/app-sessions:
+    $ref: identity.yaml#/paths/app-sessions
   /api/v1/sign-in-providers:
     $ref: identity.yaml#/paths/sign-in-providers
   /api/v1/sign-in/google:
@@ -47,4 +52,8 @@ components:
       type: apiKey
       in: cookie
       name: __Host-selah_session
-      description: The cookie that `signIn` sets.
+      description: The cookie of a web session, which `signIn` sets.
+    bearer:
+      type: http
+      scheme: bearer
+      description: The token of an App session, which `createAppSession` returns.

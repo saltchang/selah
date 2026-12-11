@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use application::identity::IdentityStore;
 use domain::audit::AuditAction;
+use domain::identity::Client;
 use domain::shared::{Actor, Role};
 use sqlx::PgPool;
 
@@ -155,7 +156,7 @@ async fn a_link_signs_in_once_in_the_browser_that_started_the_attempt(pool: PgPo
     assert_eq!(store.link_member(hash(1), hash(2), NOW).await.unwrap(), None);
     assert_eq!(store.recipient(attempt, NOW).await.unwrap(), None);
     let session = store
-        .touch_session(hash(3), NOW, NOW - MINUTE, NOW - MINUTE)
+        .touch_session(hash(3), Client::Web, NOW, NOW - MINUTE, NOW - MINUTE)
         .await
         .unwrap();
     assert_eq!(

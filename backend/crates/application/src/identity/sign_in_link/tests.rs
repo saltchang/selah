@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use domain::identity::TokenHash;
+use domain::identity::{CodeChallenge, CodeVerifier, TokenHash};
 use uuid::Uuid;
 
 use super::*;
@@ -165,6 +165,10 @@ impl TokenSource for InMemory {
         let mut hash = [0; 32];
         hash.copy_from_slice(&token.expose().as_bytes()[32..]);
         TokenHash(hash)
+    }
+
+    fn challenge(&self, _: &CodeVerifier) -> CodeChallenge {
+        CodeChallenge([0; 32])
     }
 }
 

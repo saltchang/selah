@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use domain::audit::AuditAction;
-use domain::identity::{Email, Provider, SIGN_IN_ATTEMPT_LIFETIME, Token};
+use domain::identity::{Client, Email, Provider, SIGN_IN_ATTEMPT_LIFETIME, Token};
 use domain::shared::MemberId;
 
 use super::{IdentityStore, TokenSource, event};
@@ -128,7 +128,7 @@ impl ProviderSignIn {
         let session = self.tokens.generate();
         let event = event(Some(member), AuditAction::SignInSucceeded, now);
         self.store
-            .start_session(member, self.tokens.hash(&session), event)
+            .start_session(member, self.tokens.hash(&session), Client::Web, event)
             .await?;
         Ok(session)
     }

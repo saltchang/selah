@@ -56,6 +56,8 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         .route("/health/ready", get(health::ready))
         .route("/api/v1/password-setup", post(identity::set_password))
         .route("/api/v1/session", post(identity::sign_in).delete(identity::sign_out))
+        .route("/api/v1/app-authorizations", post(identity::authorize_app))
+        .route("/api/v1/app-sessions", post(identity::create_app_session))
         .route("/api/v1/sign-in-providers", get(identity::providers))
         .route("/api/v1/sign-in/google", get(identity::start_google))
         .route("/api/v1/sign-in/google/callback", get(identity::finish_google))

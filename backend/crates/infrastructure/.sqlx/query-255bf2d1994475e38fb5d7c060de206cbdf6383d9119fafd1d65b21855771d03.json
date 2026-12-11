@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE session SET last_used_at = $2\n             FROM member\n             WHERE session.token_hash = $1 AND session.created_at > $3 AND session.last_used_at > $4\n               AND member.id = session.member_id\n             RETURNING member.id, member.role",
+  "query": "UPDATE session SET last_used_at = $2\n             FROM member\n             WHERE session.token_hash = $1 AND session.created_at > $3 AND session.last_used_at > $4\n               AND session.client = $5 AND member.id = session.member_id\n             RETURNING member.id, member.role",
   "describe": {
     "columns": [
       {
@@ -31,7 +31,8 @@
         "Bytea",
         "Timestamptz",
         "Timestamptz",
-        "Timestamptz"
+        "Timestamptz",
+        "Text"
       ]
     },
     "nullable": [
@@ -39,5 +40,5 @@
       false
     ]
   },
-  "hash": "a10821f22ad06d2cacd5cf4f52cabe85456988a494418d64262057456ab7c53d"
+  "hash": "255bf2d1994475e38fb5d7c060de206cbdf6383d9119fafd1d65b21855771d03"
 }

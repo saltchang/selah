@@ -8,6 +8,50 @@ msgstr ""
 "Language: en\n"
 
 #. js-lingui-explicit-id
+msgid "app.server.connect"
+msgstr "Connect"
+
+#. js-lingui-explicit-id
+msgid "app.server.invalid"
+msgstr "Type the URL that starts with https://, such as https://selah.example.org."
+
+#. js-lingui-explicit-id
+msgid "app.server.title"
+msgstr "Connect to your church's selah"
+
+#. js-lingui-explicit-id
+msgid "app.server.url"
+msgstr "Server URL"
+
+#. js-lingui-explicit-id
+msgid "app.serverOutdated.body"
+msgstr "This App does not work with the release of selah that your church runs. Ask the operator of your church's selah to upgrade it."
+
+#. js-lingui-explicit-id
+msgid "app.serverOutdated.title"
+msgstr "The selah server needs an upgrade"
+
+#. js-lingui-explicit-id
+msgid "app.signIn.browserFailed"
+msgstr "The App cannot open the browser."
+
+#. js-lingui-explicit-id
+msgid "app.signIn.failed"
+msgstr "The sign-in did not finish. Sign in again."
+
+#. js-lingui-explicit-id
+msgid "app.signIn.hint"
+msgstr "You sign in in the browser. The browser then opens the App again."
+
+#. js-lingui-explicit-id
+msgid "app.signIn.openBrowser"
+msgstr "Sign in in the browser"
+
+#. js-lingui-explicit-id
+msgid "app.signIn.title"
+msgstr "Sign in"
+
+#. js-lingui-explicit-id
 msgid "common.cancel"
 msgstr "Cancel"
 
@@ -46,6 +90,18 @@ msgstr "selah cannot be reached. Check the connection and try again."
 #. js-lingui-explicit-id
 msgid "error.unexpected"
 msgstr "Something went wrong on the server."
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.allow"
+msgstr "Allow the App to sign in"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.open"
+msgstr "Open the selah App"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.title"
+msgstr "Sign in to the selah App"
 
 #. js-lingui-explicit-id
 msgid "identity.email"

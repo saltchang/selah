@@ -11,8 +11,17 @@ const languageAndScript = (tag: string): string => {
   return `${language}-${script ?? ""}`;
 };
 
+// WebKitGTK on a Linux desktop without a locale lists tags that Intl.Locale refuses.
+const isValid = (tag: string): boolean => {
+  try {
+    return Intl.getCanonicalLocales(tag).length > 0;
+  } catch {
+    return false;
+  }
+};
+
 export const pickLocale = (languages: readonly string[]): Locale => {
-  const wanted = languages.map(languageAndScript);
+  const wanted = languages.filter(isValid).map(languageAndScript);
   return (
     wanted
       .map((tag) => locales.find((locale) => languageAndScript(locale) === tag))

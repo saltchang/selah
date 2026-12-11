@@ -9,7 +9,7 @@ use application::error::{AppError, PortFuture};
 use application::identity::provider::SignInAttempt;
 use application::identity::{Credential, IdentityStore};
 use domain::audit::AuditEvent;
-use domain::identity::{Email, Provider, TokenHash};
+use domain::identity::{Client, CodeChallenge, Email, Provider, TokenHash};
 use domain::shared::{Actor, MemberId, Role};
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -56,6 +56,9 @@ impl PgIdentityStore {
             .execute(&mut *transaction)
             .await?;
         sqlx::query!("DELETE FROM session WHERE member_id = $1", member)
+            .execute(&mut *transaction)
+            .await?;
+        sqlx::query!("DELETE FROM app_authorization WHERE member_id = $1", member)
             .execute(&mut *transaction)
             .await?;
         sqlx::query!("DELETE FROM setup_link WHERE member_id = $1", member)
@@ -123,15 +126,22 @@ impl PgIdentityStore {
         }))
     }
 
-    async fn insert_session(&self, member: MemberId, session: TokenHash, event: AuditEvent) -> Result<(), sqlx::Error> {
+    async fn insert_session(
+        &self,
+        member: MemberId,
+        session: TokenHash,
+        client: Client,
+        event: AuditEvent,
+    ) -> Result<(), sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
-        insert_session(&mut transaction, member, session, event).await?;
+        insert_session(&mut transaction, member, session, client, event).await?;
         transaction.commit().await
     }
 
     async fn touch(
         &self,
         session: TokenHash,
+        client: Client,
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
@@ -141,12 +151,13 @@ impl PgIdentityStore {
                 "UPDATE session SET last_used_at = $2
              FROM member
              WHERE session.token_hash = $1 AND session.created_at > $3 AND session.last_used_at > $4
-               AND member.id = session.member_id
+               AND session.client = $5 AND member.id = session.member_id
              RETURNING member.id, member.role",
                 session.0.as_slice(),
                 OffsetDateTime::from(now),
                 OffsetDateTime::from(created_after),
                 OffsetDateTime::from(used_after),
+                client.as_str(),
             )
             .fetch_optional(&self.pool)
             .await,
@@ -258,23 +269,69 @@ impl PgIdentityStore {
         }
         transaction.commit().await
     }
+
+    async fn insert_app_authorization(
+        &self,
+        code: TokenHash,
+        member: MemberId,
+        challenge: CodeChallenge,
+        expires_at: SystemTime,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query!(
+            "INSERT INTO app_authorization (code_hash, member_id, code_challenge, expires_at) VALUES ($1, $2, $3, $4)",
+            code.0.as_slice(),
+            member.as_uuid(),
+            challenge.0.as_slice(),
+            OffsetDateTime::from(expires_at),
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    async fn delete_app_authorization(
+        &self,
+        code: TokenHash,
+        now: SystemTime,
+    ) -> Result<Option<(MemberId, CodeChallenge)>, sqlx::Error> {
+        let now = OffsetDateTime::from(now);
+        let mut transaction = self.pool.begin().await?;
+        sqlx::query!("DELETE FROM app_authorization WHERE expires_at <= $1", now)
+            .execute(&mut *transaction)
+            .await?;
+        let row = sqlx::query!(
+            "DELETE FROM app_authorization WHERE code_hash = $1 RETURNING member_id, code_challenge",
+            code.0.as_slice(),
+        )
+        .fetch_optional(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(row.and_then(|row| {
+            Some((
+                MemberId::new(row.member_id),
+                CodeChallenge(row.code_challenge.try_into().ok()?),
+            ))
+        }))
+    }
 }
 
 fn provider_of(name: &str) -> Option<Provider> {
     (name == Provider::Google.as_str()).then_some(Provider::Google)
 }
 
-/// Stores a session created at the time of the event, and writes the event.
+/// Stores a session of the client created at the time of the event, and writes the event.
 async fn insert_session(
     transaction: &mut sqlx::PgTransaction<'_>,
     member: MemberId,
     session: TokenHash,
+    client: Client,
     event: AuditEvent,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO session (token_hash, member_id, created_at, last_used_at) VALUES ($1, $2, $3, $3)",
+        "INSERT INTO session (token_hash, member_id, client, created_at, last_used_at) VALUES ($1, $2, $3, $4, $4)",
         session.0.as_slice(),
         member.as_uuid(),
+        client.as_str(),
         OffsetDateTime::from(event.occurred_at),
     )
     .execute(&mut **transaction)
@@ -309,22 +366,47 @@ impl IdentityStore for PgIdentityStore {
         Box::pin(async move { port(self.find_credential(email).await) })
     }
 
-    fn start_session(&self, member: MemberId, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()> {
-        Box::pin(async move { port(self.insert_session(member, session, event).await) })
+    fn start_session(
+        &self,
+        member: MemberId,
+        session: TokenHash,
+        client: Client,
+        event: AuditEvent,
+    ) -> PortFuture<'_, ()> {
+        Box::pin(async move { port(self.insert_session(member, session, client, event).await) })
     }
 
     fn touch_session(
         &self,
         session: TokenHash,
+        client: Client,
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
     ) -> PortFuture<'_, Option<Actor>> {
-        Box::pin(self.touch(session, now, created_after, used_after))
+        Box::pin(self.touch(session, client, now, created_after, used_after))
     }
 
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()> {
         Box::pin(async move { port(self.delete_session(session, event).await) })
+    }
+
+    fn authorize_app(
+        &self,
+        code: TokenHash,
+        member: MemberId,
+        challenge: CodeChallenge,
+        expires_at: SystemTime,
+    ) -> PortFuture<'_, ()> {
+        Box::pin(async move { port(self.insert_app_authorization(code, member, challenge, expires_at).await) })
+    }
+
+    fn use_app_authorization(
+        &self,
+        code: TokenHash,
+        now: SystemTime,
+    ) -> PortFuture<'_, Option<(MemberId, CodeChallenge)>> {
+        Box::pin(async move { port(self.delete_app_authorization(code, now).await) })
     }
 
     fn start_provider_attempt(

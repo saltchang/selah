@@ -3,7 +3,7 @@ use std::time::SystemTime;
 use application::error::PortFuture;
 use application::identity::SignInLinkStore;
 use domain::audit::AuditEvent;
-use domain::identity::{Email, TokenHash};
+use domain::identity::{Client, Email, TokenHash};
 use domain::shared::{MemberId, SignInAttemptId};
 use time::OffsetDateTime;
 
@@ -101,7 +101,7 @@ impl PgIdentityStore {
         if used.is_none() {
             return Ok(false);
         }
-        insert_session(&mut transaction, member, session, event).await?;
+        insert_session(&mut transaction, member, session, Client::Web, event).await?;
         transaction.commit().await?;
         Ok(true)
     }
