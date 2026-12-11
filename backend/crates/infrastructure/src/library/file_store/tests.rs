@@ -2,8 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 
 use super::*;
 
-/// A new store under `target/`, which the test deletes when it ends, so test files stay out of the memory-backed
-/// `/tmp`.
+/// A new store under `target/`, which the test deletes when it ends.
 struct TestStore {
     store: FsScoreFileStore,
 }
