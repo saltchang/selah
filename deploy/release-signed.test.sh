@@ -49,5 +49,5 @@ if grep --quiet 'signature: verified' <<<"$verified"; then
   failures=$((failures + 1))
 fi
 
-[ "$failures" -eq 0 ] && echo "release-signed.sh: every test passed"
+[ "$failures" -eq 0 ] && echo "release-signed.sh, verify-release.sh: every test passed"
 exit "$((failures > 0))"
