@@ -9,7 +9,7 @@
 - `score-files.validation`：`PUT /api/v1/versions/<id>/score-files/<譜種>` 的 body 不是 PDF 時回 `422`，code 是 `unsupported_format`；超過 50 MB 時回 `413`。Web client 對兩者寫出「請選擇不超過 50 MB 的 PDF 檔。」。
 - `score-files.download`：`GET /api/v1/score-files/<id>/content` 回 `200`、`Cache-Control: private, no-cache` 與以 SHA-256 為值的 `ETag`。帶一個 `Range` 時回 `206` 與要求的 bytes。沒有登入工作階段時回 `401`。
 - `score-files.access`：`viewer` 能下載與閱讀樂譜檔；`viewer` 上傳時回 `403`。
-- `score-files.replace`：上傳同一個譜種的新檔案取代舊的。沒有樂譜檔使用的檔案留在儲存中至少 24 小時，之後每小時執行的背景工作刪除它。
+- `score-files.replace`：上傳同一個譜種的新檔案取代舊的。沒有樂譜檔使用的檔案留在儲存中至少 24 小時，之後每小時執行的背景工作刪除它。上傳中斷時留在 `staging/` 的暫存檔，背景工作在 1 小時後刪除。
 - `score-files.storage-down`：儲存無法讀寫時，上傳與下載回 `503`，作品列表照常回 `200`。
 - `score-files.check-storage`：`selah check-storage` 為每個缺少或內容與 hash 不符的檔案印出一行 `missing <路徑>` 或 `changed <路徑>`，有任何一行時以非 0 結束。
 
@@ -33,9 +33,9 @@ Preconditions:
 - **上傳的驗證**：執行 `curl -sS -D - -X PUT -H 'Content-Type: application/pdf' --data-binary 'plain text' http://127.0.0.1:18080/api/v1/versions/<version>/score-files/staff`，回應是 `422`，body 的 `errors[0].code` 是 `unsupported_format`。以 `head -c 52428801 /dev/zero` 的輸出為 body 再送一次，回應是 `413`。
 - **未登入的下載與 Range**：以 `--data-binary @frontend/apps/web/e2e/scores/jbig2-jpx.pdf` 上傳到 `<version>` 的 `staff`，回應是 `200`，body 有 `id`。不帶 cookie 執行 `curl -sS -D - http://127.0.0.1:18080/api/v1/score-files/<id>/content`，回應是 `401`。帶 cookie 與 `-H 'Range: bytes=0-4'` 再送一次，回應是 `206`、`content-range: bytes 0-4/1867` 與 body `%PDF-`。
 - **viewer 閱讀但不能上傳**：執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "UPDATE member SET role = 'viewer' WHERE email = 'curl@selah.test'"`。以上一個 scenario 的 `<id>` 下載，回應是 `200`；上傳到 `<version>`，回應是 `403`。執行後以 `role = 'administrator'` 改回來。
-- **取代與背景刪除**：以 `printf '%%PDF-1.7 replaced %s' "$(date +%s)"` 的輸出為 body 上傳到 `<version>` 的 `staff`，再重新啟動 `selah serve`（啟動時與之後每小時執行背景工作）。執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT encode(sha256, 'hex'), unused_since FROM stored_file WHERE unused_since IS NOT NULL"`：舊檔案的 hash 有 `unused_since`，`$STATE/score-files` 中仍有以它為名的檔案。以 `UPDATE stored_file SET unused_since = now() - interval '25 hours' WHERE unused_since IS NOT NULL` 把時間改早，再重新啟動 `selah serve`。`$STATE/score-files` 中不再有這個檔案，`stored_file` 中不再有它的 row。
+- **取代與背景刪除**：以 `printf '%%PDF-1.7 replaced %s' "$(date +%s)"` 的輸出為 body 上傳到 `<version>` 的 `staff`，再重新啟動 `selah serve`（啟動時與之後每小時執行背景工作）。執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT encode(sha256, 'hex'), unused_since FROM stored_file WHERE unused_since IS NOT NULL"`：舊檔案的 hash 有 `unused_since`，`$STATE/score-files` 中仍有以它為名的檔案。以 `UPDATE stored_file SET unused_since = now() - interval '25 hours' WHERE unused_since IS NOT NULL` 把時間改早，並以 `touch -d '2 hours ago' "$STATE/score-files/staging/interrupted"` 建立一個中斷的上傳留下的暫存檔，再重新啟動 `selah serve`。`$STATE/score-files` 中不再有這個檔案與 `staging/interrupted`，`stored_file` 中不再有它的 row。
 - **儲存無法讀寫**：執行 `chmod 000 "$STATE/score-files"`。上傳與下載都回 `503`，`GET /api/v1/music-works` 回 `200`。執行後以 `chmod 755` 改回來。
-- **檢查儲存**：執行 `env -i SELAH_DATABASE__URL=postgres://selah_app@127.0.0.1:15432/selah SELAH_STORAGE__DIR="$STATE/score-files" target/release/selah check-storage; echo "exit $?"`，沒有輸出，`exit 0`。把 `$STATE/score-files` 中的一個檔案附加一個 byte，另刪除另一個檔案，再執行一次。輸出有 `changed <路徑>` 與 `missing <路徑>` 各一行，`exit 1`。
+- **檢查儲存**：執行 `env -i SELAH_DATABASE__URL=postgres://selah_app@127.0.0.1:15432/selah SELAH_STORAGE__DIR="$STATE/score-files" target/release/selah check-storage; echo "exit $?"`。輸出只有一行 JSON log `every stored file is present and intact`，`exit 0`。把 `$STATE/score-files` 中的一個檔案附加一個 byte，另刪除另一個檔案，再執行一次。輸出有 `changed <路徑>` 與 `missing <路徑>` 各一行，`exit 1`。
 
 ## Gotchas
 

@@ -40,6 +40,22 @@ const paintedShares = (page: Page): Promise<Painted> =>
     };
   });
 
+// Adds a work with the title and opens its score files.
+const openScores = async (page: Page, title: string) => {
+  await page.goto("/");
+  await page
+    .getByRole("form", { name: "新增作品" })
+    .getByLabel("標題")
+    .fill(title);
+  await page.getByRole("button", { name: "新增", exact: true }).click();
+  const created = page.getByRole("region", { name: "在這個頁面新增的作品" });
+  await created.getByRole("button", { name: `「${title}」的樂譜` }).click();
+  return {
+    created,
+    form: created.getByRole("form", { name: "上傳 PDF 樂譜檔" }),
+  };
+};
+
 test("uploads a PDF score file and shows its JBIG2 and JPEG 2000 images under the CSP", async ({
   page,
 }: {
@@ -55,17 +71,7 @@ test("uploads a PDF score file and shows its JBIG2 and JPEG 2000 images under th
     const { pathname } = new URL(request.url());
     if (pathname.startsWith("/pdfjs/")) decoders.push(pathname);
   });
-  const title = `E2E score ${Date.now()}`;
-  await page.goto("/");
-  await page
-    .getByRole("form", { name: "新增作品" })
-    .getByLabel("標題")
-    .fill(title);
-  await page.getByRole("button", { name: "新增", exact: true }).click();
-  const created = page.getByRole("region", { name: "在這個頁面新增的作品" });
-  await created.getByRole("button", { name: `「${title}」的樂譜` }).click();
-
-  const form = created.getByRole("form", { name: "上傳 PDF 樂譜檔" });
+  const { created, form } = await openScores(page, `E2E score ${Date.now()}`);
   await form.getByLabel("譜種").selectOption({ label: "五線譜" });
   await form.getByLabel("PDF 檔").setInputFiles(scorePdf);
   await form.getByRole("button", { name: "上傳" }).click();
@@ -96,17 +102,10 @@ test("rejects a score file that is not a PDF", async ({
 }: {
   readonly page: Page;
 }) => {
-  const title = `E2E not a score ${Date.now()}`;
-  await page.goto("/");
-  await page
-    .getByRole("form", { name: "新增作品" })
-    .getByLabel("標題")
-    .fill(title);
-  await page.getByRole("button", { name: "新增", exact: true }).click();
-  const created = page.getByRole("region", { name: "在這個頁面新增的作品" });
-  await created.getByRole("button", { name: `「${title}」的樂譜` }).click();
-
-  const form = created.getByRole("form", { name: "上傳 PDF 樂譜檔" });
+  const { created, form } = await openScores(
+    page,
+    `E2E not a score ${Date.now()}`,
+  );
   await form.getByLabel("PDF 檔").setInputFiles({
     name: "score.pdf",
     mimeType: "application/pdf",
