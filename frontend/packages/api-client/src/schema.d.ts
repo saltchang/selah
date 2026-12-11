@@ -98,6 +98,76 @@ export interface paths {
         patch: operations["updateMusicWork"];
         trace?: never;
     };
+    "/api/v1/music-works/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions of a music work
+         * @description Returns every version of the music work in catalog number order, each with its score files.
+         */
+        get: operations["listVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/versions/{id}/score-files/{score_type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: string;
+                score_type: components["schemas"]["ScoreType"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload a score file
+         * @description Stores the request body as the version's score file of the score type. The new file replaces the version's file of the same score type and format. Only an administrator or an editor uploads a score file. The server decides the format from the file's content and ignores `Content-Type`. The server accepts only PDF files of at most 52428800 bytes (50 MB).
+         */
+        put: operations["uploadScoreFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/score-files/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the score file. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a score file
+         * @description Returns the content of the score file. A request with `Range` receives the requested bytes. The browser revalidates the file with `If-None-Match` before each use, so a member who loses access reads no cached file.
+         */
+        get: operations["downloadScoreFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -145,6 +215,32 @@ export interface components {
         };
         MusicWorkChange: {
             title: string;
+        };
+        /**
+         * @description The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).
+         * @enum {string}
+         */
+        ScoreType: "staff" | "numbered" | "chord" | "lead";
+        ScoreFileItem: {
+            /** Format: uuid */
+            id: string;
+            score_type: components["schemas"]["ScoreType"];
+            /**
+             * @description The file format. Clients treat a value they do not know as a file to download.
+             * @enum {string}
+             */
+            format: "pdf";
+            /** @description The file's size in bytes. */
+            size: number;
+        };
+        Version: {
+            /** Format: uuid */
+            id: string;
+            catalog_number: number;
+            score_files: components["schemas"]["ScoreFileItem"][];
+        };
+        VersionList: {
+            items: components["schemas"]["Version"][];
         };
     };
     responses: {
@@ -247,12 +343,36 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description No version has the ID. */
+        VersionNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The score file storage or the database is unavailable. */
+        StorageUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: never;
     requestBodies: never;
     headers: {
         /** @description The revision of the music work, such as `"3"`. Each change adds 1. */
         ETag: string;
+        /** @description The SHA-256 of the file's content in hex, in quotes. */
+        ScoreFileETag: string;
+        /** @description Always `bytes`. */
+        AcceptRanges: string;
+        /** @description Always `private, no-cache`. */
+        ScoreFileCacheControl: string;
     };
     pathItems: never;
 }
@@ -510,6 +630,156 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    listVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions of the music work. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    uploadScoreFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: string;
+                score_type: components["schemas"]["ScoreType"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description The version's score file after the upload. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreFileItem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["VersionNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            /** @description The file is not a PDF, with the code `unsupported_format`, or the score type is not valid, with the code `invalid`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["StorageUnavailable"];
+        };
+    };
+    downloadScoreFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description One byte range, such as `bytes=0-1023`. The server returns the whole file for more than one range. */
+                Range?: string;
+                /** @description The `ETag` of the cached file. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description The ID of the score file. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole score file. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ScoreFileETag"];
+                    "Accept-Ranges": components["headers"]["AcceptRanges"];
+                    "Cache-Control": components["headers"]["ScoreFileCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description The bytes of the score file in `Range`. */
+            206: {
+                headers: {
+                    ETag: components["headers"]["ScoreFileETag"];
+                    /** @description The returned bytes and the file's size, such as `bytes 0-1023/52428`. */
+                    "Content-Range"?: string;
+                    "Cache-Control": components["headers"]["ScoreFileCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description The cached file in `If-None-Match` is the current one. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["ScoreFileETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description No score file has the ID. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            /** @description The range lies outside the file. */
+            416: {
+                headers: {
+                    /** @description The file's size, such as `bytes *\/52428`. */
+                    "Content-Range"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
 }

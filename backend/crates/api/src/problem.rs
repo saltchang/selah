@@ -115,6 +115,14 @@ impl Problem {
         )
     }
 
+    pub const fn range_not_satisfiable() -> Self {
+        Self::new(
+            StatusCode::RANGE_NOT_SATISFIABLE,
+            "/problems/range-not-satisfiable",
+            "The range lies outside the file.",
+        )
+    }
+
     pub const fn precondition_failed() -> Self {
         Self::new(
             StatusCode::PRECONDITION_FAILED,

@@ -2,6 +2,8 @@
 #![expect(clippy::unwrap_used, reason = "a failed unwrap in a test helper fails the test")]
 #![allow(dead_code, reason = "each test binary uses a part of this module")]
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -10,9 +12,13 @@ use application::audit::AuditLog;
 use application::clock::Clock;
 use application::error::{AppError, PortFuture};
 use application::identity::{Credential, Identity, IdentityStore, PasswordHasher, TokenSource};
+use application::library::score_file::{
+    ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
+};
 use domain::audit::AuditEvent;
 use domain::identity::{Email, Password, Token, TokenHash};
-use domain::shared::{Actor, MemberId, Role};
+use domain::library::{ContentHash, ScoreFile, ScoreFormat, VersionSummary};
+use domain::shared::{Actor, MemberId, MusicWorkId, Role, ScoreFileId, VersionId};
 use uuid::Uuid;
 
 pub const EMAIL: &str = "admin@example.com";
@@ -170,4 +176,162 @@ pub async fn session_cookie(identity: &Identity) -> String {
         .await
         .unwrap();
     format!("{SESSION_COOKIE}={}", session.expose())
+}
+
+/// Score files and their store in memory. Version `VERSION` exists. The store fails once `store_down` is set.
+#[derive(Default)]
+pub struct Scores {
+    files: Mutex<Vec<ScoreFile>>,
+    stored: Mutex<Vec<(ContentHash, Vec<u8>)>>,
+    staged: Mutex<Vec<(String, Vec<u8>)>>,
+    pub store_down: AtomicBool,
+}
+
+pub const VERSION: VersionId = VersionId::new(Uuid::from_u128(7));
+
+/// A small file that starts with the PDF signature.
+pub const PDF: &[u8] = b"%PDF-1.7\n0123456789abcdefghijklmnopqrstuvwxyz\n%%EOF\n";
+
+impl Scores {
+    fn available(&self) -> Result<(), AppError> {
+        if self.store_down.load(Ordering::Relaxed) {
+            Err(AppError::Unavailable("the store is down".to_owned()))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// A hash that tells apart the contents these tests use.
+fn hash_of(bytes: &[u8]) -> ContentHash {
+    let mut hasher = DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    let mut hash = [0; 32];
+    hash[..8].copy_from_slice(&hasher.finish().to_be_bytes());
+    ContentHash(hash)
+}
+
+struct Chunks(Vec<Vec<u8>>);
+
+impl ByteStream for Chunks {
+    fn next_chunk(&mut self) -> PortFuture<'_, Option<Vec<u8>>> {
+        let chunk = (!self.0.is_empty()).then(|| self.0.remove(0));
+        Box::pin(async move { Ok(chunk) })
+    }
+}
+
+impl ScoreFileStore for Scores {
+    fn stage<'a>(&'a self, bytes: &'a mut dyn ByteStream, limit: u64) -> PortFuture<'a, StagedFile> {
+        Box::pin(async move {
+            self.available()?;
+            let mut content = Vec::new();
+            while let Some(chunk) = bytes.next_chunk().await? {
+                content.extend(chunk);
+            }
+            if content.len() as u64 > limit {
+                return Err(AppError::TooLarge);
+            }
+            let name = format!("staged-{}", self.staged.lock().unwrap().len());
+            let file = StagedFile {
+                name: name.clone(),
+                hash: hash_of(&content),
+                size: content.len() as u64,
+                first_bytes: content.iter().copied().take(ScoreFormat::SIGNATURE_BYTES).collect(),
+            };
+            self.staged.lock().unwrap().push((name, content));
+            Ok(file)
+        })
+    }
+
+    fn keep<'a>(&'a self, staged: &'a StagedFile) -> PortFuture<'a, ()> {
+        let result = self.available().map(|()| {
+            let content = self
+                .staged
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|(name, _)| *name == staged.name)
+                .unwrap()
+                .1
+                .clone();
+            self.stored.lock().unwrap().push((staged.hash, content));
+        });
+        Box::pin(async move { result })
+    }
+
+    fn discard(&self, _: StagedFile) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn read(&self, hash: ContentHash, range: Range<u64>) -> PortFuture<'_, Box<dyn ByteStream>> {
+        let result = self.available().map(|()| {
+            let stored = self.stored.lock().unwrap();
+            let content = &stored.iter().find(|(known, _)| *known == hash).unwrap().1;
+            let part = content[usize::try_from(range.start).unwrap()..usize::try_from(range.end).unwrap()].to_vec();
+            Box::new(Chunks(part.chunks(10).map(<[u8]>::to_vec).collect())) as Box<dyn ByteStream>
+        });
+        Box::pin(async move { result })
+    }
+
+    fn remove(&self, _: ContentHash) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn check(&self, _: ContentHash) -> PortFuture<'_, StoredState> {
+        Box::pin(async { Ok(StoredState::Intact) })
+    }
+}
+
+impl ScoreFileRepository for Scores {
+    fn attach<'a>(
+        &'a self,
+        upload: Upload<'a>,
+        store: &'a dyn ScoreFileStore,
+        _: AuditEvent,
+    ) -> PortFuture<'a, ScoreFile> {
+        Box::pin(async move {
+            if upload.version != VERSION {
+                return Err(AppError::NotFound);
+            }
+            store.keep(upload.file).await?;
+            let mut files = self.files.lock().unwrap();
+            files.retain(|file| file.score_type != upload.score_type);
+            let file = ScoreFile {
+                id: ScoreFileId::new(Uuid::from_u128(100 + files.len() as u128)),
+                version: upload.version,
+                score_type: upload.score_type,
+                format: upload.format,
+                hash: upload.file.hash,
+                size: upload.file.size,
+            };
+            files.push(file.clone());
+            Ok(file)
+        })
+    }
+
+    fn find(&self, id: ScoreFileId) -> PortFuture<'_, ScoreFile> {
+        let found = self.files.lock().unwrap().iter().find(|file| file.id == id).cloned();
+        Box::pin(async move { found.ok_or(AppError::NotFound) })
+    }
+
+    fn versions(&self, work: MusicWorkId) -> PortFuture<'_, Vec<VersionSummary>> {
+        let result = (work == MusicWorkId::new(Uuid::from_u128(1)))
+            .then(|| {
+                vec![VersionSummary {
+                    id: VERSION,
+                    catalog_number: 1,
+                    score_files: self.files.lock().unwrap().clone(),
+                }]
+            })
+            .ok_or(AppError::NotFound);
+        Box::pin(async move { result })
+    }
+
+    fn sweep<'a>(&'a self, _: SystemTime, _: SystemTime, _: &'a dyn ScoreFileStore) -> PortFuture<'a, usize> {
+        Box::pin(async { Ok(0) })
+    }
+
+    fn stored(&self) -> PortFuture<'_, Vec<ContentHash>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
 }

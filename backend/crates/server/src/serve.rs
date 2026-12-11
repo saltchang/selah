@@ -2,14 +2,18 @@ use std::future::Future;
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use api::{AppState, SecurityHeaders};
 use application::identity::Identity;
+use application::library::score_file::sweep_unused_files;
 use axum::Router;
 use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
 use infrastructure::identity::{Argon2Hasher, PgIdentityStore, RandomTokens};
 use infrastructure::library::PgMusicWorkRepository;
+use infrastructure::library::file_store::FsScoreFileStore;
+use infrastructure::library::score_file::PgScoreFileRepository;
 use infrastructure::postgres::{PgPool, PostgresProbe, lazy_pool, pending_migrations};
 use secrecy::ExposeSecret;
 use tokio::net::TcpListener;
@@ -17,6 +21,9 @@ use tokio::signal::unix::{SignalKind, signal};
 
 use crate::config::{self, Config};
 use crate::failure::Failure;
+
+/// How often the server deletes the stored files that no score file has used for 24 hours.
+const SWEEP_INTERVAL: Duration = Duration::from_hours(1);
 
 pub async fn run(config_file: Option<&Path>) -> ExitCode {
     match start(config_file).await {
@@ -33,7 +40,8 @@ async fn start(config_file: Option<&Path>) -> Result<(), Failure> {
     let pool = lazy_pool(config.database.url.expose_secret(), config.database.max_connections)
         .map_err(Failure::invalid("database.url"))?;
     check_migrations(&pool).await?;
-    let app = build(&config, pool)?;
+    let app = build(&config, pool.clone())?;
+    tokio::spawn(sweep_every_hour(pool, store(&config)));
     crate::metrics::install(config.metrics.addr).map_err(|error| Failure::Startup(error.to_string()))?;
     let listener = TcpListener::bind(config.http.addr)
         .await
@@ -76,10 +84,31 @@ pub fn identity(pool: PgPool) -> Result<Identity, Failure> {
     ))
 }
 
+pub(crate) fn store(config: &Config) -> Arc<FsScoreFileStore> {
+    Arc::new(FsScoreFileStore::new(config.storage.dir.clone()))
+}
+
+/// Runs the sweep once an hour, starting now. A failed sweep only logs, and the next one retries.
+// shortcut: a task in each server, not a job in the `job` table of docs/architecture/architecture.md#背景工作; move it
+// there once the table exists. The sweep's row locks keep two servers from deleting one file twice.
+async fn sweep_every_hour(pool: PgPool, store: Arc<FsScoreFileStore>) {
+    let repository = PgScoreFileRepository::new(pool);
+    let mut interval = tokio::time::interval(SWEEP_INTERVAL);
+    loop {
+        interval.tick().await;
+        match sweep_unused_files(&repository, store.as_ref(), &SystemClock).await {
+            Ok(deleted) => tracing::info!(deleted, "deleted the unused score files"),
+            Err(error) => tracing::warn!(?error, "deleting the unused score files failed; the next sweep retries"),
+        }
+    }
+}
+
 fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
     let state = AppState {
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
+        score_files: Arc::new(PgScoreFileRepository::new(pool.clone())),
+        score_store: store(config),
         identity: Arc::new(identity(pool)?),
         clock: Arc::new(SystemClock),
     };
