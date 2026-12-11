@@ -11,6 +11,7 @@ use std::time::{Duration, SystemTime};
 use application::audit::AuditLog;
 use application::clock::Clock;
 use application::error::{AppError, PortFuture};
+use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
 use application::identity::{
     Credential, Identity, IdentityStore, Mailer, PasswordHasher, SignInLinkStore, SignInLinks, TokenSource,
 };
@@ -18,7 +19,7 @@ use application::library::score_file::{
     ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
 };
 use domain::audit::AuditEvent;
-use domain::identity::{Email, Password, Token, TokenHash};
+use domain::identity::{Email, Password, Provider, Token, TokenHash};
 use domain::library::{ContentHash, ScoreFile, ScoreFormat, VersionSummary};
 use domain::shared::{Actor, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId};
 use uuid::Uuid;
@@ -26,12 +27,16 @@ use uuid::Uuid;
 pub const EMAIL: &str = "admin@example.com";
 pub const PASSWORD: &str = "correct horse battery";
 pub const SESSION_COOKIE: &str = "__Host-selah_session";
+pub const SIGN_IN_COOKIE: &str = "__Host-selah_sign_in";
+pub const CODE: &str = "google code";
 
 #[derive(Default)]
 struct State {
     password_hash: Option<String>,
     link: Option<TokenHash>,
     sessions: Vec<TokenHash>,
+    provider_attempts: Vec<(TokenHash, SignInAttempt)>,
+    nonce: Option<String>,
     attempts: Vec<Attempt>,
     mailed: Vec<String>,
 }
@@ -123,6 +128,49 @@ impl IdentityStore for Members {
 
     fn end_session(&self, session: TokenHash, _: AuditEvent) -> PortFuture<'_, ()> {
         self.respond(move |state| state.sessions.retain(|known| *known != session))
+    }
+
+    fn start_provider_attempt(&self, browser: TokenHash, attempt: SignInAttempt, _: SystemTime) -> PortFuture<'_, ()> {
+        self.respond(move |state| state.provider_attempts.push((browser, attempt)))
+    }
+
+    fn take_provider_attempt(&self, browser: TokenHash, _: SystemTime) -> PortFuture<'_, Option<SignInAttempt>> {
+        self.respond(move |state| {
+            let index = state
+                .provider_attempts
+                .iter()
+                .position(|(known, _)| *known == browser)?;
+            Some(state.provider_attempts.remove(index).1)
+        })
+    }
+
+    fn linked_member<'a>(&'a self, _: Provider, _: &'a str) -> PortFuture<'a, Option<MemberId>> {
+        self.respond(|_| None)
+    }
+
+    fn link<'a>(&'a self, _: MemberId, _: Provider, _: &'a str, _: AuditEvent) -> PortFuture<'a, ()> {
+        self.respond(|_| ())
+    }
+}
+
+/// Google, which accepts the code `CODE` for the account with the email `EMAIL`.
+impl OpenIdProvider for Members {
+    fn authorization_url<'a>(&'a self, state: &'a str, nonce: &'a str, _: &'a str) -> PortFuture<'a, String> {
+        self.respond(move |known| {
+            known.nonce = Some(nonce.to_owned());
+            format!("https://accounts.google.test/auth?state={state}")
+        })
+    }
+
+    fn redeem<'a>(&'a self, code: &'a str, _: &'a str) -> PortFuture<'a, Option<ProviderAccount>> {
+        self.respond(move |state| {
+            (code == CODE).then(|| ProviderAccount {
+                subject: "google subject".to_owned(),
+                email: Some(EMAIL.to_owned()),
+                email_verified: true,
+                nonce: state.nonce.clone(),
+            })
+        })
     }
 }
 
@@ -221,6 +269,17 @@ impl Clock for Members {
 
 pub fn identity(members: &Arc<Members>) -> Arc<Identity> {
     Arc::new(Identity::new(
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+    ))
+}
+
+pub fn google(members: &Arc<Members>) -> Arc<ProviderSignIn> {
+    Arc::new(ProviderSignIn::new(
+        Provider::Google,
         members.clone(),
         members.clone(),
         members.clone(),

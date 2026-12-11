@@ -69,9 +69,11 @@ const show = (scoreFiles: Partial<ScoreFileActions>) =>
         signInMethods: failing("unexpected"),
         requestSignInLink: failing("unexpected"),
         signInWithLink: failing("unexpected"),
+        listSignInProviders: failing("unexpected"),
       }}
       setupToken={null}
       signInLinkToken={null}
+      signInFailed={false}
     />,
   );
 

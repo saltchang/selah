@@ -101,6 +101,21 @@ impl fmt::Debug for Token {
     }
 }
 
+/// A service that members sign in with, named the way the API and the database store it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Provider {
+    Google,
+}
+
+impl Provider {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Google => "google",
+        }
+    }
+}
+
 /// What the database stores of a token.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TokenHash(pub [u8; 32]);

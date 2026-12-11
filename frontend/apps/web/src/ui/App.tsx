@@ -12,6 +12,7 @@ import { MusicWorkList, type LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import {
   SignIn,
+  type ListSignInProviders,
   type RequestSignInLinkAction,
   type SignInAction,
   type SignInMethodsAction,
@@ -24,6 +25,7 @@ export interface IdentityActions {
   readonly setPassword: SetPasswordAction;
   readonly signIn: SignInAction;
   readonly signOut: SignOutAction;
+  readonly listSignInProviders: ListSignInProviders;
   readonly signInMethods: SignInMethodsAction;
   readonly requestSignInLink: RequestSignInLinkAction;
   readonly signInWithLink: SignInWithLinkAction;
@@ -38,10 +40,11 @@ type View =
 const firstView = (
   setupToken: string | null,
   signInLinkToken: string | null,
+  signInFailed: boolean,
 ): View => {
   if (setupToken !== null) return "setPassword";
   if (signInLinkToken !== null) return "signInWithLink";
-  return "musicWorks";
+  return signInFailed ? { signIn: "providerFailed" } : "musicWorks";
 };
 
 const isUnauthenticated = (error: Readonly<Error>) =>
@@ -52,14 +55,16 @@ export function App({
   identity,
   setupToken,
   signInLinkToken,
+  signInFailed,
 }: {
   readonly library: LibraryActions;
   readonly identity: IdentityActions;
   readonly setupToken: string | null;
   readonly signInLinkToken: string | null;
+  readonly signInFailed: boolean;
 }) {
   const [view, setView] = useState<View>(() =>
-    firstView(setupToken, signInLinkToken),
+    firstView(setupToken, signInLinkToken, signInFailed),
   );
   // The list shows a retry button, so a failed request is not retried behind the member's back.
   const [queryClient] = useState(
@@ -110,6 +115,7 @@ export function App({
           {typeof view === "object" && (
             <SignIn
               signIn={identity.signIn}
+              listProviders={identity.listSignInProviders}
               signInMethods={identity.signInMethods}
               requestSignInLink={identity.requestSignInLink}
               notice={view.signIn}

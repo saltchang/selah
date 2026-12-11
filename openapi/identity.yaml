@@ -118,6 +118,82 @@ paths:
           $ref: problem.yaml#/components/responses/Internal
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
+  sign-in-providers:
+    get:
+      operationId: listSignInProviders
+      tags: [identity]
+      summary: List the providers that members can sign in with
+      description: Lists each provider that the operator configured. The sign-in page shows only these.
+      security: []
+      responses:
+        "200":
+          description: The configured providers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInProviders"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+  google-sign-in:
+    get:
+      operationId: startGoogleSignIn
+      tags: [identity]
+      summary: Start signing in with Google
+      description: >-
+        The browser opens this URL. The server starts a sign-in attempt that expires in 10 minutes, binds it to the
+        browser with the cookie `__Host-selah_sign_in`, and sends the browser to Google. When the server has no Google
+        configuration or cannot reach Google, it sends the browser to `/sign-in-failed`.
+      security: []
+      responses:
+        "303":
+          $ref: "#/components/responses/SignInRedirect"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+  google-callback:
+    get:
+      operationId: finishGoogleSignIn
+      tags: [identity]
+      summary: Finish signing in with Google
+      description: >-
+        Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID
+        token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the
+        member with the same verified email. It never creates a member. On success it sets the session cookie and
+        sends the browser to `/`; otherwise it sends the browser to `/sign-in-failed`.
+      security: []
+      parameters:
+        - name: code
+          in: query
+          schema:
+            type: string
+            maxLength: 2048
+        - name: state
+          in: query
+          schema:
+            type: string
+            maxLength: 128
+        - name: error
+          in: query
+          description: The error that Google returns instead of a code, such as `access_denied`.
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        "303":
+          $ref: "#/components/responses/SignInRedirect"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
   sign-in-methods:
     get:
       operationId: getSignInMethods
@@ -238,7 +314,30 @@ paths:
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
 components:
+  responses:
+    SignInRedirect:
+      description: The browser goes to Google, to `/` signed in, or to `/sign-in-failed`.
+      headers:
+        Location:
+          schema:
+            type: string
+        Set-Cookie:
+          description: >-
+            Sets or removes the sign-in attempt cookie `__Host-selah_sign_in`, and on success sets the session cookie
+            `__Host-selah_session`. Both have `Path=/`, `Secure`, `HttpOnly` and `SameSite=Lax`.
+          schema:
+            type: string
   schemas:
+    SignInProviders:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: string
+            enum: [google]
     PasswordSetup:
       type: object
       additionalProperties: false

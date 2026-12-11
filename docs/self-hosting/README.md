@@ -56,6 +56,32 @@
 
 PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env` 的密碼不會改變 PostgreSQL 中的密碼：修改 `SELAH_MIGRATOR_PASSWORD` 使 migration 失敗，修改 `SELAH_APP_PASSWORD` 使 selah 無法連線。
 
+## Google 登入
+
+成員能以 Google 帳號登入。Google 帳號的 email 必須和一位成員的 email 相同；selah 不以 Google 帳號建立成員。
+
+1. 在 [Google Cloud console](https://console.cloud.google.com/) 選一個 project，在「Google Auth Platform」設定 OAuth 同意畫面。Scope 只需要 `openid` 與 `email`。
+2. 在「Clients」建立一個 OAuth client，類型選「Web application」。
+3. 在 client 的「Authorized redirect URIs」加入 `<SELAH_PUBLIC_URL>/api/v1/sign-in/google/callback`，如 `https://selah.example.org/api/v1/sign-in/google/callback`。這個 URL 必須和 `.env` 的 `SELAH_PUBLIC_URL` 一致。
+4. 在 `compose.yaml` 的目錄建立 `google.env`，寫入 client 的 ID 與 secret：
+
+   ```sh
+   SELAH_AUTH__GOOGLE__CLIENT_ID=<client ID>
+   SELAH_AUTH__GOOGLE__CLIENT_SECRET=<client secret>
+   ```
+
+   以 `chmod 600 google.env` 讓其他使用者讀不到 client secret。
+
+5. 重新建立 selah 的 container：
+
+   ```sh
+   docker compose up --detach --wait
+   ```
+
+6. 開啟登入頁，確認頁面有「以 Google 登入」。以一位成員的 Google 帳號登入，selah 顯示作品列表。
+
+要關閉 Google 登入，刪除 `google.env` 並重新建立 selah 的 container；登入頁就不再顯示「以 Google 登入」。selah 連不上 Google 時，只有 Google 登入失敗，密碼登入照常運作。
+
 ## 反向 proxy
 
 參考部署的 Caddy 終止 TLS，並把請求轉給 selah。Caddy 的預設設定就符合 selah 的 [TLS 規則](../architecture/security.md#後量子密碼)，所以 `Caddyfile` 不需要修改。

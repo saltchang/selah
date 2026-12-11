@@ -37,15 +37,15 @@ The README's `docker compose` command also starts selah, on ports 8080 and 9090.
      | tar -xz -C "${MAILPIT_BIN%/*}" mailpit
    ```
 
-4. Start PostgreSQL in `$STATE` and selah in the background. The arguments after `$STATE` are the HTTP, metrics, PostgreSQL, SMTP and Mailpit API ports, with these defaults:
+4. Start PostgreSQL in `$STATE` and selah in the background. The arguments after `$STATE` are the HTTP, metrics, PostgreSQL, SMTP, Mailpit API and mock Google ports, with these defaults:
 
    ```sh
-   MAILPIT_BIN=$MAILPIT_BIN $SKILL/scripts/start.sh "$STATE" 18080 19090 15432 11025 18025
+   MAILPIT_BIN=$MAILPIT_BIN $SKILL/scripts/start.sh "$STATE" 18080 19090 15432 11025 18025 18090
    ```
 
    With `MAILPIT_BIN` set, the script starts Mailpit and configures selah's `smtp` to send to it. Without it, selah has no SMTP configuration and offers no sign-in link.
 
-   The script creates the migration role `selah_migrator` and the app role `selah_app`, runs `selah migrate`, loads `deploy/seed.sql` (5,000 music works with 4 versions each), then starts `selah serve` as the app role. It also writes `$STATE/create-admin`, which runs `selah create-admin` against this database with `http.public_url` set to the HTTP port. It is ready when the script prints `{"checks":{"database":"pass"}}`. selah writes its log to `$STATE/selah.jsonl` and its process ID to `$STATE/selah.pid`.
+   The script creates the migration role `selah_migrator` and the app role `selah_app`, runs `selah migrate`, loads `deploy/seed.sql` (5,000 music works with 4 versions each), then starts `selah serve` as the app role. It also writes `$STATE/create-admin`, which runs `selah create-admin` against this database with `http.public_url` set to the HTTP port. It starts `frontend/apps/web/e2e/oidc-mock.ts` on the mock Google port as a mock of Google, and configures `selah serve` to sign in with it; the log is `$STATE/oidc-mock.log`. It is ready when the script prints `{"checks":{"database":"pass"}}`. selah writes its log to `$STATE/selah.jsonl` and its process ID to `$STATE/selah.pid`.
 
 ## Health check
 

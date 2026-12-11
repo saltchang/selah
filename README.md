@@ -3,7 +3,7 @@
 一間教會的曲庫、歌單與看譜。設計文件在 [docs/architecture](docs/architecture/README.md)。
 
 > [!WARNING]
-> 這個版本的部署不可放真實資料。設計規定管理者必須用 MFA（[帳號](docs/architecture/security.md#帳號)），這個版本只有密碼登入，還沒有 MFA。
+> 這個版本的部署不可放真實資料。設計規定管理者必須用 MFA（[帳號](docs/architecture/security.md#帳號)），這個版本還沒有 MFA。
 
 ## 在本機啟動
 

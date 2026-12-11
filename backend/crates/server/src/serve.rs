@@ -5,13 +5,15 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use api::{AppState, SecurityHeaders};
+use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks};
 use application::job::{Outcome, Worker};
 use application::library::score_file::sweep_unused_files;
 use axum::Router;
+use domain::identity::Provider;
 use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
-use infrastructure::identity::{Argon2Hasher, PgIdentityStore, RandomTokens};
+use infrastructure::identity::{Argon2Hasher, OpenIdClient, OpenIdSettings, PgIdentityStore, RandomTokens};
 use infrastructure::job::PgJobQueue;
 use infrastructure::library::PgMusicWorkRepository;
 use infrastructure::library::file_store::FsScoreFileStore;
@@ -23,7 +25,6 @@ use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::config::{self, Config, Smtp};
-use crate::create_admin::public_url;
 use crate::failure::Failure;
 
 /// How often the server deletes the stored files that no score file has used for 24 hours.
@@ -90,6 +91,33 @@ pub fn identity(pool: PgPool) -> Result<Identity, Failure> {
     ))
 }
 
+/// Signing in with Google, when `auth.google` is set. Google sends the browser back to the callback under
+/// `http.public_url`.
+fn google(config: &Config, pool: &PgPool) -> Result<Option<Arc<ProviderSignIn>>, Failure> {
+    let Some(google) = &config.auth.google else {
+        return Ok(None);
+    };
+    let public_url = config
+        .http
+        .public_url("signing in with Google")
+        .map_err(Failure::invalid("http.public_url"))?;
+    let client = OpenIdClient::new(OpenIdSettings {
+        issuer: google.issuer.trim_end_matches('/').to_owned(),
+        client_id: google.client_id.clone(),
+        client_secret: google.client_secret.expose_secret().to_owned(),
+        redirect_uri: format!("{public_url}/api/v1/sign-in/google/callback"),
+    })
+    .map_err(|error| Failure::Startup(format!("{error:?}")))?;
+    Ok(Some(Arc::new(ProviderSignIn::new(
+        Provider::Google,
+        Arc::new(client),
+        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgAuditLog::new(pool.clone())),
+        Arc::new(RandomTokens),
+        Arc::new(SystemClock),
+    ))))
+}
+
 pub(crate) fn store(config: &Config) -> Arc<FsScoreFileStore> {
     Arc::new(FsScoreFileStore::new(config.storage.dir.clone()))
 }
@@ -116,7 +144,11 @@ fn sign_in_links(config: &Config, pool: &PgPool) -> Result<Option<Arc<SignInLink
         tracing::info!("no SMTP configuration; members have no sign-in link");
         return Ok(None);
     };
-    let mailer = SmtpMailer::new(smtp_settings(smtp, public_url(config)?)?).map_err(Failure::invalid("smtp"))?;
+    let public_url = config
+        .http
+        .public_url("the sign-in link mail")
+        .map_err(Failure::invalid("http.public_url"))?;
+    let mailer = SmtpMailer::new(smtp_settings(smtp, public_url)?).map_err(Failure::invalid("smtp"))?;
     let links = Arc::new(SignInLinks::new(
         Arc::new(PgIdentityStore::new(pool.clone())),
         Arc::new(mailer),
@@ -190,6 +222,7 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
     let state = AppState {
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
+        google: google(config, &pool)?,
         score_files: Arc::new(PgScoreFileRepository::new(pool.clone())),
         score_store: store(config),
         sign_in_links: sign_in_links(config, &pool)?,

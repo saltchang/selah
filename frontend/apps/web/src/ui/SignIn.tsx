@@ -1,6 +1,8 @@
 import { useLingui } from "@lingui/react";
 import type {
+  listSignInProviders,
   requestSignInLink,
+  SignInProvider,
   signIn,
   signInMethods,
 } from "@selah/core/application/identity";
@@ -11,11 +13,13 @@ import { errors, type Message } from "./errors";
 import { textOf } from "./form";
 
 export type SignInAction = ReturnType<typeof signIn>;
+export type ListSignInProviders = ReturnType<typeof listSignInProviders>;
 export type SignInMethodsAction = ReturnType<typeof signInMethods>;
 export type RequestSignInLinkAction = ReturnType<typeof requestSignInLink>;
 
 /** What the sign-in page says above the form, before the member tries anything. */
-export type SignInNotice = "passwordSet" | "linkUnusable" | null;
+export type SignInNotice =
+  "passwordSet" | "linkUnusable" | "providerFailed" | null;
 
 const messages = {
   title: /*i18n*/ { id: "identity.signIn.title", message: "Sign in" },
@@ -26,6 +30,15 @@ const messages = {
   email: /*i18n*/ { id: "identity.email", message: "Email" },
   password: /*i18n*/ { id: "identity.password", message: "Password" },
   submit: /*i18n*/ { id: "identity.signIn.submit", message: "Sign in" },
+  google: /*i18n*/ {
+    id: "identity.signIn.google",
+    message: "Sign in with Google",
+  },
+  providerFailed: /*i18n*/ {
+    id: "identity.signIn.providerFailed",
+    message:
+      "Signing in with Google failed. The email of the Google account must be a member's email. Try again later, or sign in another way.",
+  },
   mismatch: /*i18n*/ {
     id: "identity.signIn.mismatch",
     message: "The email and the password do not match.",
@@ -83,6 +96,21 @@ function useOffersSignInLink(signInMethods: SignInMethodsAction): boolean {
   return data?.ok === true && data.value.signInLink;
 }
 
+// Without the list, the page offers only the password and the sign-in link, so a provider failure never blocks it.
+function useProviders(
+  listProviders: ListSignInProviders,
+): readonly SignInProvider[] {
+  const { data = [] } = useQuery({
+    queryKey: ["sign-in-providers"],
+    queryFn: async () => {
+      const result = await listProviders();
+      return result.ok ? result.value : [];
+    },
+    staleTime: Infinity,
+  });
+  return data;
+}
+
 interface Sent {
   readonly method: "password" | "link";
   readonly form: Readonly<FormData>;
@@ -109,16 +137,27 @@ const attemptWith =
     return { email, failure, linkSent: false };
   };
 
+function NoticeLine({ notice }: { readonly notice: SignInNotice }) {
+  const { _ } = useLingui();
+  if (notice === null) return null;
+  if (notice === "passwordSet")
+    return <output>{_(messages.passwordSet)}</output>;
+  return <p role="alert">{_(messages[notice])}</p>;
+}
+
 export function SignIn({
   notice,
   signInMethods,
+  listProviders,
   ...actions
 }: Actions & {
   readonly signInMethods: SignInMethodsAction;
+  readonly listProviders: ListSignInProviders;
   readonly notice: SignInNotice;
 }) {
   const { _ } = useLingui();
   const offersSignInLink = useOffersSignInLink(signInMethods);
+  const providers = useProviders(listProviders);
   const [attempt, send, pending] = useActionState(
     attemptWith(actions),
     noAttempt,
@@ -130,12 +169,7 @@ export function SignIn({
       action={(form: Readonly<FormData>) => send({ method: "password", form })}
     >
       <h1>{_(messages.title)}</h1>
-      {notice === "passwordSet" && !attempted && (
-        <output>{_(messages.passwordSet)}</output>
-      )}
-      {notice === "linkUnusable" && !attempted && (
-        <p role="alert">{_(messages.linkUnusable)}</p>
-      )}
+      {!attempted && <NoticeLine notice={notice} />}
       {attempt.linkSent && <output>{_(messages.linkSent)}</output>}
       {attempt.failure && <p role="alert">{_(attempt.failure)}</p>}
       <p>
@@ -175,6 +209,11 @@ export function SignIn({
         >
           {_(messages.requestLink)}
         </button>
+      )}
+      {providers.includes("google") && (
+        <p>
+          <a href="/api/v1/sign-in/google">{_(messages.google)}</a>
+        </p>
       )}
     </form>
   );

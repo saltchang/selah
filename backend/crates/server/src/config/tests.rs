@@ -68,6 +68,42 @@ fn debug_output_hides_the_database_url() {
 }
 
 #[test]
+fn google_is_off_until_its_client_is_set() {
+    figment::Jail::expect_with(|jail| {
+        jail.set_env("SELAH_DATABASE__URL", "postgres://env/selah");
+        assert!(load(None).unwrap().auth.google.is_none());
+        jail.set_env("SELAH_AUTH__GOOGLE__CLIENT_ID", "client.apps.googleusercontent.com");
+        assert_eq!(load(None).unwrap_err().key, "auth.google.client_secret");
+        jail.create_file("google-secret", "hunter2\n")?;
+        jail.set_env("SELAH_AUTH__GOOGLE__CLIENT_SECRET_FILE", "google-secret");
+        let config = load(None).unwrap();
+        let google = config.auth.google.as_ref().unwrap();
+        assert_eq!(google.issuer, "https://accounts.google.com");
+        assert_eq!(google.client_secret.expose_secret(), "hunter2");
+        assert!(!format!("{config:?}").contains("hunter2"));
+        Ok(())
+    });
+}
+
+#[test]
+fn public_url_is_an_http_url_without_the_trailing_slash() {
+    let http = |url: Option<&str>| Http {
+        addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+        hsts_include_subdomains: false,
+        public_url: url.map(str::to_owned),
+    };
+    assert_eq!(
+        http(Some("https://selah.example/")).public_url("x"),
+        Ok("https://selah.example")
+    );
+    assert_eq!(
+        http(None).public_url("x"),
+        Err("x needs the URL that members open selah at".to_owned())
+    );
+    assert!(http(Some("selah.example")).public_url("x").is_err());
+}
+
+#[test]
 fn smtp_is_optional() {
     figment::Jail::expect_with(|jail| {
         jail.set_env("SELAH_DATABASE__URL", "postgres://db/selah");

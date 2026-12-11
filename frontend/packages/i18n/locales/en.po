@@ -76,6 +76,10 @@ msgid "identity.setPassword.title"
 msgstr "Set your password"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.google"
+msgstr "Sign in with Google"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.invalidEmail"
 msgstr "Enter a valid email."
 
@@ -94,6 +98,10 @@ msgstr "The email and the password do not match."
 #. js-lingui-explicit-id
 msgid "identity.signIn.passwordSet"
 msgstr "The password is set. Sign in with it."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.providerFailed"
+msgstr "Signing in with Google failed. The email of the Google account must be a member's email. Try again later, or sign in another way."
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.requestLink"

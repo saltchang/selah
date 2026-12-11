@@ -116,6 +116,7 @@ async fn signed_in_as(
         score_files: scores.clone(),
         score_store: scores,
         identity,
+        google: None,
         sign_in_links: None,
         clock: members.clone(),
     };
@@ -475,6 +476,7 @@ async fn score_store_down() -> (axum::Router, String) {
         score_files: scores.clone(),
         score_store: scores,
         identity,
+        google: None,
         sign_in_links: None,
         clock: members,
     };

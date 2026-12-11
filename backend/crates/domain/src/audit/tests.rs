@@ -8,6 +8,7 @@ fn each_action_has_its_own_name() {
         AuditAction::SignInSucceeded,
         AuditAction::SignInFailed,
         AuditAction::SignedOut,
+        AuditAction::ExternalIdentityLinked,
         AuditAction::MusicWorkCreated,
         AuditAction::MusicWorkUpdated,
         AuditAction::ScoreFileUploaded,
@@ -21,6 +22,7 @@ fn each_action_has_its_own_name() {
             "sign_in.succeeded",
             "sign_in.failed",
             "sign_out",
+            "external_identity.linked",
             "music_work.created",
             "music_work.updated",
             "score_file.uploaded"

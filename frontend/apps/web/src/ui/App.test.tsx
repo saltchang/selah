@@ -44,9 +44,13 @@ const signedIn: IdentityActions = {
   setPassword: done,
   signIn: done,
   signOut: done,
+  listSignInProviders: () => Promise.resolve({ ok: true, value: [] }),
   signInMethods: offers(false),
   requestSignInLink: done,
   signInWithLink: done,
+};
+const withGoogle: Partial<IdentityActions> = {
+  listSignInProviders: () => Promise.resolve({ ok: true, value: ["google"] }),
 };
 const unauthenticated: ListMusicWorks = failing("unauthenticated");
 
@@ -64,15 +68,20 @@ const writes: Omit<LibraryActions, "list"> = {
 const show = (
   list: ListMusicWorks,
   identity: Partial<IdentityActions> = {},
-  tokens: Readonly<{ setup?: string; signInLink?: string }> = {},
+  arrival: Readonly<{
+    setup?: string;
+    signInLink?: string;
+    signInFailed?: boolean;
+  }> = {},
   library: Partial<LibraryActions> = {},
 ) =>
   render(
     <App
       library={{ list, ...writes, ...library }}
       identity={{ ...signedIn, ...identity }}
-      setupToken={tokens.setup ?? null}
-      signInLinkToken={tokens.signInLink ?? null}
+      setupToken={arrival.setup ?? null}
+      signInLinkToken={arrival.signInLink ?? null}
+      signInFailed={arrival.signInFailed ?? false}
     />,
   );
 
@@ -252,6 +261,37 @@ test("stays signed in and says why when sign-out fails", async () => {
     "無法連上 selah。請檢查網路連線後再試一次。",
   );
   expect(screen.getByText("Work 1 · 1 個版本")).toBeDefined();
+});
+
+test("offers Google on the sign-in page only when the server configured it", async () => {
+  show(unauthenticated, withGoogle);
+
+  const google = await screen.findByRole("link", { name: "以 Google 登入" });
+  expect(google.getAttribute("href")).toBe("/api/v1/sign-in/google");
+});
+
+test.each<[string, IdentityActions["listSignInProviders"]]>([
+  ["no provider is configured", signedIn.listSignInProviders],
+  ["the providers cannot be listed", failing("unavailable")],
+])("offers only the password when %s", async (_name, listSignInProviders) => {
+  show(unauthenticated, { listSignInProviders });
+  await screen.findByRole("heading", { level: 1, name: "登入" });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(screen.queryByRole("link", { name: "以 Google 登入" })).toBeNull();
+  expect(screen.getByRole("button", { name: "登入" })).toBeDefined();
+});
+
+test("says that a sign-in with Google failed, and keeps the password sign-in", async () => {
+  show(unauthenticated, withGoogle, { signInFailed: true });
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用其他方式登入。",
+  );
+  expect(screen.getByLabelText("密碼")).toBeDefined();
+  expect(
+    await screen.findByRole("link", { name: "以 Google 登入" }),
+  ).toBeDefined();
 });
 
 test("offers no sign-in link when the deployment has no SMTP", async () => {

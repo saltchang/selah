@@ -1,5 +1,8 @@
 import type { Result } from "./result";
 
+/** A third-party provider that members sign in with. */
+export type SignInProvider = "google";
+
 /** The sign-in methods besides the password that the deployment offers. */
 export interface SignInMethods {
   readonly signInLink: boolean;
@@ -12,6 +15,7 @@ export interface IdentityGateway {
   ) => Promise<Result<null>>;
   readonly signIn: (email: string, password: string) => Promise<Result<null>>;
   readonly signOut: () => Promise<Result<null>>;
+  readonly signInProviders: () => Promise<Result<readonly SignInProvider[]>>;
   readonly signInMethods: () => Promise<Result<SignInMethods>>;
   readonly requestSignInLink: (email: string) => Promise<Result<null>>;
   readonly signInWithLink: (token: string) => Promise<Result<null>>;
@@ -30,6 +34,11 @@ export const signIn =
 export const signOut =
   (gateway: IdentityGateway) => (): Promise<Result<null>> =>
     gateway.signOut();
+
+export const listSignInProviders =
+  (gateway: IdentityGateway) =>
+  (): Promise<Result<readonly SignInProvider[]>> =>
+    gateway.signInProviders();
 
 export const signInMethods =
   (gateway: IdentityGateway) => (): Promise<Result<SignInMethods>> =>

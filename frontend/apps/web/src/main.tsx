@@ -1,4 +1,5 @@
 import {
+  listSignInProviders,
   requestSignInLink,
   setPassword,
   signIn,
@@ -23,18 +24,23 @@ import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
 import { scoreFileReader, scoreFileWriter } from "./infrastructure/scoreFile";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
-import { setupTokenOf, signInLinkTokenOf } from "./infrastructure/setupLink";
+import {
+  setupTokenOf,
+  signInFailedAt,
+  signInLinkTokenOf,
+} from "./infrastructure/setupLink";
 import { App } from "./ui/App";
 
 await activate(pickLocale(navigator.languages));
 
 const setupToken = setupTokenOf(window.location);
 const signInLinkToken = signInLinkTokenOf(window.location);
-const removeTokenFromAddressBarAndHistory = () => {
+const signInFailed = signInFailedAt(window.location);
+const removeArrivalFromAddressBarAndHistory = () => {
   window.history.replaceState(null, "", "/");
 };
-if (setupToken !== null || signInLinkToken !== null)
-  removeTokenFromAddressBarAndHistory();
+if (setupToken !== null || signInLinkToken !== null || signInFailed)
+  removeArrivalFromAddressBarAndHistory();
 
 const gateway = identityGateway(window.location.origin);
 const reader = musicWorkReader(window.location.origin);
@@ -59,12 +65,14 @@ if (root) {
           setPassword: setPassword(gateway),
           signIn: signIn(gateway),
           signOut: signOut(gateway),
+          listSignInProviders: listSignInProviders(gateway),
           signInMethods: signInMethods(gateway),
           requestSignInLink: requestSignInLink(gateway),
           signInWithLink: signInWithLink(gateway),
         }}
         setupToken={setupToken}
         signInLinkToken={signInLinkToken}
+        signInFailed={signInFailed}
       />
     </StrictMode>,
   );

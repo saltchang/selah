@@ -1,0 +1,167 @@
+use std::sync::Arc;
+use std::time::SystemTime;
+
+use domain::audit::AuditAction;
+use domain::identity::{Email, Provider, SIGN_IN_ATTEMPT_LIFETIME, Token};
+use domain::shared::MemberId;
+
+use super::{IdentityStore, TokenSource, event};
+use crate::audit::AuditLog;
+use crate::clock::Clock;
+use crate::error::{AppError, PortFuture};
+
+/// A sign-in that a browser started at a provider and has not finished.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SignInAttempt {
+    pub provider: Provider,
+    pub state: String,
+    pub nonce: String,
+    pub verifier: String,
+    pub expires_at: SystemTime,
+}
+
+/// The claims of an ID token whose signature, issuer, audience and expiry the provider adapter checked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProviderAccount {
+    pub subject: String,
+    pub email: Option<String>,
+    pub email_verified: bool,
+    pub nonce: Option<String>,
+}
+
+/// An `OpenID` Connect provider.
+pub trait OpenIdProvider: Send + Sync {
+    /// The URL that sends the browser to the provider, with `state`, `nonce` and the PKCE challenge of `verifier`.
+    fn authorization_url<'a>(&'a self, state: &'a str, nonce: &'a str, verifier: &'a str) -> PortFuture<'a, String>;
+    /// Exchanges the code for an ID token and checks the token's signature, issuer, audience and expiry. Resolves to
+    /// `None` when the provider refuses the code or the ID token fails a check.
+    fn redeem<'a>(&'a self, code: &'a str, verifier: &'a str) -> PortFuture<'a, Option<ProviderAccount>>;
+}
+
+/// The token that binds a new attempt to the browser that started it, and the URL that sends the browser to the
+/// provider.
+pub struct Started {
+    pub browser: Token,
+    pub url: String,
+}
+
+/// The use cases of signing in with one provider.
+pub struct ProviderSignIn {
+    provider: Provider,
+    client: Arc<dyn OpenIdProvider>,
+    store: Arc<dyn IdentityStore>,
+    audit: Arc<dyn AuditLog>,
+    tokens: Arc<dyn TokenSource>,
+    clock: Arc<dyn Clock>,
+}
+
+impl ProviderSignIn {
+    #[must_use]
+    pub fn new(
+        provider: Provider,
+        client: Arc<dyn OpenIdProvider>,
+        store: Arc<dyn IdentityStore>,
+        audit: Arc<dyn AuditLog>,
+        tokens: Arc<dyn TokenSource>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
+        Self {
+            provider,
+            client,
+            store,
+            audit,
+            tokens,
+            clock,
+        }
+    }
+
+    #[must_use]
+    pub const fn provider(&self) -> Provider {
+        self.provider
+    }
+
+    /// Starts an attempt that expires in 10 minutes.
+    ///
+    /// # Errors
+    ///
+    /// Returns the provider's or the store's error.
+    pub async fn start(&self) -> Result<Started, AppError> {
+        let now = self.clock.now();
+        let [browser, state, nonce, verifier] = [(); 4].map(|()| self.tokens.generate());
+        let url = self
+            .client
+            .authorization_url(state.expose(), nonce.expose(), verifier.expose())
+            .await?;
+        let attempt = SignInAttempt {
+            provider: self.provider,
+            state: state.expose().to_owned(),
+            nonce: nonce.expose().to_owned(),
+            verifier: verifier.expose().to_owned(),
+            expires_at: now + SIGN_IN_ATTEMPT_LIFETIME,
+        };
+        self.store
+            .start_provider_attempt(self.tokens.hash(&browser), attempt, now)
+            .await?;
+        Ok(Started { browser, url })
+    }
+
+    /// Ends the browser's attempt and returns the token of a new session for the member that the provider account
+    /// belongs to. Links the account to the member with its verified email the first time.
+    ///
+    /// # Errors
+    ///
+    /// Returns `AppError::Unauthenticated` when the browser has no unexpired attempt with this state, the provider
+    /// refuses the code, the nonce differs or no member has the account or its verified email; or a port's error.
+    pub async fn finish(&self, browser: Option<&Token>, state: &str, code: &str) -> Result<Token, AppError> {
+        let now = self.clock.now();
+        let attempt = match browser {
+            Some(browser) => self.store.take_provider_attempt(self.tokens.hash(browser), now).await?,
+            None => None,
+        };
+        let attempt = attempt
+            .filter(|attempt| attempt.provider == self.provider && attempt.state == state)
+            .ok_or(AppError::Unauthenticated)?;
+        let Some(member) = self.member_of(&attempt, code, now).await? else {
+            self.audit.record(event(None, AuditAction::SignInFailed, now)).await?;
+            return Err(AppError::Unauthenticated);
+        };
+        let session = self.tokens.generate();
+        let event = event(Some(member), AuditAction::SignInSucceeded, now);
+        self.store
+            .start_session(member, self.tokens.hash(&session), event)
+            .await?;
+        Ok(session)
+    }
+
+    async fn member_of(
+        &self,
+        attempt: &SignInAttempt,
+        code: &str,
+        now: SystemTime,
+    ) -> Result<Option<MemberId>, AppError> {
+        let account = self.client.redeem(code, &attempt.verifier).await?;
+        let Some(account) = account.filter(|account| account.nonce.as_deref() == Some(attempt.nonce.as_str())) else {
+            return Ok(None);
+        };
+        if let Some(member) = self.store.linked_member(self.provider, &account.subject).await? {
+            return Ok(Some(member));
+        }
+        let verified_email = account
+            .email
+            .as_deref()
+            .filter(|_| account.email_verified)
+            .and_then(|email| Email::parse(email).ok());
+        let Some(email) = verified_email else { return Ok(None) };
+        let Some(credential) = self.store.credential(&email).await? else {
+            return Ok(None);
+        };
+        let event = event(Some(credential.member), AuditAction::ExternalIdentityLinked, now);
+        self.store
+            .link(credential.member, self.provider, &account.subject, event)
+            .await?;
+        Ok(Some(credential.member))
+    }
+}
+
+#[cfg(test)]
+mod tests;

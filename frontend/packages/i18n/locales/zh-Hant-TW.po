@@ -76,6 +76,10 @@ msgid "identity.setPassword.title"
 msgstr "設定密碼"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.google"
+msgstr "以 Google 登入"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.invalidEmail"
 msgstr "請輸入有效的 email。"
 
@@ -94,6 +98,10 @@ msgstr "Email 與密碼不相符。"
 #. js-lingui-explicit-id
 msgid "identity.signIn.passwordSet"
 msgstr "密碼已設定。請用這組密碼登入。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.providerFailed"
+msgstr "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用其他方式登入。"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.requestLink"

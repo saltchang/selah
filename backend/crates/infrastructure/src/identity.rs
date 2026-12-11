@@ -1,3 +1,4 @@
+mod openid;
 mod password;
 mod sign_in_link;
 mod token;
@@ -5,13 +6,15 @@ mod token;
 use std::time::SystemTime;
 
 use application::error::{AppError, PortFuture};
+use application::identity::provider::SignInAttempt;
 use application::identity::{Credential, IdentityStore};
 use domain::audit::AuditEvent;
-use domain::identity::{Email, TokenHash};
+use domain::identity::{Email, Provider, TokenHash};
 use domain::shared::{Actor, MemberId, Role};
 use sqlx::PgPool;
 use time::OffsetDateTime;
 
+pub use openid::{OpenIdClient, OpenIdSettings};
 pub use password::Argon2Hasher;
 pub use token::RandomTokens;
 
@@ -167,6 +170,98 @@ impl PgIdentityStore {
         audit::insert(&mut *transaction, event, None).await?;
         transaction.commit().await
     }
+
+    async fn insert_provider_attempt(
+        &self,
+        browser: TokenHash,
+        attempt: SignInAttempt,
+        now: SystemTime,
+    ) -> Result<(), sqlx::Error> {
+        let mut transaction = self.pool.begin().await?;
+        sqlx::query!(
+            "DELETE FROM provider_sign_in_attempt WHERE expires_at <= $1",
+            OffsetDateTime::from(now)
+        )
+        .execute(&mut *transaction)
+        .await?;
+        sqlx::query!(
+            "INSERT INTO provider_sign_in_attempt (browser_hash, provider, state, nonce, verifier, expires_at)
+             VALUES ($1, $2, $3, $4, $5, $6)",
+            browser.0.as_slice(),
+            attempt.provider.as_str(),
+            attempt.state,
+            attempt.nonce,
+            attempt.verifier,
+            OffsetDateTime::from(attempt.expires_at),
+        )
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await
+    }
+
+    async fn delete_provider_attempt(
+        &self,
+        browser: TokenHash,
+        now: SystemTime,
+    ) -> Result<Option<SignInAttempt>, sqlx::Error> {
+        let row = sqlx::query!(
+            "DELETE FROM provider_sign_in_attempt WHERE browser_hash = $1
+             RETURNING provider, state, nonce, verifier, expires_at",
+            browser.0.as_slice(),
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row
+            .filter(|row| row.expires_at > OffsetDateTime::from(now))
+            .and_then(|row| {
+                Some(SignInAttempt {
+                    provider: provider_of(&row.provider)?,
+                    state: row.state,
+                    nonce: row.nonce,
+                    verifier: row.verifier,
+                    expires_at: row.expires_at.into(),
+                })
+            }))
+    }
+
+    async fn find_linked(&self, provider: Provider, subject: &str) -> Result<Option<MemberId>, sqlx::Error> {
+        let member = sqlx::query_scalar!(
+            "SELECT member_id FROM external_identity WHERE provider = $1 AND subject = $2",
+            provider.as_str(),
+            subject,
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(member.map(MemberId::new))
+    }
+
+    async fn insert_link(
+        &self,
+        member: MemberId,
+        provider: Provider,
+        subject: &str,
+        event: AuditEvent,
+    ) -> Result<(), sqlx::Error> {
+        let mut transaction = self.pool.begin().await?;
+        let linked = sqlx::query!(
+            "INSERT INTO external_identity (provider, subject, member_id, created_at) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (provider, subject) DO NOTHING",
+            provider.as_str(),
+            subject,
+            member.as_uuid(),
+            OffsetDateTime::from(event.occurred_at),
+        )
+        .execute(&mut *transaction)
+        .await?;
+        if linked.rows_affected() == 1 {
+            audit::insert(&mut *transaction, event, None).await?;
+        }
+        transaction.commit().await
+    }
+}
+
+fn provider_of(name: &str) -> Option<Provider> {
+    (name == Provider::Google.as_str()).then_some(Provider::Google)
 }
 
 /// Stores a session created at the time of the event, and writes the event.
@@ -230,6 +325,33 @@ impl IdentityStore for PgIdentityStore {
 
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()> {
         Box::pin(async move { port(self.delete_session(session, event).await) })
+    }
+
+    fn start_provider_attempt(
+        &self,
+        browser: TokenHash,
+        attempt: SignInAttempt,
+        now: SystemTime,
+    ) -> PortFuture<'_, ()> {
+        Box::pin(async move { port(self.insert_provider_attempt(browser, attempt, now).await) })
+    }
+
+    fn take_provider_attempt(&self, browser: TokenHash, now: SystemTime) -> PortFuture<'_, Option<SignInAttempt>> {
+        Box::pin(async move { port(self.delete_provider_attempt(browser, now).await) })
+    }
+
+    fn linked_member<'a>(&'a self, provider: Provider, subject: &'a str) -> PortFuture<'a, Option<MemberId>> {
+        Box::pin(async move { port(self.find_linked(provider, subject).await) })
+    }
+
+    fn link<'a>(
+        &'a self,
+        member: MemberId,
+        provider: Provider,
+        subject: &'a str,
+        event: AuditEvent,
+    ) -> PortFuture<'a, ()> {
+        Box::pin(async move { port(self.insert_link(member, provider, subject, event).await) })
     }
 }
 

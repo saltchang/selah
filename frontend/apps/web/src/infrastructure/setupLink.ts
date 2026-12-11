@@ -8,3 +8,9 @@ export const setupTokenOf = tokenAt("/setup-password");
 
 /** The token of a sign-in link, which the sign-in link mail holds as `/sign-in-link#token=<token>`. */
 export const signInLinkTokenOf = tokenAt("/sign-in-link");
+
+/** Whether the server sent the browser to `/sign-in-failed` after a sign-in at a provider failed. */
+export const signInFailedAt = ({
+  pathname,
+}: Readonly<Pick<Location, "pathname">>): boolean =>
+  pathname === "/sign-in-failed";

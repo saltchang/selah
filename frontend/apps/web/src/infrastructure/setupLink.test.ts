@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { setupTokenOf, signInLinkTokenOf } from "./setupLink";
+import { setupTokenOf, signInFailedAt, signInLinkTokenOf } from "./setupLink";
 
 test("reads the token from the fragment of a setup link", () => {
   expect(
@@ -25,3 +25,8 @@ test.each([
     expect(setupTokenOf(location)).toBeNull();
   },
 );
+
+test("knows the page that a failed sign-in at a provider returns to", () => {
+  expect(signInFailedAt({ pathname: "/sign-in-failed" })).toBe(true);
+  expect(signInFailedAt({ pathname: "/" })).toBe(false);
+});

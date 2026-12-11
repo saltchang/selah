@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime};
 
 use domain::audit::{AuditAction, AuditEvent};
 use domain::identity::{
-    Email, Password, SESSION_ABSOLUTE_TIMEOUT, SESSION_IDLE_TIMEOUT, SETUP_LINK_LIFETIME, Token, TokenHash,
+    Email, Password, Provider, SESSION_ABSOLUTE_TIMEOUT, SESSION_IDLE_TIMEOUT, SETUP_LINK_LIFETIME, Token, TokenHash,
 };
 use domain::shared::{Actor, MemberId};
 
@@ -11,9 +11,11 @@ use crate::audit::AuditLog;
 use crate::clock::Clock;
 use crate::error::{AppError, PortFuture};
 
+pub mod provider;
 mod sign_in_link;
 mod throttle;
 
+use provider::SignInAttempt;
 pub use sign_in_link::{Mailer, SignInLinkStore, SignInLinks};
 use throttle::Throttle;
 
@@ -57,6 +59,21 @@ pub trait IdentityStore: Send + Sync {
         used_after: SystemTime,
     ) -> PortFuture<'_, Option<Actor>>;
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
+    /// Stores the browser's attempt and deletes every attempt that expired before `now`.
+    fn start_provider_attempt(&self, browser: TokenHash, attempt: SignInAttempt, now: SystemTime)
+    -> PortFuture<'_, ()>;
+    /// Deletes the browser's attempt, and returns it when it expires after `now`.
+    fn take_provider_attempt(&self, browser: TokenHash, now: SystemTime) -> PortFuture<'_, Option<SignInAttempt>>;
+    /// The member that the provider's subject is linked to.
+    fn linked_member<'a>(&'a self, provider: Provider, subject: &'a str) -> PortFuture<'a, Option<MemberId>>;
+    /// Links the provider's subject to the member. Does nothing when the subject is already linked.
+    fn link<'a>(
+        &'a self,
+        member: MemberId,
+        provider: Provider,
+        subject: &'a str,
+        event: AuditEvent,
+    ) -> PortFuture<'a, ()>;
 }
 
 pub trait TokenSource: Send + Sync {
