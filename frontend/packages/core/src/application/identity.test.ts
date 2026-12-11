@@ -67,11 +67,47 @@ test("signs in through the gateway and returns its error", async () => {
   expect(calls).toEqual([["signIn", "a@selah.test", "wrong password!"]]);
 });
 
-test("signs out through the gateway", async () => {
-  const { calls, gateway } = recording({ ok: true, value: null });
+const clearing = () => {
+  const cleared: string[] = [];
+  return {
+    cleared,
+    storage: {
+      clear: () => {
+        cleared.push("clear");
+        return Promise.resolve({ ok: true as const, value: null });
+      },
+    },
+  };
+};
 
-  expect(await signOut(gateway)()).toEqual({ ok: true, value: null });
+test("signs out through the gateway, then deletes the offline storage", async () => {
+  const { calls, gateway } = recording({ ok: true, value: null });
+  const { cleared, storage } = clearing();
+
+  expect(await signOut(gateway, storage)()).toEqual({ ok: true, value: null });
   expect(calls).toEqual([["signOut"]]);
+  expect(cleared).toEqual(["clear"]);
+});
+
+test.each(["unauthenticated", "sessionRevoked"] as const)(
+  "deletes the offline storage when the server had already ended the session (%s)",
+  async (kind) => {
+    const { gateway } = recording({ ok: false, error: { kind } });
+    const { cleared, storage } = clearing();
+
+    await signOut(gateway, storage)();
+
+    expect(cleared).toEqual(["clear"]);
+  },
+);
+
+test("keeps the offline storage when the sign-out does not reach the server", async () => {
+  const unreachable = { ok: false, error: { kind: "unavailable" } } as const;
+  const { gateway } = recording(unreachable);
+  const { cleared, storage } = clearing();
+
+  expect(await signOut(gateway, storage)()).toEqual(unreachable);
+  expect(cleared).toEqual([]);
 });
 
 test("authorizes the App with the code challenge through the gateway", async () => {

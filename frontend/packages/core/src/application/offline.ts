@@ -1,0 +1,78 @@
+import type { MusicWorkSummary } from "../domain/library";
+import { isReadable, type Version } from "../domain/scoreFile";
+import type { Result } from "./result";
+import type { ScoreFileReader } from "./scoreFile";
+
+/** A work as the device saved it for offline use. */
+export interface SavedMusicWork {
+  readonly work: MusicWorkSummary;
+  readonly versions: readonly Version[];
+}
+
+/** Reads the content of a score file by its ID. */
+export type ScoreFileContent<Content> = (
+  fileId: string,
+) => Promise<Result<Content>>;
+
+/** The client's offline storage on the device. */
+export interface OfflineStorage<Content> {
+  /** Replaces the saved copy of the work and the content of its score files in one transaction; fails with `storageFailed`. */
+  readonly save: (
+    saved: SavedMusicWork,
+    files: readonly (readonly [string, Content])[],
+  ) => Promise<Result<null>>;
+  readonly works: () => Promise<Result<readonly SavedMusicWork[]>>;
+  /** Fails with `notFound` when the device has not saved the file. */
+  readonly scoreFile: ScoreFileContent<Content>;
+  /** Deletes everything the device saved. */
+  readonly clear: () => Promise<Result<null>>;
+}
+
+const downloaded = <Content>(
+  results: readonly (readonly [string, Result<Content>])[],
+): Result<readonly (readonly [string, Content])[]> => {
+  const failed = results.find(([, result]) => !result.ok)?.[1];
+  if (failed && !failed.ok) return failed;
+  return {
+    ok: true,
+    value: results.flatMap(([id, result]) =>
+      result.ok ? [[id, result.value] as const] : [],
+    ),
+  };
+};
+
+/** Saves the work, its versions and each PDF score file to the device, or nothing when a part does not load. */
+export const saveMusicWork =
+  <Content>(
+    reader: ScoreFileReader,
+    content: ScoreFileContent<Content>,
+    storage: OfflineStorage<Content>,
+  ) =>
+  async (work: MusicWorkSummary): Promise<Result<null>> => {
+    const versions = await reader.versions(work.id);
+    if (!versions.ok) return versions;
+    const readable = versions.value.flatMap((version) =>
+      version.scoreFiles.filter(isReadable),
+    );
+    const files = downloaded(
+      await Promise.all(
+        readable.map(
+          async (file) => [file.id, await content(file.id)] as const,
+        ),
+      ),
+    );
+    if (!files.ok) return files;
+    return storage.save({ work, versions: versions.value }, files.value);
+  };
+
+const notSaved: Result<never> = { ok: false, error: { kind: "notFound" } };
+
+/** The versions of a work that the device saved; fails with `notFound` for a work it has not saved. */
+export const savedVersions =
+  <Content>(storage: OfflineStorage<Content>) =>
+  async (musicWorkId: string): Promise<Result<readonly Version[]>> => {
+    const works = await storage.works();
+    if (!works.ok) return works;
+    const saved = works.value.find(({ work }) => work.id === musicWorkId);
+    return saved ? { ok: true, value: saved.versions } : notSaved;
+  };

@@ -57,9 +57,8 @@ pub trait IdentityStore: Send + Sync {
         client: Client,
         event: AuditEvent,
     ) -> PortFuture<'_, ()>;
-    /// The member, with its role, of a session of the client created after `created_after` and last used after
-    /// `used_after`. Marks
-    /// it used at `now`.
+    /// The member, with its role, of a session of the client that is not revoked, was created after `created_after` and
+    /// was last used after `used_after`. Marks it used at `now`.
     fn touch_session(
         &self,
         session: TokenHash,
@@ -68,6 +67,8 @@ pub trait IdentityStore: Send + Sync {
         created_after: SystemTime,
         used_after: SystemTime,
     ) -> PortFuture<'_, Option<Actor>>;
+    /// Whether the session is revoked, so the device deletes its offline storage.
+    fn session_revoked(&self, session: TokenHash) -> PortFuture<'_, bool>;
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
     /// Stores an App authorization code of the member for the code challenge.
     fn authorize_app(
@@ -251,19 +252,26 @@ impl Identity {
     ///
     /// # Errors
     ///
-    /// Returns `AppError::Unauthenticated` when no such session has the token, or the store's error.
+    /// Returns `AppError::SessionRevoked` when the session with the token is revoked, `AppError::Unauthenticated` when
+    /// no such session has the token, or the store's error.
     pub async fn authenticate(&self, session: &Token, client: Client) -> Result<Actor, AppError> {
         let now = self.clock.now();
-        self.store
+        let hash = self.tokens.hash(session);
+        let actor = self
+            .store
             .touch_session(
-                self.tokens.hash(session),
+                hash,
                 client,
                 now,
                 now - SESSION_ABSOLUTE_TIMEOUT,
                 now - SESSION_IDLE_TIMEOUT,
             )
-            .await?
-            .ok_or(AppError::Unauthenticated)
+            .await?;
+        match actor {
+            Some(actor) => Ok(actor),
+            None if self.store.session_revoked(hash).await? => Err(AppError::SessionRevoked),
+            None => Err(AppError::Unauthenticated),
+        }
     }
 
     /// Ends the web session, so its token no longer authenticates.

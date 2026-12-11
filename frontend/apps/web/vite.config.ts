@@ -1,11 +1,12 @@
 import { lingui } from "@lingui/vite-plugin";
 import react from "@vitejs/plugin-react";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { serviceWorker } from "./scripts/service-worker";
 
 // The API server sends `<file>.gz` to a client that accepts gzip.
 const precompress = (): Plugin => ({
@@ -40,6 +41,27 @@ const pdfjsWasm = (): Plugin => ({
   },
 });
 
+// Writes dist/sw.js after the other plugins, with every built file but the .gz copies in the app shell.
+const appShell = (): Plugin => ({
+  name: "app-shell",
+  apply: "build",
+  enforce: "post",
+  closeBundle() {
+    const files = readdirSync("dist", { recursive: true, encoding: "utf8" })
+      .filter(
+        (path) =>
+          statSync(join("dist", path)).isFile() && !path.endsWith(".gz"),
+      )
+      .map((path) => `/${path}`)
+      .filter((path) => path !== "/sw.js")
+      .map((path) => (path === "/index.html" ? "/" : path));
+    writeFileSync(
+      "dist/sw.js",
+      serviceWorker(files, readFileSync("dist/index.html", "utf8")),
+    );
+  },
+});
+
 export default defineConfig({
   plugins: [
     react(),
@@ -50,6 +72,7 @@ export default defineConfig({
     }),
     precompress(),
     pdfjsWasm(),
+    appShell(),
   ],
   build: { modulePreload: { polyfill: false } },
   test: {

@@ -187,7 +187,9 @@ fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest
             .iter()
             .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_owned())))
             .collect(),
-        // shortcut: ureq reads at most 10 MB, so a larger score file does not load; stream it once the App reads score files.
+        // shortcut: ureq reads at most 10 MB and the body crosses IPC as a JSON array of numbers, so a score
+        // file over 10 MB does not open or save; send raw bytes through tauri::ipc::Response, then raise the
+        // limit to 50 MB.
         body: response.body_mut().read_to_vec().map_err(|_| Failure::Unreachable)?,
     })
 }

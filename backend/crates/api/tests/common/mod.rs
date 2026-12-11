@@ -56,6 +56,7 @@ pub struct Members {
     tokens: AtomicU64,
     pub down: Mutex<Option<fn() -> AppError>>,
     pub viewer: AtomicBool,
+    pub revoked: AtomicBool,
 }
 
 const MEMBER: MemberId = MemberId::new(Uuid::from_u128(1));
@@ -125,7 +126,13 @@ impl IdentityStore for Members {
             Role::Administrator
         };
         let actor = Actor { member: MEMBER, role };
-        self.respond(move |state| state.sessions.contains(&(session, client)).then_some(actor))
+        let revoked = self.revoked.load(Ordering::Relaxed);
+        self.respond(move |state| (!revoked && state.sessions.contains(&(session, client))).then_some(actor))
+    }
+
+    fn session_revoked(&self, _: TokenHash) -> PortFuture<'_, bool> {
+        let revoked = self.revoked.load(Ordering::Relaxed);
+        self.respond(move |_| revoked)
     }
 
     fn end_session(&self, session: TokenHash, _: AuditEvent) -> PortFuture<'_, ()> {

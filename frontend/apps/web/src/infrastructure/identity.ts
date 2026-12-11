@@ -1,6 +1,6 @@
 import type { IdentityGateway } from "@selah/core/application/identity";
 import type { Result } from "@selah/core/application/result";
-import { createApiClient } from "@selah/api-client";
+import { createApiClient, type Fetch } from "@selah/api-client";
 import { failure, unreachable } from "./problem";
 
 type Answer = Readonly<{
@@ -21,8 +21,11 @@ const done = async (
   }
 };
 
-export const identityGateway = (baseUrl: string): IdentityGateway => {
-  const client = createApiClient(baseUrl);
+export const identityGateway = (
+  baseUrl: string,
+  fetch?: Fetch,
+): IdentityGateway => {
+  const client = createApiClient(baseUrl, fetch);
   return {
     setPassword: (token, password) =>
       done(

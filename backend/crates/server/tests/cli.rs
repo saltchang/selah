@@ -122,7 +122,7 @@ async fn serve_stops_and_names_the_missing_migrations(_: PgPoolOptions, connect:
     assert!(log.contains("run selah migrate"), "{log}");
     assert!(
         log.contains(
-            "\"missing\":\"1_library, 2_identity, 3_member role, 4_library write, 5_mail, 6_external identity, 7_score file, 8_app\""
+            "\"missing\":\"1_library, 2_identity, 3_member role, 4_library write, 5_mail, 6_external identity, 7_score file, 8_app, 9_session revocation\""
         ),
         "{log}"
     );

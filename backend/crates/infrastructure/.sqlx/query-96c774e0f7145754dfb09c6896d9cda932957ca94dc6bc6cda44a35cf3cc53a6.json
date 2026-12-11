@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE session SET last_used_at = $2\n             FROM member\n             WHERE session.token_hash = $1 AND session.created_at > $3 AND session.last_used_at > $4\n               AND session.client = $5 AND member.id = session.member_id\n             RETURNING member.id, member.role",
+  "query": "UPDATE session SET last_used_at = $2\n             FROM member\n             WHERE session.token_hash = $1 AND session.created_at > $3 AND session.last_used_at > $4\n               AND session.client = $5 AND session.revoked_at IS NULL AND member.id = session.member_id\n             RETURNING member.id, member.role",
   "describe": {
     "columns": [
       {
@@ -40,5 +40,5 @@
       false
     ]
   },
-  "hash": "255bf2d1994475e38fb5d7c060de206cbdf6383d9119fafd1d65b21855771d03"
+  "hash": "96c774e0f7145754dfb09c6896d9cda932957ca94dc6bc6cda44a35cf3cc53a6"
 }

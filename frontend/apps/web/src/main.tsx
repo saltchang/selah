@@ -14,17 +14,24 @@ import {
   listMusicWorks,
   updateMusicWork,
 } from "@selah/core/application/library";
+import { saveMusicWork, savedVersions } from "@selah/core/application/offline";
 import {
   listVersions,
   uploadScoreFile,
 } from "@selah/core/application/scoreFile";
+import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { appLinkFor, appSignInRequestOf } from "./infrastructure/appSignIn";
 import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
-import { scoreFileReader, scoreFileWriter } from "./infrastructure/scoreFile";
+import {
+  scoreFileContent,
+  scoreFileReader,
+  scoreFileWriter,
+} from "./infrastructure/scoreFile";
+import { forgettingRevokedSession } from "./infrastructure/problem";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
 import {
   setupTokenOf,
@@ -44,10 +51,17 @@ const removeArrivalFromAddressBarAndHistory = () => {
 if (setupToken !== null || signInLinkToken !== null || signInFailed)
   removeArrivalFromAddressBarAndHistory();
 
-const gateway = identityGateway(window.location.origin);
+const origin = window.location.origin;
 const appSignInRequest = appSignInRequestOf(window.location);
-const reader = musicWorkReader(window.location.origin);
-const writer = musicWorkWriter(window.location.origin);
+const storage = indexedDbStorage();
+const apiFetch = forgettingRevokedSession(fetch, storage.clear);
+const gateway = identityGateway(origin, apiFetch);
+const reader = musicWorkReader(origin, apiFetch);
+const writer = musicWorkWriter(origin, apiFetch);
+const versionReader = scoreFileReader(origin, apiFetch);
+const content = scoreFileContent(origin, apiFetch);
+// The service worker keeps the app shell, so the web client opens without a connection (docs/architecture/architecture.md#離線).
+if (import.meta.env.PROD) void navigator.serviceWorker?.register("/sw.js");
 const root = document.getElementById("root");
 if (root) {
   createRoot(root).render(
@@ -59,15 +73,24 @@ if (root) {
           create: createMusicWork(writer),
           update: updateMusicWork(writer),
           scoreFiles: {
-            versions: listVersions(scoreFileReader(window.location.origin)),
-            upload: uploadScoreFile(scoreFileWriter(window.location.origin)),
-            read: pdfScoreReader(window.location.origin),
+            versions: listVersions(versionReader),
+            upload: uploadScoreFile(scoreFileWriter(origin, apiFetch)),
+            read: pdfScoreReader(content),
+          },
+          offline: {
+            save: saveMusicWork(versionReader, content, storage),
+            works: storage.works,
+            scoreFiles: {
+              versions: savedVersions(storage),
+              upload: null,
+              read: pdfScoreReader(storage.scoreFile),
+            },
           },
         }}
         identity={{
           setPassword: setPassword(gateway),
           signIn: signIn(gateway),
-          signOut: signOut(gateway),
+          signOut: signOut(gateway, storage),
           listSignInProviders: listSignInProviders(gateway),
           signInMethods: signInMethods(gateway),
           requestSignInLink: requestSignInLink(gateway),

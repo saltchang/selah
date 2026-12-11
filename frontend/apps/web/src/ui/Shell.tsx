@@ -9,8 +9,8 @@ import { useState, type ReactElement } from "react";
 import { LoadError } from "./errors";
 import { LocalePicker } from "./LocalePicker";
 
-const isUnauthenticated = (error: Readonly<Error>) =>
-  error instanceof LoadError && error.appError.kind === "unauthenticated";
+const kindOf = (error: Readonly<Error>) =>
+  error instanceof LoadError ? error.appError.kind : null;
 
 /** The page frame of a client. It calls `onUnauthenticated` when a query finds no signed-in member. */
 export function Shell({
@@ -29,7 +29,9 @@ export function Shell({
         defaultOptions: { queries: { retry: false } },
         queryCache: new QueryCache({
           onError: (error: Readonly<Error>) => {
-            if (isUnauthenticated(error)) onUnauthenticated();
+            const kind = kindOf(error);
+            if (kind === "unauthenticated" || kind === "sessionRevoked")
+              onUnauthenticated();
           },
         }),
       }),
