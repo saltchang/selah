@@ -69,6 +69,17 @@ impl MusicWorkRepository for Works {
         Box::pin(async { result })
     }
 
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+        let result = match self {
+            Self::Failing(error) => Err(error()),
+            Self::Count(total) => (1..=*total)
+                .map(work)
+                .find(|work| work.id == id)
+                .ok_or(AppError::NotFound),
+        };
+        Box::pin(async { result })
+    }
+
     fn create<'a>(
         &'a self,
         title: &'a WorkTitle,
@@ -273,7 +284,7 @@ async fn sets_a_password_and_signs_in(checker: &mut Checker, link: &str) {
     assert_eq!(retry_after.unwrap(), "900");
 }
 
-/// Calls `createMusicWork` and `updateMusicWork` with the statuses that only they return.
+/// Calls `createMusicWork`, `updateMusicWork` and `getMusicWork` with the statuses that only they return.
 async fn creates_and_updates_a_music_work(checker: &mut Checker) {
     let list = "/api/v1/music-works";
     let json = ("content-type", "application/json");
@@ -324,6 +335,12 @@ async fn creates_and_updates_a_music_work(checker: &mut Checker) {
         .write(Works::Count(0), update, &[merge_patch, ("if-match", "\"1\"")], title)
         .await;
     assert_eq!(status, 404);
+
+    let one = "/api/v1/music-works/{id}";
+    let (status, read) = checker.get(Works::Count(1), one, &path).await;
+    assert_eq!((status, &read["revision"]), (200, &json!(1)));
+    assert_eq!(checker.get(Works::Count(0), one, &path).await.0, 404);
+    assert_eq!(checker.get(Works::Count(0), one, &format!("{list}/x")).await.0, 404);
 }
 
 #[tokio::test]

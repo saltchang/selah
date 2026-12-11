@@ -100,6 +100,35 @@ paths:
         schema:
           type: string
           format: uuid
+    get:
+      operationId: getMusicWork
+      tags: [library]
+      summary: Get a music work
+      description: >-
+        Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its
+        current title and `ETag`.
+      responses:
+        "200":
+          description: The music work.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicWorkItem"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
     patch:
       operationId: updateMusicWork
       tags: [library]
@@ -137,11 +166,7 @@ paths:
         "403":
           $ref: problem.yaml#/components/responses/Forbidden
         "404":
-          description: No music work has the ID.
-          content:
-            application/problem+json:
-              schema:
-                $ref: problem.yaml#/components/schemas/Problem
+          $ref: "#/components/responses/NotFound"
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "412":
@@ -157,6 +182,13 @@ paths:
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
 components:
+  responses:
+    NotFound:
+      description: No music work has the ID.
+      content:
+        application/problem+json:
+          schema:
+            $ref: problem.yaml#/components/schemas/Problem
   headers:
     ETag:
       description: The revision of the music work, such as `"3"`. Each change adds 1.

@@ -43,6 +43,11 @@ impl MusicWorkRepository for InMemory {
         Box::pin(async move { Ok(rows) })
     }
 
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+        let found = self.works.iter().find(|work| work.id == id).cloned();
+        Box::pin(async move { found.ok_or(AppError::NotFound) })
+    }
+
     fn create<'a>(
         &'a self,
         title: &'a WorkTitle,
@@ -80,6 +85,10 @@ fn down<T: Send + 'static>() -> PortFuture<'static, T> {
 
 impl MusicWorkRepository for Down {
     fn list(&self, _: Option<MusicWorkId>, _: usize) -> PortFuture<'_, Vec<MusicWorkSummary>> {
+        down()
+    }
+
+    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
         down()
     }
 
@@ -191,6 +200,15 @@ fn passes_on_the_repository_error() {
     assert_eq!(
         block_on(list_music_works(&Down, request)),
         Err(AppError::Unavailable("database".to_owned()))
+    );
+}
+
+#[test]
+fn gets_the_work_with_the_id() {
+    assert_eq!(block_on(get_music_work(&library(3), work(2).id)), Ok(work(2)));
+    assert_eq!(
+        block_on(get_music_work(&library(1), work(2).id)),
+        Err(AppError::NotFound)
     );
 }
 

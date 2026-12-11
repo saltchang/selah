@@ -18,7 +18,7 @@ use application::readiness::DependencyProbe;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::routing::{any, get, patch, post};
+use axum::routing::{any, get, post};
 use tower::ServiceBuilder;
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::limit::RequestBodyLimitLayer;
@@ -55,7 +55,7 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         )
         .route(
             "/api/v1/music-works/{id}",
-            patch(library::update).route_layer(require_session),
+            get(library::get).patch(library::update).route_layer(require_session),
         )
         .route("/api", any(problem::not_found))
         .route("/api/", any(problem::not_found))

@@ -81,7 +81,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get a music work
+         * @description Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current title and `ETag`.
+         */
+        get: operations["getMusicWork"];
         put?: never;
         post?: never;
         delete?: never;
@@ -209,6 +213,15 @@ export interface components {
         };
         /** @description The request has no session cookie, or its session ended or timed out. */
         Unauthenticated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No music work has the ID. */
+        NotFound: {
             headers: {
                 [name: string]: unknown;
             };
@@ -429,6 +442,35 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    getMusicWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The music work. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicWorkItem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     updateMusicWork: {
         parameters: {
             query?: never;
@@ -460,15 +502,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description No music work has the ID. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["TooLarge"];

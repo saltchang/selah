@@ -12,6 +12,8 @@ use crate::page::{Page, PageRequest};
 pub trait MusicWorkRepository: Send + Sync {
     /// Up to `count` works in ID order, starting after the work `after`.
     fn list(&self, after: Option<MusicWorkId>, count: usize) -> PortFuture<'_, Vec<MusicWorkSummary>>;
+    /// The work with the ID. Fails with `AppError::NotFound` when no work has the ID.
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary>;
     /// Stores a work with the title and its first version, whose catalog number is the largest one plus 1. When the
     /// event's member created a work with `key` in the last 24 hours, stores nothing and resolves to that work.
     fn create<'a>(
@@ -49,6 +51,18 @@ pub async fn list_music_works(
 ) -> Result<Page<MusicWorkSummary>, AppError> {
     let rows = repository.list(request.after, request.limit.get() + 1).await?;
     Ok(Page::from_lookahead(rows, request.limit))
+}
+
+/// Reads one music work.
+///
+/// # Errors
+///
+/// Returns `AppError::NotFound` when no work has the ID, or the repository's error.
+pub async fn get_music_work(
+    repository: &dyn MusicWorkRepository,
+    id: MusicWorkId,
+) -> Result<MusicWorkSummary, AppError> {
+    repository.find(id).await
 }
 
 /// Creates a music work with its first version. A request again with the same key returns the same work.

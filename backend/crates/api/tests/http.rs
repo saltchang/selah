@@ -52,6 +52,10 @@ impl MusicWorkRepository for NoWorks {
         Box::pin(async { Ok(Vec::new()) })
     }
 
+    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+        Box::pin(async { Err(AppError::NotFound) })
+    }
+
     fn create<'a>(
         &'a self,
         _: &'a WorkTitle,
@@ -300,6 +304,10 @@ struct Stuck;
 
 impl MusicWorkRepository for Stuck {
     fn list(&self, _after: Option<MusicWorkId>, _count: usize) -> PortFuture<'_, Vec<MusicWorkSummary>> {
+        Box::pin(std::future::pending())
+    }
+
+    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
         Box::pin(std::future::pending())
     }
 

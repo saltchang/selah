@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use application::idempotency::IdempotencyKey;
-use application::library::{create_music_work, list_music_works, update_music_work};
+use application::library::{create_music_work, get_music_work, list_music_works, update_music_work};
 use application::page::{Limit, Page, PageRequest};
 use axum::extract::{Path, Query, State};
 use axum::http::header::{ETAG, IF_MATCH, LOCATION};
@@ -77,6 +77,11 @@ pub async fn list(
     Ok(Json(page.into()))
 }
 
+pub async fn get(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Result<impl IntoResponse, Problem> {
+    let work = get_music_work(state.music_works.as_ref(), music_work_id(&id)?).await?;
+    Ok(with_etag(work))
+}
+
 pub async fn create(
     State(state): State<Arc<AppState>>,
     Extension(actor): Extension<Actor>,
@@ -105,18 +110,24 @@ pub async fn update(
     JsonBody(body): JsonBody<MusicWorkChange>,
 ) -> Result<impl IntoResponse, Problem> {
     let revision = if_match(&headers)?;
-    let id = Uuid::parse_str(&id).map_err(|_| Problem::not_found())?;
+    let id = music_work_id(&id)?;
     let title = title(&body)?;
     let work = update_music_work(
         state.music_works.as_ref(),
         state.clock.as_ref(),
         &actor,
-        MusicWorkId::new(id),
+        id,
         revision,
         &title,
     )
     .await?;
     Ok(with_etag(work))
+}
+
+fn music_work_id(id: &str) -> Result<MusicWorkId, Problem> {
+    Uuid::parse_str(id)
+        .map(MusicWorkId::new)
+        .map_err(|_| Problem::not_found())
 }
 
 fn title(body: &MusicWorkChange) -> Result<WorkTitle, Problem> {

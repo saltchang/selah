@@ -175,6 +175,7 @@ async fn why_not_updated(executor: impl PgExecutor<'_>, id: MusicWorkId) -> AppE
     }
 }
 
+/// The work with the ID. Fails with `AppError::NotFound` when no work has the ID.
 async fn one(executor: impl PgExecutor<'_>, id: Uuid) -> Result<MusicWorkSummary, AppError> {
     let row = sqlx::query_as!(
         Row,
@@ -186,10 +187,10 @@ async fn one(executor: impl PgExecutor<'_>, id: Uuid) -> Result<MusicWorkSummary
         "#,
         id,
     )
-    .fetch_one(executor)
+    .fetch_optional(executor)
     .await
     .map_err(|error| to_app_error(&error))?;
-    summary(&row)
+    summary(&row.ok_or(AppError::NotFound)?)
 }
 
 /// Inserts the work, its first version and the event's record, and returns the work's ID.
@@ -232,6 +233,10 @@ fn summary(row: &Row) -> Result<MusicWorkSummary, AppError> {
 impl MusicWorkRepository for PgMusicWorkRepository {
     fn list(&self, after: Option<MusicWorkId>, count: usize) -> PortFuture<'_, Vec<MusicWorkSummary>> {
         Box::pin(self.fetch(after, count))
+    }
+
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+        Box::pin(one(&self.pool, id.as_uuid()))
     }
 
     fn create<'a>(

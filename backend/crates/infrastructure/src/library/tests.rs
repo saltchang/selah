@@ -45,6 +45,20 @@ async fn lists_at_most_count_works_after_the_cursor(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn finds_one_work_by_its_id(pool: PgPool) {
+    insert(&pool, "One", &[]).await;
+    let two = insert(&pool, "Two", &[4]).await;
+    let repository = PgMusicWorkRepository::new(pool);
+    let work = repository.find(two).await.unwrap();
+    assert_eq!(
+        (work.title.as_str(), work.version_count, work.revision),
+        ("Two", 1, Revision(1))
+    );
+    let missing = repository.find(MusicWorkId::new(Uuid::nil())).await.unwrap_err();
+    assert!(matches!(missing, AppError::NotFound), "{missing:?}");
+}
+
+#[sqlx::test]
 async fn a_title_that_breaks_the_domain_rule_is_unexpected(pool: PgPool) {
     pool.execute("INSERT INTO music_work (title) VALUES (E'Amazing\\u0001Grace')")
         .await
