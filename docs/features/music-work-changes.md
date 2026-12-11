@@ -47,3 +47,4 @@ Preconditions:
 - `selah create-admin` 拒絕 `viewer` 的 email。viewer 的 scenario 沒有把角色改回 `administrator` 時，之後以同一個 email 執行 README 的建立指令會失敗。
 - 同一個 `Idempotency-Key` 在 24 小時內一直有效。重跑重送的 scenario 時沒有換 key，第一個回應就是舊的作品，`count(*)` 仍是 `1`，但這次沒有驗證到建立。
 - Transaction 中途失敗時什麼都不寫入，這點只能在 integration 測試中製造失敗來驗證，沒有 scenario。
+- 讀回作品失敗的情況要攔截瀏覽器的 `GET` 才能製造，所以沒有 scenario，只有元件測試 `says why it could not read back a work that someone else changed first` 驗證。
