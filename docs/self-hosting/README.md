@@ -36,7 +36,7 @@
 
    3 個密碼各用不同的值，只用英文字母與數字。`openssl rand -hex 32` 產生一個。
 
-4. 驗證 image 來自本 repo 的 CI。這個指令需要 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 與登入 GitHub 的 [gh](https://cli.github.com/)，並印出簽章、build provenance 與 SBOM 各自的驗證結果。任何一項失敗時，指令以非 0 的 exit code 結束；這時不要啟動這個 image。
+4. 驗證 image 來自本 repo 的 CI。這個指令需要 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 以上與登入 GitHub 的 [gh](https://cli.github.com/)，並印出簽章、build provenance 與 SBOM 各自的驗證結果。任何一項失敗時，指令以非 0 的 exit code 結束；這時不要啟動這個 image。
 
    ```sh
    ./verify-release.sh X.Y.Z

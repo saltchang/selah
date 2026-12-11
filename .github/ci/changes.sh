@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Decides which jobs and steps of ci.yml run: docs/architecture/conventions/git.md#ci-的檢查
 # A job runs when its inputs differ from the newest PR commit on which the job succeeded.
-# Environment: EVENT, ACTION, DRAFT, FORK, BASE_SHA (empty on workflow_dispatch), HEAD_SHA, BEFORE_SHA, GITHUB_REPOSITORY, GITHUB_OUTPUT.
+# Environment: EVENT, ACTION, DRAFT, FORK, BASE_SHA, HEAD_SHA, BEFORE_SHA, GITHUB_REPOSITORY, GITHUB_OUTPUT.
 set -euo pipefail
 
 ci='^\.github/(workflows/ci\.yml|ci/|actions/)'
@@ -26,8 +26,7 @@ if [ "$EVENT" = schedule ]; then
   exit 0
 fi
 
-# A workflow_dispatch run, such as the one on the release PR, compares with the default branch.
-fork=$(git merge-base "${BASE_SHA:-origin/main}" "$HEAD_SHA")
+fork=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
 
 # After a force push the clone lacks the old head, but GitHub still serves it by sha.
 before=

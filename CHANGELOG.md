@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.0](https://github.com/saltchang/selah/compare/v0.1.0...v0.2.0) (2026-12-11)
+## [0.2.0](https://github.com/saltchang/selah/releases/tag/v0.2.0) (2026-12-11)
 
 
 ### Features
