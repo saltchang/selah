@@ -175,7 +175,15 @@ Tauri App 的 webview 與 server 不同站，所以不能用 cookie；App 用 be
 4. Webview 只能使用 App 明確允許的指令，並且不能載入遠端的 script。
 5. Server 只對 client 類型 `app` 的登入工作階段接受 bearer token，只對 `web` 的接受 cookie。
 
-這個登入流程沒有 spike；#18 在 Linux 桌面與 Android 確認系統瀏覽器登入與 deep link。
+這個登入流程沒有 spike。各平台的驗證狀態如下：
+
+| 平台 | 驗證狀態 |
+| --- | --- |
+| Linux 桌面 | CI 的 `image` 以 tauri-driver 執行 App：成員在系統瀏覽器登入，deep link 把結果交回 App，App 顯示作品列表。 |
+| Android 手機與平板 | CI 的 `android` 在模擬器安裝 debug APK，App 顯示第一個畫面。需求方照 [Tauri App 的檢查表](../features/tauri-app.md#實機檢查表)在實機確認系統瀏覽器登入與 deep link。 |
+| Windows、macOS、iOS 與 iPadOS | 尚未驗證：目前沒有這些平台的裝置與付費的 runner。 |
+
+Deep link 只用自訂 scheme `selah://`。自架時每間教會的網域不同；universal link 與 app link 要把網域寫進 App，並在每個網域放驗證檔，一個 App 無法事先列出所有教會的網域。
 
 ## 資料庫 role
 

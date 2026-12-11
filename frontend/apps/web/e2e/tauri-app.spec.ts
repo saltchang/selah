@@ -1,0 +1,113 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { setPassword, setupLink, signIn } from "./admin";
+
+// The Linux build of the Tauri App, which tauri-driver starts. Without it, as in `pnpm e2e`, this test is skipped.
+const application = process.env["SELAH_APP"];
+// The App opens the sign-in page with BROWSER, which writes each URL to this file instead of a system browser.
+const opened = process.env["SELAH_APP_OPENED"] ?? "";
+// The App calls selah directly: it does not trust the certificate authority of Caddy.
+const server = process.env["SELAH_APP_SERVER"] ?? "http://127.0.0.1:8080";
+const driver = "http://127.0.0.1:4444";
+const email = "app@selah.test";
+const elementKey = "element-6066-11e4-a52e-4f735466cecf";
+
+type Element = Readonly<Record<typeof elementKey, string>>;
+
+// shortcut: calls the W3C WebDriver endpoints with fetch instead of a WebDriver client; add one when a second test drives the App.
+const webDriver = async (
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  body?: object,
+): Promise<unknown> => {
+  const response = await fetch(`${driver}${path}`, {
+    method,
+    headers: { "content-type": "application/json" },
+    body: body === undefined ? null : JSON.stringify(body),
+  });
+  const { value } = (await response.json()) as { readonly value: unknown };
+  if (!response.ok)
+    throw new Error(`${method} ${path}: ${JSON.stringify(value)}`);
+  return value;
+};
+
+const driverReady = async (): Promise<boolean> => {
+  try {
+    return (await fetch(`${driver}/status`)).ok;
+  } catch {
+    return false;
+  }
+};
+
+const startApp = async () => {
+  await expect.poll(driverReady).toBe(true);
+  const { sessionId } = (await webDriver("POST", "/session", {
+    capabilities: { alwaysMatch: { "tauri:options": { application } } },
+  })) as { readonly sessionId: string };
+  const session = `/session/${sessionId}`;
+  const find = async (css: string) =>
+    (await webDriver("POST", `${session}/elements`, {
+      using: "css selector",
+      value: css,
+    })) as readonly Element[];
+  const one = async (css: string) => {
+    await expect.poll(async () => (await find(css)).length).toBeGreaterThan(0);
+    const [element] = await find(css);
+    return `${session}/element/${element?.[elementKey] ?? ""}`;
+  };
+  return {
+    find,
+    type: async (css: string, text: string) =>
+      webDriver("POST", `${await one(css)}/value`, { text }),
+    click: async (css: string) =>
+      webDriver("POST", `${await one(css)}/click`, {}),
+    quit: () => webDriver("DELETE", session),
+  };
+};
+
+const lastOpened = (): string =>
+  existsSync(opened)
+    ? (readFileSync(opened, "utf8").trim().split("\n").at(-1) ?? "")
+    : "";
+
+const allowApp = async (page: Page) =>
+  page.getByRole("button", { name: "允許 App 登入" }).click();
+
+test.skip(application === undefined, "SELAH_APP names no build of the App");
+// The system browser has no session of the member yet.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test("signs in to the Tauri App in the system browser and lists the music works", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  await setPassword(page, setupLink(email));
+  const app = await startApp();
+  try {
+    await app.type("input[name=url]", server);
+    await app.click("form button");
+    await expect
+      .poll(async () => (await app.find("input[name=url]")).length)
+      .toBe(0);
+    await app.click("form button");
+
+    await expect.poll(lastOpened).toContain(`${server}/app-sign-in#`);
+    await page.goto(lastOpened());
+    await allowApp(page);
+    await signIn(page, email);
+    await allowApp(page);
+    const link =
+      (await page
+        .getByRole("link", { name: "開啟 selah App" })
+        .getAttribute("href")) ?? "";
+    // The system browser opens a selah link as a second process of the App, which hands the link to the first.
+    const handOver = spawnSync(application ?? "", [link], { timeout: 30_000 });
+
+    expect(handOver.status).toBe(0);
+    await expect.poll(async () => (await app.find("main li")).length).toBe(50);
+  } finally {
+    await app.quit();
+  }
+});
