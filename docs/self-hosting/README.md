@@ -58,7 +58,7 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 
 ## Google 登入
 
-成員能以 Google 帳號登入。Google 帳號的 email 必須和一位成員的 email 相同；selah 不以 Google 帳號建立成員。沒有設定 Google 時，登入頁只有密碼登入。
+成員能以 Google 帳號登入。Google 帳號的 email 必須和一位成員的 email 相同；selah 不以 Google 帳號建立成員。
 
 1. 在 [Google Cloud console](https://console.cloud.google.com/) 選一個 project，在「Google Auth Platform」設定 OAuth 同意畫面。Scope 只需要 `openid` 與 `email`。
 2. 在「Clients」建立一個 OAuth client，類型選「Web application」。
@@ -80,7 +80,7 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 
 6. 開啟登入頁，確認頁面有「以 Google 登入」。以一位成員的 Google 帳號登入，selah 顯示作品列表。
 
-要關閉 Google 登入，刪除 `google.env` 並重新建立 selah 的 container。selah 連不上 Google 時，只有 Google 登入失敗，密碼登入照常運作。
+要關閉 Google 登入，刪除 `google.env` 並重新建立 selah 的 container；登入頁就不再顯示「以 Google 登入」。selah 連不上 Google 時，只有 Google 登入失敗，密碼登入照常運作。
 
 ## 反向 proxy
 

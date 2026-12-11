@@ -1,6 +1,6 @@
 # Google 登入
 
-成員以 Google 帳號登入。Google 帳號的 email 必須和一位成員的 email 相同；selah 不以 Google 帳號建立成員。維運者沒有設定 Google 時，登入頁只有密碼登入。
+成員以 Google 帳號登入。Google 帳號的 email 必須和一位成員的 email 相同；selah 不以 Google 帳號建立成員。維運者沒有設定 Google 時，登入頁不顯示「以 Google 登入」。
 
 ## Sub-features
 

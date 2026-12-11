@@ -133,7 +133,7 @@
 1. Server 用 authorization code flow，加 PKCE、`state` 與 `nonce`，並驗證 ID token。Server 只取得 subject、email 與名稱，不儲存 provider 的 token。
 2. Server 以 provider 與 subject 找登入身分。
 3. 找不到時，只有在 email 已驗證後，server 才把登入身分連到同一個 email 的成員、接受該 email 的邀請，或開始註冊。Google 與 Apple 保證 email 已驗證；Facebook 與 LINE 不保證，所以 server 先寄確認信。
-4. 沒有 SMTP 設定，或 provider 沒有回傳 email 時，server 只接受已連結的登入身分。
+4. Provider 沒有回傳 email 時，server 只接受已連結的登入身分。沒有 SMTP 設定時，不保證 email 已驗證的 provider（Facebook 與 LINE）也只接受已連結的登入身分，因為 server 不能寄確認信。
 5. 成員在個人設定連結或移除登入身分。
 
 ### 教會 provider
