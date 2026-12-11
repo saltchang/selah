@@ -627,6 +627,10 @@ jobs:
       - name: Tag the image of the release commit with the version
         id: tag
         run: |
+          # A newer push to main replaces a pending run, so the release commit may have no image yet.
+          if ! docker buildx imagetools inspect "$IMAGE:$SHA" > /dev/null; then
+            echo "::error::$IMAGE:$SHA does not exist. Re-run the CI run of $SHA, then re-run this job."; exit 1
+          fi
           digest=$(docker buildx imagetools inspect "$IMAGE:$SHA" --format '{{json .Manifest}}' | jq --raw-output .digest)
           docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:${VERSION%.*}" --tag "$IMAGE:${VERSION%%.*}" "$IMAGE@$digest"
           tagged=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq --raw-output .digest)

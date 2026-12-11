@@ -34,7 +34,6 @@ Scenario：
 
 ## Gotchas
 
-- 第一個發行版公開之前，前五個 scenario 都失敗，因為沒有 `$VERSION`。
 - `gh attestation verify` 需要登入 GitHub。沒有登入時，「驗證 image」在簽章之後失敗，看起來像 attestation 不存在。
 - 發行版在 CI 的 `release` job 完成前是 draft。Draft 的發行版沒有附件，而且 `gh release view` 只對有寫入權限的帳號顯示它。
 - Repo 的 Actions 設定不允許 GitHub Actions 建立 PR 時，`release-please` job 失敗，沒有 release PR，「Release PR 的檢查」失敗。
