@@ -40,7 +40,6 @@ const paintedShares = (page: Page): Promise<Painted> =>
     };
   });
 
-// Adds a work with the title and opens its score files.
 const openScores = async (page: Page, title: string) => {
   await page.goto("/");
   await page
