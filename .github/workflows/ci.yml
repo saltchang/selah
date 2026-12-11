@@ -7,6 +7,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     branches: [main]
+  # A maintainer runs this on the release PR before merging it, because a pull_request event does not reach it:
+  # docs/architecture/operations.md#發版
+  workflow_dispatch:
   schedule:
     # Weekly, to find advisories published after the last change.
     - cron: "0 3 * * 1"
@@ -47,6 +50,8 @@ jobs:
           fetch-depth: 0
       - name: Test the script that decides which jobs run
         run: .github/ci/changes.test.sh
+      - name: Test the script that writes the upgrade section of the release notes
+        run: deploy/release-notes.test.sh
       - name: Decide which jobs run
         id: changes
         env:
@@ -55,7 +60,7 @@ jobs:
           ACTION: ${{ github.event.action }}
           DRAFT: ${{ github.event.pull_request.draft }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BEFORE_SHA: ${{ github.event.before }}
           FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: .github/ci/changes.sh
@@ -69,7 +74,7 @@ jobs:
           ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           git /repo --no-banner --redact --verbose
           ${BASE_SHA:+--log-opts="$BASE_SHA..$HEAD_SHA"}
-      - if: github.event_name == 'pull_request'
+      - if: github.event_name != 'schedule'
         # $/ refers to this repo at the commit of the run; Semgrep reads it as a mutable tag.
         uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
       - name: Check the PR title
@@ -208,7 +213,7 @@ jobs:
           tags: selah:dev
           load: true
           # Only the main run writes the layer cache: docs/architecture/conventions/git.md#ci-的檢查
-          cache-from: type=gha
+          cache-from: type=gha,scope=amd64
       - name: Scan the image for vulnerabilities
         if: needs.quick.outputs.image_scan == 'true'
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
@@ -408,7 +413,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run Semgrep
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'schedule'
         run: >
           docker run --rm --volume "$PWD:/src" --workdir /src
           semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
@@ -465,7 +470,12 @@ jobs:
           done | python3 -c '
           import json, os, sys
 
-          allowed = {("ci.yml", "publish", "packages")}
+          allowed = {
+              ("ci.yml", "publish-platform", "packages"),
+              *(("ci.yml", "publish", scope) for scope in ("packages", "id-token", "attestations")),
+              *(("ci.yml", "release-please", scope) for scope in ("contents", "pull-requests", "issues")),
+              *(("ci.yml", "release", scope) for scope in ("contents", "packages", "id-token", "attestations")),
+          }
           def writes(permissions):
               if permissions == "write-all":
                   return ["write-all"]
@@ -488,8 +498,8 @@ jobs:
           gh release download "v$SCORECARD_VERSION" --repo ossf/scorecard --pattern "$archive" --dir "$RUNNER_TEMP"
           echo "$SCORECARD_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
           tar --extract --gzip --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" scorecard
-      # A job-level write permission that Scorecard does not expect, such as contents: write, leaves the score at 10
-      # with a warning, so a warning fails the job too.
+      # Scorecard warns on a job-level contents: write and leaves the score at 10, so a warning fails the job too,
+      # unless the allowlist below names the job and the permission.
       - name: Require 10 and no warning in Pinned-Dependencies, Token-Permissions and Dangerous-Workflow
         if: ${{ !cancelled() && needs.quick.outputs.workflows == 'true' }}
         env:
@@ -498,13 +508,25 @@ jobs:
           "$RUNNER_TEMP/scorecard" --local . --checks Pinned-Dependencies,Token-Permissions,Dangerous-Workflow \
             --format json --show-details > "$RUNNER_TEMP/scorecard.json"
           python3 - "$RUNNER_TEMP/scorecard.json" <<'PY'
-          import json, sys
+          import json, re, sys
+
+          # release-please pushes the release PR branch, and release publishes the release.
+          allowed = {("ci.yml", "release-please", "contents"), ("ci.yml", "release", "contents")}
+          def job_at(file, line):
+              headers = [(n, m[1]) for n, text in enumerate(open(f".github/workflows/{file}"), 1)
+                         if (m := re.match(r"  ([\w-]+):\s*$", text))]
+              return next((job for n, job in reversed(headers) if n <= line), None)
+          def accepted(detail):
+              m = re.match(r"Warn: jobLevel '([\w-]+)' permission set to 'write': \.github/workflows/([\w.-]+):(\d+)", detail)
+              return bool(m) and (m[2], job_at(m[2], int(m[3])), m[1]) in allowed
 
           failed = False
           for check in json.load(open(sys.argv[1]))["checks"]:
               warnings = [d for d in check["details"] or [] if d.startswith("Warn:")]
+              rejected = [d for d in warnings if not accepted(d)]
               print(f'{check["name"]}: {check["score"]} / 10, {check["reason"]}', *warnings, sep="\n")
-              failed = failed or check["score"] != 10 or bool(warnings)
+              print(*(f"::error::{d}" for d in rejected), sep="\n")
+              failed = failed or check["score"] != 10 or bool(rejected)
           sys.exit(failed)
           PY
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -533,13 +555,66 @@ jobs:
       contents: read
       packages: read
 
-  publish:
+  # Builds the image of each platform on a runner of that platform; publish joins them into one index.
+  publish-platform:
     if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: SELAH_COMMIT=${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          # The publish job tags the index, so each platform is pushed by digest only.
+          outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
+          # The publish job attests the build provenance with Sigstore instead.
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - name: Save the digest
+        env:
+          ARCH: ${{ matrix.arch }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: mkdir -p "$RUNNER_TEMP/digests" && echo "$DIGEST" > "$RUNNER_TEMP/digests/$ARCH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/${{ matrix.arch }}
+          retention-days: 1
+
+  publish:
+    needs: publish-platform
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      # Signs the build provenance with Sigstore and stores it.
+      id-token: write
+      attestations: write
     outputs:
       rust: ${{ steps.lockfiles.outputs.rust }}
       pnpm: ${{ steps.lockfiles.outputs.pnpm }}
@@ -557,24 +632,155 @@ jobs:
           changed=$(git diff --name-only "$BEFORE_SHA" HEAD 2>/dev/null || printf 'Cargo.lock\npnpm-lock.yaml\n')
           echo "rust=$(grep --quiet --line-regexp --extended-regexp 'Cargo\.lock|rust-toolchain\.toml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
           echo "pnpm=$(grep --quiet --line-regexp 'pnpm-lock\.yaml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/digests
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - name: Tag the index of both platforms as the commit and as main
+        id: index
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # shellcheck disable=SC2046 # one argument per digest
+          docker buildx imagetools create --tag "$IMAGE:$SHA" --tag "$IMAGE:main" $(sed "s|^|$IMAGE@|" "$RUNNER_TEMP"/digests/*)
+          echo "digest=$(docker buildx imagetools inspect "$IMAGE:$SHA" --format '{{json .Manifest}}' | jq --raw-output .digest)" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          context: .
-          file: deploy/Dockerfile
-          build-args: SELAH_COMMIT=${{ github.sha }}
-          tags: |
-            ghcr.io/${{ github.repository }}:${{ github.sha }}
-            ghcr.io/${{ github.repository }}:main
-          labels: org.opencontainers.image.revision=${{ github.sha }}
-          push: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.index.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+  # Keeps the release PR up to date, and creates a draft release once the release PR is merged.
+  release-please:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+
+  # Tags the image that publish built for the release commit, without building it again, then signs it,
+  # attests its SBOM, attaches the reference deployment and publishes the draft release.
+  release:
+    needs: [publish, release-please]
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+      # Signs the image and the SBOM attestation with Sigstore.
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      SHA: ${{ needs.release-please.outputs.sha }}
+      TAG: ${{ needs.release-please.outputs.tag }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The release notes compare the migrations with the earlier releases.
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Tag the image of the release commit with the version
+        id: tag
+        run: |
+          # A newer push to main replaces a pending run, so the release commit may have no image yet.
+          if ! docker buildx imagetools inspect "$IMAGE:$SHA" > /dev/null; then
+            echo "::error::$IMAGE:$SHA does not exist. Re-run the CI run of $SHA, then re-run this job."; exit 1
+          fi
+          digest=$(docker buildx imagetools inspect "$IMAGE:$SHA" --format '{{json .Manifest}}' | jq --raw-output .digest)
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:${VERSION%.*}" --tag "$IMAGE:${VERSION%%.*}" "$IMAGE@$digest"
+          tagged=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq --raw-output .digest)
+          if [ "$tagged" != "$digest" ]; then echo "::error::$VERSION is $tagged, not $digest, the image of $SHA"; exit 1; fi
+          echo "digest=$digest" | tee -a "$GITHUB_OUTPUT"
+      - name: Sign the image with cosign keyless
+        env:
+          DIGEST: ${{ steps.tag.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      # shortcut: Syft reads the linux/amd64 image of the index; both platforms install the same lockfiles. Attest one SBOM per platform if they differ.
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.tag.outputs.digest }}
+          format: cyclonedx-json
+          output-file: ${{ runner.temp }}/selah-${{ env.VERSION }}.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.tag.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/selah-${{ env.VERSION }}.cdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Pack the reference deployment with the image pinned to the release
+        env:
+          DIGEST: ${{ steps.tag.outputs.digest }}
+        run: deploy/release-assets.sh "$VERSION" "$IMAGE:$VERSION@$DIGEST" "$RUNNER_TEMP"
+      - name: Add the migrations and the upgrade limits to the release notes
+        run: |
+          { gh release view "$TAG" --json body --jq .body; echo; deploy/release-notes.sh "$TAG"; } > "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+      - name: Attach the files and publish the release
+        run: |
+          gh release upload "$TAG" "$RUNNER_TEMP/selah-deploy-$VERSION.tar.gz" "$RUNNER_TEMP/selah-$VERSION.cdx.json"
+          gh release edit "$TAG" --draft=false
+
+  # Verifies the release the way an operator does, on a runner that built and signed nothing.
+  verify-release:
+    needs: [release-please, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      SHA: ${{ needs.release-please.outputs.sha }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Verify the signature, the SBOM and the build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: deploy/verify-release.sh "$VERSION"
+      - name: Check the platforms, and that the release has the digest of the release commit's image
+        run: |
+          docker buildx imagetools inspect --raw "$IMAGE:$VERSION" |
+            jq --raw-output '.manifests[].platform | .os + "/" + .architecture' | sort | tee "$RUNNER_TEMP/platforms"
+          printf 'linux/amd64\nlinux/arm64\n' | diff - "$RUNNER_TEMP/platforms"
+          digest() { docker buildx imagetools inspect "$IMAGE:$1" --format '{{json .Manifest}}' | jq --raw-output .digest; }
+          test "$(digest "$VERSION")" = "$(digest "$SHA")"
 
   # Saves the Rust and pnpm caches that the PR runs restore: docs/architecture/conventions/git.md#ci-的檢查
   cache-rust:

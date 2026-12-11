@@ -12,7 +12,13 @@
 
 步驟：
 
-1. 把 repo 的 `deploy/` 目錄中的這 4 個檔案放到主機上的同一個目錄，並維持相對路徑：`compose.yaml`、`.env.example`、`Caddyfile` 與 `postgres/init.sh`。
+1. 從 repo 的 [Releases](https://github.com/saltchang/selah/releases) 下載發行版附的 `selah-deploy-X.Y.Z.tar.gz`，在主機上解開，再進入解開的目錄。這個目錄有 `compose.yaml`、`.env.example`、`Caddyfile`、`postgres/init.sh` 與 `verify-release.sh`；`compose.yaml` 釘選同一個發行版的 image。
+
+   ```sh
+   tar --extract --gzip --file selah-deploy-X.Y.Z.tar.gz
+   cd selah-deploy-X.Y.Z
+   ```
+
 2. 在這個目錄把設定範例複製成 `.env`：
 
    ```sh
@@ -30,7 +36,13 @@
 
    3 個密碼各用不同的值，只用英文字母與數字。`openssl rand -hex 32` 產生一個。
 
-4. 啟動 selah：
+4. 驗證 image 來自本 repo 的 CI。這個指令需要 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 與登入 GitHub 的 [gh](https://cli.github.com/)，並印出簽章、build provenance 與 SBOM 各自的驗證結果。任何一項失敗時，指令以非 0 的 exit code 結束；這時不要啟動這個 image。
+
+   ```sh
+   ./verify-release.sh X.Y.Z
+   ```
+
+5. 啟動 selah：
 
    ```sh
    docker compose up --detach --wait
@@ -38,7 +50,7 @@
 
    Migration 失敗時，selah 不啟動，指令以非 0 的 exit code 結束。
 
-5. 確認 selah 能服務。把網域換成 `SELAH_DOMAIN` 的值：
+6. 確認 selah 能服務。把網域換成 `SELAH_DOMAIN` 的值：
 
    ```sh
    curl --silent --output /dev/null --write-out '%{http_code}\n' https://selah.example.org/health/ready
@@ -46,7 +58,7 @@
 
    輸出 `200` 時，selah 已啟動。Caddy 第一次啟動時要取得憑證，所以前 1 分鐘內指令可能失敗。
 
-6. 建立第一位管理者。沒有登入的人讀不到曲庫，所以這一步之前沒有人能使用 selah：
+7. 建立第一位管理者。沒有登入的人讀不到曲庫，所以這一步之前沒有人能使用 selah：
 
    ```sh
    docker compose run --rm --no-deps -T selah create-admin --email <管理者的 email>

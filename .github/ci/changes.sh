@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Decides which jobs and steps of ci.yml run: docs/architecture/conventions/git.md#ci-的檢查
 # A job runs when its inputs differ from the newest PR commit on which the job succeeded.
-# Environment: EVENT, ACTION, DRAFT, FORK, BASE_SHA, HEAD_SHA, BEFORE_SHA, GITHUB_REPOSITORY, GITHUB_OUTPUT.
+# Environment: EVENT, ACTION, DRAFT, FORK, BASE_SHA (empty on workflow_dispatch), HEAD_SHA, BEFORE_SHA, GITHUB_REPOSITORY, GITHUB_OUTPUT.
 set -euo pipefail
 
 ci='^\.github/(workflows/ci\.yml|ci/|actions/)'
@@ -16,7 +16,7 @@ perf='^(deploy/perf/|deploy/seed\.sql$|\.github/workflows/perf\.yml$)'
 docs='\.md$'
 # Read only by quick, image or security. Any path that no list names, such as rust-toolchain or
 # .pnpmfile.cjs, counts as an input of backend and frontend: a new tool config can change how tests run.
-others="$docs|^(deploy/|\.github/|\.claude/)|^(\.gitignore|\.prettier(ignore|rc\.json)|\.s10x\.toml|lefthook\.yml|commitlint\.config\.mjs)\$"
+others="$docs|^(deploy/|\.github/|\.claude/)|^(\.gitignore|\.prettier(ignore|rc\.json)|\.s10x\.toml|lefthook\.yml|commitlint\.config\.mjs|release-please-config\.json|\.release-please-manifest\.json|version\.txt)\$"
 
 output() { echo "$1=$2" | tee -a "$GITHUB_OUTPUT"; }
 
@@ -26,7 +26,8 @@ if [ "$EVENT" = schedule ]; then
   exit 0
 fi
 
-fork=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+# A workflow_dispatch run, such as the one on the release PR, compares with the default branch.
+fork=$(git merge-base "${BASE_SHA:-origin/main}" "$HEAD_SHA")
 
 # After a force push the clone lacks the old head, but GitHub still serves it by sha.
 before=

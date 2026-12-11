@@ -3,7 +3,7 @@
 # Docker Compose reads the settings from the .env file next to this file; .env.example lists them.
 name: selah
 
-# shortcut: the default image follows the main branch, pin the release's image once a release exists.
+# The default image follows the main branch; deploy/release-assets.sh pins the release's image in the copy a release attaches.
 x-selah: &selah
   image: ${SELAH_IMAGE:-ghcr.io/saltchang/selah:main}
   read_only: true
