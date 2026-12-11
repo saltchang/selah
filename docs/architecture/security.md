@@ -282,7 +282,7 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 | Tauri App 簽署 | 每個平台以該平台的機制簽署（macOS 另加 notarization）；Tauri updater 只安裝簽章正確的更新 |
 | Secret 掃描 | CI、每次 push 前，以及 GitHub 的 push protection |
 | 弱點通報 | Repo 的 `SECURITY.md` 請通報者用 GitHub 的 private vulnerability reporting；修補期限見[非功能需求](README.md#資安a11y-與語系) |
-| Repo 健康度 | OpenSSF Scorecard 在修改 `.github/` 的 PR 與每週執行；Pinned-Dependencies、Token-Permissions 與 Dangerous-Workflow 不是滿分或有警告時 CI 失敗 |
+| Repo 健康度 | OpenSSF Scorecard 在修改 `.github/` 的 PR 與每週執行；Pinned-Dependencies、Token-Permissions 與 Dangerous-Workflow 不是滿分或有警告時 CI 失敗；只有 `release-please` 與 `release` 兩個 job 的 `contents: write` 警告不讓 CI 失敗 |
 
 工具的選擇見[決定總表](decisions.md#建置與供應鏈)。
 

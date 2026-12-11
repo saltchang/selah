@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `release.pr`：`feat` 或 `fix` 的 commit 合併進 `main` 後，release-please 開出或更新 release PR，內容有新的版本號與 `CHANGELOG.md`，而且五個 required check 都對它執行。
+- `release.pr`：`feat` 或 `fix` 的 commit 合併進 `main` 後，release-please 開出或更新 release PR，內容有新的版本號與 `CHANGELOG.md`，維護者對它執行 CI 後，五個 required check 都有結果。
 - `release.tag`：release PR 合併後，發行版的 image tag `X.Y.Z` 指向該 commit 在 `main` 上建置的 image，digest 相同。
 - `release.platforms`：發行版的 image 有 `linux/amd64` 與 `linux/arm64`。
 - `release.verify`：`verify-release.sh` 驗證發行版的 image 的 cosign 簽章、SBOM 的 attestation 與 build provenance。
@@ -30,7 +30,7 @@ Scenario：
 - **Compose 檔釘選版本**：執行 `gh release download "$TAG" --pattern 'selah-deploy-*.tar.gz' --output - | tar --extract --gzip --to-stdout --wildcards '*/compose.yaml' | grep 'image: ${SELAH_IMAGE'`。輸出的 image 是 `ghcr.io/saltchang/selah:$VERSION@sha256:` 開頭。
 - **Release notes**：執行 `gh release view "$TAG" --json body,isPrerelease --jq '.isPrerelease, .body'`。`0.x` 的發行版是 `true`；內文有 `## 升級` 一節，列出 migration、`支援的 PostgreSQL 主要版本：18 與 19。`，以及能升級與回退的最舊發行版。
 - **升級限制的計算**：執行 `deploy/release-notes.test.sh`。輸出 `release-notes.sh: every test passed`。
-- **Release PR 的檢查**：開啟 release PR 的 Checks 分頁。`quick`、`backend`、`frontend`、`image` 與 `security` 都有結果，它們來自 `workflow_dispatch` 的 CI run。
+- **Release PR 的檢查**：照[發版](../architecture/operations.md#發版)的步驟對 release PR 執行 CI，等 run 結束，再開啟 release PR 的 Checks 分頁。`quick`、`backend`、`frontend`、`image` 與 `security` 都有結果，它們來自 `workflow_dispatch` 的 CI run。
 
 ## Gotchas
 
