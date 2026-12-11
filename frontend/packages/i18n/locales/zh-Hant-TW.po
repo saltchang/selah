@@ -81,7 +81,7 @@ msgstr "嘗試太多次。請 15 分鐘後再試。"
 
 #. js-lingui-explicit-id
 msgid "error.sessionRevoked"
-msgstr "這台裝置已被登出，離線資料已刪除。請重新登入。"
+msgstr "這台裝置已被登出。請重新登入。"
 
 #. js-lingui-explicit-id
 msgid "error.storageFailed"

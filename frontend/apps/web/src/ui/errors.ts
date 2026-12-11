@@ -35,8 +35,7 @@ export const errors: Record<AppErrorKind, Message> = {
   },
   sessionRevoked: /*i18n*/ {
     id: "error.sessionRevoked",
-    message:
-      "This device was signed out, and its offline data was deleted. Sign in again.",
+    message: "This device was signed out. Sign in again.",
   },
   storageFailed: /*i18n*/ {
     id: "error.storageFailed",

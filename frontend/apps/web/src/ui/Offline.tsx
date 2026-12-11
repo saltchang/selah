@@ -10,7 +10,7 @@ import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
 export interface OfflineActions {
   readonly save: (work: MusicWorkSummary) => Promise<Result<null>>;
   readonly works: () => Promise<Result<readonly SavedMusicWork[]>>;
-  /** Reads the versions and score files from the device; `upload` is `null`. */
+  /** Reads the versions and score files from the device. */
   readonly scoreFiles: ScoreFileActions;
 }
 

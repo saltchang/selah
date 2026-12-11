@@ -151,7 +151,6 @@ export function App({
 }: {
   readonly library: LibraryActions;
   readonly connection: AppConnection;
-  /** Deletes the device's offline storage. */
   readonly forgetDevice: () => Promise<unknown>;
 }) {
   const [view, setView] = useState<View>("loading");

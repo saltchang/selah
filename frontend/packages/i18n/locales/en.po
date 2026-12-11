@@ -81,7 +81,7 @@ msgstr "Too many tries. Try again in 15 minutes."
 
 #. js-lingui-explicit-id
 msgid "error.sessionRevoked"
-msgstr "This device was signed out, and its offline data was deleted. Sign in again."
+msgstr "This device was signed out. Sign in again."
 
 #. js-lingui-explicit-id
 msgid "error.storageFailed"

@@ -22,7 +22,6 @@ export interface IdentityActions {
   readonly signInMethods: SignInMethodsAction;
   readonly requestSignInLink: RequestSignInLinkAction;
   readonly signInWithLink: SignInWithLinkAction;
-  /** Deletes the device's offline storage. */
   readonly forgetDevice: () => Promise<unknown>;
 }
 
