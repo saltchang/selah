@@ -55,3 +55,4 @@ docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-adm
 | `cargo clippy --workspace --all-targets -- -D warnings` | 後端的檢查 |
 | `cargo llvm-cov nextest --workspace` | 後端的測試與 coverage |
 
+<!-- proof #67 -->
