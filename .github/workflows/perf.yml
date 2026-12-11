@@ -1,14 +1,16 @@
 name: Performance
 
+# Daily and by hand on the published image of main; ci.yml calls it with build on the PR push that changes its inputs.
 on:
   schedule:
     - cron: "0 18 * * *"
   workflow_dispatch:
-  pull_request:
-    paths:
-      - deploy/perf/**
-      - deploy/seed.sql
-      - .github/workflows/perf.yml
+  workflow_call:
+    inputs:
+      build:
+        description: Build the image from the checked-out commit instead of pulling the image of main.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,8 +22,12 @@ concurrency:
 jobs:
   k6:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
     env:
-      SELAH_IMAGE: selah:dev
+      SELAH_IMAGE: ${{ inputs.build && 'selah:dev' || format('ghcr.io/{0}:main', github.repository) }}
       POSTGRES_PASSWORD: postgres
       SELAH_MIGRATOR_PASSWORD: migrator
       SELAH_APP_PASSWORD: app
@@ -29,8 +35,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: inputs.build
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the image
+        if: inputs.build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -39,6 +47,15 @@ jobs:
           tags: selah:dev
           load: true
           cache-from: type=gha
+      - if: ${{ !inputs.build }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull the image of main
+        if: ${{ !inputs.build }}
+        run: docker pull "$SELAH_IMAGE"
       - name: Start selah and PostgreSQL within the smallest self-hosting host
         run: docker compose --file deploy/compose.yaml --file deploy/perf/compose.yaml up --detach --no-build --wait
       - name: Fill the library up to its scale limits

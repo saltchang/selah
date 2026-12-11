@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Tests changes.sh on a scratch repo. A stub gh lists the jobs that succeeded on each commit.
+set -euo pipefail
+
+script="$(cd "$(dirname "$0")" && pwd)/changes.sh"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/bin" "$work/checks"
+cat >"$work/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+sha=$(printf '%s\n' "$@" | sed -n 's|.*/commits/\([0-9a-f]*\)/check-runs.*|\1|p')
+cat "$CHECKS/$sha" 2>/dev/null || true
+EOF
+chmod +x "$work/bin/gh"
+export PATH="$work/bin:$PATH" CHECKS="$work/checks" GITHUB_REPOSITORY=owner/repo
+
+cd "$work" && git init --quiet --initial-branch main repo && cd repo
+git config user.email test@example.com && git config user.name test
+commit() { mkdir -p "$(dirname "$1")" && echo "$RANDOM" >>"$1" && git add "$1" && git commit --quiet -m "$1" && git rev-parse HEAD; }
+passed() { printf '%s\n' "${@:2}" >"$CHECKS/$1"; }
+
+base=$(commit README.md)
+failures=0
+# check <expected outputs> -- <environment>: runs changes.sh and compares the named outputs.
+check() {
+  local expected=$1 name actual
+  shift
+  : >"$work/output"
+  env EVENT=pull_request ACTION=synchronize DRAFT=false BASE_SHA="$base" BEFORE_SHA= GITHUB_OUTPUT="$work/output" "$@" \
+    "$script" >/dev/null
+  for pair in $expected; do
+    name=${pair%=*}
+    actual=$(sed -n "s/^$name=//p" "$work/output")
+    if [ "$actual" != "${pair#*=}" ]; then
+      echo "FAIL ${FUNCNAME[1]}: $name is $actual, expected ${pair#*=}"
+      failures=$((failures + 1))
+    fi
+  done
+}
+
+all_jobs=(quick backend frontend image security)
+
+docs_only_push_runs_only_quick() {
+  local first second
+  first=$(commit backend/src/lib.rs)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit docs/guide.md)
+  check "quick=true secrets=true backend=false frontend=false image=false security=false perf=false" \
+    HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+frontend_push_skips_backend_after_backend_passed() {
+  local first second
+  first=$(commit backend/src/main.rs)
+  passed "$first" quick backend
+  second=$(commit frontend/src/app.ts)
+  check "backend=false frontend=true" HEAD_SHA="$second" DRAFT=true
+}
+
+draft_skips_image_and_security() {
+  local head
+  head=$(commit backend/src/draft.rs)
+  check "backend=true frontend=false image=false security=false" HEAD_SHA="$head" DRAFT=true
+}
+
+ready_runs_image_and_sast_without_scans() {
+  local head
+  head=$(commit backend/src/ready.rs)
+  passed "$head" quick backend frontend
+  check "quick=false backend=false image=true image_scan=false security=true sast=true dependencies=false workflows=false" \
+    HEAD_SHA="$head" ACTION=ready_for_review
+}
+
+lockfile_runs_dependency_and_image_scans() {
+  local head
+  head=$(commit Cargo.lock)
+  check "dependencies=true image_scan=true workflows=false" HEAD_SHA="$head"
+}
+
+workflow_change_runs_the_workflow_audit() {
+  local head
+  head=$(commit .github/workflows/perf.yml)
+  check "workflows=true dependencies=false backend=false perf=true" HEAD_SHA="$head"
+}
+
+failed_backend_runs_again_after_docs_push() {
+  local first second
+  first=$(commit backend/src/broken.rs)
+  passed "$first" quick frontend image security
+  second=$(commit docs/notes.md)
+  check "backend=true frontend=false" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+readme_push_on_ready_pr_skips_every_job() {
+  local first second
+  first=$(commit frontend/src/ready.ts)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit README.md)
+  check "backend=false frontend=false image=false security=false" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+title_edit_runs_only_the_commit_check() {
+  local head
+  head=$(commit backend/src/title.rs)
+  passed "$head" "${all_jobs[@]}"
+  check "quick=false secrets=false backend=false frontend=false image=false security=false perf=false" \
+    HEAD_SHA="$head" ACTION=edited
+}
+
+perf_runs_only_on_the_push_that_changes_its_inputs() {
+  local first second
+  first=$(commit deploy/perf/load.js)
+  check "perf=true image=true" HEAD_SHA="$first" ACTION=opened
+  second=$(commit backend/src/after_perf.rs)
+  check "perf=false" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+ci_change_runs_every_job() {
+  local first second
+  first=$(commit docs/before_ci.md)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit .github/ci/changes.sh)
+  check "backend=true frontend=true image=true image_scan=true security=true dependencies=true workflows=true" \
+    HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+schedule_runs_the_weekly_scans_only() {
+  check "secrets=true security=true dependencies=true workflows=true image_scan_main=true sast=false backend=false image=false" \
+    HEAD_SHA="$base" EVENT=schedule
+}
+
+for test in $(declare -F | awk '{ print $3 }' | grep -vE '^(check|commit|passed)$'); do
+  git checkout --quiet --detach "$base"
+  "$test"
+done
+[ "$failures" -eq 0 ] && echo "changes.sh: every test passed"
+exit "$((failures > 0))"
