@@ -38,7 +38,7 @@ fi
 # A fork reuses no pass: a listed input can run an unlisted file, which a later commit changes unseen.
 # A branch of this repo needs write access, which can change the workflows anyway.
 passed=
-[ "${FORK:-false}" = true ] || passed=$({ git rev-list "$fork..$HEAD_SHA"; echo "$before"; } | grep . | awk '!seen[$0]++' | while read -r sha; do
+[ "${FORK:-true}" = true ] || passed=$({ git rev-list "$fork..$HEAD_SHA"; echo "$before"; } | grep . | awk '!seen[$0]++' | while read -r sha; do
   gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100" --jq '.workflow_runs[].id' |
     while read -r run; do
       gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=all&per_page=100" \
