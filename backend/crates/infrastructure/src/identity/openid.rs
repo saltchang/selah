@@ -11,7 +11,8 @@ use reqwest::{Client, Url};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-const TIMEOUT: Duration = Duration::from_secs(10);
+// Finishing a sign-in makes three provider calls in a row, which must fit in the API's 30-second request timeout.
+const TIMEOUT: Duration = Duration::from_secs(8);
 
 /// What the operator configures for one `OpenID` Connect provider, and the URL its callback reaches selah at.
 pub struct OpenIdSettings {

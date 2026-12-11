@@ -77,7 +77,7 @@ msgstr "The password is set. Sign in with it."
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.providerFailed"
-msgstr "Signing in with Google failed. Check that the email of the Google account is a member's email, or sign in with a password."
+msgstr "Signing in with Google failed. The email of the Google account must be a member's email. Try again later, or sign in with a password."
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.submit"

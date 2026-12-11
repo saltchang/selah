@@ -35,12 +35,12 @@ export function App({
   listMusicWorks,
   identity,
   setupToken,
-  signInFailed = false,
+  signInFailed,
 }: {
   readonly listMusicWorks: ListMusicWorks;
   readonly identity: IdentityActions;
   readonly setupToken: string | null;
-  readonly signInFailed?: boolean;
+  readonly signInFailed: boolean;
 }) {
   const [view, setView] = useState<View>(() =>
     firstView(setupToken, signInFailed),

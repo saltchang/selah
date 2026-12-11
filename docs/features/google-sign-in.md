@@ -23,7 +23,7 @@ Preconditions:
 
 Scenario：
 
-- **以 Google 登入兩次是同一位成員**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e google.spec.ts`。`google.spec.ts` 的測試都通過：`e2e-google@selah.test` 以 Google 登入、登出、再登入，每次都看到 50 筆作品；ID token 的簽章、issuer、audience 或 nonce 不正確時，頁面寫 `Google 登入失敗。請確認 Google 帳號的 email 是成員的 email，或改用密碼登入。`，讀 API 得到 `401`；email 沒有對應成員時也一樣；在另一個瀏覽器開啟 callback URL 時，那個瀏覽器沒有登入。
+- **以 Google 登入兩次是同一位成員**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e google.spec.ts`。`google.spec.ts` 的測試都通過：`e2e-google@selah.test` 以 Google 登入、登出、再登入，每次都看到 50 筆作品；ID token 的簽章、issuer、audience 或 nonce 不正確時，頁面寫 `Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用密碼登入。`，讀 API 得到 `401`；email 沒有對應成員時也一樣；在另一個瀏覽器開啟 callback URL 時，那個瀏覽器沒有登入。
 - **一個 Google 帳號只有一筆登入身分，不建立成員**：執行上一個 scenario 後，執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT provider, subject, (SELECT email FROM member WHERE id = member_id) FROM external_identity"` 與 `--command "SELECT count(*) FROM member WHERE email = 'stranger@selah.test'"`。第一個結果只有一列 `google | subject-e2e-google@selah.test | e2e-google@selah.test`，第二個是 `0`。
 - **Provider 的列表**：執行 `curl -sS http://127.0.0.1:18080/api/v1/sign-in-providers`。回應是 `{"items":["google"]}`。
 - **沒有設定 Google 的部署**：以 verify-selah 的「Run `selah serve` with other configuration」在 port `18081` 啟動沒有 `SELAH_AUTH__GOOGLE__*` 的 `selah serve`，`SELAH_DATABASE__URL` 用 `postgres://selah_app@127.0.0.1:15432/selah`，`SELAH_WEB__DIR` 用 `frontend/apps/web/dist`。`curl -sS http://127.0.0.1:18081/api/v1/sign-in-providers` 回 `{"items":[]}`，在瀏覽器開啟 `http://127.0.0.1:18081/` 的登入頁沒有「以 Google 登入」。
