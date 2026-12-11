@@ -160,6 +160,15 @@ openapi_change_runs_backend() {
   check "backend=true frontend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
 
+cargo_config_change_runs_backend() {
+  local first second
+  first=$(commit .cargo/config.toml)
+  passed "$first" "${all_jobs[@]}"
+  git rm --quiet .cargo/config.toml && git commit --quiet -m remove
+  second=$(git rev-parse HEAD)
+  check "backend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
 moving_a_file_out_of_backend_runs_backend() {
   local first second
   first=$(commit backend/src/moved.rs)

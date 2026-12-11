@@ -5,7 +5,7 @@
 set -euo pipefail
 
 ci='^\.github/(workflows/ci\.yml|ci/|actions/)'
-rust='^(backend/|openapi/|\.config/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|clippy\.toml$)'
+rust='^(backend/|openapi/|\.config/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|clippy\.toml$)'
 web='^(frontend/|openapi/|package\.json$|pnpm-(lock|workspace)\.yaml$|\.node-version$|\.oxlintrc\.json$|\.dependency-cruiser\.cjs$)'
 image="^(deploy/|\.dockerignore$)|$rust|$web"
 lockfiles='^(Cargo\.lock|pnpm-lock\.yaml|deny\.toml|\.grype\.yaml)$'
@@ -36,7 +36,7 @@ passed=$({ git rev-list "$fork..$HEAD_SHA"; echo "$before"; } | grep . | awk '!s
   gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100" --jq '.workflow_runs[].id' |
     while read -r run; do
       gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=all&per_page=100" \
-        --jq '.jobs[] | select(.conclusion == "success") | .name'
+        --jq '.jobs[] | select(.conclusion == "success" and (.name | contains("\n") | not)) | .name'
     done | sed "s/\$/ $sha/"
 done)
 
