@@ -151,7 +151,7 @@ impl PgIdentityStore {
                 "UPDATE session SET last_used_at = $2
              FROM member
              WHERE session.token_hash = $1 AND session.created_at > $3 AND session.last_used_at > $4
-               AND session.client = $5 AND member.id = session.member_id
+               AND session.client = $5 AND session.revoked_at IS NULL AND member.id = session.member_id
              RETURNING member.id, member.role",
                 session.0.as_slice(),
                 OffsetDateTime::from(now),
@@ -171,6 +171,15 @@ impl PgIdentityStore {
             })
         })
         .transpose()
+    }
+
+    async fn revoked(&self, session: TokenHash) -> Result<bool, sqlx::Error> {
+        sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT FROM session WHERE token_hash = $1 AND revoked_at IS NOT NULL) AS "revoked!""#,
+            session.0.as_slice()
+        )
+        .fetch_one(&self.pool)
+        .await
     }
 
     async fn delete_session(&self, session: TokenHash, event: AuditEvent) -> Result<(), sqlx::Error> {
@@ -385,6 +394,10 @@ impl IdentityStore for PgIdentityStore {
         used_after: SystemTime,
     ) -> PortFuture<'_, Option<Actor>> {
         Box::pin(self.touch(session, client, now, created_after, used_after))
+    }
+
+    fn session_revoked(&self, session: TokenHash) -> PortFuture<'_, bool> {
+        Box::pin(async move { port(self.revoked(session).await) })
     }
 
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()> {

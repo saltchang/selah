@@ -16,6 +16,7 @@ pub(super) struct Session {
     pub(super) client: Client,
     created_at: SystemTime,
     used_at: SystemTime,
+    pub(super) revoked: bool,
 }
 
 #[derive(Default)]
@@ -145,6 +146,7 @@ impl IdentityStore for InMemory {
                 client,
                 created_at: event.occurred_at,
                 used_at: event.occurred_at,
+                revoked: false,
             };
             state.sessions.insert(session, started);
             state.events.push((event.member, event.action));
@@ -161,7 +163,10 @@ impl IdentityStore for InMemory {
     ) -> PortFuture<'_, Option<Actor>> {
         self.respond(move |state| {
             let session = state.sessions.get_mut(&session).filter(|session| {
-                session.client == client && session.created_at > created_after && session.used_at > used_after
+                !session.revoked
+                    && session.client == client
+                    && session.created_at > created_after
+                    && session.used_at > used_after
             })?;
             session.used_at = now;
             Some(Actor {
@@ -169,6 +174,10 @@ impl IdentityStore for InMemory {
                 role: Role::Administrator,
             })
         })
+    }
+
+    fn session_revoked(&self, session: TokenHash) -> PortFuture<'_, bool> {
+        self.respond(move |state| state.sessions.get(&session).is_some_and(|session| session.revoked))
     }
 
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()> {
@@ -484,6 +493,19 @@ fn successful_sign_ins_are_not_limited() {
     for _ in 0..6 {
         assert!(block_on(identity.sign_in(&email(), &right())).is_ok());
     }
+}
+
+#[test]
+fn a_revoked_session_fails_as_revoked_so_the_device_deletes_its_offline_storage() {
+    let (identity, ports) = with_admin();
+    let session = block_on(identity.sign_in(&email(), &right())).unwrap();
+    for stored in ports.state.lock().unwrap().sessions.values_mut() {
+        stored.revoked = true;
+    }
+    assert_eq!(
+        block_on(identity.authenticate(&session, Client::Web)),
+        Err(AppError::SessionRevoked)
+    );
 }
 
 #[test]

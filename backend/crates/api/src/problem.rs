@@ -107,6 +107,14 @@ impl Problem {
         )
     }
 
+    pub const fn session_revoked() -> Self {
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            "/problems/session-revoked",
+            "The session was revoked. The device deletes its offline storage.",
+        )
+    }
+
     pub const fn forbidden() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,
@@ -182,6 +190,7 @@ impl From<AppError> for Problem {
         match error {
             AppError::NotFound => Self::not_found(),
             AppError::Unauthenticated => Self::unauthenticated(),
+            AppError::SessionRevoked => Self::session_revoked(),
             AppError::Forbidden => Self::forbidden(),
             AppError::PreconditionFailed => Self::precondition_failed(),
             AppError::RateLimited(retry_after) => Self::rate_limited(retry_after),
