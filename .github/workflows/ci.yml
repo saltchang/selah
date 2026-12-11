@@ -358,15 +358,15 @@ jobs:
       - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
       - run: |
           rustup show active-toolchain || rustup toolchain install
-          rustup target add x86_64-linux-android
+          rustup target add aarch64-linux-android x86_64-linux-android
       # The Android project is generated from tauri.conf.json, so the repo does not keep it.
-      # shortcut: builds only for x86_64, the emulator's architecture; add arm64 for an APK that phones install.
+      # One APK for both: phones and tablets run arm64, the emulator runs x86_64.
       - name: Build the debug APK of the Tauri App
         working-directory: frontend/apps/app
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           pnpm tauri android init --ci
-          pnpm tauri android build --debug --apk --target x86_64 --ci
+          pnpm tauri android build --debug --apk --target aarch64 --target x86_64 --ci
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: selah-app-android
