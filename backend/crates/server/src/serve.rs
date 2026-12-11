@@ -1,4 +1,5 @@
 use std::future::Future;
+use std::net::SocketAddr;
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -228,6 +229,7 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
         sign_in_links: sign_in_links(config, &pool)?,
         identity: Arc::new(identity(pool)?),
         clock: Arc::new(SystemClock),
+        trusted_proxies: config.http.trusted_proxies.clone().into(),
     };
     let headers = SecurityHeaders {
         hsts_include_subdomains: config.http.hsts_include_subdomains,
@@ -245,7 +247,9 @@ pub async fn serve(
     app: Router,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()> {
-    axum::serve(listener, app).with_graceful_shutdown(shutdown).await
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+        .with_graceful_shutdown(shutdown)
+        .await
 }
 
 /// Resolves on SIGTERM or SIGINT. Registers both handlers before it returns, so a signal that arrives after the

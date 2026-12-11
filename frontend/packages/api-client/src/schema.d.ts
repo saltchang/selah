@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with an email and a password
-         * @description Starts a session and sets its cookie. After 5 failures of one email in 15 minutes, the response is `429` until the oldest failure is 15 minutes old.
+         * @description Starts a session and sets its cookie. After 5 failures of one email in 15 minutes, the response is `429` until the oldest failure is 15 minutes old. After 20 requests from one client address in a minute, the response is `429` until the oldest request is a minute old.
          */
         post: operations["signIn"];
         /**
@@ -117,7 +117,7 @@ export interface paths {
         };
         /**
          * Start signing in with Google
-         * @description The browser opens this URL. The server starts a sign-in attempt that expires in 10 minutes, binds it to the browser with the cookie `__Host-selah_sign_in`, and sends the browser to Google. When the server has no Google configuration or cannot reach Google, it sends the browser to `/sign-in-failed`.
+         * @description The browser opens this URL. The server starts a sign-in attempt that expires in 10 minutes, binds it to the browser with the cookie `__Host-selah_sign_in`, and sends the browser to Google. When the server has no Google configuration or cannot reach Google, it sends the browser to `/sign-in-failed`. After 20 requests from one client address in a minute, the response is `429` until the oldest request is a minute old, and the server starts no attempt.
          */
         get: operations["startGoogleSignIn"];
         put?: never;
@@ -137,7 +137,7 @@ export interface paths {
         };
         /**
          * Finish signing in with Google
-         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same verified email. It never creates a member. On success it sets the session cookie and sends the browser to `/`; otherwise it sends the browser to `/sign-in-failed`.
+         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same email when Google is authoritative for the email: a Gmail address, or a verified email with the Google Workspace claim `hd`. It never creates a member. On success it sets the session cookie and sends the browser to `/`; otherwise it sends the browser to `/sign-in-failed`.
          */
         get: operations["finishGoogleSignIn"];
         put?: never;
@@ -179,7 +179,7 @@ export interface paths {
         put?: never;
         /**
          * Mail a sign-in link
-         * @description Starts a sign-in attempt in this browser and queues a mail with a sign-in link to the email. The mail goes out only when a member has the email, but the response is the same either way. The link works once, for 10 minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour, the response is `429` until the oldest request is an hour old.
+         * @description Starts a sign-in attempt in this browser and queues a mail with a sign-in link to the email. The mail goes out only when a member has the email, but the response is the same either way. The link works once, for 10 minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour, or 20 requests from one client address in an hour, the response is `429` until the oldest of those requests is an hour old. A request that gets `429` queues no mail.
          */
         post: operations["requestSignInLink"];
         delete?: never;
@@ -498,6 +498,17 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The email or the client address sent too many requests. */
+        RateLimited: {
+            headers: {
+                /** @description The seconds to wait before the next try. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description The request has no session cookie, or its session ended or timed out. */
         Unauthenticated: {
             headers: {
@@ -653,17 +664,7 @@ export interface operations {
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
-            /** @description The email failed to sign in too many times. */
-            429: {
-                headers: {
-                    /** @description The seconds to wait before the next try. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
@@ -799,6 +800,7 @@ export interface operations {
             303: components["responses"]["SignInRedirect"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
+            429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
         };
     };
@@ -880,17 +882,7 @@ export interface operations {
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
-            /** @description The email asked for too many sign-in links. */
-            429: {
-                headers: {
-                    /** @description The seconds to wait before the next try. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };

@@ -1,19 +1,19 @@
 use std::collections::{HashMap, VecDeque};
+use std::hash::Hash;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use domain::identity::Email;
-
-/// Counts the tries of each email: at most `limit` in `window`.
-// shortcut: kept in memory, so a second API server counts on its own (operations.md#發行與部署 rule 5); no limit per client IP yet.
-pub(super) struct Throttle {
+/// Counts the tries of each key, such as an email or a client address: at most `limit` in `window`.
+// shortcut: kept in memory, so a second API server counts on its own (operations.md#發行與部署 rule 5).
+pub struct Throttle<K> {
     limit: usize,
     window: Duration,
-    tries: Mutex<HashMap<Email, VecDeque<SystemTime>>>,
+    tries: Mutex<HashMap<K, VecDeque<SystemTime>>>,
 }
 
-impl Throttle {
-    pub(super) fn new(limit: usize, window: Duration) -> Self {
+impl<K: Hash + Eq + Clone> Throttle<K> {
+    #[must_use]
+    pub fn new(limit: usize, window: Duration) -> Self {
         Self {
             limit,
             window,
@@ -21,15 +21,19 @@ impl Throttle {
         }
     }
 
-    /// Counts one try of the email, or returns how long the email must wait.
-    pub(super) fn admit(&self, email: &Email, now: SystemTime) -> Result<(), Duration> {
+    /// Counts one try of the key, or returns how long the key must wait.
+    ///
+    /// # Errors
+    ///
+    /// Returns the wait when the key already has `limit` tries in `window`.
+    pub fn admit(&self, key: &K, now: SystemTime) -> Result<(), Duration> {
         let mut tries = self.tries.lock().unwrap_or_else(PoisonError::into_inner);
         let age = |at: &SystemTime| now.duration_since(*at).unwrap_or_default();
         tries.retain(|_, times| {
             times.retain(|at| age(at) < self.window);
             !times.is_empty()
         });
-        let times = tries.entry(email.clone()).or_default();
+        let times = tries.entry(key.clone()).or_default();
         if times.len() < self.limit {
             times.push_back(now);
             return Ok(());
@@ -40,9 +44,9 @@ impl Throttle {
     }
 
     /// Stops counting the try admitted at `at`, because it succeeded.
-    pub(super) fn forgive(&self, email: &Email, at: SystemTime) {
+    pub(super) fn forgive(&self, key: &K, at: SystemTime) {
         let mut tries = self.tries.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(times) = tries.get_mut(email) else { return };
+        let Some(times) = tries.get_mut(key) else { return };
         if let Some(index) = times.iter().position(|time| *time == at) {
             times.remove(index);
         }
