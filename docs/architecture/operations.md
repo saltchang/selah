@@ -41,7 +41,7 @@ Image 規則：
 1. Image 只有 binary 與 web client 檔案，沒有 shell 與套件管理工具（distroless）。所以維運者以 `selah` 的子指令檢查部署。
 2. Container 以非 root 的身分執行，root 檔案系統唯讀；它只寫入樂譜檔的 volume 與暫存目錄。
 3. Base image 以 digest 釘選。
-4. 發行版的 image 支援 `linux/amd64` 與 `linux/arm64`。`main` 每個 commit 的 image 只有 `linux/amd64`，因為 amd64 的 CI runner 只能以 QEMU 模擬建置 arm64 的 binary，建置時間會增加數倍。
+4. 每個 image 支援 `linux/amd64` 與 `linux/arm64`，`main` 每個 commit 的 image 也是，因為發版只為 `main` 已建置的 image 加上版本 tag。CI 在每個平台的 runner 上建置該平台的 image，不以 QEMU 模擬，所以 arm64 的建置與 amd64 同時進行，時間相近。
 
 ### `main` 的自動部署
 
@@ -65,10 +65,16 @@ Image 規則：
 
 ## 發版
 
-1. selah 用 Semantic Versioning。`backend/` 與 `frontend/` 用同一個版本號。
-2. release-please 依 Conventional Commits 維護一個 release PR，內容是下一個版本號與 `CHANGELOG.md`。有 repo 寫入權限的人合併 release PR 後，release workflow 打 tag，並建置、簽署與發布 image 與 Tauri App。
-3. 每個發行版有 image tag `X.Y.Z`、`X.Y` 與 `X`。部署設定釘選 `X.Y.Z`。
-4. Release notes 列出 migration、破壞性的 API 修改、支援的 PostgreSQL 主要版本、能直接升到這個發行版的最舊發行版，以及以 image 回退時能回到的最舊發行版。
+1. selah 用 Semantic Versioning。`backend/` 與 `frontend/` 用同一個版本號。`1.0.0` 之前的 `0.x` 是預先發行，GitHub 把它們標為 pre-release。
+2. CI 為 `main` 的每個 commit 建置並發布 image，並以 Sigstore attest 它的 SLSA build provenance（[`main` 的自動部署](#main-的自動部署)）。
+3. GHCR 上的 `selah` package 是公開的，維運者與 CI 的 `verify-release` job 不登入就能拉取 image。新的 package 預設是 private，所以 repo owner 在第一次發版前，於 package 的設定把可見度改為 public。
+4. release-please 依 Conventional Commits 維護一個 release PR，內容是下一個版本號與 `CHANGELOG.md`。CI 以 `GITHUB_TOKEN` 更新 release PR，GitHub 不為這個更新啟動 `pull_request` 的 workflow，所以 release PR 的 required check 不會自動執行。Release PR 在每次合併進 `main` 後都會更新，所以 CI 不在每次更新後執行這些檢查。
+5. 維護者決定發版時，對 release PR 的 branch 執行一次 CI：在 Actions 頁面的 CI workflow 選 Run workflow 與該 branch，或執行 `gh workflow run ci.yml --ref "$(gh pr list --label 'autorelease: pending' --json headRefName --jq '.[0].headRefName')"`。這個 run 與 `main` 比較，判斷哪些 job 執行，它的結果算 release PR 的 required check。
+6. 五個 required check 都通過後，有 repo 寫入權限的人合併 release PR。合併後，release-please 打 tag，並建立 draft 的發行版。CI 先發布這個 commit 的 image，再為同一個 image 加上版本 tag，不重新建置，所以發行版的 image digest 與 `main` 上建置的相同。
+7. 接著 CI 以 cosign keyless 簽署 image，以 Syft 產生 CycloneDX SBOM 並 attest 到 image，在發行版附上 SBOM 與參考部署的檔案，最後公開發行版。另一個 job 在沒有建置與簽署的 runner 上，以維運者的方式驗證簽章、SBOM 與 build provenance。
+8. 每個發行版有 image tag `X.Y.Z`、`X.Y` 與 `X`。發行版附的 Compose 檔以 `X.Y.Z` 與 digest 釘選 image。
+9. Release notes 有 `CHANGELOG.md` 中這個發行版的內容，包括破壞性的修改。CI 另外加上新增的 migration、支援的 PostgreSQL 主要版本、能直接升到這個發行版的最舊發行版，以及以 image 回退時能回到的最舊發行版。後兩者是最近一個刪除資料表或欄位的發行版的前一個發行版（[升級路徑](#升級路徑)），而且不早於上一個主要版本的最後一個發行版。
+10. Tauri App 的安裝檔在發版時建置與簽署。
 
 ## 升級與回退
 
