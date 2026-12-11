@@ -100,6 +100,8 @@ test("signs in to the Tauri App in the system browser and lists the music works"
 }: {
   readonly page: Page;
 }) => {
+  // Starting the App, two sign-ins and the hand-over of the link take longer than the default 30 seconds.
+  test.setTimeout(180_000);
   await setPassword(page, setupLink(email));
   const app = await startApp();
   try {
