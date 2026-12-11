@@ -122,6 +122,17 @@ perf_runs_only_on_the_push_that_changes_its_inputs() {
   check "perf=false" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
 
+perf_skips_a_force_push_that_changes_no_perf_input() {
+  local first old new
+  first=$(commit deploy/perf/load.js)
+  git clone --quiet --no-checkout "$PWD" "$work/remote" && git -C "$work/remote" checkout --quiet --detach "$first"
+  old=$(cd "$work/remote" && commit backend/src/reworded.rs)
+  git remote add origin "$work/remote"
+  new=$(commit backend/src/reworded.rs)
+  check "perf=false" HEAD_SHA="$new" BEFORE_SHA="$old"
+  git remote remove origin && rm -rf "$work/remote"
+}
+
 perf_skips_the_perf_change_that_a_base_merge_brings() {
   local first new_base merge
   first=$(commit backend/src/before_merge.rs)

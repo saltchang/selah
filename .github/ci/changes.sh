@@ -63,6 +63,9 @@ fi
 output image_scan_main false
 
 # k6 runs on the push that changes its inputs, not on every later push of the PR.
+# After a force push the clone lacks the old head, but GitHub still serves it by sha.
+[ -z "${BEFORE_SHA:-}" ] || git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null ||
+  git fetch --quiet --no-tags origin "$BEFORE_SHA" 2>/dev/null || true
 if [ -n "${BEFORE_SHA:-}" ] && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
   pushed=$(changed_since "$BEFORE_SHA")
 else
