@@ -555,23 +555,21 @@ async fn counting_clients(members: &Arc<common::Members>, trusted_proxies: &[[u8
 /// the body of the `n`th distinct email, so the limit of each email does not answer first.
 fn request_from(peer: [u8; 4], forwarded: &str, path: &str, n: usize) -> Request<Body> {
     let builder = Request::builder().uri(path).header("x-forwarded-for", forwarded);
-    let mut request = if path == "/api/v1/sign-in/google" {
-        builder.body(Body::empty()).unwrap()
-    } else {
-        let body = format!(
+    let body = match path {
+        "/api/v1/sign-in/google" => None,
+        "/api/v1/session" => Some(format!(
             r#"{{"email":"member{n}@example.org","password":"{}"}}"#,
             common::PASSWORD
-        );
-        let body = if path == "/api/v1/session" {
-            body
-        } else {
-            format!(r#"{{"email":"member{n}@example.org"}}"#)
-        };
-        builder
+        )),
+        _ => Some(format!(r#"{{"email":"member{n}@example.org"}}"#)),
+    };
+    let mut request = match body {
+        None => builder.body(Body::empty()).unwrap(),
+        Some(body) => builder
             .method(Method::POST)
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(body))
-            .unwrap()
+            .unwrap(),
     };
     request
         .extensions_mut()

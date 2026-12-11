@@ -7,8 +7,7 @@
 - `google.providers`：`GET /api/v1/sign-in-providers` 列出有設定的 provider。設定了 `auth.google` 時回 `{"items":["google"]}`，否則回 `{"items":[]}`。登入頁只在列表有 `google` 時顯示「以 Google 登入」。
 - `google.start`：`GET /api/v1/sign-in/google` 建立 10 分鐘後失效的登入嘗試，設定 cookie `__Host-selah_sign_in`，再以 `303` 把瀏覽器導向 Google，網址帶 `state`、`nonce` 與 PKCE 的 `code_challenge`。
 - `google.callback`：`GET /api/v1/sign-in/google/callback` 是 GET，所以通過跨站請求檢查。它結束這個瀏覽器的登入嘗試，檢查 `state` 與 ID token 的簽章、issuer、audience、期限與 nonce。成功時設定 `__Host-selah_session` 並導向 `/`；失敗時導向 `/sign-in-failed`，web client 顯示失敗的原因與密碼登入。
-- `google.link`：第一次登入時，Google 對帳號的 email 有權威，server 才把 Google 帳號連到 email 相同的成員，並在活動紀錄寫 `external_identity.linked`。Google 有權威的 email 以 `@gmail.com` 結尾，或 `email_verified` 是 true 而且 ID token 有 `hd`。之後以 Google 的 subject 找到同一位成員，DB 中只有一筆登入身分。
-- `google.not-authoritative`：Google 帳號還沒有連結，它的 email 不以 `@gmail.com` 結尾，而且 ID token 沒有 `hd`。以這個帳號登入時，即使 `email_verified` 是 true，server 不連結它，登入失敗，web client 顯示失敗的原因與密碼登入。
+- `google.link`：第一次登入時，Google 對帳號的 email 有權威，server 才把 Google 帳號連到 email 相同的成員，並在活動紀錄寫 `external_identity.linked`。Google 有權威的 email 以 `@gmail.com` 結尾，或 `email_verified` 是 true 而且 ID token 有 `hd`。Google 對 email 沒有權威時，即使 `email_verified` 是 true，server 也不連結，登入失敗，web client 顯示失敗的原因與密碼登入。之後以 Google 的 subject 找到同一位成員，DB 中只有一筆登入身分。
 - `google.recovery`：維運者以 `selah create-admin` 復原一位管理者時，server 移除這位管理者已連結的 Google 帳號。之後 Google 對 email 沒有權威的帳號不能以這個帳號登入。
 - `google.rate-limit`：同一個 client IP 在 1 分鐘內第 21 次請求 `GET /api/v1/sign-in/google` 時，server 回 `429` 與 `Retry-After`，不建立登入嘗試。
 - `google.config`：`auth.google.client_id` 與 `auth.google.client_secret` 開啟 Google 登入，`client_secret` 可用 `SELAH_AUTH__GOOGLE__CLIENT_SECRET_FILE` 指定。有設定 Google 而沒有 `http.public_url` 時，`selah serve` 結束，log 寫出 `http.public_url`。
@@ -37,7 +36,7 @@ Scenario：
 
 ## Gotchas
 
-- `selah create-admin` 結束該 email 的所有登入工作階段，並移除 Google 的登入身分。Google 對 email 有權威的帳號，下次登入時再以 email 連結。
+- Google 對 email 有權威的帳號，在 `selah create-admin` 移除登入身分後，下次登入時再以 email 連結。
 - 每個 client IP 的次數存在 `selah serve` 的記憶體。所有 scenario 從同一個 client IP `127.0.0.1` 送出，所以在 1 分鐘內執行「每個 client IP 的 Google 登入上限」與 `pnpm e2e` 時，後執行的請求可能得到 `429`，原因不在 feature。兩者之間等待 1 分鐘。
 - mock 一次處理一個請求，`pnpm e2e` 的 workers 同時登入 Google 時會互相等待。
 - mock 每次啟動產生新的簽章金鑰，selah 每次登入都重新讀取 discovery 文件與金鑰，所以重新啟動 mock 後不必重新啟動 selah。

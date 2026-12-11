@@ -94,7 +94,10 @@ test("a Google account without hd outside Gmail is not linked to the member with
 }: {
   readonly page: Page;
 }) => {
-  await atGoogle(page, email, "none", "");
+  // A new member, because the first test linked the account of `email`, which then signs in by its subject.
+  const member = `e2e-google-unlinked-${Date.now()}@selah.test`;
+  setupLink(member);
+  await atGoogle(page, member, "none", "");
   await continueAtGoogle(page);
   await expectFailed(page);
 });
