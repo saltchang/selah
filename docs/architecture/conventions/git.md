@@ -15,7 +15,7 @@ PR 合併前要通過五個 required check：`quick`、`backend`、`frontend`、
 
 | Check | 執行的時機 | 內容 |
 | --- | --- | --- |
-| `quick` | 每次 push，以及 PR 的 title 修改或轉成 ready 時 | Commit message 與 PR title 的檢查；secret 掃描與 Prettier，在同一個 commit 已通過時不重跑；判斷其他 job 是否執行 |
+| `quick` | PR 的每次 push、開啟、重新開啟、轉成 ready，以及 PR 的 title 或描述修改時 | Commit message 與 PR title 的檢查；secret 掃描與 Prettier，在同一個 commit 已通過時不重跑；判斷其他 job 是否執行 |
 | `backend` | 後端或 `openapi/` 有變更 | Rust 的 format、lint、分層、測試與 coverage |
 | `frontend` | 前端或 `openapi/` 有變更 | 前端的 lint、分層、型別、測試、翻譯與 API 契約 |
 | `image` | PR 不是 draft，而且後端、前端或 `deploy/` 有變更 | Image build、E2E、Lighthouse CI 與參考部署的檢查；lockfile 或 `deploy/Dockerfile` 有變更時另外掃描 image 的弱點 |
@@ -24,6 +24,6 @@ PR 合併前要通過五個 required check：`quick`、`backend`、`frontend`、
 規則：
 
 1. `main` 的 run 只建置並發布 image，不重跑測試與掃描。
-2. 每週的排程執行依賴的弱點掃描、`main` 的 image 弱點掃描、Scorecard、整個歷史的 secret 掃描與 mutation testing。k6 每天排程，並在 PR 修改它的輸入的那一次 push 執行。
-3. 快取只由 `main` 的 run 寫入，PR 的 run 只讀取，因為 PR 寫入的快取只有該 PR 讀得到。每次 `main` 的 run 寫入 image layer 的快取；合併的 commit 修改了 lockfile 時，以及每週的排程，另外寫入 Rust 與 pnpm 的快取。
+2. 每週的排程執行依賴的弱點掃描、`main` 的 image 弱點掃描、Scorecard、整個歷史的 secret 掃描與 mutation testing。k6 每天排程。PR 修改 k6 的輸入時，k6 與其他 job 一樣，在輸入與上一次成功時不同才執行。
+3. 快取只由 `main` 的 run 寫入，PR 的 run 只讀取，因為 PR 寫入的快取只有該 PR 讀得到。每次 `main` 的 run 寫入 image layer 的快取；合併的 commit 修改了 `Cargo.lock` 時寫入 Rust 的快取，修改了 `pnpm-lock.yaml` 時寫入 pnpm 的快取；每週的排程寫入兩者。
 4. 開發者在 review 之前把 PR 轉成 ready，`image` 與 `security` 才會執行。

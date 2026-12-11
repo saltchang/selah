@@ -14,9 +14,10 @@ on:
 permissions:
   contents: read
 
+# Only a new commit cancels the run of the old one. Another event of the PR waits, so the jobs that run finish and count as passed.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
 
 jobs:
   quick:
@@ -34,7 +35,6 @@ jobs:
       image_scan: ${{ steps.changes.outputs.image_scan }}
       image_scan_main: ${{ steps.changes.outputs.image_scan_main }}
       security: ${{ steps.changes.outputs.security }}
-      sast: ${{ steps.changes.outputs.sast }}
       dependencies: ${{ steps.changes.outputs.dependencies }}
       workflows: ${{ steps.changes.outputs.workflows }}
       perf: ${{ steps.changes.outputs.perf }}
@@ -313,7 +313,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run Semgrep
-        if: needs.quick.outputs.sast == 'true'
+        if: github.event_name == 'pull_request'
         run: >
           docker run --rm --volume "$PWD:/src" --workdir /src
           semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
