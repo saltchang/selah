@@ -26,7 +26,7 @@ jobs:
     permissions:
       contents: read
       # Reads which jobs succeeded on the earlier commits of the PR.
-      checks: read
+      actions: read
     outputs:
       backend: ${{ steps.changes.outputs.backend }}
       frontend: ${{ steps.changes.outputs.frontend }}
@@ -458,7 +458,7 @@ jobs:
         env:
           BEFORE_SHA: ${{ github.event.before }}
         run: |
-          # Without the previous commit, such as on the first push, the cache job saves both caches.
+          # Without the previous commit, such as on the first push, both cache jobs run.
           changed=$(git diff --name-only "$BEFORE_SHA" HEAD 2>/dev/null || printf 'Cargo.lock\npnpm-lock.yaml\n')
           echo "rust=$(grep --quiet --line-regexp --extended-regexp 'Cargo\.lock|rust-toolchain\.toml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
           echo "pnpm=$(grep --quiet --line-regexp 'pnpm-lock\.yaml' <<<"$changed" && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
@@ -482,11 +482,9 @@ jobs:
           cache-to: type=gha,mode=max
 
   # Saves the Rust and pnpm caches that the PR runs restore: docs/architecture/conventions/git.md#ci-的檢查
-  cache:
+  cache-rust:
     needs: publish
-    if: >-
-      !cancelled() && (github.event_name == 'schedule'
-      || needs.publish.outputs.rust == 'true' || needs.publish.outputs.pnpm == 'true')
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.publish.outputs.rust == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -495,27 +493,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: github.event_name == 'schedule' || needs.publish.outputs.rust == 'true'
-        run: rustup show active-toolchain || rustup toolchain install
-      - if: github.event_name == 'schedule' || needs.publish.outputs.rust == 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: backend
-      - if: github.event_name == 'schedule' || needs.publish.outputs.rust == 'true'
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: cargo-nextest,cargo-llvm-cov
       - name: Compile what the backend job compiles, without running the tests
-        if: github.event_name == 'schedule' || needs.publish.outputs.rust == 'true'
         run: |
           cargo clippy --workspace --all-targets --locked
           cargo llvm-cov nextest --workspace --locked --no-report -E 'none()' --no-tests=pass
           cargo nextest run --locked --package infrastructure --package server --no-run
-      - if: github.event_name == 'schedule' || needs.publish.outputs.pnpm == 'true'
-        id: pnpm
+
+  cache-pnpm:
+    needs: publish
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.publish.outputs.pnpm == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pnpm
         uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
-      - if: github.event_name == 'schedule' || needs.publish.outputs.pnpm == 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm.outputs.store-path }}
           key: ${{ steps.pnpm.outputs.cache-key }}

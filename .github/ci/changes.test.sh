@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests changes.sh on a scratch repo. A stub gh lists the jobs that succeeded on each commit.
+# Tests changes.sh on a scratch repo. A stub gh lists the jobs that succeeded on each commit:
+# checks/<sha> in ci.yml, checks/<sha>.other in another workflow.
 set -euo pipefail
 
 script="$(cd "$(dirname "$0")" && pwd)/changes.sh"
@@ -8,8 +9,13 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin" "$work/checks"
 cat >"$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
-sha=$(printf '%s\n' "$@" | sed -n 's|.*/commits/\([0-9a-f]*\)/check-runs.*|\1|p')
-cat "$CHECKS/$sha" 2>/dev/null || true
+url=$(printf '%s\n' "$@" | grep '^repos/')
+case "$url" in
+  */actions/workflows/ci.yml/runs\?head_sha=*) sha=${url#*head_sha=} && sha=${sha%%&*} && [ -e "$CHECKS/$sha" ] && echo "$sha" ;;
+  */actions/runs/*/jobs*) run=${url#*/actions/runs/} && cat "$CHECKS/${run%%/*}" 2>/dev/null ;;
+  */commits/*/check-runs*) sha=${url#*/commits/} && cat "$CHECKS/${sha%%/*}"* 2>/dev/null ;;
+esac
+exit 0
 EOF
 chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH" CHECKS="$work/checks" GITHUB_REPOSITORY=owner/repo
@@ -18,6 +24,7 @@ cd "$work" && git init --quiet --initial-branch main repo && cd repo
 git config user.email test@example.com && git config user.name test
 commit() { mkdir -p "$(dirname "$1")" && echo "$RANDOM" >>"$1" && git add "$1" && git commit --quiet -m "$1" && git rev-parse HEAD; }
 passed() { printf '%s\n' "${@:2}" >"$CHECKS/$1"; }
+passed_elsewhere() { printf '%s\n' "${@:2}" >"$CHECKS/$1.other"; }
 
 base=$(commit README.md)
 failures=0
@@ -126,6 +133,32 @@ perf_skips_the_perf_change_that_a_base_merge_brings() {
   check "perf=false" HEAD_SHA="$merge" BASE_SHA="$new_base" BEFORE_SHA="$first"
 }
 
+openapi_change_runs_backend() {
+  local first second
+  first=$(commit backend/src/contract.rs)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit openapi/bundled.json)
+  check "backend=true frontend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+moving_a_file_out_of_backend_runs_backend() {
+  local first second
+  first=$(commit backend/src/moved.rs)
+  passed "$first" "${all_jobs[@]}"
+  mkdir -p docs && git mv backend/src/moved.rs docs/moved.rs && git commit --quiet -m move
+  second=$(git rev-parse HEAD)
+  check "backend=true image=true security=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+a_backend_job_of_another_workflow_is_not_a_pass() {
+  local first second
+  first=$(commit backend/src/elsewhere.rs)
+  passed "$first" quick
+  passed_elsewhere "$first" backend
+  second=$(commit docs/elsewhere.md)
+  check "backend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
 ci_change_runs_every_job() {
   local first second
   first=$(commit docs/before_ci.md)
@@ -140,7 +173,7 @@ schedule_runs_the_weekly_scans_only() {
     HEAD_SHA="$base" EVENT=schedule
 }
 
-for test in $(declare -F | awk '{ print $3 }' | grep -vE '^(check|commit|passed)$'); do
+for test in $(declare -F | awk '{ print $3 }' | grep -vE '^(check|commit|passed|passed_elsewhere)$'); do
   git checkout --quiet --detach "$base"
   "$test"
 done

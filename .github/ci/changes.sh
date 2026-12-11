@@ -5,7 +5,7 @@
 set -euo pipefail
 
 ci='^\.github/(workflows/ci\.yml|ci/|actions/)'
-rust='^(backend/|\.config/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|clippy\.toml$)'
+rust='^(backend/|openapi/|\.config/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|clippy\.toml$)'
 web='^(frontend/|openapi/|package\.json$|pnpm-(lock|workspace)\.yaml$|\.node-version$|\.oxlintrc\.json$|\.dependency-cruiser\.cjs$)'
 image="^(deploy/|\.dockerignore$)|$rust|$web"
 lockfiles='^(Cargo\.lock|pnpm-lock\.yaml|deny\.toml|\.grype\.yaml)$'
@@ -23,22 +23,25 @@ fi
 
 fork=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
 
-# Lines of "<job> <commit>", newest commit first.
+# Lines of "<job> <commit>", newest commit first. Only ci.yml counts: another workflow can name a job backend too.
 passed=$(git rev-list "$fork..$HEAD_SHA" | while read -r sha; do
-  gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?filter=all&per_page=100" \
-    --jq '.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success") | .name' |
-    sed "s/\$/ $sha/"
+  gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100" --jq '.workflow_runs[].id' |
+    while read -r run; do
+      gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=all&per_page=100" \
+        --jq '.jobs[] | select(.conclusion == "success") | .name'
+    done | sed "s/\$/ $sha/"
 done)
 
 last_pass() { awk -v job="$1" '$1 == job { print $2; exit }' <<<"$passed" | grep . || echo "$fork"; }
-changed_since() { git diff --name-only "$1" "$HEAD_SHA"; }
+# Without renames, a file moved out of a job's inputs still lists its old path.
+changed_since() { git diff --no-renames --name-only "$1" "$HEAD_SHA"; }
 # grep reads every line, so the writer never fails with SIGPIPE under pipefail.
 has() { printf '%s' "$1" | grep -E "$2" >/dev/null; }
 lacks_only() { printf '%s' "$1" | grep -vE "$2" >/dev/null; }
 
-quick_done=$([ "$(last_pass quick)" = "$HEAD_SHA" ] && echo true || echo false)
-output quick "$([ "$quick_done" = true ] && echo false || echo true)"
-output secrets "$([ "$quick_done" = true ] && echo false || echo true)"
+quick=$([ "$(last_pass quick)" = "$HEAD_SHA" ] && echo false || echo true)
+output quick "$quick"
+output secrets "$quick"
 
 backend=$(changed_since "$(last_pass backend)")
 frontend=$(changed_since "$(last_pass frontend)")
