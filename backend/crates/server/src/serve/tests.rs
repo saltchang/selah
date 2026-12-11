@@ -73,3 +73,46 @@ fn smtp_credentials_need_both_the_user_name_and_the_password() {
     let neither = smtp(None, None);
     assert_eq!(smtp_settings(&neither, url).ok().unwrap().credentials, None);
 }
+
+#[test]
+fn the_worker_waits_only_when_no_job_was_due() {
+    assert!(report(Outcome::Idle));
+    assert!(!report(Outcome::Completed));
+    let retried = Outcome::Retried {
+        error: "unavailable".to_owned(),
+        at: SystemTime::now(),
+    };
+    assert!(!report(retried));
+    assert!(!report(Outcome::Failed {
+        error: "refused".to_owned()
+    }));
+}
+
+#[test]
+fn offers_sign_in_links_only_with_an_smtp_configuration() {
+    figment::Jail::expect_with(|jail| {
+        let url = "postgres://127.0.0.1:1/selah";
+        jail.set_env("SELAH_DATABASE__URL", url);
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let _entered = runtime.enter();
+        let pool = lazy_pool(url, 1).unwrap();
+        assert!(
+            sign_in_links(&config::load(None).unwrap(), &pool)
+                .ok()
+                .unwrap()
+                .is_none()
+        );
+        jail.set_env("SELAH_HTTP__PUBLIC_URL", "https://selah.example.org");
+        jail.set_env("SELAH_SMTP__HOST", "127.0.0.1");
+        jail.set_env("SELAH_SMTP__PORT", "1");
+        jail.set_env("SELAH_SMTP__TLS", "none");
+        jail.set_env("SELAH_SMTP__FROM", "selah <selah@example.org>");
+        assert!(
+            sign_in_links(&config::load(None).unwrap(), &pool)
+                .ok()
+                .unwrap()
+                .is_some()
+        );
+        Ok(())
+    });
+}
