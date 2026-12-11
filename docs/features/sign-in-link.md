@@ -7,7 +7,7 @@
 - `sign-in-link.request`：`POST /api/v1/sign-in-links` 回 `202`，並設定 cookie `__Host-selah_sign_in_attempt`，屬性是 `Path=/`、`Max-Age=600`、`Secure`、`HttpOnly` 與 `SameSite=Lax`。只有成員的 email 收到信，已知與未知的 email 得到相同的回應。
 - `sign-in-link.sign-in`：`POST /api/v1/sign-in-links/session` 在連結屬於這個瀏覽器的 attempt cookie 時回 `204`，並設定 cookie `__Host-selah_session`。
 - `sign-in-link.once`：已使用、超過 10 分鐘、不是這個瀏覽器最新要求的，或屬於另一個瀏覽器的連結使 `POST /api/v1/sign-in-links/session` 回 `404`，登入連結頁寫出原因。
-- `sign-in-link.rate-limit`：同一個 email 在 1 小時內要求 5 次後，下一次要求回 `429` 與 `Retry-After`。
+- `sign-in-link.rate-limit`：同一個 email 在 1 小時內要求 5 次後，下一次要求回 `429` 與 `Retry-After`。同一個 client IP 在 1 小時內第 21 次要求時，server 回 `429` 與 `Retry-After`，不寄信。
 - `sign-in-link.retry`：SMTP 服務暫時失敗時，寄信工作在 30 秒後重試，之後每次的間隔加倍。第 5 次在連結失效前開始，它失敗後工作標為 `failed`。SMTP 服務以 5xx 拒絕這封信時，工作立即標為 `failed`。SMTP 服務失敗時，其他 API 照常回應。Log 與工作的錯誤只寫 SMTP 的回應碼，不寫 email。
 - `sign-in-link.no-smtp`：沒有 `smtp` 設定時，`selah serve` 照常啟動，`GET /api/v1/sign-in-methods` 回 `{"sign_in_link":false}`，登入頁沒有「寄登入連結給我」按鈕，`POST /api/v1/sign-in-links` 回 `404`。
 
@@ -34,6 +34,7 @@ Scenario：
 
 - 沒有以 `MAILPIT_BIN` 啟動時，selah 沒有 SMTP 設定，`sign-in-link.spec.ts` 與「SMTP 服務暫時失敗」失敗，原因不在 feature。
 - 要求的次數存在 `selah serve` 的記憶體，以 email 計算，1 小時內不歸零。E2E 每次執行用新的 email。以 `curl` 重跑 scenario 時，同一個 email 在 1 小時內第 6 次要求就回 `429`。
+- 每個 client IP 的次數也存在記憶體，1 小時內不歸零。所有 scenario 從 `127.0.0.1` 送出，所以 1 小時內要求超過 20 次登入連結時，後面的要求回 `429`，原因不在 feature。這時重新啟動 `selah serve`。
 - 寄信工作第一次失敗後 30 秒才重試。Mailpit 停止超過 30 秒時，下一次重試的間隔是 60 秒，「SMTP 服務暫時失敗」等待 40 秒後還沒有信。
 - `UPDATE sign_in_attempt` 讓所有未使用的 attempt 都逾期，同時進行的 E2E 會失敗。
 - Cookie 或 token 抄錯時，「超過 10 分鐘的連結」也回 `404`，scenario 通過卻沒有證明逾期的連結被拒絕。Token 要取自這次要求寄出的信，cookie 要取自同一次要求的回應。

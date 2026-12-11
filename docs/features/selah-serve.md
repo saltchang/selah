@@ -7,6 +7,7 @@
 - `serve.config-error`：缺少必填值或值無效時，`selah serve` 以非 0 的 exit code 結束，log 寫出是哪個 key。
 - `serve.config-precedence`：環境變數覆寫設定檔；`SELAH_<KEY>_FILE` 從檔案讀取 secret。
 - `serve.log`：stdout 的每行是一個 JSON 物件，欄位與 `docs/architecture/operations.md` 的「Log」表相同。
+- `serve.trusted-proxies`：`http.trusted_proxies`（`SELAH_HTTP__TRUSTED_PROXIES`，例如 `[172.31.81.2]`）列出反向 proxy 的位址。預設是空的，server 以連線對端的位址作為登入上限的 client IP，不採用任何請求標頭。
 - `serve.migration-check`：PostgreSQL 缺少這個發行版的 migration 時，`selah serve` 以非 0 的 exit code 結束，log 寫出缺少的 migration。
 - `serve.graceful-shutdown`：收到 `SIGTERM` 後不再接受新連線，完成進行中的請求才結束。
 

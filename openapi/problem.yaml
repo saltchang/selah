@@ -61,6 +61,18 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    RateLimited:
+      description: The email or the client address sent too many requests.
+      headers:
+        Retry-After:
+          description: The seconds to wait before the next try.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     Timeout:
       description: The server did not complete the request in time.
       content:

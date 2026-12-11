@@ -26,7 +26,20 @@ pub struct ProviderAccount {
     pub subject: String,
     pub email: Option<String>,
     pub email_verified: bool,
+    /// The Google Workspace domain of the account (`hd`).
+    pub hosted_domain: Option<String>,
     pub nonce: Option<String>,
+}
+
+impl ProviderAccount {
+    /// The email when Google is authoritative for it: a Gmail address, or a verified email with `hd`. For other
+    /// emails the owner can change after Google verified them:
+    /// <https://developers.google.com/identity/gsi/web/guides/verify-google-id-token>
+    fn authoritative_email(&self) -> Option<Email> {
+        let email = Email::parse(self.email.as_deref()?).ok()?;
+        let workspace = self.email_verified && self.hosted_domain.is_some();
+        (email.as_str().ends_with("@gmail.com") || workspace).then_some(email)
+    }
 }
 
 /// An `OpenID` Connect provider.
@@ -106,12 +119,13 @@ impl ProviderSignIn {
     }
 
     /// Ends the browser's attempt and returns the token of a new session for the member that the provider account
-    /// belongs to. Links the account to the member with its verified email the first time.
+    /// belongs to. The first time, links the account to the member with its email when Google is authoritative for
+    /// the email.
     ///
     /// # Errors
     ///
     /// Returns `AppError::Unauthenticated` when the browser has no unexpired attempt with this state, the provider
-    /// refuses the code, the nonce differs or no member has the account or its verified email; or a port's error.
+    /// refuses the code, the nonce differs or no member has the account or its authoritative email; or a port's error.
     pub async fn finish(&self, browser: Option<&Token>, state: &str, code: &str) -> Result<Token, AppError> {
         let now = self.clock.now();
         let attempt = match browser {
@@ -146,12 +160,9 @@ impl ProviderSignIn {
         if let Some(member) = self.store.linked_member(self.provider, &account.subject).await? {
             return Ok(Some(member));
         }
-        let verified_email = account
-            .email
-            .as_deref()
-            .filter(|_| account.email_verified)
-            .and_then(|email| Email::parse(email).ok());
-        let Some(email) = verified_email else { return Ok(None) };
+        let Some(email) = account.authoritative_email() else {
+            return Ok(None);
+        };
         let Some(credential) = self.store.credential(&email).await? else {
             return Ok(None);
         };

@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { setupLink } from "./admin";
 import { clearMail, signInLinkMailedTo } from "./mailpit";
@@ -10,15 +11,20 @@ const failed =
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });
 
-/** Opens the sign-in page, picks Google and continues at the mock provider with the account `as`. */
+/**
+ * Opens the sign-in page, picks Google and fills the mock provider's form with the account `as`. The account is in
+ * the Google Workspace domain `hd`, so Google is authoritative for its email; an empty `hd` sends no `hd`.
+ */
 const atGoogle = async (
   page: Page,
   as: string,
   tamper = "none",
+  hd = "selah.test",
 ): Promise<void> => {
   await page.goto("/");
   await page.getByRole("link", { name: "以 Google 登入" }).click();
   await page.getByLabel("Google email").fill(as);
+  await page.getByLabel("Workspace domain").fill(hd);
   await page.getByLabel("ID token change").selectOption(tamper);
 };
 
@@ -83,6 +89,40 @@ test("a Google account whose email is no member's signs in no one", async ({
   await expectFailed(page);
 });
 
+test("a Google account without hd outside Gmail is not linked to the member with its email", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  // A new member, because the first test linked the account of `email`, which then signs in by its subject.
+  const member = `e2e-google-unlinked-${Date.now()}@selah.test`;
+  setupLink(member);
+  await atGoogle(page, member, "none", "");
+  await continueAtGoogle(page);
+  await expectFailed(page);
+});
+
+// Without hd, only the link lets the account sign in: Google is not authoritative for its email.
+test("an administrator recovered with selah create-admin no longer signs in with the linked Google account", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const admin = `e2e-google-recovered-${Date.now()}@selah.test`;
+  setupLink(admin);
+  for (const hd of ["selah.test", ""]) {
+    await atGoogle(page, admin, "none", hd);
+    await continueAtGoogle(page);
+    await expectSignedIn(page);
+    await signOut(page);
+  }
+
+  setupLink(admin);
+  await atGoogle(page, admin, "none", "");
+  await continueAtGoogle(page);
+  await expectFailed(page);
+});
+
 test("the callback URL opened in another browser signs in no one", async ({
   page,
 }: {
@@ -130,4 +170,47 @@ test("a sign-in link and a Google sign-in in one browser leave each other workin
   await page.goto(link);
   await page.getByRole("button", { name: "登入", exact: true }).click();
   await expectSignedIn(page);
+});
+
+// The default sends the request from Caddy's own network namespace, so Caddy sees the client address 127.0.0.1.
+const fromAnotherClient =
+  process.env["SELAH_ANOTHER_CLIENT"] ??
+  "docker run --rm --network container:$(docker compose --file deploy/compose.yaml ps --quiet caddy) " +
+    "curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c " +
+    "--silent --insecure --output /dev/null --write-out %{http_code} https://localhost/api/v1/sign-in/google";
+
+const startGoogle = (page: Page, forwardedFor: string) =>
+  page.request.get("/api/v1/sign-in/google", {
+    headers: { "x-forwarded-for": forwardedFor },
+    maxRedirects: 0,
+  });
+
+test("Caddy counts Google sign-ins by the client that connects, whatever X-Forwarded-For it sends", async ({
+  page,
+  baseURL,
+}: {
+  readonly page: Page;
+  readonly baseURL: string | undefined;
+}) => {
+  test.skip(!baseURL?.startsWith("https://"), "the server runs without Caddy");
+  test.setTimeout(120_000);
+
+  const statuses: number[] = [];
+  for (let n = 0; n < 21 && !statuses.includes(429); n += 1) {
+    const response = await startGoogle(page, `203.0.113.${n}`);
+    statuses.push(response.status());
+  }
+  expect(statuses.at(-1)).toBe(429);
+  expect(statuses.slice(0, -1).every((status) => status === 303)).toBe(true);
+
+  const repoRoot = new URL("../../../../", import.meta.url).pathname;
+  expect(execSync(fromAnotherClient, { cwd: repoRoot, encoding: "utf8" })).toBe(
+    "303",
+  );
+
+  // The client is under the limit again once its oldest counted request is a minute old.
+  const limited = await startGoogle(page, "203.0.113.99");
+  const wait = Number(limited.headers()["retry-after"] ?? "0");
+  await page.waitForTimeout(wait * 1000);
+  expect((await startGoogle(page, "203.0.113.100")).status()).toBe(303);
 });

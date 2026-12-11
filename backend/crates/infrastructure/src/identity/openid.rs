@@ -47,6 +47,7 @@ struct Claims {
     email: Option<String>,
     #[serde(default)]
     email_verified: bool,
+    hd: Option<String>,
     nonce: Option<String>,
 }
 
@@ -158,6 +159,7 @@ fn verify(id_token: &str, keys: &JwkSet, issuer: &str, audience: &str) -> Option
         subject: claims.sub,
         email: claims.email,
         email_verified: claims.email_verified,
+        hosted_domain: claims.hd,
         nonce: claims.nonce,
     })
 }

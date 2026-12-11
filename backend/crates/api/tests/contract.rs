@@ -135,6 +135,7 @@ fn app(
         google,
         sign_in_links,
         clock: members.clone(),
+        trusted_proxies: Arc::new([]),
     };
     router(state, &dir, &SecurityHeaders::default())
 }

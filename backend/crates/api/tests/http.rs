@@ -2,6 +2,7 @@
 
 mod common;
 
+use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -10,7 +11,9 @@ use application::error::{AppError, PortFuture};
 use application::idempotency::IdempotencyKey;
 use application::library::MusicWorkRepository;
 use application::readiness::{DependencyProbe, ProbeFuture};
+use axum::Router;
 use axum::body::Body;
+use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use domain::audit::AuditEvent;
@@ -125,6 +128,7 @@ async fn signed_in_as(
         google: None,
         sign_in_links: None,
         clock: members.clone(),
+        trusted_proxies: Arc::new([]),
     };
     (state, cookie)
 }
@@ -485,6 +489,7 @@ async fn score_store_down() -> (axum::Router, String) {
         google: None,
         sign_in_links: None,
         clock: members,
+        trusted_proxies: Arc::new([]),
     };
     (router(state, &web_dir(), &SecurityHeaders::default()), cookie)
 }
@@ -532,4 +537,99 @@ async fn an_upload_over_the_score_file_limit_without_a_length_is_a_problem() {
         (status, problem),
         (StatusCode::PAYLOAD_TOO_LARGE, serde_json::json!("/problems/too-large"))
     );
+}
+
+const CLIENT: [u8; 4] = [198, 51, 100, 7];
+const PROXY: [u8; 4] = [172, 31, 81, 2];
+
+/// A router with Google and sign-in links, which trusts the `X-Forwarded-For` of `trusted_proxies`.
+async fn counting_clients(members: &Arc<common::Members>, trusted_proxies: &[[u8; 4]]) -> Router {
+    let (mut state, _) = signed_in_as(members, Vec::new(), Arc::new(NoWorks)).await;
+    state.google = Some(common::google(members));
+    state.sign_in_links = Some(common::sign_in_links(members));
+    state.trusted_proxies = trusted_proxies.iter().map(|proxy| IpAddr::from(*proxy)).collect();
+    router(state, &web_dir(), &SecurityHeaders::default())
+}
+
+/// The `n`th request to `path`, sent from the connection peer `peer` with `X-Forwarded-For: forwarded`. A `POST` has
+/// the body of the `n`th distinct email, so the limit of each email does not answer first.
+fn request_from(peer: [u8; 4], forwarded: &str, path: &str, n: usize) -> Request<Body> {
+    let builder = Request::builder().uri(path).header("x-forwarded-for", forwarded);
+    let body = match path {
+        "/api/v1/sign-in/google" => return with_peer(builder.body(Body::empty()).unwrap(), peer),
+        "/api/v1/session" => format!(
+            r#"{{"email":"member{n}@example.org","password":"{}"}}"#,
+            common::PASSWORD
+        ),
+        _ => format!(r#"{{"email":"member{n}@example.org"}}"#),
+    };
+    let request = builder
+        .method(Method::POST)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body))
+        .unwrap();
+    with_peer(request, peer)
+}
+
+fn with_peer(mut request: Request<Body>, peer: [u8; 4]) -> Request<Body> {
+    request
+        .extensions_mut()
+        .insert(ConnectInfo(SocketAddr::from((peer, 40000))));
+    request
+}
+
+async fn statuses(app: &Router, requests: impl IntoIterator<Item = Request<Body>>) -> Vec<u16> {
+    let mut statuses = Vec::new();
+    for request in requests {
+        statuses.push(app.clone().oneshot(request).await.unwrap().status().as_u16());
+    }
+    statuses
+}
+
+/// Sends 21 requests to `path` from one client, each with another `X-Forwarded-For`, then one from another client.
+async fn from_one_client_then_another(path: &str) -> (Vec<u16>, Arc<common::Members>) {
+    let members = Arc::new(common::Members::default());
+    let app = counting_clients(&members, &[]).await;
+    let spoofed = (0..21).map(|n| request_from(CLIENT, &format!("203.0.113.{n}"), path, n));
+    let mut sent = statuses(&app, spoofed).await;
+    sent.extend(statuses(&app, [request_from([198, 51, 100, 8], "", path, 21)]).await);
+    (sent, members)
+}
+
+fn twenty_then(allowed: u16) -> Vec<u16> {
+    let mut expected = vec![allowed; 20];
+    expected.extend([429, allowed]);
+    expected
+}
+
+#[tokio::test]
+async fn the_21st_password_sign_in_of_a_client_in_a_minute_is_rate_limited() {
+    let (statuses, _) = from_one_client_then_another("/api/v1/session").await;
+    assert_eq!(statuses, twenty_then(401));
+}
+
+#[tokio::test]
+async fn the_21st_google_sign_in_of_a_client_in_a_minute_is_rate_limited_and_starts_no_attempt() {
+    let (statuses, members) = from_one_client_then_another("/api/v1/sign-in/google").await;
+    assert_eq!(statuses, twenty_then(303));
+    assert_eq!(members.started_attempts().0, 21);
+}
+
+#[tokio::test]
+async fn the_21st_sign_in_link_request_of_a_client_in_an_hour_is_rate_limited_and_queues_no_mail() {
+    let (statuses, members) = from_one_client_then_another("/api/v1/sign-in-links").await;
+    assert_eq!(statuses, twenty_then(202));
+    assert_eq!(members.started_attempts().1, 21);
+}
+
+#[tokio::test]
+async fn behind_a_trusted_proxy_each_client_that_the_proxy_names_counts_on_its_own() {
+    let members = Arc::new(common::Members::default());
+    let app = counting_clients(&members, &[PROXY]).await;
+    let path = "/api/v1/session";
+    let clients = (0..21).map(|n| request_from(PROXY, &format!("203.0.113.9, 198.51.100.{n}"), path, n));
+    assert_eq!(statuses(&app, clients).await, vec![401; 21]);
+
+    let one_client = (0..21).map(|n| request_from(PROXY, &format!("203.0.113.{n}, 198.51.100.200"), path, n));
+    assert_eq!(statuses(&app, one_client).await.last(), Some(&429));
 }

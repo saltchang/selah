@@ -92,6 +92,7 @@ impl IdentityStore for InMemory {
             state.sessions.retain(|_, session| session.member != member);
             state.app_authorizations.retain(|_, (owner, _, _)| *owner != member);
             state.links.retain(|_, (owner, _, _)| *owner != member);
+            state.identities.retain(|_, owner| *owner != member);
             state.links.insert(link, (member, expires_at, false));
             state.events.push((event.member, event.action));
         })

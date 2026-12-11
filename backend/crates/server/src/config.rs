@@ -1,4 +1,4 @@
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use figment::providers::{Env, Format, Serialized, Toml};
@@ -55,6 +55,10 @@ pub struct Http {
     /// The URL that members open selah at. The links and redirects that selah sends members to start with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_url: Option<String>,
+    /// The reverse proxies whose `X-Forwarded-For` the server uses as the client address. Empty by default, so the
+    /// server uses the address of the connection's peer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trusted_proxies: Vec<IpAddr>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -130,6 +134,7 @@ impl Default for Defaults {
                 addr: SocketAddr::from(([0, 0, 0, 0], 8080)),
                 hsts_include_subdomains: false,
                 public_url: None,
+                trusted_proxies: Vec::new(),
             },
             metrics: Metrics {
                 addr: SocketAddr::from(([0, 0, 0, 0], 9090)),

@@ -62,6 +62,12 @@ pub struct Members {
 const MEMBER: MemberId = MemberId::new(Uuid::from_u128(1));
 
 impl Members {
+    /// The numbers of Google sign-in attempts and of sign-in link attempts that the use cases started.
+    pub fn started_attempts(&self) -> (usize, usize) {
+        let state = self.state.lock().unwrap();
+        (state.provider_attempts.len(), state.attempts.len())
+    }
+
     fn respond<T: Send + 'static>(&self, change: impl FnOnce(&mut State) -> T) -> PortFuture<'_, T> {
         let result = match *self.down.lock().unwrap() {
             Some(error) => Err(error()),
@@ -198,6 +204,7 @@ impl OpenIdProvider for Members {
                 subject: "google subject".to_owned(),
                 email: Some(EMAIL.to_owned()),
                 email_verified: true,
+                hosted_domain: Some("example.org".to_owned()),
                 nonce: state.nonce.clone(),
             })
         })

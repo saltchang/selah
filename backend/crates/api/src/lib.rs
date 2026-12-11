@@ -1,4 +1,5 @@
 mod access_log;
+mod client_limit;
 mod cross_site;
 mod health;
 mod identity;
@@ -8,6 +9,7 @@ mod problem;
 mod score_file;
 mod security_headers;
 
+use std::net::IpAddr;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,6 +24,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{any, get, post, put};
+use client_limit::ClientLimit;
 use tower::ServiceBuilder;
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::limit::RequestBodyLimitLayer;
@@ -33,6 +36,7 @@ pub use security_headers::SecurityHeaders;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const BODY_LIMIT_BYTES: usize = 1024 * 1024;
+const CLIENT_LIMIT: usize = 20;
 
 pub struct AppState {
     pub probes: Vec<Arc<dyn DependencyProbe>>,
@@ -45,24 +49,41 @@ pub struct AppState {
     /// `None` when the deployment has no SMTP configuration, so it offers no sign-in link.
     pub sign_in_links: Option<Arc<SignInLinks>>,
     pub clock: Arc<dyn Clock>,
+    /// The reverse proxies whose `X-Forwarded-For` names the client.
+    pub trusted_proxies: Arc<[IpAddr]>,
 }
 
 pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Router {
     let index = ServeFile::new(web_dir.join("index.html"));
     let state = Arc::new(state);
     let require_session = axum::middleware::from_fn_with_state(state.clone(), identity::require_session);
+    let per_client = |window| {
+        let limit = ClientLimit::new(CLIENT_LIMIT, window, state.trusted_proxies.clone(), state.clock.clone());
+        axum::middleware::from_fn_with_state(Arc::new(limit), client_limit::apply)
+    };
     Router::new()
         .route("/health/live", get(health::live))
         .route("/health/ready", get(health::ready))
         .route("/api/v1/password-setup", post(identity::set_password))
-        .route("/api/v1/session", post(identity::sign_in).delete(identity::sign_out))
+        .route(
+            "/api/v1/session",
+            post(identity::sign_in)
+                .route_layer(per_client(Duration::from_mins(1)))
+                .delete(identity::sign_out),
+        )
         .route("/api/v1/app-authorizations", post(identity::authorize_app))
         .route("/api/v1/app-sessions", post(identity::create_app_session))
         .route("/api/v1/sign-in-providers", get(identity::providers))
-        .route("/api/v1/sign-in/google", get(identity::start_google))
+        .route(
+            "/api/v1/sign-in/google",
+            get(identity::start_google).route_layer(per_client(Duration::from_mins(1))),
+        )
         .route("/api/v1/sign-in/google/callback", get(identity::finish_google))
         .route("/api/v1/sign-in-methods", get(identity::sign_in_methods))
-        .route("/api/v1/sign-in-links", post(identity::request_sign_in_link))
+        .route(
+            "/api/v1/sign-in-links",
+            post(identity::request_sign_in_link).route_layer(per_client(Duration::from_hours(1))),
+        )
         .route("/api/v1/sign-in-links/session", post(identity::sign_in_with_link))
         .route(
             "/api/v1/music-works",

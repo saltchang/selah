@@ -9,6 +9,7 @@
 - `deployment.tls`：Caddy 與支援 `X25519MLKEM768` 的 client 協商出這個 key exchange。
 - `deployment.migration-gate`：migration 的 container 失敗時，selah 不啟動。
 - `deployment.role-passwords`：superuser、migration role 與 app role 各有自己的密碼。selah 的 container 只取得 app role 的密碼。
+- `deployment.client-address`：Caddy 在 Docker 網路上有固定位址，selah 只相信這個位址送來的 `X-Forwarded-For`。Selah 以連線到 Caddy 的 client 位址計算登入的上限，client 自己送出的 `X-Forwarded-For` 不改變計數的對象。
 - `deployment.own-proxy`：`.env` 沒有 `COMPOSE_PROFILES=caddy` 時，Docker Compose 不啟動 Caddy，selah 的 HTTP port 只對這台主機開放。
 - `deployment.upgrade`：維運者照[自架指南](../self-hosting/README.md#升級)從上一個發行版升級，migration 成功，升級前的作品與樂譜檔仍可讀取。
 - `deployment.backup`：`backup.sh` dump 資料庫，並複製備份還沒有的樂譜檔，保留最近 14 份 dump；最近 14 份備份都沒有的樂譜檔從備份刪除。
@@ -34,6 +35,7 @@ Scenario：
 - **建立第一位管理者**：執行 `docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-admin --email guide@selah.test`。輸出的最後一列以 `https://localhost/setup-password#token=` 開頭。
 - **App role 的密碼不能登入其他 role**：執行 `deploy/check-passwords.sh; echo "exit $?"`。輸出 `selah_app` 一列是 `accepted`，`selah_migrator` 與 `postgres` 兩列是 `rejected`；`exit` 後的數字是 0。
 - **E2E 經過 Caddy**：執行 `docker compose --file deploy/compose.yaml --file deploy/compose.mailpit.yaml up --detach --wait` 加上測試用的 SMTP server，再執行 `docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --username postgres --dbname selah < deploy/seed.sql`，再執行 `SELAH_URL=https://localhost pnpm e2e`。每個測試都通過，沒有測試被跳過。測試以 `selah create-admin` 印出的設定連結經過 Caddy 設定密碼並登入，也從 Mailpit 取出登入連結並登入。
+- **以連線到 Caddy 的 client 計數**：在「E2E 經過 Caddy」的輸出中找 `Caddy counts Google sign-ins by the client that connects, whatever X-Forwarded-For it sends`。這個測試通過：同一個 client 送出不同的 `X-Forwarded-For`，第 21 次請求 `GET /api/v1/sign-in/google` 得到 `429`；從 Caddy 的 container 送出的請求仍得到 `303`；1 分鐘後同一個 client 又得到 `303`。
 - **Key exchange**：在上一個 scenario 的輸出中找 `negotiates the X25519MLKEM768 key exchange with the reverse proxy`。這個測試通過。
 - **Migration 失敗時 selah 不啟動**：執行 `docker compose --file deploy/compose.yaml rm --stop --force selah migrate`，再執行 `SELAH_MIGRATOR_PASSWORD=wrong docker compose --file deploy/compose.yaml up --detach --wait; echo "exit $?"`，最後執行 `docker compose --file deploy/compose.yaml ps --all --format '{{.Service}} {{.State}} {{.ExitCode}}'`。`exit` 後的數字不是 0；`migrate` 一列是 `exited` 與不是 0 的 exit code；`selah` 一列不是 `running`。
 - **不啟動 Caddy**：執行 `docker compose --file deploy/compose.yaml rm --stop --force caddy`，刪除 `deploy/.env` 的 `COMPOSE_PROFILES=caddy` 一行，再執行 `docker compose --file deploy/compose.yaml up --detach --wait` 與 `docker ps --all --filter name=selah-caddy`。輸出沒有 container；`curl -sS http://127.0.0.1:8080/health/ready` 回 `{"checks":{"database":"pass"}}`。
@@ -42,7 +44,8 @@ Scenario：
 ## Gotchas
 
 - CI 的 `image` job 執行這些 scenario，執行的時機見[CI 的檢查](../architecture/conventions/git.md#ci-的檢查)。順序是「不啟動 Caddy」在「Migration 失敗時 selah 不啟動」之前。
-- `SELAH_URL` 不是 `https` 開頭時，key exchange 的測試在 CI 之外被跳過，`pnpm e2e` 仍然成功。確認輸出沒有 `skipped`。
+- 主機的其他網路已經使用 `172.31.81.0/29` 時，`docker compose up` 失敗，原因不在 feature。
+- `SELAH_URL` 不是 `https` 開頭時，key exchange 與以 client 計數的測試在 CI 之外被跳過，`pnpm e2e` 仍然成功。確認輸出沒有 `skipped`。
 - PostgreSQL 的 container 內，經過 socket 或 `127.0.0.1` 的連線不需要密碼。以這種連線手動檢查時，每個 role 都能登入，看起來像密碼沒有分開。`deploy/check-passwords.sh` 經過 host name `postgres` 連線。
 - `SELAH_DOMAIN` 是 `localhost` 時，Caddy 以自己的憑證機構簽發憑證，所以 `curl` 需要 `--insecure`。
 - 「Migration 失敗時 selah 不啟動」與「升級、備份與還原的演練」改變狀態，放在最後執行，演練在最後。之後以 `docker compose --file deploy/compose.yaml down --volumes` 清除。

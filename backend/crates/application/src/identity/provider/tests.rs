@@ -25,6 +25,7 @@ impl FakeGoogle {
             subject: SUBJECT.to_owned(),
             email: Some(email.to_owned()),
             email_verified: true,
+            hosted_domain: Some("example.org".to_owned()),
             nonce: None,
         });
         google
@@ -171,6 +172,46 @@ fn an_unverified_or_missing_or_invalid_email_signs_in_no_one() {
         let result = finish(&sign_in, &block_on(sign_in.start()).unwrap());
         assert_fails_without_a_session(&sign_in, &ports, result);
     }
+}
+
+#[test]
+fn a_verified_email_that_google_is_not_authoritative_for_links_no_member() {
+    let (sign_in, ports, google) = admin_on_google();
+    google.change(|account| account.hosted_domain = None);
+    let result = finish(&sign_in, &block_on(sign_in.start()).unwrap());
+    assert_fails_without_a_session(&sign_in, &ports, result);
+    assert_eq!(ports.events()[2..], [(None, AuditAction::SignInFailed)]);
+}
+
+#[test]
+fn a_gmail_address_links_the_member_without_hd() {
+    let gmail = Email::parse("Member@Gmail.com").unwrap();
+    let (sign_in, ports, google) = sign_in_with(FakeGoogle::answering("member@gmail.com"));
+    let member = block_on(ports.administrator(&gmail)).unwrap();
+    google.change(|account| account.hosted_domain = None);
+
+    let session = finish(&sign_in, &block_on(sign_in.start()).unwrap()).unwrap();
+    assert_eq!(member_of(&ports, &session), member);
+}
+
+#[test]
+fn a_recovered_administrator_no_longer_signs_in_with_the_linked_account() {
+    let (identity, ports) = with_admin();
+    let google = Arc::new(FakeGoogle::answering(email().as_str()));
+    let sign_in = ProviderSignIn::new(
+        Provider::Google,
+        google.clone(),
+        ports.clone(),
+        ports.clone(),
+        ports.clone(),
+        ports.clone(),
+    );
+    finish(&sign_in, &block_on(sign_in.start()).unwrap()).unwrap();
+    block_on(identity.create_admin(&email())).unwrap();
+    google.change(|account| account.hosted_domain = None);
+
+    let result = finish(&sign_in, &block_on(sign_in.start()).unwrap());
+    assert_eq!(result.err(), Some(AppError::Unauthenticated));
 }
 
 #[test]
