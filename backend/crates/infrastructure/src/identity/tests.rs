@@ -213,6 +213,26 @@ async fn using_a_code_removes_the_expired_ones(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_revoked_session_does_not_authenticate_and_reads_as_revoked(pool: PgPool) {
+    let (store, _) = with_session(&pool).await;
+    assert!(!store.session_revoked(link(2)).await.unwrap());
+    sqlx::query("UPDATE session SET revoked_at = now()")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let before = NOW - MINUTE;
+    assert_eq!(
+        store
+            .touch_session(link(2), Client::Web, NOW, before, before)
+            .await
+            .unwrap(),
+        None
+    );
+    assert!(store.session_revoked(link(2)).await.unwrap());
+    assert!(!store.session_revoked(link(9)).await.unwrap());
+}
+
+#[sqlx::test]
 async fn a_session_authenticates_only_its_client(pool: PgPool) {
     let (store, member) = with_session(&pool).await;
     let signed_in = event(member, AuditAction::SignInSucceeded, NOW);

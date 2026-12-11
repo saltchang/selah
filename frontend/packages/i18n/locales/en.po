@@ -80,6 +80,14 @@ msgid "error.rateLimited"
 msgstr "Too many tries. Try again in 15 minutes."
 
 #. js-lingui-explicit-id
+msgid "error.sessionRevoked"
+msgstr "This device was signed out. Sign in again."
+
+#. js-lingui-explicit-id
+msgid "error.storageFailed"
+msgstr "This device cannot store selah's offline data."
+
+#. js-lingui-explicit-id
 msgid "error.unauthenticated"
 msgstr "Sign in to continue."
 
@@ -306,6 +314,26 @@ msgstr "Edit “{title}”"
 #. js-lingui-explicit-id
 msgid "library.updateMusicWork.save"
 msgstr "Save"
+
+#. js-lingui-explicit-id
+msgid "offline.notSaved"
+msgstr "“{title}” is not available offline."
+
+#. js-lingui-explicit-id
+msgid "offline.save"
+msgstr "Save “{title}” to this device"
+
+#. js-lingui-explicit-id
+msgid "offline.saved"
+msgstr "Saved “{title}” to this device."
+
+#. js-lingui-explicit-id
+msgid "offline.scores"
+msgstr "Saved scores of “{title}”"
+
+#. js-lingui-explicit-id
+msgid "offline.title"
+msgstr "Saved to this device"
 
 #. js-lingui-explicit-id
 msgid "settings.locale"

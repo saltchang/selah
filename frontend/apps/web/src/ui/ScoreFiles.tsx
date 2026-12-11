@@ -27,7 +27,8 @@ export type ReadScoreFile = (
 
 export interface ScoreFileActions {
   readonly versions: ListVersions;
-  readonly upload: UploadScoreFile;
+  /** `null` where members only read, as in the works saved on the device. */
+  readonly upload: UploadScoreFile | null;
   readonly read: ReadScoreFile;
 }
 
@@ -223,11 +224,13 @@ function VersionScores({
           })}
         </button>
       ))}
-      <UploadForm
-        version={version}
-        upload={actions.upload}
-        onUploaded={onUploaded}
-      />
+      {actions.upload && (
+        <UploadForm
+          version={version}
+          upload={actions.upload}
+          onUploaded={onUploaded}
+        />
+      )}
       {open && <ScoreReader key={open.id} file={open} read={actions.read} />}
     </li>
   );
@@ -236,13 +239,16 @@ function VersionScores({
 export function ScoreFiles({
   musicWorkId,
   actions,
+  source = "server",
 }: {
   readonly musicWorkId: string;
   readonly actions: ScoreFileActions;
+  /** Keeps the versions on the device apart from those on the server in the query cache. */
+  readonly source?: "server" | "device";
 }) {
   const { _ } = useLingui();
   const queryClient = useQueryClient();
-  const queryKey = ["versions", musicWorkId];
+  const queryKey = ["versions", source, musicWorkId];
   const query = useQuery({
     queryKey,
     queryFn: async () => {

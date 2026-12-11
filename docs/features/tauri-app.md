@@ -6,7 +6,7 @@
 
 - `tauri-app.server`：App 第一次啟動時顯示「連線到教會的 selah」表單，只接受 `https` 網址，以及這台裝置上的 server（`localhost`、`127.0.0.1` 或 `::1`）的 `http` 網址，並記住網址的 origin。
 - `tauri-app.sign-in`：成員按下「在瀏覽器登入」後，系統瀏覽器開啟 `<server>/app-sign-in#code_challenge=<challenge>&state=<state>`。成員登入並按下「允許 App 登入」後，瀏覽器以 `selah://app-sign-in?code=<code>&state=<state>` 開回 App，App 以 code 與 PKCE verifier 呼叫 `POST /api/v1/app-sessions` 換得 token。
-- `tauri-app.music-works`：登入後 App 顯示作品列表，與 web client 的列表相同。
+- `tauri-app.music-works`：登入後 App 顯示作品列表，與 web client 的列表相同。App 以 bearer token 讀樂譜檔，所以樂譜閱讀器與[存到裝置](offline.md)都能使用。App 讀不到超過 10 MB 的樂譜檔，這件作品存到裝置時顯示無法離線使用。
 - `tauri-app.bearer`：API 只對 `app` 登入工作階段的 token 接受 bearer token。以 `web` 登入工作階段的 token 當作 bearer token 時，API 回 `401`。
 - `tauri-app.server-outdated`：成員按下「連線」時，App 送出 `POST /api/v1/app-sessions`。Server 回 `404` 時，server 沒有 App 登入，App 不記住網址並顯示「selah server 需要升級」。登入後，API 回應的 `Selah-Version` 不是 App 支援的發行版時，App 也顯示同一個畫面。
 
@@ -21,7 +21,6 @@ Preconditions:
 - verify-selah 的 Launch 已完成，HTTP port 是 `18080`。
 - Linux 的 scenario 需要 WebKitGTK 4.1、`webkit2gtk-driver`、`xvfb`、`gnome-keyring`、`xdg-utils` 與 `tauri-driver` 2.2.0。CI 的 `image` job 以 apt 與 `cargo install` 安裝它們。
 - 實機檢查表需要一支 Android 手機、一台 Android 平板，以及手機與平板都連得到、執行這個 commit 的建置的 selah。這個 selah 以 `https` 提供服務，憑證要是裝置信任的憑證，因為 App 只對這台裝置上的 server 接受 `http`。
-- 實機檢查表需要一支 Android 手機、一台 Android 平板，以及手機與平板都連得到、執行這個 commit 的建置的 selah。
 
 Scenario：
 

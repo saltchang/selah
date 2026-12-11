@@ -61,6 +61,15 @@ const show = (scoreFiles: Partial<ScoreFileActions>) =>
           read: drawsPages,
           ...scoreFiles,
         },
+        offline: {
+          save: failing("unexpected"),
+          works: () => Promise.resolve({ ok: true, value: [] }),
+          scoreFiles: {
+            versions: failing("unexpected"),
+            upload: null,
+            read: failing("unexpected"),
+          },
+        },
       }}
       identity={{
         setPassword: failing("unexpected"),

@@ -9,6 +9,7 @@ fn each_identity_error_maps_to_its_status() {
     let statuses = [
         AppError::NotFound,
         AppError::Unauthenticated,
+        AppError::SessionRevoked,
         AppError::RateLimited(Duration::from_secs(1)),
     ]
     .map(|error| response(error).status());
@@ -16,6 +17,7 @@ fn each_identity_error_maps_to_its_status() {
         statuses,
         [
             StatusCode::NOT_FOUND,
+            StatusCode::UNAUTHORIZED,
             StatusCode::UNAUTHORIZED,
             StatusCode::TOO_MANY_REQUESTS
         ]

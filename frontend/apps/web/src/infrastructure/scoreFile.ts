@@ -1,3 +1,4 @@
+import type { ScoreFileContent } from "@selah/core/application/offline";
 import type {
   ScoreFileReader,
   ScoreFileWriter,
@@ -34,8 +35,24 @@ const toVersion = ({
   scoreFiles: score_files.map(toScoreFile),
 });
 
-export const scoreFileContentUrl = (baseUrl: string, id: string): string =>
-  `${baseUrl}/api/v1/score-files/${id}/content`;
+/** Downloads the bytes of a score file. */
+export const scoreFileContent = (
+  baseUrl: string,
+  fetch?: Fetch,
+): ScoreFileContent<Readonly<ArrayBuffer>> => {
+  const client = createApiClient(baseUrl, fetch);
+  return async (id) => {
+    try {
+      const { data, error, response } = await client.GET(
+        "/api/v1/score-files/{id}/content",
+        { params: { path: { id } }, parseAs: "arrayBuffer" },
+      );
+      return data ? { ok: true, value: data } : failure(response.status, error);
+    } catch {
+      return unreachable;
+    }
+  };
+};
 
 export const scoreFileReader = (
   baseUrl: string,

@@ -1,0 +1,161 @@
+import { expect, test, type Page } from "@playwright/test";
+import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
+
+const scorePdf = new URL("scores/jbig2-jpx.pdf", import.meta.url).pathname;
+
+/** Creates a work with a PDF score file on the page, and resolves once the service worker keeps the app shell. */
+const createWorkWithScore = async (page: Page, title: string) => {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page
+    .getByRole("form", { name: "新增作品" })
+    .getByLabel("標題")
+    .fill(title);
+  await page.getByRole("button", { name: "新增", exact: true }).click();
+  const created = page.getByRole("region", { name: "在這個頁面新增的作品" });
+  await created.getByRole("button", { name: `「${title}」的樂譜` }).click();
+  const form = created.getByRole("form", { name: "上傳 PDF 樂譜檔" });
+  await form.getByLabel("譜種").selectOption({ label: "五線譜" });
+  await form.getByLabel("PDF 檔").setInputFiles(scorePdf);
+  await form.getByRole("button", { name: "上傳" }).click();
+  await expect(form.getByRole("status")).toHaveText("已上傳五線譜。");
+  return created;
+};
+
+const saveToDevice = async (page: Page, title: string) => {
+  const created = await createWorkWithScore(page, title);
+  await created.getByRole("button", { name: `把「${title}」存到裝置` }).click();
+  await expect(created.getByText(`已把「${title}」存到裝置。`)).toBeVisible();
+};
+
+// The number of works and score files in the device's offline storage.
+const storedOnDevice = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const request = indexedDB.open("selah-offline", 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const tx = request.result.transaction(
+            ["works", "score-files"],
+            "readonly",
+          );
+          const works = tx.objectStore("works").count();
+          const files = tx.objectStore("score-files").count();
+          tx.oncomplete = () => {
+            request.result.close();
+            resolve(works.result + files.result);
+          };
+        };
+      }),
+  );
+
+const savedOnDevice = (page: Page) =>
+  page.getByRole("region", { name: "已存到裝置" });
+
+// Each browser signs in with its own email, because `selah create-admin` ends every session of its email.
+const signInAsNewMember = async (page: Page, name: string) => {
+  const email = `e2e-offline-${name}-${test.info().project.name}@selah.test`;
+  await setPassword(page, setupLink(email));
+  await signIn(page, email);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "作品" }),
+  ).toBeVisible();
+  return email;
+};
+
+test("opens a saved work and its PDF score file offline", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const title = `E2E offline ${Date.now()}`;
+  await saveToDevice(page, title);
+
+  await page.context().setOffline(true);
+  await page.reload();
+
+  const saved = savedOnDevice(page);
+  await saved.getByRole("button", { name: `「${title}」已存的樂譜` }).click();
+  await saved.getByRole("button", { name: "閱讀五線譜" }).click();
+  await expect(saved.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  await page.context().setOffline(false);
+});
+
+test("says that a work is not available offline when the device cannot store it", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException("The quota is exceeded.", "QuotaExceededError");
+    };
+  });
+  const title = `E2E not offline ${Date.now()}`;
+  const created = await createWorkWithScore(page, title);
+
+  await created.getByRole("button", { name: `把「${title}」存到裝置` }).click();
+
+  await expect(created.getByRole("alert")).toHaveText(
+    `「${title}」無法離線使用。`,
+  );
+  await expect(
+    savedOnDevice(page).getByText(title, { exact: true }),
+  ).toHaveCount(0);
+});
+
+test.describe("deleting the offline storage", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("deletes the offline storage when the member signs out", async ({
+    page,
+  }: {
+    readonly page: Page;
+  }) => {
+    await page.goto("/");
+    const email = await signInAsNewMember(page, "sign-out");
+    const title = `E2E signed out ${Date.now()}`;
+    await saveToDevice(page, title);
+    expect(await storedOnDevice(page)).toBeGreaterThan(0);
+
+    await page.getByRole("button", { name: "登出" }).click();
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "登入" }),
+    ).toBeVisible();
+    expect(await storedOnDevice(page)).toBe(0);
+    await signIn(page, email);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "作品" }),
+    ).toBeVisible();
+    await expect(savedOnDevice(page)).toHaveCount(0);
+  });
+
+  test("deletes the offline storage when the device next connects after the server revoked its session", async ({
+    page,
+  }: {
+    readonly page: Page;
+  }) => {
+    await page.goto("/");
+    const email = await signInAsNewMember(page, "revoked");
+    const title = `E2E revoked ${Date.now()}`;
+    await saveToDevice(page, title);
+    expect(await storedOnDevice(page)).toBeGreaterThan(0);
+
+    revokeSessions(email);
+    await page.reload();
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "登入" }),
+    ).toBeVisible();
+    await expect.poll(() => storedOnDevice(page)).toBe(0);
+    await signIn(page, email);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "作品" }),
+    ).toBeVisible();
+    await expect(savedOnDevice(page)).toHaveCount(0);
+  });
+});

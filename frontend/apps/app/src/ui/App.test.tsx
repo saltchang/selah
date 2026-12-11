@@ -34,7 +34,12 @@ const connected = (overrides: Partial<AppConnection> = {}) => {
   return { connection, emit, handlers };
 };
 
+const offline = {
+  works: () => Promise.resolve({ ok: true, value: [] }),
+};
+
 const library = {
+  offline,
   list: () =>
     Promise.resolve({
       ok: true,
@@ -176,10 +181,23 @@ test("asks for an upgrade of the server when the server has no App sign-in at co
 test("asks the member to sign in when the server ends the App session", async () => {
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
   const ended = {
+    offline,
     list: () =>
       Promise.resolve({ ok: false, error: { kind: "unauthenticated" } }),
   } as unknown as LibraryActions;
   render(<App library={ended} connection={connection} />);
+
+  expect(await heading("Sign in")).toBeDefined();
+});
+
+test("asks the member to sign in when the server revoked the session", async () => {
+  const { connection } = connected({ signedIn: () => Promise.resolve(true) });
+  const revoked = {
+    offline,
+    list: () =>
+      Promise.resolve({ ok: false, error: { kind: "sessionRevoked" } }),
+  } as unknown as LibraryActions;
+  render(<App library={revoked} connection={connection} />);
 
   expect(await heading("Sign in")).toBeDefined();
 });

@@ -15,8 +15,9 @@
     "@selah/api-client": "workspace:*",
     "@selah/core": "workspace:*",
     "@selah/i18n": "workspace:*",
-    "@tauri-apps/api": "2.13.0",
+    "@selah/offline": "workspace:*",
     "@tanstack/react-query": "5.108.4",
+    "@tauri-apps/api": "2.13.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "web": "workspace:*"

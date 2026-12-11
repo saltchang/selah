@@ -723,6 +723,11 @@ async fn every_operation_conforms_to_the_contract() {
     assert_eq!(status, 500);
     assert!(!internal.to_string().contains("invalid row"), "{internal}");
 
+    checker.members.revoked.store(true, Ordering::Relaxed);
+    let (status, revoked) = checker.get(Works::Count(1), list, list).await;
+    assert_eq!((status, &revoked["type"]), (401, &json!("/problems/session-revoked")));
+    checker.members.revoked.store(false, Ordering::Relaxed);
+
     let sign_out = |cookie: &str| {
         Request::delete(session)
             .header(header::COOKIE, cookie)

@@ -1,3 +1,4 @@
+import type { OfflineStorage } from "./offline";
 import type { Result } from "./result";
 
 /** A third-party provider that members sign in with. */
@@ -33,9 +34,20 @@ export const signIn =
   (email: string, password: string): Promise<Result<null>> =>
     gateway.signIn(email, password);
 
+/** Whether the member is signed out after `signOut`: it succeeded, or the server had already ended the session. */
+export const signedOut = (result: Result<null>): boolean =>
+  result.ok ||
+  result.error.kind === "unauthenticated" ||
+  result.error.kind === "sessionRevoked";
+
+/** Signs out and then deletes the device's offline storage (docs/architecture/architecture.md#同步 rule 5). */
 export const signOut =
-  (gateway: IdentityGateway) => (): Promise<Result<null>> =>
-    gateway.signOut();
+  (gateway: IdentityGateway, storage: Pick<OfflineStorage<unknown>, "clear">) =>
+  async (): Promise<Result<null>> => {
+    const result = await gateway.signOut();
+    if (signedOut(result)) await storage.clear();
+    return result;
+  };
 
 export const authorizeApp =
   (gateway: IdentityGateway) =>

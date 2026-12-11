@@ -33,6 +33,14 @@ export const errors: Record<AppErrorKind, Message> = {
     id: "error.rateLimited",
     message: "Too many tries. Try again in 15 minutes.",
   },
+  sessionRevoked: /*i18n*/ {
+    id: "error.sessionRevoked",
+    message: "This device was signed out. Sign in again.",
+  },
+  storageFailed: /*i18n*/ {
+    id: "error.storageFailed",
+    message: "This device cannot store selah's offline data.",
+  },
   unauthenticated: /*i18n*/ {
     id: "error.unauthenticated",
     message: "Sign in to continue.",

@@ -8,6 +8,7 @@ import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { useActionState, useState } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
+import { SaveToDevice, type OfflineActions } from "./Offline";
 import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
 
 export type CreateMusicWork = ReturnType<typeof createMusicWork>;
@@ -172,12 +173,14 @@ export function MusicWorkItem({
   work,
   update,
   scoreFiles,
+  save,
   onChanged,
   onStale,
 }: {
   readonly work: MusicWorkSummary;
   readonly update: UpdateMusicWork;
   readonly scoreFiles: ScoreFileActions;
+  readonly save: OfflineActions["save"];
   readonly onChanged: (work: MusicWorkSummary) => void;
   readonly onStale: () => Promise<AppErrorKind | null>;
 }) {
@@ -211,6 +214,7 @@ export function MusicWorkItem({
       >
         {_({ ...messages.scores, values: { title } })}
       </button>
+      <SaveToDevice work={work} save={save} />
       {showingScores && (
         <ScoreFiles musicWorkId={work.id} actions={scoreFiles} />
       )}

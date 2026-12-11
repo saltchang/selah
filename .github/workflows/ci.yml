@@ -235,7 +235,7 @@ jobs:
         with:
           # This job builds the image: it restores no package cache that another run could have written.
           restore-cache: false
-      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter web exec playwright install --with-deps chromium webkit
       - name: Install WebKitGTK, its WebDriver, Secret Service and tauri-driver for the Tauri App
         if: needs.quick.outputs.app == 'true'
         run: |

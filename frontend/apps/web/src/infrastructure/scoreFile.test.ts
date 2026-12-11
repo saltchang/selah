@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import {
-  scoreFileContentUrl,
+  scoreFileContent,
   scoreFileReader,
   scoreFileWriter,
 } from "./scoreFile";
@@ -106,8 +106,43 @@ test.each([
   expect(await call()).toEqual({ ok: false, error: { kind: "unavailable" } });
 });
 
-test("the content URL of a score file is under the API", () => {
-  expect(scoreFileContentUrl("http://selah.test", "f1")).toBe(
-    "http://selah.test/api/v1/score-files/f1/content",
+test("downloads the bytes of a score file", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(new Response(new Uint8Array([37, 80])))),
   );
+
+  const result = await scoreFileContent("http://selah.test")("f1");
+
+  expect(result.ok && [...new Uint8Array(result.value)]).toEqual([37, 80]);
+  const [request] = vi.mocked(fetch).mock.calls[0] as [Request];
+  expect(request.url).toBe("http://selah.test/api/v1/score-files/f1/content");
+});
+
+test.each([
+  ["/problems/session-revoked", 401, "sessionRevoked"],
+  ["/problems/unauthenticated", 401, "unauthenticated"],
+  ["/problems/not-found", 404, "notFound"],
+])(
+  "turns a %s problem on the content into its error",
+  async (type, status, kind) => {
+    respond(status, { type, request_id: "r1" });
+
+    expect(await scoreFileContent("http://selah.test")("f1")).toEqual({
+      ok: false,
+      error: { kind, requestId: "r1" },
+    });
+  },
+);
+
+test("content that cannot reach selah is unavailable", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.reject(new TypeError("down"))),
+  );
+
+  expect(await scoreFileContent("http://selah.test")("f1")).toEqual({
+    ok: false,
+    error: { kind: "unavailable" },
+  });
 });
