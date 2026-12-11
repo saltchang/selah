@@ -74,7 +74,7 @@ ready_runs_image_and_sast_without_scans() {
   local head
   head=$(commit backend/src/ready.rs)
   passed "$head" quick backend frontend
-  check "quick=false backend=false image=true image_scan=false security=true sast=true dependencies=false workflows=false" \
+  check "quick=false backend=false image=true image_scan=false security=true dependencies=false workflows=false" \
     HEAD_SHA="$head" ACTION=ready_for_review
 }
 
@@ -118,6 +118,7 @@ perf_runs_only_on_the_push_that_changes_its_inputs() {
   local first second
   first=$(commit deploy/perf/load.js)
   check "perf=true image=true" HEAD_SHA="$first" ACTION=opened
+  passed "$first" "perf / k6"
   second=$(commit backend/src/after_perf.rs)
   check "perf=false" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
@@ -127,10 +128,17 @@ perf_skips_a_force_push_that_changes_no_perf_input() {
   first=$(commit deploy/perf/load.js)
   git clone --quiet --no-checkout "$PWD" "$work/remote" && git -C "$work/remote" checkout --quiet --detach "$first"
   old=$(cd "$work/remote" && commit backend/src/reworded.rs)
+  passed "$old" "perf / k6"
   git remote add origin "$work/remote"
   new=$(commit backend/src/reworded.rs)
   check "perf=false" HEAD_SHA="$new" BEFORE_SHA="$old"
   git remote remove origin && rm -rf "$work/remote"
+}
+
+perf_runs_again_after_a_run_that_did_not_finish_k6() {
+  local first
+  first=$(commit deploy/perf/cancelled.js)
+  check "perf=true" HEAD_SHA="$first" ACTION=ready_for_review BEFORE_SHA="$first"
 }
 
 perf_skips_the_perf_change_that_a_base_merge_brings() {
@@ -180,7 +188,7 @@ ci_change_runs_every_job() {
 }
 
 schedule_runs_the_weekly_scans_only() {
-  check "secrets=true security=true dependencies=true workflows=true image_scan_main=true sast=false backend=false image=false" \
+  check "secrets=true security=true dependencies=true workflows=true image_scan_main=true backend=false image=false" \
     HEAD_SHA="$base" EVENT=schedule
 }
 
