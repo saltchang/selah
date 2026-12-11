@@ -27,6 +27,23 @@
 | 前端 `ui` | 畫面以 TanStack Query 呼叫 use case；訊息寫成 Lingui 的 message descriptor，抽出後翻譯每個語系 | 元件測試以角色與名稱找元素；E2E 走一遍主要流程並以 axe 掃描畫面 |
 | `deploy/` | 效能量測加入新的 operation 與它的回應時間目標 | 排程的 k6 量測 |
 
+## 新增寫入功能
+
+寫入功能照「建立與修改作品」切片（operation `createMusicWork` 與 `updateMusicWork`）新增。寫入功能另外遵守 API 的[慣例](../architecture.md#慣例)與[角色與權限](../security.md#角色與權限)。每一層先做[新增讀取功能](#新增讀取功能)表中的事，再做下表的事。依表的順序寫，每一層先寫測試：
+
+| 層 | 程式碼 | 測試 |
+| --- | --- | --- |
+| `openapi/` | 建立用 `POST` 與 `Idempotency-Key` 標頭；修改用 `PATCH`、JSON Merge Patch 與必填的 `If-Match` 標頭。Response 帶 `ETag`。列出 `400`、`403`、`412`、`422` 與 `428` 的 `Problem` response。Request schema 設 `additionalProperties: false`。 | Redocly lint |
+| 後端 `domain` | 寫入的值的 value object，在建構時驗證；活動紀錄的 `AuditAction` | Unit |
+| 後端 `application` | Use case 收下 `Actor`，先檢查權限角色，再產生活動紀錄的 `AuditEvent` 交給 repository。一個 use case 呼叫 repository 一次。 | Unit：每個權限角色、`412` 與 idempotency 的情況，以記憶體中的假 repository 代替 adapter |
+| 後端 `infrastructure` | Migration 加上 `revision` 欄位；建立功能另外寫入 `idempotency_key` 資料表。Repository 的一個方法是一個 transaction：寫入資料、遞增 `revision`，並寫入活動紀錄。修改以 `revision` 作條件。條件不符時，在同一個 transaction 中查詢失敗的原因，不向連線池要第二條連線。 | Integration：transaction 中途失敗時什麼都沒寫入；同一個 `Idempotency-Key` 只建立一筆 |
+| 後端 `api` | Route 要求登入工作階段。Server 對每個修改請求做跨站檢查，route 不必另外處理。Route 從 `If-Match` 讀出 revision，從 `Idempotency-Key` 讀出 key，並回傳 `ETag`。 | Contract test 對 operation 的每個 status 發請求 |
+| 後端 `server` | 把 `Clock` 的 adapter 放進 `AppState`，讓 use case 取得活動紀錄的時間 | `selah serve` 的 integration 測試 |
+| 前端 `domain` 與 `application` | 寫入用的 port 與 use case，與讀取的 port 分開 | Unit，以假 port 代替 adapter |
+| 前端 `infrastructure` | Adapter 送出 `If-Match` 與 `Idempotency-Key`，把 `403` 轉成 `forbidden`、`412` 轉成 `conflict` | Integration，以假的 `fetch` 回應 |
+| 前端 `ui` | 表單以 `useActionState` 送出。建立表單在成功之前重送同一個 `Idempotency-Key`。修改失敗於 `conflict` 時，畫面重新載入資料並保留成員輸入的值。成功後讓相關的 query 失效。 | 元件測試；E2E 走一遍建立與修改並以 axe 掃描畫面 |
+| `deploy/` | 效能量測加入修改的 operation，目標是「修改一筆資源」的回應時間。每個 VU 只修改自己建立的資料，避免 `412`。 | 排程的 k6 量測 |
+
 ## 測試策略
 
 ### TDD 流程

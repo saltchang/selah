@@ -26,6 +26,13 @@ fn event(member: MemberId, action: AuditAction, occurred_at: SystemTime) -> Audi
     }
 }
 
+const fn administrator(member: MemberId) -> Actor {
+    Actor {
+        member,
+        role: Role::Administrator,
+    }
+}
+
 async fn actions(pool: &PgPool) -> Vec<String> {
     sqlx::query_scalar!("SELECT action FROM audit_event ORDER BY id")
         .fetch_all(pool)
@@ -60,6 +67,31 @@ async fn administrator_creates_the_member_once(pool: PgPool) {
     let store = PgIdentityStore::new(pool);
     let first = store.administrator(&email()).await.unwrap();
     assert_eq!(store.administrator(&email()).await.unwrap(), first);
+}
+
+#[sqlx::test]
+async fn administrator_refuses_the_email_of_a_member_with_another_role(pool: PgPool) {
+    let store = PgIdentityStore::new(pool.clone());
+    let member = store.administrator(&email()).await.unwrap();
+    sqlx::query!("UPDATE member SET role = 'viewer' WHERE id = $1", member.as_uuid())
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(store.administrator(&email()).await, Err(AppError::Forbidden));
+}
+
+#[sqlx::test]
+async fn a_session_tells_the_role_of_its_member(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    sqlx::query!("UPDATE member SET role = 'editor' WHERE id = $1", member.as_uuid())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let actor = store
+        .touch_session(link(2), NOW, NOW - MINUTE, NOW - MINUTE)
+        .await
+        .unwrap();
+    assert_eq!(actor.map(|actor| actor.role), Some(Role::Editor));
 }
 
 #[sqlx::test]
@@ -130,11 +162,11 @@ async fn a_session_lasts_until_a_timeout_or_its_end(pool: PgPool) {
 
     assert_eq!(
         store.touch_session(link(2), later, before, before).await.unwrap(),
-        Some(member)
+        Some(administrator(member))
     );
     assert_eq!(
         store.touch_session(link(2), later, before, NOW).await.unwrap(),
-        Some(member)
+        Some(administrator(member))
     );
     assert_eq!(store.touch_session(link(2), later, before, later).await.unwrap(), None);
     assert_eq!(store.touch_session(link(2), later, NOW, before).await.unwrap(), None);

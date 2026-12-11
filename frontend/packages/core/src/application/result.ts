@@ -1,5 +1,6 @@
-// shortcut: only the kinds a use case returns; add Forbidden and Conflict with the first use case that returns them.
 export type AppErrorKind =
+  | "conflict"
+  | "forbidden"
   | "invalid"
   | "notFound"
   | "rateLimited"

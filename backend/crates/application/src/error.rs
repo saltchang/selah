@@ -9,6 +9,10 @@ pub enum AppError {
     NotFound,
     /// The request has no valid session, or the email and password do not match.
     Unauthenticated,
+    /// The actor may read the resource but not change it.
+    Forbidden,
+    /// The change names a revision that is no longer the resource's current one.
+    PreconditionFailed,
     /// The caller must wait this long before the next try.
     RateLimited(Duration),
     /// A port's dependency, such as the database, did not answer.

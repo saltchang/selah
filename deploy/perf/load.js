@@ -19,9 +19,10 @@ const reads = [
     p99: 300,
   },
 ];
+const update = { name: "update-music-work", p95: 200, p99: 400 };
 const signIn = { name: "sign-in", p95: 500, p99: 1000 };
 
-// The two scenarios add up to the peak request rate of 50 requests per second. One of them is a sign-in.
+// The scenarios add up to the peak request rate of 50 requests per second. One of them is a sign-in.
 const atRate = (rate, run) => ({
   executor: "constant-arrival-rate",
   exec: run,
@@ -34,13 +35,14 @@ const atRate = (rate, run) => ({
 
 export const options = {
   scenarios: {
-    reads: atRate(49, "read"),
+    reads: atRate(37, "read"),
+    updates: atRate(12, "updateOwnWork"),
     signIns: atRate(1, "signInOnce"),
   },
   thresholds: Object.fromEntries([
     ["http_req_failed", ["rate==0"]],
     ["dropped_iterations", ["count==0"]],
-    ...[...reads, signIn].map(({ name, p95, p99 }) => [
+    ...[...reads, update, signIn].map(({ name, p95, p99 }) => [
       `http_req_duration{operation:${name}}`,
       [`p(95)<=${p95}`, `p(99)<=${p99}`],
     ]),
@@ -77,4 +79,37 @@ export function signInOnce() {
     ...json,
     tags: { operation: signIn.name },
   });
+}
+
+// Each VU changes only the work it created, so no two requests race for one revision and none answers 412.
+let ownWork = null;
+
+const createOwnWork = (cookie) => {
+  const created = http.post(
+    `${baseUrl}/api/v1/music-works`,
+    JSON.stringify({ title: `perf ${exec.vu.idInTest}` }),
+    {
+      headers: { ...json.headers, Cookie: cookie },
+      tags: { operation: "create-music-work" },
+    },
+  );
+  if (created.status !== 201) fail(`create answered ${created.status}`);
+  return created.json();
+};
+
+export function updateOwnWork({ cookie }) {
+  ownWork ??= createOwnWork(cookie);
+  const changed = http.patch(
+    `${baseUrl}/api/v1/music-works/${ownWork.id}`,
+    JSON.stringify({ title: `perf ${exec.scenario.iterationInTest}` }),
+    {
+      headers: {
+        "Content-Type": "application/merge-patch+json",
+        "If-Match": `"${ownWork.revision}"`,
+        Cookie: cookie,
+      },
+      tags: { operation: update.name },
+    },
+  );
+  if (changed.status === 200) ownWork = changed.json();
 }
