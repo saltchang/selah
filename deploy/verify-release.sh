@@ -7,8 +7,11 @@ set -euo pipefail
 repo=saltchang/selah
 image=ghcr.io/$repo:$1
 workflow=$repo/.github/workflows/ci.yml
+# cosign verify also lists the build provenance as a signature, so the output must hold the cosign signature type.
 cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity "https://github.com/$workflow@refs/heads/main" "$image" >/dev/null
+  --certificate-identity "https://github.com/$workflow@refs/heads/main" "$image" |
+  grep --fixed-strings '"type":"https://sigstore.dev/cosign/sign/v1"' >/dev/null ||
+  { echo "signature: no cosign signature of $workflow" >&2; exit 1; }
 echo "signature: verified"
 for type in https://slsa.dev/provenance/v1 https://cyclonedx.org/bom; do
   gh attestation verify "oci://$image" --repo "$repo" --signer-workflow "$workflow" --predicate-type "$type" >/dev/null
