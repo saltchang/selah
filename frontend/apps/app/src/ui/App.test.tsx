@@ -150,6 +150,29 @@ test("asks for an upgrade of the server when the server's release is too old for
   expect(screen.queryByText(/Amazing Grace/, { selector: "span" })).toBeNull();
 });
 
+test("asks for an upgrade of the server when the server has no App sign-in at connect", async () => {
+  const outdated = connected({ server: () => Promise.resolve(null) });
+  const setServer = () => {
+    outdated.emit("server-outdated");
+    return Promise.resolve(false);
+  };
+  render(
+    <App
+      library={library}
+      connection={{ ...outdated.connection, setServer }}
+    />,
+  );
+
+  await heading("Connect to your church's selah");
+  fireEvent.change(screen.getByLabelText("Server URL"), {
+    target: { value: "https://selah.example.org" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+  await heading("The selah server needs an upgrade");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("asks the member to sign in when the server ends the App session", async () => {
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
   const ended = {
