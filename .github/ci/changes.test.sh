@@ -115,6 +115,17 @@ perf_runs_only_on_the_push_that_changes_its_inputs() {
   check "perf=false" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
 
+perf_skips_the_perf_change_that_a_base_merge_brings() {
+  local first new_base merge
+  first=$(commit backend/src/before_merge.rs)
+  git checkout --quiet --detach "$base"
+  new_base=$(commit deploy/perf/load.js)
+  git checkout --quiet --detach "$first"
+  git merge --quiet --no-edit "$new_base"
+  merge=$(git rev-parse HEAD)
+  check "perf=false" HEAD_SHA="$merge" BASE_SHA="$new_base" BEFORE_SHA="$first"
+}
+
 ci_change_runs_every_job() {
   local first second
   first=$(commit docs/before_ci.md)

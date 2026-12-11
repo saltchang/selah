@@ -65,4 +65,6 @@ if [ -n "${BEFORE_SHA:-}" ] && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/nul
 else
   pushed=$(changed_since "$fork")
 fi
+# Only the PR's own changes count: a merge of the base branch brings in the base's changes too.
+pushed=$(grep -Fx -f <(changed_since "$fork") <<<"$pushed" || true)
 output perf "$( [ "$ACTION" != edited ] && [ "$ACTION" != ready_for_review ] && has "$pushed" "$perf" && echo true || echo false)"
