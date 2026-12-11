@@ -36,6 +36,18 @@ msgid "error.unexpected"
 msgstr "伺服器發生錯誤。"
 
 #. js-lingui-explicit-id
+msgid "identity.appSignIn.allow"
+msgstr "允許 App 登入"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.open"
+msgstr "開啟 selah App"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.title"
+msgstr "登入 selah App"
+
+#. js-lingui-explicit-id
 msgid "identity.email"
 msgstr "Email"
 

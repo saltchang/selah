@@ -36,6 +36,18 @@ msgid "error.unexpected"
 msgstr "Something went wrong on the server."
 
 #. js-lingui-explicit-id
+msgid "identity.appSignIn.allow"
+msgstr "Allow the App to sign in"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.open"
+msgstr "Open the selah App"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.title"
+msgstr "Sign in to the selah App"
+
+#. js-lingui-explicit-id
 msgid "identity.email"
 msgstr "Email"
 

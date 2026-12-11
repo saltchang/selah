@@ -1,9 +1,10 @@
-import type { AppErrorKind } from "@selah/core/application/result";
+import type { AppErrorKind, Result } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { activate } from "@selah/i18n";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { App, type IdentityActions } from "./App";
+import type { AuthorizeAppAction } from "./AppSignIn";
 import type { ListMusicWorks } from "./MusicWorkList";
 
 const work = (n: number): MusicWorkSummary => ({
@@ -41,12 +42,14 @@ const show = (
   listMusicWorks: ListMusicWorks,
   identity: Partial<IdentityActions> = {},
   setupToken: string | null = null,
+  authorizeApp: AuthorizeAppAction | null = null,
 ) =>
   render(
     <App
       listMusicWorks={listMusicWorks}
       identity={{ ...signedIn, ...identity }}
       setupToken={setupToken}
+      authorizeApp={authorizeApp}
     />,
   );
 
@@ -222,4 +225,65 @@ test("stays signed in and says why when sign-out fails", async () => {
     "無法連上 selah。請檢查網路連線後再試一次。",
   );
   expect(screen.getByText("Work 1 · 1 個版本")).toBeDefined();
+});
+
+const appLink = "selah://app-sign-in?code=c1&state=s1";
+const authorizing =
+  (...results: readonly Result<string>[]): AuthorizeAppAction =>
+  () => {
+    const [result, ...rest] = results;
+    results = rest.length > 0 ? rest : results;
+    return Promise.resolve(result!);
+  };
+
+test("hands the App authorization code to the App through a link", async () => {
+  show(listing(pages), {}, null, authorizing({ ok: true, value: appLink }));
+
+  fireEvent.click(screen.getByRole("button", { name: "允許 App 登入" }));
+
+  expect(
+    (await screen.findByRole("link", { name: "開啟 selah App" })).getAttribute(
+      "href",
+    ),
+  ).toBe(appLink);
+  expect(screen.queryByText(/Work 1/)).toBeNull();
+});
+
+test("asks a visitor to sign in before it authorizes the App", async () => {
+  show(
+    unauthenticated,
+    {},
+    null,
+    authorizing(
+      { ok: false, error: { kind: "unauthenticated" } },
+      { ok: true, value: appLink },
+    ),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "允許 App 登入" }));
+  await screen.findByRole("heading", { level: 1, name: "登入" });
+  fill("Email", "admin@selah.test");
+  fill("密碼", "correct horse battery");
+  fireEvent.click(screen.getByRole("button", { name: "登入" }));
+  fireEvent.click(await screen.findByRole("button", { name: "允許 App 登入" }));
+
+  expect(
+    await screen.findByRole("link", { name: "開啟 selah App" }),
+  ).toBeDefined();
+});
+
+test("says why the App could not be authorized", async () => {
+  show(
+    listing(pages),
+    {},
+    null,
+    authorizing({ ok: false, error: { kind: "unavailable" } }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "允許 App 登入" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "無法連上 selah。請檢查網路連線後再試一次。",
+  );
+  expect(screen.getByRole("button", { name: "允許 App 登入" })).toBeDefined();
 });

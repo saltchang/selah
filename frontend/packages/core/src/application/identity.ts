@@ -7,6 +7,8 @@ export interface IdentityGateway {
   ) => Promise<Result<null>>;
   readonly signIn: (email: string, password: string) => Promise<Result<null>>;
   readonly signOut: () => Promise<Result<null>>;
+  /** Returns an App authorization code for the member of the web session. */
+  readonly authorizeApp: (codeChallenge: string) => Promise<Result<string>>;
 }
 
 export const setPassword =
@@ -22,3 +24,8 @@ export const signIn =
 export const signOut =
   (gateway: IdentityGateway) => (): Promise<Result<null>> =>
     gateway.signOut();
+
+export const authorizeApp =
+  (gateway: IdentityGateway) =>
+  (codeChallenge: string): Promise<Result<string>> =>
+    gateway.authorizeApp(codeChallenge);
