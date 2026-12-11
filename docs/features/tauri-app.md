@@ -8,7 +8,7 @@
 - `tauri-app.sign-in`：成員按下「在瀏覽器登入」後，系統瀏覽器開啟 `<server>/app-sign-in#code_challenge=<challenge>&state=<state>`。成員登入並按下「允許 App 登入」後，瀏覽器以 `selah://app-sign-in?code=<code>&state=<state>` 開回 App，App 以 code 與 PKCE verifier 呼叫 `POST /api/v1/app-sessions` 換得 token。
 - `tauri-app.music-works`：登入後 App 顯示作品列表，與 web client 的列表相同。
 - `tauri-app.bearer`：API 只對 `app` 登入工作階段的 token 接受 bearer token。以 `web` 登入工作階段的 token 當作 bearer token 時，API 回 `401`。
-- `tauri-app.server-outdated`：API 回應的 `Selah-Version` 不是 App 支援的發行版時，App 顯示「selah server 需要升級」。
+- `tauri-app.server-outdated`：成員按下「連線」時，App 送出 `POST /api/v1/app-sessions`。Server 回 `404` 時，server 沒有 App 登入，App 不記住網址並顯示「selah server 需要升級」。登入後，API 回應的 `Selah-Version` 不是 App 支援的發行版時，App 也顯示同一個畫面。
 
 ## How to get to it (user POV)
 
@@ -40,7 +40,7 @@ Scenario：
     pnpm --filter web exec playwright test --project member --no-deps e2e/tauri-app.spec.ts'
   ```
 
-- **Server 的發行版太舊**：執行 `pnpm --filter app test` 與在 `frontend/apps/app/src-tauri` 執行 `cargo test --locked`。`App.test.tsx` 的 server-outdated 測試通過：App 收到 `server-outdated` 事件後顯示「selah server 需要升級」；`server::tests` 的測試通過：`supports` 不接受比 `0.1.0` 舊或主版本不同的發行版。
+- **Server 的發行版太舊**：執行 `pnpm --filter app test` 與在 `frontend/apps/app/src-tauri` 執行 `cargo test --locked`。`App.test.tsx` 的 server-outdated 測試通過：App 收到 `server-outdated` 事件後顯示「selah server 需要升級」；`server::tests` 的測試通過：`supports` 不接受比 `0.1.0` 舊或主版本不同的發行版；`lacks_app_sign_in` 只把 `404` 當成沒有 App 登入。
 - **Android 模擬器顯示第一個畫面**：在 CI 的 `android` job 執行。`.github/ci/android-first-screen.sh` 印出 `The App shows its first screen.`，artifact `android-first-screen` 的 `first-screen.png` 顯示「連線到教會的 selah」表單。
 - **實機檢查表**：在 Android 手機與 Android 平板各做一次下列步驟，並錄影：
   1. 從 `selah-app-android` artifact 安裝 APK，開啟 selah App。畫面顯示「連線到教會的 selah」。
@@ -56,4 +56,4 @@ Scenario：
 - App 以 `xdg-open` 開啟登入頁。`$STATE/bin` 不在 `PATH` 的最前面時，系統的 `xdg-open` 開啟真的瀏覽器，`opened.txt` 沒有網址，Linux 的 scenario 失敗。`xdg-open` 在有 X 顯示時先用桌面預設的瀏覽器，不讀 `BROWSER`。
 - App 不信任 Caddy 的 certificate authority，所以 `SELAH_APP_SERVER` 指向 selah 的 HTTP port，不經過 Caddy。
 - 手機與平板連不到 server 時，實機檢查表停在步驟 2 或 4，原因不在 feature。
-- `server-outdated` 的 scenario 只測 App 對 `Selah-Version` 的判斷與畫面，沒有讓真的 server 回報舊的發行版。
+- `server-outdated` 的 scenario 只測 App 的判斷與畫面，沒有讓 App 連到真的舊發行版。v0.2.0 以前的發行版對不認得的 `/api` 路徑回 `404`，`backend/crates/api/src/lib.rs` 的 `/api/{*path}` route 仍是這樣。

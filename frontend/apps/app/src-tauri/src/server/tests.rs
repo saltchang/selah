@@ -1,4 +1,5 @@
-use super::{is_api, origin_of, passes_on, supports};
+use super::{is_api, lacks_app_sign_in, origin_of, passes_on, supports};
+use ureq::http::StatusCode;
 
 #[test]
 fn keeps_only_the_origin_of_a_server_url() {
@@ -61,5 +62,17 @@ fn passes_on_the_request_headers_of_the_api_but_no_credentials() {
     }
     for header in ["Authorization", "Cookie", "Host", "Origin"] {
         assert!(!passes_on(header), "{header}");
+    }
+}
+
+#[test]
+fn finds_no_app_sign_in_on_a_server_that_does_not_know_the_operation() {
+    assert!(lacks_app_sign_in(StatusCode::NOT_FOUND));
+    for status in [
+        StatusCode::BAD_REQUEST,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        StatusCode::TOO_MANY_REQUESTS,
+    ] {
+        assert!(!lacks_app_sign_in(status), "{status}");
     }
 }

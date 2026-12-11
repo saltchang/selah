@@ -1,8 +1,10 @@
 use semver::Version;
+use ureq::http::StatusCode;
 use url::Url;
 
-/// The oldest server release that has the App sign-in. The App supports the releases from it up to the next major
-/// version (docs/architecture/architecture.md#版本策略 rule 6).
+/// The oldest server release that the App supports, up to the next major version
+/// (docs/architecture/architecture.md#版本策略 rule 6). A server sends `Selah-Version` only from the release that adds
+/// the App sign-in, and the App finds an older server by `lacks_app_sign_in` instead.
 // shortcut: the App does not know when a server release came out, so it does not drop releases older than 12 months;
 // add their release dates once the first server release exists.
 const OLDEST_SUPPORTED_SERVER: Version = Version::new(0, 1, 0);
@@ -19,6 +21,12 @@ pub fn origin_of(typed: &str) -> Option<Url> {
 pub fn supports(server_release: &str) -> bool {
     Version::parse(server_release)
         .is_ok_and(|release| release.major == OLDEST_SUPPORTED_SERVER.major && release >= OLDEST_SUPPORTED_SERVER)
+}
+
+/// Whether the server answered `POST /api/v1/app-sessions` as a release without the App sign-in: such a release
+/// answers each `/api` path it does not know with `404`.
+pub fn lacks_app_sign_in(status: StatusCode) -> bool {
+    status == StatusCode::NOT_FOUND
 }
 
 /// Whether the webview may send a request to this path: only the API, so the token goes to nothing else.

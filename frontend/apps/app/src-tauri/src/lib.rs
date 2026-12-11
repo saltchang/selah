@@ -28,6 +28,7 @@ const SERVER_OUTDATED: &str = "server-outdated";
 #[serde(rename_all = "camelCase")]
 enum Failure {
     InvalidServer,
+    ServerOutdated,
     NoServer,
     NotApi,
     Unreachable,
@@ -98,9 +99,22 @@ fn server(state: State<'_, Arc<Selah>>) -> Option<String> {
     clippy::needless_pass_by_value,
     reason = "Tauri passes the arguments of a command by value"
 )]
-#[tauri::command]
-fn set_server(state: State<'_, Arc<Selah>>, url: &str) -> Result<(), Failure> {
+#[tauri::command(async)]
+fn set_server(app: AppHandle, state: State<'_, Arc<Selah>>, url: &str) -> Result<(), Failure> {
     let origin = server::origin_of(url).ok_or(Failure::InvalidServer)?;
+    let probe = origin
+        .join("/api/v1/app-sessions")
+        .map_err(|_| Failure::InvalidServer)?;
+    // An unreachable server may come back later, so only a server that answers without the App sign-in is refused.
+    let answer = state
+        .http
+        .post(probe.as_str())
+        .content_type("application/json")
+        .send("{}");
+    if answer.is_ok_and(|response| server::lacks_app_sign_in(response.status())) {
+        let _ = app.emit(SERVER_OUTDATED, ());
+        return Err(Failure::ServerOutdated);
+    }
     if let Some(parent) = state.server_file.parent() {
         fs::create_dir_all(parent).map_err(|_| Failure::Storage)?;
     }
@@ -180,13 +194,15 @@ fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest
 
 /// Trades the App authorization code of the deep link for the token of an App session.
 fn finish_sign_in(state: &Selah, link: &Url) -> Result<(), Failure> {
-    let pending = state
-        .pending
-        .lock()
-        .map_err(|_| Failure::Storage)?
-        .take()
-        .ok_or(Failure::NoServer)?;
-    let code = pending.code_in(link).ok_or(Failure::InvalidServer)?;
+    let mut slot = state.pending.lock().map_err(|_| Failure::Storage)?;
+    // A link that does not answer this sign-in, such as one from another web page, leaves the sign-in pending.
+    let code = slot
+        .as_ref()
+        .ok_or(Failure::NoServer)?
+        .code_in(link)
+        .ok_or(Failure::InvalidServer)?;
+    let pending = slot.take().ok_or(Failure::NoServer)?;
+    drop(slot);
     let server = state.server()?;
     let url = server.join("/api/v1/app-sessions").map_err(|_| Failure::NotApi)?;
     let mut response = state
