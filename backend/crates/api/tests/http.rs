@@ -76,13 +76,18 @@ impl MusicWorkRepository for NoWorks {
     }
 }
 
+/// Writes the files once: a write in one test truncates the file that another test is serving.
 fn web_dir() -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("api-web");
-    std::fs::create_dir_all(dir.join("assets")).unwrap();
-    std::fs::write(dir.join("index.html"), "<!doctype html><title>selah</title>").unwrap();
-    std::fs::write(dir.join("assets/index-abc123.js"), "export {};").unwrap();
-    std::fs::write(dir.join("assets/index-abc123.js.gz"), "gzip of the script").unwrap();
-    dir
+    static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("api-web");
+        std::fs::create_dir_all(dir.join("assets")).unwrap();
+        std::fs::write(dir.join("index.html"), "<!doctype html><title>selah</title>").unwrap();
+        std::fs::write(dir.join("assets/index-abc123.js"), "export {};").unwrap();
+        std::fs::write(dir.join("assets/index-abc123.js.gz"), "gzip of the script").unwrap();
+        dir
+    })
+    .clone()
 }
 
 async fn get(path: &str, database_up: bool, headers: SecurityHeaders) -> Response {
@@ -104,9 +109,12 @@ async fn signed_in_as(
 ) -> (AppState, String) {
     let identity = common::identity(members);
     let cookie = common::session_cookie(&identity).await;
+    let scores = Arc::new(common::Scores::default());
     let state = AppState {
         probes,
         music_works,
+        score_files: scores.clone(),
+        score_store: scores,
         identity,
         sign_in_links: None,
         clock: members.clone(),
@@ -452,4 +460,68 @@ async fn a_body_that_is_not_json_is_a_problem() {
 async fn an_invalid_idempotency_key_does_not_reach_the_use_case() {
     let response = create(&Arc::default(), &[("idempotency-key", "")], r#"{"title":"One"}"#).await;
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+/// An API server whose score file store is down, with no music work, and a signed-in member's `Cookie` header.
+async fn score_store_down() -> (axum::Router, String) {
+    let members: Arc<common::Members> = Arc::default();
+    let identity = common::identity(&members);
+    let cookie = common::session_cookie(&identity).await;
+    let scores = Arc::new(common::Scores::default());
+    scores.store_down.store(true, std::sync::atomic::Ordering::Relaxed);
+    let state = AppState {
+        probes: Vec::new(),
+        music_works: Arc::new(NoWorks),
+        score_files: scores.clone(),
+        score_store: scores,
+        identity,
+        sign_in_links: None,
+        clock: members,
+    };
+    (router(state, &web_dir(), &SecurityHeaders::default()), cookie)
+}
+
+#[tokio::test]
+async fn the_works_list_answers_while_the_score_file_store_is_down() {
+    let (app, cookie) = score_store_down().await;
+    let upload = format!("/api/v1/versions/{}/score-files/staff", common::VERSION.as_uuid());
+    let request = Request::put(upload).header(header::COOKIE, &cookie);
+    let response = app
+        .clone()
+        .oneshot(request.body(Body::from(common::PDF)).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+    let request = Request::get("/api/v1/music-works").header(header::COOKIE, &cookie);
+    let response = app.oneshot(request.body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_client_without_a_session_downloads_no_score_file() {
+    let (app, _) = score_store_down().await;
+    let content = format!("/api/v1/score-files/{}/content", uuid::Uuid::from_u128(100));
+    let response = app
+        .oneshot(Request::get(content).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn an_upload_over_the_score_file_limit_without_a_length_is_a_problem() {
+    let members: Arc<common::Members> = Arc::default();
+    let (state, cookie) = signed_in_as(&members, Vec::new(), Arc::new(NoWorks)).await;
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let chunk = vec![b'%'; 1024 * 1024];
+    let chunks = (0..51).map(move |_| Ok::<_, std::io::Error>(chunk.clone()));
+    let body = Body::from_stream(futures_util::stream::iter(chunks));
+    let upload = format!("/api/v1/versions/{}/score-files/staff", common::VERSION.as_uuid());
+    let request = Request::put(upload).header(header::COOKIE, cookie).body(body).unwrap();
+    let (status, problem) = problem_type(app.oneshot(request).await.unwrap()).await;
+    assert_eq!(
+        (status, problem),
+        (StatusCode::PAYLOAD_TOO_LARGE, serde_json::json!("/problems/too-large"))
+    );
 }

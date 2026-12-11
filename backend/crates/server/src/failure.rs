@@ -8,6 +8,7 @@ pub enum Failure {
     MissingMigrations(Vec<String>),
     Migration(String),
     CreateAdmin(String),
+    CheckStorage(String),
     Startup(String),
 }
 
@@ -28,6 +29,7 @@ impl Failure {
             Self::MissingMigrations(missing) => log_missing(missing),
             Self::Migration(reason) => tracing::error!(reason, "migration failed"),
             Self::CreateAdmin(reason) => tracing::error!(reason, "create-admin failed"),
+            Self::CheckStorage(reason) => log_check_storage(reason),
             Self::Startup(reason) => tracing::error!(reason, "server stopped"),
         }
     }
@@ -35,6 +37,10 @@ impl Failure {
 
 fn log_config(error: &ConfigError) {
     tracing::error!(key = error.key, reason = error.reason, "invalid configuration");
+}
+
+fn log_check_storage(reason: &str) {
+    tracing::error!(reason, "check-storage failed");
 }
 
 fn log_missing(missing: &[String]) {

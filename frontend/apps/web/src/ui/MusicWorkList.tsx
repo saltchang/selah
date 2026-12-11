@@ -14,6 +14,7 @@ import {
   type CreateMusicWork,
   type UpdateMusicWork,
 } from "./MusicWork";
+import type { ScoreFileActions } from "./ScoreFiles";
 
 export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
 export type GetMusicWork = ReturnType<typeof getMusicWork>;
@@ -23,6 +24,7 @@ export interface LibraryActions {
   readonly get: GetMusicWork;
   readonly create: CreateMusicWork;
   readonly update: UpdateMusicWork;
+  readonly scoreFiles: ScoreFileActions;
 }
 
 const queryKey = ["music-works"];
@@ -124,6 +126,7 @@ export function MusicWorkList({
       key={work.id}
       work={work}
       update={library.update}
+      scoreFiles={library.scoreFiles}
       onChanged={onChanged}
       onStale={() => onStale(work.id)}
     />

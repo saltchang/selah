@@ -1,4 +1,5 @@
 use axum::extract::{Request, State};
+use axum::http::StatusCode;
 use axum::http::header::{self, HeaderName, HeaderValue};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -33,7 +34,7 @@ pub struct SecurityHeaders {
 pub(crate) async fn apply(State(config): State<SecurityHeaders>, request: Request, next: Next) -> Response {
     let cache_control = cache_control(request.uri().path());
     let mut response = next.run(request).await;
-    let succeeded = response.status().is_success();
+    let succeeded = response.status().is_success() || response.status() == StatusCode::NOT_MODIFIED;
     let headers = response.headers_mut();
     for (name, value) in FIXED {
         headers.insert(name, HeaderValue::from_static(value));
@@ -52,6 +53,9 @@ pub(crate) async fn apply(State(config): State<SecurityHeaders>, request: Reques
 fn cache_control(path: &str) -> &'static str {
     if path.starts_with("/assets/") {
         return "public, max-age=31536000, immutable";
+    }
+    if path.starts_with("/api/v1/score-files/") {
+        return "private, no-cache";
     }
     if path.starts_with("/health/") || path.starts_with("/api/") {
         return "no-store";

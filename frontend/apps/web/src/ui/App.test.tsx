@@ -54,6 +54,11 @@ const writes: Omit<LibraryActions, "list"> = {
   get: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
+  scoreFiles: {
+    versions: failing("unexpected"),
+    upload: failing("unexpected"),
+    read: failing("unexpected"),
+  },
 };
 
 const show = (

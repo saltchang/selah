@@ -121,7 +121,7 @@ async fn serve_stops_and_names_the_missing_migrations(_: PgPoolOptions, connect:
     assert!(!success);
     assert!(log.contains("run selah migrate"), "{log}");
     assert!(
-        log.contains("\"missing\":\"1_library, 2_identity, 3_member role, 4_library write, 5_mail\""),
+        log.contains("\"missing\":\"1_library, 2_identity, 3_member role, 4_library write, 5_mail, 7_score file\""),
         "{log}"
     );
 }
@@ -241,4 +241,45 @@ async fn create_admin_stops_and_names_the_missing_migrations(_: PgPoolOptions, c
     let (success, log) = run_and_log(&CREATE_ADMIN, &[("SELAH_DATABASE__URL", &url), PUBLIC_URL]);
     assert!(!success);
     assert!(log.contains("run selah migrate"), "{log}");
+}
+
+/// `selah check-storage` with a store under the test's target directory, after storing one file for a new version.
+async fn stored_file(
+    options: PgPoolOptions,
+    connect: PgConnectOptions,
+    name: &str,
+) -> (String, std::path::PathBuf, String) {
+    let pool = options.clone().connect_with(connect.clone()).await.unwrap();
+    let app_url = migrated(options, connect).await;
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    let hex = "ab".repeat(32);
+    let path = dir.join("files").join("ab").join(&hex);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, b"%PDF-1.7").unwrap();
+    pool.execute(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO stored_file (sha256, size) VALUES ('\\x{hex}', 8)"
+    )))
+    .await
+    .unwrap();
+    (app_url, path, dir.display().to_string())
+}
+
+#[sqlx::test(migrations = false)]
+async fn check_storage_names_a_missing_or_changed_file(options: PgPoolOptions, connect: PgConnectOptions) {
+    let (app_url, path, dir) = stored_file(options, connect, "check-storage").await;
+    let envs = [
+        ("SELAH_DATABASE__URL", app_url.as_str()),
+        ("SELAH_STORAGE__DIR", dir.as_str()),
+    ];
+
+    // The file's content does not have the hash `ab…ab`, so the check finds it changed.
+    let (success, output) = run_and_log(&["check-storage"], &envs);
+    assert!(!success);
+    assert!(output.contains(&format!("changed {}", path.display())), "{output}");
+
+    std::fs::remove_file(&path).unwrap();
+    let (success, output) = run_and_log(&["check-storage"], &envs);
+    assert!(!success);
+    assert!(output.contains(&format!("missing {}", path.display())), "{output}");
 }

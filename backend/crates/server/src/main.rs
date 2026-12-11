@@ -32,6 +32,12 @@ enum Command {
         #[arg(long)]
         config: Option<PathBuf>,
     },
+    /// Check that each score file is in the store and that its content still has its hash.
+    CheckStorage {
+        /// TOML configuration file; environment variables override it.
+        #[arg(long)]
+        config: Option<PathBuf>,
+    },
 }
 
 #[tokio::main]
@@ -41,5 +47,6 @@ async fn main() -> ExitCode {
         Command::Serve { config } => server::serve::run(config.as_deref()).await,
         Command::Migrate { config } => server::migrate::run(config.as_deref()).await,
         Command::CreateAdmin { email, config } => server::create_admin::run(config.as_deref(), &email).await,
+        Command::CheckStorage { config } => server::check_storage::run(config.as_deref()).await,
     }
 }
