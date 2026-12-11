@@ -100,7 +100,7 @@ impl ProviderSignIn {
             expires_at: now + SIGN_IN_ATTEMPT_LIFETIME,
         };
         self.store
-            .start_attempt(self.tokens.hash(&browser), attempt, now)
+            .start_provider_attempt(self.tokens.hash(&browser), attempt, now)
             .await?;
         Ok(Started { browser, url })
     }
@@ -115,7 +115,7 @@ impl ProviderSignIn {
     pub async fn finish(&self, browser: Option<&Token>, state: &str, code: &str) -> Result<Token, AppError> {
         let now = self.clock.now();
         let attempt = match browser {
-            Some(browser) => self.store.take_attempt(self.tokens.hash(browser), now).await?,
+            Some(browser) => self.store.take_provider_attempt(self.tokens.hash(browser), now).await?,
             None => None,
         };
         let attempt = attempt

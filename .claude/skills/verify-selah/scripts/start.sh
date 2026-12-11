@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Usage: start.sh <state dir> [http port] [metrics port] [postgres port] [mock Google port]
+# Usage: start.sh <state dir> [http port] [metrics port] [postgres port] [smtp port] [mailpit port] [mock Google port]
+# With MAILPIT_BIN set to the Mailpit binary, it also starts Mailpit as the test SMTP server and gives selah its address.
 set -euo pipefail
 
 state=$(realpath -m "${1:?state dir}")
 http_port=${2:-18080}
 metrics_port=${3:-19090}
 pg_port=${4:-15432}
-oidc_port=${5:-18090}
+smtp_port=${5:-11025}
+mailpit_port=${6:-18025}
+oidc_port=${7:-18090}
 : "${PG_BIN:?set PG_BIN to the directory holding initdb and pg_ctl}"
 
 mkdir -p "$state"
@@ -34,7 +37,15 @@ echo $! >"$state/oidc-mock.pid"
 curl --silent --fail --retry 10 --retry-all-errors --retry-delay 1 --output /dev/null \
   "http://127.0.0.1:$oidc_port/.well-known/openid-configuration"
 
-SELAH_DATABASE__URL="$app_url" \
+smtp=()
+if [[ -n ${MAILPIT_BIN:-} ]]; then
+  "$MAILPIT_BIN" --smtp "127.0.0.1:$smtp_port" --listen "127.0.0.1:$mailpit_port" >"$state/mailpit.log" 2>&1 &
+  echo $! >"$state/mailpit.pid"
+  smtp=(SELAH_SMTP__HOST=127.0.0.1 SELAH_SMTP__PORT="$smtp_port"
+    SELAH_SMTP__TLS=none SELAH_SMTP__FROM="selah <selah@selah.test>")
+fi
+
+env "${smtp[@]}" SELAH_DATABASE__URL="$app_url" \
   SELAH_HTTP__ADDR="127.0.0.1:$http_port" \
   SELAH_HTTP__PUBLIC_URL="http://127.0.0.1:$http_port" \
   SELAH_AUTH__GOOGLE__CLIENT_ID=selah-e2e \

@@ -1,20 +1,23 @@
-use std::collections::{HashMap, VecDeque};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use domain::audit::{AuditAction, AuditEvent};
 use domain::identity::{
     Email, Password, Provider, SESSION_ABSOLUTE_TIMEOUT, SESSION_IDLE_TIMEOUT, SETUP_LINK_LIFETIME, Token, TokenHash,
 };
-use domain::shared::MemberId;
+use domain::shared::{Actor, MemberId};
 
 use crate::audit::AuditLog;
 use crate::clock::Clock;
 use crate::error::{AppError, PortFuture};
 
 pub mod provider;
+mod sign_in_link;
+mod throttle;
 
 use provider::SignInAttempt;
+pub use sign_in_link::{Mailer, SignInLinkStore, SignInLinks};
+use throttle::Throttle;
 
 const SIGN_IN_FAILURE_LIMIT: usize = 5;
 const SIGN_IN_FAILURE_WINDOW: Duration = Duration::from_mins(15);
@@ -27,8 +30,8 @@ pub struct Credential {
 
 /// Each method that takes an event writes it to the activity log in the same transaction as its change.
 pub trait IdentityStore: Send + Sync {
-    /// The administrator with this email. Creates the member when no member has the email.
-    // shortcut: every member is an administrator; refuse the email of another role once a second role exists.
+    /// The administrator with this email. Creates the member when no member has the email, and fails with
+    /// `AppError::Forbidden` when the member of the email has another role.
     fn administrator<'a>(&'a self, email: &'a Email) -> PortFuture<'a, MemberId>;
     /// Removes the member's password, sessions and earlier setup links, then stores `link` as the member's setup link.
     fn replace_credentials(
@@ -46,19 +49,21 @@ pub trait IdentityStore: Send + Sync {
     fn credential<'a>(&'a self, email: &'a Email) -> PortFuture<'a, Option<Credential>>;
     /// Stores a session created at the time of the event.
     fn start_session(&self, member: MemberId, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
-    /// The member of a session created after `created_after` and last used after `used_after`. Marks it used at `now`.
+    /// The member, with its role, of a session created after `created_after` and last used after `used_after`. Marks
+    /// it used at `now`.
     fn touch_session(
         &self,
         session: TokenHash,
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
-    ) -> PortFuture<'_, Option<MemberId>>;
+    ) -> PortFuture<'_, Option<Actor>>;
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
     /// Stores the browser's attempt and deletes every attempt that expired before `now`.
-    fn start_attempt(&self, browser: TokenHash, attempt: SignInAttempt, now: SystemTime) -> PortFuture<'_, ()>;
+    fn start_provider_attempt(&self, browser: TokenHash, attempt: SignInAttempt, now: SystemTime)
+    -> PortFuture<'_, ()>;
     /// Deletes the browser's attempt, and returns it when it expires after `now`.
-    fn take_attempt(&self, browser: TokenHash, now: SystemTime) -> PortFuture<'_, Option<SignInAttempt>>;
+    fn take_provider_attempt(&self, browser: TokenHash, now: SystemTime) -> PortFuture<'_, Option<SignInAttempt>>;
     /// The member that the provider's subject is linked to.
     fn linked_member<'a>(&'a self, provider: Provider, subject: &'a str) -> PortFuture<'a, Option<MemberId>>;
     /// Links the provider's subject to the member. Does nothing when the subject is already linked.
@@ -84,42 +89,6 @@ pub trait PasswordHasher: Send + Sync {
     fn verify<'a>(&'a self, password: &'a Password, hash: Option<&'a str>) -> PortFuture<'a, bool>;
 }
 
-/// Counts the password sign-ins of each email that failed or are in progress: at most 5 in 15 minutes.
-// shortcut: kept in memory, so a second API server counts on its own (operations.md#發行與部署 rule 5); no limit per client IP yet.
-#[derive(Default)]
-struct SignInThrottle {
-    tries: Mutex<HashMap<Email, VecDeque<SystemTime>>>,
-}
-
-impl SignInThrottle {
-    /// Counts one try of the email, or returns how long the email must wait.
-    fn admit(&self, email: &Email, now: SystemTime) -> Result<(), Duration> {
-        let mut tries = self.tries.lock().unwrap_or_else(PoisonError::into_inner);
-        let age = |at: &SystemTime| now.duration_since(*at).unwrap_or_default();
-        tries.retain(|_, times| {
-            times.retain(|at| age(at) < SIGN_IN_FAILURE_WINDOW);
-            !times.is_empty()
-        });
-        let times = tries.entry(email.clone()).or_default();
-        if times.len() < SIGN_IN_FAILURE_LIMIT {
-            times.push_back(now);
-            return Ok(());
-        }
-        Err(times.front().map_or(SIGN_IN_FAILURE_WINDOW, |oldest| {
-            SIGN_IN_FAILURE_WINDOW.saturating_sub(age(oldest))
-        }))
-    }
-
-    /// Stops counting the try admitted at `at`, because it succeeded.
-    fn forgive(&self, email: &Email, at: SystemTime) {
-        let mut tries = self.tries.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(times) = tries.get_mut(email) else { return };
-        if let Some(index) = times.iter().position(|time| *time == at) {
-            times.remove(index);
-        }
-    }
-}
-
 /// The use cases of password sign-in, with the ports they call.
 pub struct Identity {
     store: Arc<dyn IdentityStore>,
@@ -127,7 +96,7 @@ pub struct Identity {
     tokens: Arc<dyn TokenSource>,
     hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
-    throttle: SignInThrottle,
+    throttle: Throttle,
 }
 
 impl Identity {
@@ -145,7 +114,7 @@ impl Identity {
             tokens,
             hasher,
             clock,
-            throttle: SignInThrottle::default(),
+            throttle: Throttle::new(SIGN_IN_FAILURE_LIMIT, SIGN_IN_FAILURE_WINDOW),
         }
     }
 
@@ -154,7 +123,7 @@ impl Identity {
     ///
     /// # Errors
     ///
-    /// Returns the store's error.
+    /// Returns `AppError::Forbidden` when a member of another role has the email, or the store's error.
     pub async fn create_admin(&self, email: &Email) -> Result<Token, AppError> {
         let now = self.clock.now();
         let member = self.store.administrator(email).await?;
@@ -213,12 +182,12 @@ impl Identity {
         Ok(session)
     }
 
-    /// The member of a session that was used in the last 30 days and created in the last 90 days.
+    /// The member, with its role, of a session that was used in the last 30 days and created in the last 90 days.
     ///
     /// # Errors
     ///
     /// Returns `AppError::Unauthenticated` when no such session has the token, or the store's error.
-    pub async fn authenticate(&self, session: &Token) -> Result<MemberId, AppError> {
+    pub async fn authenticate(&self, session: &Token) -> Result<Actor, AppError> {
         let now = self.clock.now();
         self.store
             .touch_session(
@@ -237,7 +206,7 @@ impl Identity {
     ///
     /// Returns `AppError::Unauthenticated` when no valid session has the token, or the store's error.
     pub async fn sign_out(&self, session: &Token) -> Result<(), AppError> {
-        let member = self.authenticate(session).await?;
+        let member = self.authenticate(session).await?.member;
         let event = event(Some(member), AuditAction::SignedOut, self.clock.now());
         self.store.end_session(self.tokens.hash(session), event).await
     }

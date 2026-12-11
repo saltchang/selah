@@ -164,7 +164,8 @@ jobs:
           # e2e/oidc-mock.ts stands in for Google: selah reaches it as oidc, and the browser as localhost.
           printf '%s\n' SELAH_AUTH__GOOGLE__CLIENT_ID=selah-e2e SELAH_AUTH__GOOGLE__CLIENT_SECRET=selah-e2e-secret \
             SELAH_AUTH__GOOGLE__ISSUER=http://oidc:18090 > deploy/google.env
-          docker compose --file deploy/compose.yaml up --detach --wait
+          # The E2E tests read the sign-in link mails from a test SMTP server.
+          docker compose --file deploy/compose.yaml --file deploy/compose.mailpit.yaml up --detach --wait
           docker run --detach --name oidc-mock --network selah_default --network-alias oidc \
             --publish 127.0.0.1:18090:18090 \
             --env OIDC_MOCK_ISSUER=http://oidc:18090 --env OIDC_MOCK_BROWSER_URL=http://localhost:18090 \

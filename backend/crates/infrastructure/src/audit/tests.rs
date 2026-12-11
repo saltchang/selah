@@ -13,13 +13,13 @@ async fn records_an_event_without_a_member(pool: PgPool) {
         occurred_at: SystemTime::UNIX_EPOCH,
     };
     PgAuditLog::new(pool.clone()).record(event).await.unwrap();
-    let row = sqlx::query!("SELECT member_id, action, occurred_at FROM audit_event")
+    let row = sqlx::query!("SELECT member_id, action, occurred_at, target_id FROM audit_event")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(
-        (row.member_id, row.action.as_str(), row.occurred_at),
-        (None, "sign_in.failed", OffsetDateTime::UNIX_EPOCH)
+        (row.member_id, row.action.as_str(), row.occurred_at, row.target_id),
+        (None, "sign_in.failed", OffsetDateTime::UNIX_EPOCH, None)
     );
 }
 

@@ -52,6 +52,9 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "description": "The setup link is unknown, used or older than 30 minutes.",
             "content": {
@@ -124,6 +127,9 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "408": {
             "$ref": "#/components/responses/Timeout"
           },
@@ -181,6 +187,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "408": {
             "$ref": "#/components/responses/Timeout"
@@ -306,6 +315,181 @@
         }
       }
     },
+    "/api/v1/sign-in-methods": {
+      "get": {
+        "operationId": "getSignInMethods",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Read which sign-in methods the deployment offers",
+        "description": "Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The sign-in methods besides the password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInMethods"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/sign-in-links": {
+      "post": {
+        "operationId": "requestSignInLink",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Mail a sign-in link",
+        "description": "Starts a sign-in attempt in this browser and queues a mail with a sign-in link to the email. The mail goes out only when a member has the email, but the response is the same either way. The link works once, for 10 minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour, the response is `429` until the oldest request is an hour old.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInLinkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The attempt is started and the mail is queued.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The attempt cookie `__Host-selah_sign_in_attempt`, with `Path=/`, `Max-Age=600`, `Secure`, `HttpOnly` and `SameSite=Lax`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "description": "The deployment has no SMTP configuration, so it offers no sign-in link.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "429": {
+            "description": "The email asked for too many sign-in links.",
+            "headers": {
+              "Retry-After": {
+                "description": "The seconds to wait before the next try.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/sign-in-links/session": {
+      "post": {
+        "operationId": "signInWithLink",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Sign in with a sign-in link",
+        "description": "Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInLinkUse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The member is signed in.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of the attempt cookie.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "description": "The link is unknown, used or older than 10 minutes, the request has no attempt cookie of the attempt, or the deployment offers no sign-in link.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/music-works": {
       "get": {
         "operationId": "listMusicWorks",
@@ -357,6 +541,218 @@
           },
           "422": {
             "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMusicWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "Create a music work",
+        "description": "Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A key the client creates for each new music work, such as a UUID.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicWorkChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The music work is created.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "description": "The path of the music work.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicWorkItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getMusicWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "Get a music work",
+        "description": "Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current title and `ETag`.",
+        "responses": {
+          "200": {
+            "description": "The music work.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicWorkItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateMusicWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "Change the title of a music work",
+        "description": "Changes the music work by a JSON Merge Patch (RFC 7396). Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "The `ETag` of the music work, such as `\"3\"`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicWorkChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The music work after the change.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicWorkItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -452,6 +848,12 @@
           }
         }
       },
+      "Email": {
+        "type": "string",
+        "format": "email",
+        "minLength": 3,
+        "maxLength": 254
+      },
       "SignIn": {
         "type": "object",
         "additionalProperties": false,
@@ -461,10 +863,7 @@
         ],
         "properties": {
           "email": {
-            "type": "string",
-            "format": "email",
-            "minLength": 3,
-            "maxLength": 254
+            "$ref": "#/components/schemas/Email"
           },
           "password": {
             "$ref": "#/components/schemas/Password"
@@ -489,13 +888,53 @@
           }
         }
       },
+      "SignInMethods": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sign_in_link"
+        ],
+        "properties": {
+          "sign_in_link": {
+            "description": "Whether members can sign in with a link sent by email.",
+            "type": "boolean"
+          }
+        }
+      },
+      "SignInLinkRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/Email"
+          }
+        }
+      },
+      "SignInLinkUse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "description": "The token after `#token=` in the sign-in link.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
       "MusicWorkItem": {
         "type": "object",
         "additionalProperties": false,
         "required": [
           "id",
           "title",
-          "version_count"
+          "version_count",
+          "revision"
         ],
         "properties": {
           "id": {
@@ -510,6 +949,11 @@
           "version_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "revision": {
+            "description": "The revision that `If-Match` sends back. It is the number in `ETag`.",
+            "type": "integer",
+            "minimum": 1
           }
         }
       },
@@ -536,11 +980,35 @@
             ]
           }
         }
+      },
+      "MusicWorkChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
       }
     },
     "responses": {
       "BadRequest": {
         "description": "The request body is not JSON, or its content type is not `application/json`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The member's role may not do this, or another site sent the request.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -623,6 +1091,44 @@
               "type": "string"
             }
           }
+        }
+      },
+      "NotFound": {
+        "description": "No music work has the ID.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "PreconditionFailed": {
+        "description": "The resource changed after the revision in `If-Match`, or `If-Match` holds no revision.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "PreconditionRequired": {
+        "description": "The request has no `If-Match` header.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    },
+    "headers": {
+      "ETag": {
+        "description": "The revision of the music work, such as `\"3\"`. Each change adds 1.",
+        "schema": {
+          "type": "string"
         }
       }
     }

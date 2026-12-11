@@ -71,6 +71,57 @@ test("deletes the session to sign out", async () => {
   });
 });
 
+test("reads whether the deployment offers a sign-in link", async () => {
+  respond(200, { sign_in_link: true });
+
+  expect(await gateway().signInMethods()).toEqual({
+    ok: true,
+    value: { signInLink: true },
+  });
+  expect(await sent()).toEqual({
+    method: "GET",
+    url: "http://selah.test/api/v1/sign-in-methods",
+    body: null,
+  });
+});
+
+test("sends the email to request a sign-in link", async () => {
+  respond(202);
+
+  expect(await gateway().requestSignInLink("a@selah.test")).toEqual({
+    ok: true,
+    value: null,
+  });
+  expect(await sent()).toEqual({
+    method: "POST",
+    url: "http://selah.test/api/v1/sign-in-links",
+    body: JSON.stringify({ email: "a@selah.test" }),
+  });
+});
+
+test("sends the sign-in link's token to sign in", async () => {
+  respond(204);
+
+  expect(await gateway().signInWithLink("t1")).toEqual({
+    ok: true,
+    value: null,
+  });
+  expect(await sent()).toEqual({
+    method: "POST",
+    url: "http://selah.test/api/v1/sign-in-links/session",
+    body: JSON.stringify({ token: "t1" }),
+  });
+});
+
+test("returns the error of a failed sign-in methods request", async () => {
+  respond(503, { request_id: "r1" });
+
+  expect(await gateway().signInMethods()).toEqual({
+    ok: false,
+    error: { kind: "unavailable", requestId: "r1" },
+  });
+});
+
 test.each([
   [401, "unauthenticated"],
   [404, "notFound"],

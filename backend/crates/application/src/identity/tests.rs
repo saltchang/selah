@@ -1,5 +1,8 @@
+use std::collections::HashMap;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use domain::shared::Role;
 use uuid::Uuid;
 
 use super::*;
@@ -144,14 +147,17 @@ impl IdentityStore for InMemory {
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
-    ) -> PortFuture<'_, Option<MemberId>> {
+    ) -> PortFuture<'_, Option<Actor>> {
         self.respond(move |state| {
             let session = state
                 .sessions
                 .get_mut(&session)
                 .filter(|session| session.created_at > created_after && session.used_at > used_after)?;
             session.used_at = now;
-            Some(session.member)
+            Some(Actor {
+                member: session.member,
+                role: Role::Administrator,
+            })
         })
     }
 
@@ -162,14 +168,19 @@ impl IdentityStore for InMemory {
         })
     }
 
-    fn start_attempt(&self, browser: TokenHash, attempt: SignInAttempt, now: SystemTime) -> PortFuture<'_, ()> {
+    fn start_provider_attempt(
+        &self,
+        browser: TokenHash,
+        attempt: SignInAttempt,
+        now: SystemTime,
+    ) -> PortFuture<'_, ()> {
         self.respond(move |state| {
             state.attempts.retain(|_, attempt| attempt.expires_at > now);
             state.attempts.insert(browser, attempt);
         })
     }
 
-    fn take_attempt(&self, browser: TokenHash, now: SystemTime) -> PortFuture<'_, Option<SignInAttempt>> {
+    fn take_provider_attempt(&self, browser: TokenHash, now: SystemTime) -> PortFuture<'_, Option<SignInAttempt>> {
         self.respond(move |state| {
             state
                 .attempts
@@ -276,7 +287,13 @@ pub(super) fn with_admin() -> (Identity, Arc<InMemory>) {
 fn an_administrator_sets_a_password_with_the_setup_link_then_signs_in() {
     let (identity, ports) = with_admin();
     let session = block_on(identity.sign_in(&email(), &right())).unwrap();
-    assert_eq!(block_on(identity.authenticate(&session)), Ok(member_id(0)));
+    assert_eq!(
+        block_on(identity.authenticate(&session)),
+        Ok(Actor {
+            member: member_id(0),
+            role: Role::Administrator
+        })
+    );
     assert_eq!(
         ports.events(),
         [

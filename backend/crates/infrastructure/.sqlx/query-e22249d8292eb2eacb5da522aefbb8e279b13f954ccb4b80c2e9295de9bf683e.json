@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO member (email, role) VALUES ($1, 'administrator')\n             ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email WHERE member.role = 'administrator'\n             RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "member",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e22249d8292eb2eacb5da522aefbb8e279b13f954ccb4b80c2e9295de9bf683e"
+}

@@ -16,6 +16,7 @@ use crate::problem::{FieldError, Problem};
 
 const SESSION_COOKIE: &str = "__Host-selah_session";
 const SIGN_IN_COOKIE: &str = "__Host-selah_sign_in";
+const ATTEMPT_COOKIE: &str = "__Host-selah_sign_in_attempt";
 const SIGNED_IN: &str = "/";
 const SIGN_IN_FAILED: &str = "/sign-in-failed";
 
@@ -31,6 +32,23 @@ pub struct PasswordSetup {
 pub struct SignIn {
     email: String,
     password: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignInLinkRequest {
+    email: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignInLinkUse {
+    token: String,
+}
+
+#[derive(Serialize)]
+pub struct SignInMethods {
+    sign_in_link: bool,
 }
 
 /// Both values, or a validation problem that lists each invalid field.
@@ -58,6 +76,14 @@ pub struct SignInProviders {
 /// The value of `Set-Cookie`, with the attributes of docs/architecture/security.md#web-client.
 fn cookie(name: &str, value: &str, max_age_seconds: u64) -> String {
     format!("{name}={value}; Path=/; Max-Age={max_age_seconds}; Secure; HttpOnly; SameSite=Lax")
+}
+
+fn session_cookie(value: &str, max_age_seconds: u64) -> String {
+    cookie(SESSION_COOKIE, value, max_age_seconds)
+}
+
+fn session_token(headers: &HeaderMap) -> Option<Token> {
+    cookie_token(headers, SESSION_COOKIE)
 }
 
 fn cookie_token(headers: &HeaderMap, cookie: &str) -> Option<Token> {
@@ -108,14 +134,14 @@ pub async fn sign_in(
         ("/password", Password::parse(body.password)),
     )?;
     let session = state.identity.sign_in(&email, &password).await?;
-    let cookie = cookie(SESSION_COOKIE, session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs());
+    let cookie = session_cookie(session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs());
     Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie)]))
 }
 
 pub async fn sign_out(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<impl IntoResponse, Problem> {
-    let session = cookie_token(&headers, SESSION_COOKIE).ok_or_else(Problem::unauthenticated)?;
+    let session = session_token(&headers).ok_or_else(Problem::unauthenticated)?;
     state.identity.sign_out(&session).await?;
-    Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie(SESSION_COOKIE, "", 0))]))
+    Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, session_cookie("", 0))]))
 }
 
 pub async fn providers(State(state): State<Arc<AppState>>) -> Json<SignInProviders> {
@@ -163,7 +189,7 @@ pub async fn finish_google(
     let clear = cookie(SIGN_IN_COOKIE, "", 0);
     match result {
         Ok(session) => {
-            let session = cookie(SESSION_COOKIE, session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs());
+            let session = session_cookie(session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs());
             redirect(SIGNED_IN, [clear, session])
         }
         Err(error) => {
@@ -173,13 +199,50 @@ pub async fn finish_google(
     }
 }
 
-/// Lets the request through when its cookie holds a valid session.
+pub async fn sign_in_methods(State(state): State<Arc<AppState>>) -> Json<SignInMethods> {
+    Json(SignInMethods {
+        sign_in_link: state.sign_in_links.is_some(),
+    })
+}
+
+pub async fn request_sign_in_link(
+    State(state): State<Arc<AppState>>,
+    JsonBody(body): JsonBody<SignInLinkRequest>,
+) -> Result<impl IntoResponse, Problem> {
+    let links = state.sign_in_links.as_ref().ok_or_else(Problem::not_found)?;
+    let email = Email::parse(&body.email).map_err(|_| Problem::validation(vec![FieldError::invalid("/email")]))?;
+    let attempt = links.request(&email).await?;
+    let cookie = cookie(ATTEMPT_COOKIE, attempt.expose(), SIGN_IN_ATTEMPT_LIFETIME.as_secs());
+    Ok((StatusCode::ACCEPTED, [(SET_COOKIE, cookie)]))
+}
+
+pub async fn sign_in_with_link(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    JsonBody(body): JsonBody<SignInLinkUse>,
+) -> Result<impl IntoResponse, Problem> {
+    let links = state.sign_in_links.as_ref().ok_or_else(Problem::not_found)?;
+    let link = Token::parse(body.token).map_err(|_| Problem::validation(vec![FieldError::invalid("/token")]))?;
+    let attempt = cookie_token(&headers, ATTEMPT_COOKIE).ok_or_else(Problem::not_found)?;
+    let session = links.sign_in(&attempt, &link).await?;
+    let cookies = AppendHeaders([
+        (
+            SET_COOKIE,
+            session_cookie(session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs()),
+        ),
+        (SET_COOKIE, cookie(ATTEMPT_COOKIE, "", 0)),
+    ]);
+    Ok((StatusCode::NO_CONTENT, cookies))
+}
+
+/// Lets the request through when its cookie holds a valid session, with the session's `Actor` as an extension.
 pub async fn require_session(
     State(state): State<Arc<AppState>>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Result<Response, Problem> {
-    let session = cookie_token(request.headers(), SESSION_COOKIE).ok_or_else(Problem::unauthenticated)?;
-    state.identity.authenticate(&session).await?;
+    let session = session_token(request.headers()).ok_or_else(Problem::unauthenticated)?;
+    let actor = state.identity.authenticate(&session).await?;
+    request.extensions_mut().insert(actor);
     Ok(next.run(request).await)
 }

@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use application::error::AppError;
 use application::identity::provider::SignInAttempt;
 use application::identity::{PasswordHasher, TokenSource};
 use domain::audit::AuditAction;
@@ -24,6 +25,13 @@ fn event(member: MemberId, action: AuditAction, occurred_at: SystemTime) -> Audi
         member: Some(member),
         action,
         occurred_at,
+    }
+}
+
+const fn administrator(member: MemberId) -> Actor {
+    Actor {
+        member,
+        role: Role::Administrator,
     }
 }
 
@@ -61,6 +69,31 @@ async fn administrator_creates_the_member_once(pool: PgPool) {
     let store = PgIdentityStore::new(pool);
     let first = store.administrator(&email()).await.unwrap();
     assert_eq!(store.administrator(&email()).await.unwrap(), first);
+}
+
+#[sqlx::test]
+async fn administrator_refuses_the_email_of_a_member_with_another_role(pool: PgPool) {
+    let store = PgIdentityStore::new(pool.clone());
+    let member = store.administrator(&email()).await.unwrap();
+    sqlx::query!("UPDATE member SET role = 'viewer' WHERE id = $1", member.as_uuid())
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(store.administrator(&email()).await, Err(AppError::Forbidden));
+}
+
+#[sqlx::test]
+async fn a_session_tells_the_role_of_its_member(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    sqlx::query!("UPDATE member SET role = 'editor' WHERE id = $1", member.as_uuid())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let actor = store
+        .touch_session(link(2), NOW, NOW - MINUTE, NOW - MINUTE)
+        .await
+        .unwrap();
+    assert_eq!(actor.map(|actor| actor.role), Some(Role::Editor));
 }
 
 #[sqlx::test]
@@ -131,11 +164,11 @@ async fn a_session_lasts_until_a_timeout_or_its_end(pool: PgPool) {
 
     assert_eq!(
         store.touch_session(link(2), later, before, before).await.unwrap(),
-        Some(member)
+        Some(administrator(member))
     );
     assert_eq!(
         store.touch_session(link(2), later, before, NOW).await.unwrap(),
-        Some(member)
+        Some(administrator(member))
     );
     assert_eq!(store.touch_session(link(2), later, before, later).await.unwrap(), None);
     assert_eq!(store.touch_session(link(2), later, NOW, before).await.unwrap(), None);
@@ -164,26 +197,29 @@ fn attempt(state: &str, expires_at: SystemTime) -> SignInAttempt {
 async fn an_attempt_is_taken_once_before_it_expires(pool: PgPool) {
     let store = PgIdentityStore::new(pool);
     let first = attempt("first", NOW + 10 * MINUTE);
-    store.start_attempt(link(1), first.clone(), NOW).await.unwrap();
+    store.start_provider_attempt(link(1), first.clone(), NOW).await.unwrap();
     store
-        .start_attempt(link(2), attempt("second", NOW + 10 * MINUTE), NOW)
+        .start_provider_attempt(link(2), attempt("second", NOW + 10 * MINUTE), NOW)
         .await
         .unwrap();
 
-    assert_eq!(store.take_attempt(link(1), NOW).await.unwrap(), Some(first));
-    assert_eq!(store.take_attempt(link(1), NOW).await.unwrap(), None);
-    assert_eq!(store.take_attempt(link(2), NOW + 10 * MINUTE).await.unwrap(), None);
+    assert_eq!(store.take_provider_attempt(link(1), NOW).await.unwrap(), Some(first));
+    assert_eq!(store.take_provider_attempt(link(1), NOW).await.unwrap(), None);
+    assert_eq!(
+        store.take_provider_attempt(link(2), NOW + 10 * MINUTE).await.unwrap(),
+        None
+    );
 }
 
 #[sqlx::test]
 async fn a_new_attempt_deletes_the_expired_ones(pool: PgPool) {
     let store = PgIdentityStore::new(pool.clone());
     store
-        .start_attempt(link(1), attempt("old", NOW + MINUTE), NOW)
+        .start_provider_attempt(link(1), attempt("old", NOW + MINUTE), NOW)
         .await
         .unwrap();
     store
-        .start_attempt(link(2), attempt("new", NOW + 12 * MINUTE), NOW + 2 * MINUTE)
+        .start_provider_attempt(link(2), attempt("new", NOW + 12 * MINUTE), NOW + 2 * MINUTE)
         .await
         .unwrap();
 

@@ -8,8 +8,20 @@ msgstr ""
 "Language: zh-Hant-TW\n"
 
 #. js-lingui-explicit-id
+msgid "common.cancel"
+msgstr "取消"
+
+#. js-lingui-explicit-id
 msgid "common.retry"
 msgstr "再試一次"
+
+#. js-lingui-explicit-id
+msgid "error.conflict"
+msgstr "其他人在這段時間修改了它。頁面已顯示他們的修改，請再試一次。"
+
+#. js-lingui-explicit-id
+msgid "error.forbidden"
+msgstr "你的權限角色不能做這件事。"
 
 #. js-lingui-explicit-id
 msgid "error.invalid"
@@ -68,6 +80,18 @@ msgid "identity.signIn.google"
 msgstr "以 Google 登入"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.invalidEmail"
+msgstr "請輸入有效的 email。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.linkSent"
+msgstr "如果這個 email 屬於一位成員，selah 會把登入連結寄到這個 email。請在 10 分鐘內用這個瀏覽器開啟連結。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.linkUnusable"
+msgstr "這個登入連結已使用過、已超過 10 分鐘、不是這個瀏覽器最新要求的連結，或屬於另一個瀏覽器。請在開啟連結的瀏覽器重新要求連結。"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.mismatch"
 msgstr "Email 與密碼不相符。"
 
@@ -80,6 +104,10 @@ msgid "identity.signIn.providerFailed"
 msgstr "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用密碼登入。"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.requestLink"
+msgstr "寄登入連結給我"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.submit"
 msgstr "登入"
 
@@ -88,8 +116,44 @@ msgid "identity.signIn.title"
 msgstr "登入"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.tooManyLinks"
+msgstr "這個 email 要求了太多次登入連結。請 1 小時後再試。"
+
+#. js-lingui-explicit-id
+msgid "identity.signInWithLink.submit"
+msgstr "登入"
+
+#. js-lingui-explicit-id
+msgid "identity.signInWithLink.title"
+msgstr "以連結登入"
+
+#. js-lingui-explicit-id
 msgid "identity.signOut"
 msgstr "登出"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.created"
+msgstr "已新增「{title}」。"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.submit"
+msgstr "新增"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.title"
+msgstr "新增作品"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.invalidTitle"
+msgstr "請輸入 1 到 200 個字元的標題。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.title"
+msgstr "標題"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.created"
+msgstr "在這個頁面新增的作品"
 
 #. js-lingui-explicit-id
 msgid "library.musicWorks.empty"
@@ -110,6 +174,14 @@ msgstr "作品"
 #. js-lingui-explicit-id
 msgid "library.musicWorks.versions"
 msgstr "{count} 個版本"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.edit"
+msgstr "修改「{title}」"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.save"
+msgstr "儲存"
 
 #. js-lingui-explicit-id
 msgid "settings.locale"

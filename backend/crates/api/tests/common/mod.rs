@@ -2,7 +2,7 @@
 #![expect(clippy::unwrap_used, reason = "a failed unwrap in a test helper fails the test")]
 #![allow(dead_code, reason = "each test binary uses a part of this module")]
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -10,10 +10,12 @@ use application::audit::AuditLog;
 use application::clock::Clock;
 use application::error::{AppError, PortFuture};
 use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
-use application::identity::{Credential, Identity, IdentityStore, PasswordHasher, TokenSource};
+use application::identity::{
+    Credential, Identity, IdentityStore, Mailer, PasswordHasher, SignInLinkStore, SignInLinks, TokenSource,
+};
 use domain::audit::AuditEvent;
 use domain::identity::{Email, Password, Provider, Token, TokenHash};
-use domain::shared::MemberId;
+use domain::shared::{Actor, MemberId, Role, SignInAttemptId};
 use uuid::Uuid;
 
 pub const EMAIL: &str = "admin@example.com";
@@ -27,16 +29,26 @@ struct State {
     password_hash: Option<String>,
     link: Option<TokenHash>,
     sessions: Vec<TokenHash>,
-    attempts: Vec<(TokenHash, SignInAttempt)>,
+    provider_attempts: Vec<(TokenHash, SignInAttempt)>,
     nonce: Option<String>,
+    attempts: Vec<Attempt>,
+    mailed: Vec<String>,
 }
 
-/// One member, `EMAIL`. Each port fails once `down` is set.
+struct Attempt {
+    browser: TokenHash,
+    email: Email,
+    link: Option<TokenHash>,
+    used: bool,
+}
+
+/// One member, `EMAIL`, who is an administrator, or a viewer once `viewer` is set. Each port fails once `down` is set.
 #[derive(Default)]
 pub struct Members {
     state: Mutex<State>,
     tokens: AtomicU64,
     pub down: Mutex<Option<fn() -> AppError>>,
+    pub viewer: AtomicBool,
 }
 
 const MEMBER: MemberId = MemberId::new(Uuid::from_u128(1));
@@ -98,22 +110,31 @@ impl IdentityStore for Members {
         _: SystemTime,
         _: SystemTime,
         _: SystemTime,
-    ) -> PortFuture<'_, Option<MemberId>> {
-        self.respond(move |state| state.sessions.contains(&session).then_some(MEMBER))
+    ) -> PortFuture<'_, Option<Actor>> {
+        let role = if self.viewer.load(Ordering::Relaxed) {
+            Role::Viewer
+        } else {
+            Role::Administrator
+        };
+        let actor = Actor { member: MEMBER, role };
+        self.respond(move |state| state.sessions.contains(&session).then_some(actor))
     }
 
     fn end_session(&self, session: TokenHash, _: AuditEvent) -> PortFuture<'_, ()> {
         self.respond(move |state| state.sessions.retain(|known| *known != session))
     }
 
-    fn start_attempt(&self, browser: TokenHash, attempt: SignInAttempt, _: SystemTime) -> PortFuture<'_, ()> {
-        self.respond(move |state| state.attempts.push((browser, attempt)))
+    fn start_provider_attempt(&self, browser: TokenHash, attempt: SignInAttempt, _: SystemTime) -> PortFuture<'_, ()> {
+        self.respond(move |state| state.provider_attempts.push((browser, attempt)))
     }
 
-    fn take_attempt(&self, browser: TokenHash, _: SystemTime) -> PortFuture<'_, Option<SignInAttempt>> {
+    fn take_provider_attempt(&self, browser: TokenHash, _: SystemTime) -> PortFuture<'_, Option<SignInAttempt>> {
         self.respond(move |state| {
-            let index = state.attempts.iter().position(|(known, _)| *known == browser)?;
-            Some(state.attempts.remove(index).1)
+            let index = state
+                .provider_attempts
+                .iter()
+                .position(|(known, _)| *known == browser)?;
+            Some(state.provider_attempts.remove(index).1)
         })
     }
 
@@ -144,6 +165,64 @@ impl OpenIdProvider for Members {
                 nonce: state.nonce.clone(),
             })
         })
+    }
+}
+
+fn attempt_index(attempt: SignInAttemptId) -> usize {
+    usize::try_from(attempt.as_uuid().as_u128()).unwrap()
+}
+
+impl State {
+    fn open_attempt(&mut self, browser: TokenHash, link: TokenHash) -> Option<&mut Attempt> {
+        self.attempts
+            .iter_mut()
+            .find(|attempt| attempt.browser == browser && attempt.link == Some(link) && !attempt.used)
+    }
+}
+
+/// Ignores time: every attempt stays open until it is used.
+impl SignInLinkStore for Members {
+    fn start_attempt<'a>(&'a self, browser: TokenHash, email: &'a Email, _: SystemTime) -> PortFuture<'a, ()> {
+        self.respond(move |state| {
+            state.attempts.push(Attempt {
+                browser,
+                email: email.clone(),
+                link: None,
+                used: false,
+            });
+        })
+    }
+
+    fn recipient(&self, attempt: SignInAttemptId, _: SystemTime) -> PortFuture<'_, Option<Email>> {
+        self.respond(move |state| {
+            let email = &state.attempts[attempt_index(attempt)].email;
+            (email.as_str() == EMAIL).then(|| email.clone())
+        })
+    }
+
+    fn set_link(&self, attempt: SignInAttemptId, link: TokenHash) -> PortFuture<'_, ()> {
+        self.respond(move |state| state.attempts[attempt_index(attempt)].link = Some(link))
+    }
+
+    fn link_member(&self, browser: TokenHash, link: TokenHash, _: SystemTime) -> PortFuture<'_, Option<MemberId>> {
+        self.respond(move |state| state.open_attempt(browser, link).map(|_| MEMBER))
+    }
+
+    fn use_link(&self, browser: TokenHash, link: TokenHash, session: TokenHash, _: AuditEvent) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            let Some(attempt) = state.open_attempt(browser, link) else {
+                return false;
+            };
+            attempt.used = true;
+            state.sessions.push(session);
+            true
+        })
+    }
+}
+
+impl Mailer for Members {
+    fn send_sign_in_link<'a>(&'a self, _: &'a Email, link: &'a Token) -> PortFuture<'a, ()> {
+        self.respond(|state| state.mailed.push(link.expose().to_owned()))
     }
 }
 
@@ -201,6 +280,23 @@ pub fn google(members: &Arc<Members>) -> Arc<ProviderSignIn> {
         members.clone(),
         members.clone(),
     ))
+}
+
+pub fn sign_in_links(members: &Arc<Members>) -> Arc<SignInLinks> {
+    Arc::new(SignInLinks::new(
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+    ))
+}
+
+/// Runs the mail job of the latest attempt, as the worker does, and returns the link's token when a mail went out.
+pub async fn mail_latest(members: &Members, links: &SignInLinks) -> Option<String> {
+    let latest = members.state.lock().unwrap().attempts.len() - 1;
+    let attempt = SignInAttemptId::new(Uuid::from_u128(latest as u128));
+    links.send(attempt).await.unwrap();
+    members.state.lock().unwrap().mailed.pop()
 }
 
 /// The token of a new setup link for `EMAIL`.

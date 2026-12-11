@@ -25,8 +25,16 @@ paths:
     $ref: identity.yaml#/paths/google-sign-in
   /api/v1/sign-in/google/callback:
     $ref: identity.yaml#/paths/google-callback
+  /api/v1/sign-in-methods:
+    $ref: identity.yaml#/paths/sign-in-methods
+  /api/v1/sign-in-links:
+    $ref: identity.yaml#/paths/sign-in-links
+  /api/v1/sign-in-links/session:
+    $ref: identity.yaml#/paths/sign-in-link-session
   /api/v1/music-works:
     $ref: library.yaml#/paths/music-works
+  /api/v1/music-works/{id}:
+    $ref: library.yaml#/paths/music-work
 components:
   securitySchemes:
     session:

@@ -2,7 +2,9 @@ import type { AppErrorKind, Result } from "@selah/core/application/result";
 
 const kinds: Partial<Record<number, AppErrorKind>> = {
   401: "unauthenticated",
+  403: "forbidden",
   404: "notFound",
+  412: "conflict",
   422: "invalid",
   429: "rateLimited",
   503: "unavailable",

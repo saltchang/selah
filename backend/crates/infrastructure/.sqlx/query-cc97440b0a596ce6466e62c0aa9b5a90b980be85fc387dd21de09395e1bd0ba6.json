@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM sign_in_attempt WHERE browser_hash = $1\n             RETURNING provider, state, nonce, verifier, expires_at",
+  "query": "DELETE FROM provider_sign_in_attempt WHERE browser_hash = $1\n             RETURNING provider, state, nonce, verifier, expires_at",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "sign_in_attempt",
+            "table": "provider_sign_in_attempt",
             "name": "provider"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "sign_in_attempt",
+            "table": "provider_sign_in_attempt",
             "name": "state"
           }
         }
@@ -31,7 +31,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "sign_in_attempt",
+            "table": "provider_sign_in_attempt",
             "name": "nonce"
           }
         }
@@ -42,7 +42,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "sign_in_attempt",
+            "table": "provider_sign_in_attempt",
             "name": "verifier"
           }
         }
@@ -53,7 +53,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "sign_in_attempt",
+            "table": "provider_sign_in_attempt",
             "name": "expires_at"
           }
         }
@@ -72,5 +72,5 @@
       false
     ]
   },
-  "hash": "fd0afea9c8f4433a1300ed064a8d53d66405107399f671cd49e75ee7c8582b9f"
+  "hash": "cc97440b0a596ce6466e62c0aa9b5a90b980be85fc387dd21de09395e1bd0ba6"
 }

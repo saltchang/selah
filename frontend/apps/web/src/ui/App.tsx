@@ -8,9 +8,17 @@ import {
 import { useState } from "react";
 import { LoadError } from "./errors";
 import { LocalePicker } from "./LocalePicker";
-import { MusicWorkList, type ListMusicWorks } from "./MusicWorkList";
+import { MusicWorkList, type LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
-import { SignIn, type ListSignInProviders, type SignInAction } from "./SignIn";
+import {
+  SignIn,
+  type ListSignInProviders,
+  type RequestSignInLinkAction,
+  type SignInAction,
+  type SignInMethodsAction,
+  type SignInNotice,
+} from "./SignIn";
+import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
 import { SignOut, type SignOutAction } from "./SignOut";
 
 export interface IdentityActions {
@@ -18,32 +26,45 @@ export interface IdentityActions {
   readonly signIn: SignInAction;
   readonly signOut: SignOutAction;
   readonly listSignInProviders: ListSignInProviders;
+  readonly signInMethods: SignInMethodsAction;
+  readonly requestSignInLink: RequestSignInLinkAction;
+  readonly signInWithLink: SignInWithLinkAction;
 }
 
 type View =
-  "setPassword" | "passwordSet" | "signIn" | "providerFailed" | "musicWorks";
+  | "setPassword"
+  | "signInWithLink"
+  | { readonly signIn: SignInNotice }
+  | "musicWorks";
 
-const firstView = (setupToken: string | null, signInFailed: boolean): View => {
+const firstView = (
+  setupToken: string | null,
+  signInLinkToken: string | null,
+  signInFailed: boolean,
+): View => {
   if (setupToken !== null) return "setPassword";
-  return signInFailed ? "providerFailed" : "musicWorks";
+  if (signInLinkToken !== null) return "signInWithLink";
+  return signInFailed ? { signIn: "providerFailed" } : "musicWorks";
 };
 
 const isUnauthenticated = (error: Readonly<Error>) =>
   error instanceof LoadError && error.appError.kind === "unauthenticated";
 
 export function App({
-  listMusicWorks,
+  library,
   identity,
   setupToken,
+  signInLinkToken,
   signInFailed,
 }: {
-  readonly listMusicWorks: ListMusicWorks;
+  readonly library: LibraryActions;
   readonly identity: IdentityActions;
   readonly setupToken: string | null;
+  readonly signInLinkToken: string | null;
   readonly signInFailed: boolean;
 }) {
   const [view, setView] = useState<View>(() =>
-    firstView(setupToken, signInFailed),
+    firstView(setupToken, signInLinkToken, signInFailed),
   );
   // The list shows a retry button, so a failed request is not retried behind the member's back.
   const [queryClient] = useState(
@@ -52,7 +73,7 @@ export function App({
         defaultOptions: { queries: { retry: false } },
         queryCache: new QueryCache({
           onError: (error: Readonly<Error>) => {
-            if (isUnauthenticated(error)) setView("signIn");
+            if (isUnauthenticated(error)) setView({ signIn: null });
           },
         }),
       }),
@@ -62,7 +83,7 @@ export function App({
   };
   const showSignIn = () => {
     forgetWhatTheMemberLoaded();
-    setView("signIn");
+    setView({ signIn: null });
   };
 
   return (
@@ -80,21 +101,28 @@ export function App({
             <SetPassword
               setPassword={identity.setPassword}
               token={setupToken}
-              onPasswordSet={() => setView("passwordSet")}
+              onPasswordSet={() => setView({ signIn: "passwordSet" })}
             />
           )}
-          {(view === "signIn" ||
-            view === "passwordSet" ||
-            view === "providerFailed") && (
+          {view === "signInWithLink" && signInLinkToken !== null && (
+            <SignInWithLink
+              signInWithLink={identity.signInWithLink}
+              token={signInLinkToken}
+              onSignedIn={() => setView("musicWorks")}
+              onUnusable={() => setView({ signIn: "linkUnusable" })}
+            />
+          )}
+          {typeof view === "object" && (
             <SignIn
               signIn={identity.signIn}
               listProviders={identity.listSignInProviders}
-              passwordSet={view === "passwordSet"}
-              providerFailed={view === "providerFailed"}
+              signInMethods={identity.signInMethods}
+              requestSignInLink={identity.requestSignInLink}
+              notice={view.signIn}
               onSignedIn={() => setView("musicWorks")}
             />
           )}
-          {view === "musicWorks" && <MusicWorkList list={listMusicWorks} />}
+          {view === "musicWorks" && <MusicWorkList library={library} />}
         </main>
       </QueryClientProvider>
     </I18nProvider>

@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { setupLink } from "./admin";
+import { clearMail, signInLinkMailedTo } from "./mailpit";
 
 // e2e/oidc-mock.ts stands in for Google. `selah create-admin` creates the member that the Google account belongs to.
 const email = "e2e-google@selah.test";
@@ -97,4 +98,29 @@ test("the callback URL opened in another browser signs in no one", async ({
   await otherPage.goto(url);
   await expectFailed(otherPage);
   await other.close();
+});
+
+test("a sign-in link and a Google sign-in in one browser leave each other working", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  // A new member per run, because the server counts the link requests of an email for an hour.
+  const member = `e2e-google-link-${Date.now()}@selah.test`;
+  setupLink(member);
+  await clearMail(page, member);
+  await page.goto("/");
+  await page.getByLabel("Email").fill(member);
+  await page.getByRole("button", { name: "寄登入連結給我" }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  const link = await signInLinkMailedTo(page, member);
+
+  await atGoogle(page, member);
+  await continueAtGoogle(page);
+  await expectSignedIn(page);
+  await page.getByRole("button", { name: "登出" }).click();
+
+  await page.goto(link);
+  await page.getByRole("button", { name: "登入", exact: true }).click();
+  await expectSignedIn(page);
 });

@@ -16,6 +16,9 @@ pub struct Config {
     pub metrics: Metrics,
     pub database: Database,
     pub web: Web,
+    /// Without it, members have no sign-in link.
+    #[serde(default)]
+    pub smtp: Option<Smtp>,
     #[serde(default)]
     pub auth: Auth,
 }
@@ -48,7 +51,7 @@ fn google_issuer() -> String {
 pub struct Http {
     pub addr: SocketAddr,
     pub hsts_include_subdomains: bool,
-    /// The URL that members open selah at, which `selah create-admin` and signing in with Google read.
+    /// The URL that members open selah at. `selah create-admin`, the sign-in link mail and signing in with Google read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_url: Option<String>,
 }
@@ -78,6 +81,29 @@ struct DatabaseDefaults {
 #[serde(deny_unknown_fields)]
 pub struct Web {
     pub dir: PathBuf,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Smtp {
+    pub host: String,
+    pub port: u16,
+    pub tls: SmtpTls,
+    #[serde(default)]
+    pub username: Option<String>,
+    #[serde(default)]
+    pub password: Option<SecretString>,
+    /// The sender, such as `selah <selah@example.org>`.
+    pub from: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SmtpTls {
+    Tls,
+    Starttls,
+    /// Only for a test SMTP server on the same host.
+    None,
 }
 
 #[derive(Serialize)]

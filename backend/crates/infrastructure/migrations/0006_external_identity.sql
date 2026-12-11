@@ -8,7 +8,7 @@ CREATE TABLE external_identity (
 
 CREATE INDEX external_identity_member_id ON external_identity (member_id);
 
-CREATE TABLE sign_in_attempt (
+CREATE TABLE provider_sign_in_attempt (
     browser_hash bytea PRIMARY KEY CHECK (octet_length(browser_hash) = 32),
     provider text NOT NULL CHECK (provider IN ('google')),
     state text NOT NULL CHECK (char_length(state) BETWEEN 1 AND 128),
@@ -17,4 +17,4 @@ CREATE TABLE sign_in_attempt (
     expires_at timestamptz NOT NULL
 );
 
-CREATE INDEX sign_in_attempt_expires_at ON sign_in_attempt (expires_at);
+CREATE INDEX provider_sign_in_attempt_expires_at ON provider_sign_in_attempt (expires_at);
