@@ -108,6 +108,7 @@ async fn signed_in_as(
         probes,
         music_works,
         identity,
+        sign_in_links: None,
         clock: members.clone(),
     };
     (state, cookie)

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT browser_hash AS \"hash!\" FROM sign_in_attempt ORDER BY browser_hash",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "hash!",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "sign_in_attempt",
+            "name": "browser_hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "00eff53f27d41049e016c08680cc05195874b8c472de1e27d494df03fb498894"
+}
