@@ -27,6 +27,8 @@ paths:
     $ref: identity.yaml#/paths/sign-in-link-session
   /api/v1/music-works:
     $ref: library.yaml#/paths/music-works
+  /api/v1/music-works/{id}:
+    $ref: library.yaml#/paths/music-work
 components:
   securitySchemes:
     session:

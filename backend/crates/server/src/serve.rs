@@ -166,6 +166,7 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
         sign_in_links: sign_in_links(config, &pool)?,
         identity: Arc::new(identity(pool)?),
+        clock: Arc::new(SystemClock),
     };
     let headers = SecurityHeaders {
         hsts_include_subdomains: config.http.hsts_include_subdomains,

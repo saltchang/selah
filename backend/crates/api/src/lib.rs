@@ -1,4 +1,5 @@
 mod access_log;
+mod cross_site;
 mod health;
 mod identity;
 mod json;
@@ -10,6 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use application::clock::Clock;
 use application::identity::{Identity, SignInLinks};
 use application::library::MusicWorkRepository;
 use application::readiness::DependencyProbe;
@@ -35,6 +37,7 @@ pub struct AppState {
     pub identity: Arc<Identity>,
     /// `None` when the deployment has no SMTP configuration, so it offers no sign-in link.
     pub sign_in_links: Option<Arc<SignInLinks>>,
+    pub clock: Arc<dyn Clock>,
 }
 
 pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Router {
@@ -49,7 +52,16 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         .route("/api/v1/sign-in-methods", get(identity::sign_in_methods))
         .route("/api/v1/sign-in-links", post(identity::request_sign_in_link))
         .route("/api/v1/sign-in-links/session", post(identity::sign_in_with_link))
-        .route("/api/v1/music-works", get(library::list).route_layer(require_session))
+        .route(
+            "/api/v1/music-works",
+            get(library::list)
+                .post(library::create)
+                .route_layer(require_session.clone()),
+        )
+        .route(
+            "/api/v1/music-works/{id}",
+            get(library::get).patch(library::update).route_layer(require_session),
+        )
         .route("/api", any(problem::not_found))
         .route("/api/", any(problem::not_found))
         .route("/api/{*path}", any(problem::not_found))
@@ -64,6 +76,7 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
                 .layer(axum::middleware::from_fn_with_state(*headers, security_headers::apply))
                 .layer(axum::middleware::from_fn(access_log::record))
                 .layer(axum::middleware::from_fn(problem::render))
+                .layer(axum::middleware::from_fn(cross_site::refuse))
                 .layer(CatchPanicLayer::custom(|_| {
                     tracing::error!("the request panicked");
                     problem::Problem::internal().into_response()

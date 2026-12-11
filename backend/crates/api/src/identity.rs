@@ -155,13 +155,14 @@ pub async fn sign_in_with_link(
     Ok((StatusCode::NO_CONTENT, cookies))
 }
 
-/// Lets the request through when its cookie holds a valid session.
+/// Lets the request through when its cookie holds a valid session, with the session's `Actor` as an extension.
 pub async fn require_session(
     State(state): State<Arc<AppState>>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Result<Response, Problem> {
     let session = session_token(request.headers()).ok_or_else(Problem::unauthenticated)?;
-    state.identity.authenticate(&session).await?;
+    let actor = state.identity.authenticate(&session).await?;
+    request.extensions_mut().insert(actor);
     Ok(next.run(request).await)
 }

@@ -5,7 +5,7 @@ use domain::audit::{AuditAction, AuditEvent};
 use domain::identity::{
     Email, Password, SESSION_ABSOLUTE_TIMEOUT, SESSION_IDLE_TIMEOUT, SETUP_LINK_LIFETIME, Token, TokenHash,
 };
-use domain::shared::MemberId;
+use domain::shared::{Actor, MemberId};
 
 use crate::audit::AuditLog;
 use crate::clock::Clock;
@@ -28,8 +28,8 @@ pub struct Credential {
 
 /// Each method that takes an event writes it to the activity log in the same transaction as its change.
 pub trait IdentityStore: Send + Sync {
-    /// The administrator with this email. Creates the member when no member has the email.
-    // shortcut: every member is an administrator; refuse the email of another role once a second role exists.
+    /// The administrator with this email. Creates the member when no member has the email, and fails with
+    /// `AppError::Forbidden` when the member of the email has another role.
     fn administrator<'a>(&'a self, email: &'a Email) -> PortFuture<'a, MemberId>;
     /// Removes the member's password, sessions and earlier setup links, then stores `link` as the member's setup link.
     fn replace_credentials(
@@ -47,14 +47,15 @@ pub trait IdentityStore: Send + Sync {
     fn credential<'a>(&'a self, email: &'a Email) -> PortFuture<'a, Option<Credential>>;
     /// Stores a session created at the time of the event.
     fn start_session(&self, member: MemberId, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
-    /// The member of a session created after `created_after` and last used after `used_after`. Marks it used at `now`.
+    /// The member, with its role, of a session created after `created_after` and last used after `used_after`. Marks
+    /// it used at `now`.
     fn touch_session(
         &self,
         session: TokenHash,
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
-    ) -> PortFuture<'_, Option<MemberId>>;
+    ) -> PortFuture<'_, Option<Actor>>;
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
 }
 
@@ -105,7 +106,7 @@ impl Identity {
     ///
     /// # Errors
     ///
-    /// Returns the store's error.
+    /// Returns `AppError::Forbidden` when a member of another role has the email, or the store's error.
     pub async fn create_admin(&self, email: &Email) -> Result<Token, AppError> {
         let now = self.clock.now();
         let member = self.store.administrator(email).await?;
@@ -164,12 +165,12 @@ impl Identity {
         Ok(session)
     }
 
-    /// The member of a session that was used in the last 30 days and created in the last 90 days.
+    /// The member, with its role, of a session that was used in the last 30 days and created in the last 90 days.
     ///
     /// # Errors
     ///
     /// Returns `AppError::Unauthenticated` when no such session has the token, or the store's error.
-    pub async fn authenticate(&self, session: &Token) -> Result<MemberId, AppError> {
+    pub async fn authenticate(&self, session: &Token) -> Result<Actor, AppError> {
         let now = self.clock.now();
         self.store
             .touch_session(
@@ -188,7 +189,7 @@ impl Identity {
     ///
     /// Returns `AppError::Unauthenticated` when no valid session has the token, or the store's error.
     pub async fn sign_out(&self, session: &Token) -> Result<(), AppError> {
-        let member = self.authenticate(session).await?;
+        let member = self.authenticate(session).await?.member;
         let event = event(Some(member), AuditAction::SignedOut, self.clock.now());
         self.store.end_session(self.tokens.hash(session), event).await
     }

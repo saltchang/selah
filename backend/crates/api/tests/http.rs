@@ -6,12 +6,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use api::{AppState, SecurityHeaders, router};
-use application::error::PortFuture;
+use application::error::{AppError, PortFuture};
+use application::idempotency::IdempotencyKey;
 use application::library::MusicWorkRepository;
 use application::readiness::{DependencyProbe, ProbeFuture};
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
+use domain::audit::AuditEvent;
+use domain::library::{MusicWorkSummary, Revision, WorkTitle};
+use domain::shared::MusicWorkId;
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
@@ -40,15 +44,35 @@ impl DependencyProbe for Fixed {
     }
 }
 
+/// No music work. A request that reaches `create` or `update` fails with a `500`.
 struct NoWorks;
 
 impl MusicWorkRepository for NoWorks {
-    fn list(
-        &self,
-        _after: Option<domain::shared::MusicWorkId>,
-        _count: usize,
-    ) -> PortFuture<'_, Vec<domain::library::MusicWorkSummary>> {
+    fn list(&self, _after: Option<MusicWorkId>, _count: usize) -> PortFuture<'_, Vec<MusicWorkSummary>> {
         Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+        Box::pin(async { Err(AppError::NotFound) })
+    }
+
+    fn create<'a>(
+        &'a self,
+        _: &'a WorkTitle,
+        _: Option<&'a IdempotencyKey>,
+        _: AuditEvent,
+    ) -> PortFuture<'a, MusicWorkSummary> {
+        Box::pin(async { Err(AppError::Unexpected("create ran".to_owned())) })
+    }
+
+    fn update<'a>(
+        &'a self,
+        _: MusicWorkId,
+        _: Revision,
+        _: &'a WorkTitle,
+        _: AuditEvent,
+    ) -> PortFuture<'a, MusicWorkSummary> {
+        Box::pin(async { Err(AppError::Unexpected("update ran".to_owned())) })
     }
 }
 
@@ -70,13 +94,22 @@ async fn signed_in(
     probes: Vec<Arc<dyn DependencyProbe>>,
     music_works: Arc<dyn MusicWorkRepository>,
 ) -> (AppState, String) {
-    let identity = common::identity(&Arc::default());
+    signed_in_as(&Arc::default(), probes, music_works).await
+}
+
+async fn signed_in_as(
+    members: &Arc<common::Members>,
+    probes: Vec<Arc<dyn DependencyProbe>>,
+    music_works: Arc<dyn MusicWorkRepository>,
+) -> (AppState, String) {
+    let identity = common::identity(members);
     let cookie = common::session_cookie(&identity).await;
     let state = AppState {
         probes,
         music_works,
         identity,
         sign_in_links: None,
+        clock: members.clone(),
     };
     (state, cookie)
 }
@@ -217,11 +250,11 @@ async fn every_response_has_a_request_id() {
 
 #[tokio::test]
 async fn an_unsupported_method_is_a_problem() {
-    for path in ["/api/v1/music-works", "/health/live"] {
-        let response = send(Method::POST, path, true, SecurityHeaders::default()).await;
+    for (path, allow) in [("/api/v1/music-works", "GET,HEAD,POST"), ("/health/live", "GET,HEAD")] {
+        let response = send(Method::DELETE, path, true, SecurityHeaders::default()).await;
         assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED, "{path}");
         assert_eq!(header_value(&response, "content-type"), "application/problem+json");
-        assert_eq!(header_value(&response, "allow"), "GET,HEAD");
+        assert_eq!(header_value(&response, "allow"), allow);
         assert_eq!(body_json(response).await["type"], "/problems/method-not-allowed");
     }
 }
@@ -271,11 +304,30 @@ async fn a_body_over_the_limit_is_a_problem() {
 struct Stuck;
 
 impl MusicWorkRepository for Stuck {
-    fn list(
-        &self,
-        _after: Option<domain::shared::MusicWorkId>,
-        _count: usize,
-    ) -> PortFuture<'_, Vec<domain::library::MusicWorkSummary>> {
+    fn list(&self, _after: Option<MusicWorkId>, _count: usize) -> PortFuture<'_, Vec<MusicWorkSummary>> {
+        Box::pin(std::future::pending())
+    }
+
+    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+        Box::pin(std::future::pending())
+    }
+
+    fn create<'a>(
+        &'a self,
+        _: &'a WorkTitle,
+        _: Option<&'a IdempotencyKey>,
+        _: AuditEvent,
+    ) -> PortFuture<'a, MusicWorkSummary> {
+        Box::pin(std::future::pending())
+    }
+
+    fn update<'a>(
+        &'a self,
+        _: MusicWorkId,
+        _: Revision,
+        _: &'a WorkTitle,
+        _: AuditEvent,
+    ) -> PortFuture<'a, MusicWorkSummary> {
         Box::pin(std::future::pending())
     }
 }
@@ -313,4 +365,91 @@ async fn a_panic_is_an_internal_problem() {
     let response = app.oneshot(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(body_json(response).await["type"], "/problems/internal");
+}
+
+/// Sends `POST /api/v1/music-works` with `headers` and `body` as a signed-in member of `members`.
+async fn create(members: &Arc<common::Members>, headers: &[(&str, &str)], body: &str) -> Response {
+    let (state, cookie) = signed_in_as(members, Vec::new(), Arc::new(NoWorks)).await;
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let request = headers.iter().fold(
+        Request::post("/api/v1/music-works")
+            .header(header::COOKIE, cookie)
+            .header(header::CONTENT_TYPE, "application/json"),
+        |request, (name, value)| request.header(*name, *value),
+    );
+    app.oneshot(request.body(Body::from(body.to_owned())).unwrap())
+        .await
+        .unwrap()
+}
+
+async fn problem_type(response: Response) -> (StatusCode, serde_json::Value) {
+    let status = response.status();
+    (status, body_json(response).await["type"].clone())
+}
+
+#[tokio::test]
+async fn a_change_that_another_site_sends_is_forbidden() {
+    let members = Arc::default();
+    for headers in [
+        [("sec-fetch-site", "cross-site"), ("origin", "https://selah.example")],
+        [("sec-fetch-site", "same-site"), ("origin", "https://selah.example")],
+        [("host", "selah.example"), ("origin", "https://evil.example")],
+        [("host", "selah.example"), ("origin", "null")],
+    ] {
+        let response = create(&members, &headers, r#"{"title":"One"}"#).await;
+        assert_eq!(
+            problem_type(response).await,
+            (StatusCode::FORBIDDEN, "/problems/forbidden".into()),
+            "{headers:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_change_from_the_same_site_or_from_a_client_without_a_browser_reaches_the_use_case() {
+    let members = Arc::default();
+    for headers in [
+        vec![("sec-fetch-site", "same-origin")],
+        vec![("host", "selah.example"), ("origin", "https://selah.example")],
+        vec![],
+    ] {
+        let response = create(&members, &headers, r#"{"title":"One"}"#).await;
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR, "{headers:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_viewer_may_not_create_a_music_work() {
+    let members = Arc::new(common::Members::default());
+    members.viewer.store(true, std::sync::atomic::Ordering::Relaxed);
+    let response = create(&members, &[], r#"{"title":"One"}"#).await;
+    assert_eq!(
+        problem_type(response).await,
+        (StatusCode::FORBIDDEN, "/problems/forbidden".into())
+    );
+}
+
+#[tokio::test]
+async fn a_body_with_an_unknown_field_does_not_reach_the_use_case() {
+    let response = create(&Arc::default(), &[], r#"{"title":"One","composer":"x"}"#).await;
+    assert_eq!(
+        problem_type(response).await,
+        (StatusCode::UNPROCESSABLE_ENTITY, "/problems/validation".into())
+    );
+}
+
+#[tokio::test]
+async fn a_body_that_is_not_json_is_a_problem() {
+    let response = create(&Arc::default(), &[], r#"{"title":"#).await;
+    assert_eq!(header_value(&response, "content-type"), "application/problem+json");
+    assert_eq!(
+        problem_type(response).await,
+        (StatusCode::BAD_REQUEST, "/problems/bad-request".into())
+    );
+}
+
+#[tokio::test]
+async fn an_invalid_idempotency_key_does_not_reach_the_use_case() {
+    let response = create(&Arc::default(), &[("idempotency-key", "")], r#"{"title":"One"}"#).await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
 }

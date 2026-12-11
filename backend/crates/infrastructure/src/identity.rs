@@ -4,11 +4,11 @@ mod token;
 
 use std::time::SystemTime;
 
-use application::error::PortFuture;
+use application::error::{AppError, PortFuture};
 use application::identity::{Credential, IdentityStore};
 use domain::audit::AuditEvent;
 use domain::identity::{Email, TokenHash};
-use domain::shared::MemberId;
+use domain::shared::{Actor, MemberId, Role};
 use sqlx::PgPool;
 use time::OffsetDateTime;
 
@@ -28,16 +28,16 @@ impl PgIdentityStore {
         Self { pool }
     }
 
-    async fn find_or_create(&self, email: &Email) -> Result<MemberId, sqlx::Error> {
-        sqlx::query_scalar!(
-            "INSERT INTO member (email) VALUES ($1)
-             ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email
+    async fn find_or_create(&self, email: &Email) -> Result<Option<MemberId>, sqlx::Error> {
+        let member = sqlx::query_scalar!(
+            "INSERT INTO member (email, role) VALUES ($1, 'administrator')
+             ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email WHERE member.role = 'administrator'
              RETURNING id",
             email.as_str(),
         )
-        .fetch_one(&self.pool)
-        .await
-        .map(MemberId::new)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(member.map(MemberId::new))
     }
 
     async fn replace(
@@ -66,7 +66,7 @@ impl PgIdentityStore {
         )
         .execute(&mut *transaction)
         .await?;
-        audit::insert(&mut *transaction, event).await?;
+        audit::insert(&mut *transaction, event, None).await?;
         transaction.commit().await
     }
 
@@ -105,7 +105,7 @@ impl PgIdentityStore {
         )
         .execute(&mut *transaction)
         .await?;
-        audit::insert(&mut *transaction, event).await?;
+        audit::insert(&mut *transaction, event, None).await?;
         transaction.commit().await?;
         Ok(true)
     }
@@ -132,19 +132,31 @@ impl PgIdentityStore {
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
-    ) -> Result<Option<MemberId>, sqlx::Error> {
-        let member = sqlx::query_scalar!(
-            "UPDATE session SET last_used_at = $2
-             WHERE token_hash = $1 AND created_at > $3 AND last_used_at > $4
-             RETURNING member_id",
-            session.0.as_slice(),
-            OffsetDateTime::from(now),
-            OffsetDateTime::from(created_after),
-            OffsetDateTime::from(used_after),
-        )
-        .fetch_optional(&self.pool)
-        .await?;
-        Ok(member.map(MemberId::new))
+    ) -> Result<Option<Actor>, AppError> {
+        let row = port(
+            sqlx::query!(
+                "UPDATE session SET last_used_at = $2
+             FROM member
+             WHERE session.token_hash = $1 AND session.created_at > $3 AND session.last_used_at > $4
+               AND member.id = session.member_id
+             RETURNING member.id, member.role",
+                session.0.as_slice(),
+                OffsetDateTime::from(now),
+                OffsetDateTime::from(created_after),
+                OffsetDateTime::from(used_after),
+            )
+            .fetch_optional(&self.pool)
+            .await,
+        )?;
+        row.map(|row| {
+            let role = Role::parse(&row.role)
+                .ok_or_else(|| AppError::Unexpected(format!("member {} has the unknown role {}", row.id, row.role)))?;
+            Ok(Actor {
+                member: MemberId::new(row.id),
+                role,
+            })
+        })
+        .transpose()
     }
 
     async fn delete_session(&self, session: TokenHash, event: AuditEvent) -> Result<(), sqlx::Error> {
@@ -152,7 +164,7 @@ impl PgIdentityStore {
         sqlx::query!("DELETE FROM session WHERE token_hash = $1", session.0.as_slice())
             .execute(&mut *transaction)
             .await?;
-        audit::insert(&mut *transaction, event).await?;
+        audit::insert(&mut *transaction, event, None).await?;
         transaction.commit().await
     }
 }
@@ -172,12 +184,12 @@ async fn insert_session(
     )
     .execute(&mut **transaction)
     .await?;
-    audit::insert(&mut **transaction, event).await
+    audit::insert(&mut **transaction, event, None).await
 }
 
 impl IdentityStore for PgIdentityStore {
     fn administrator<'a>(&'a self, email: &'a Email) -> PortFuture<'a, MemberId> {
-        Box::pin(async move { port(self.find_or_create(email).await) })
+        Box::pin(async move { port(self.find_or_create(email).await)?.ok_or(AppError::Forbidden) })
     }
 
     fn replace_credentials(
@@ -212,8 +224,8 @@ impl IdentityStore for PgIdentityStore {
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
-    ) -> PortFuture<'_, Option<MemberId>> {
-        Box::pin(async move { port(self.touch(session, now, created_after, used_after).await) })
+    ) -> PortFuture<'_, Option<Actor>> {
+        Box::pin(self.touch(session, now, created_after, used_after))
     }
 
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()> {

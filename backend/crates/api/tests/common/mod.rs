@@ -2,7 +2,7 @@
 #![expect(clippy::unwrap_used, reason = "a failed unwrap in a test helper fails the test")]
 #![allow(dead_code, reason = "each test binary uses a part of this module")]
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -14,7 +14,7 @@ use application::identity::{
 };
 use domain::audit::AuditEvent;
 use domain::identity::{Email, Password, Token, TokenHash};
-use domain::shared::{MemberId, SignInAttemptId};
+use domain::shared::{Actor, MemberId, Role, SignInAttemptId};
 use uuid::Uuid;
 
 pub const EMAIL: &str = "admin@example.com";
@@ -37,12 +37,13 @@ struct Attempt {
     used: bool,
 }
 
-/// One member, `EMAIL`. Each port fails once `down` is set.
+/// One member, `EMAIL`, who is an administrator, or a viewer once `viewer` is set. Each port fails once `down` is set.
 #[derive(Default)]
 pub struct Members {
     state: Mutex<State>,
     tokens: AtomicU64,
     pub down: Mutex<Option<fn() -> AppError>>,
+    pub viewer: AtomicBool,
 }
 
 const MEMBER: MemberId = MemberId::new(Uuid::from_u128(1));
@@ -104,8 +105,14 @@ impl IdentityStore for Members {
         _: SystemTime,
         _: SystemTime,
         _: SystemTime,
-    ) -> PortFuture<'_, Option<MemberId>> {
-        self.respond(move |state| state.sessions.contains(&session).then_some(MEMBER))
+    ) -> PortFuture<'_, Option<Actor>> {
+        let role = if self.viewer.load(Ordering::Relaxed) {
+            Role::Viewer
+        } else {
+            Role::Administrator
+        };
+        let actor = Actor { member: MEMBER, role };
+        self.respond(move |state| state.sessions.contains(&session).then_some(actor))
     }
 
     fn end_session(&self, session: TokenHash, _: AuditEvent) -> PortFuture<'_, ()> {

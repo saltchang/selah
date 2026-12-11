@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { musicWorkReader } from "./library";
+import { musicWorkReader, musicWorkWriter } from "./library";
 
 const respond = (status: number, body: unknown, type = "application/json") =>
   vi.stubGlobal(
@@ -18,7 +18,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 test("reads a page and sends the cursor", async () => {
   respond(200, {
-    items: [{ id: "w1", title: "Amazing Grace", version_count: 2 }],
+    items: [
+      { id: "w1", title: "Amazing Grace", version_count: 2, revision: 1 },
+    ],
     next_cursor: "w1",
   });
 
@@ -27,12 +29,27 @@ test("reads a page and sends the cursor", async () => {
   expect(result).toEqual({
     ok: true,
     value: {
-      items: [{ id: "w1", title: "Amazing Grace", versionCount: 2 }],
+      items: [
+        { id: "w1", title: "Amazing Grace", versionCount: 2, revision: 1 },
+      ],
       nextCursor: "w1",
     },
   });
   const [request] = vi.mocked(fetch).mock.calls[0] as [Request];
   expect(request.url).toBe("http://selah.test/api/v1/music-works?cursor=w0");
+});
+
+test("reads one work by its ID", async () => {
+  respond(200, { id: "w1", title: "Grace", version_count: 1, revision: 3 });
+
+  const result = await musicWorkReader("http://selah.test").get("w1");
+
+  expect(result).toEqual({
+    ok: true,
+    value: { id: "w1", title: "Grace", versionCount: 1, revision: 3 },
+  });
+  const [request] = vi.mocked(fetch).mock.calls[0] as [Request];
+  expect(request.url).toBe("http://selah.test/api/v1/music-works/w1");
 });
 
 test.each([
@@ -63,4 +80,68 @@ test("returns an unavailable error when the request fails", async () => {
     ok: false,
     error: { kind: "unavailable" },
   });
+});
+
+const item = { id: "w1", title: "Grace", version_count: 1, revision: 2 };
+const work = { id: "w1", title: "Grace", versionCount: 1, revision: 2 };
+const sent = () => vi.mocked(fetch).mock.calls[0]?.[0] as Request;
+
+test("creates a work with the idempotency key", async () => {
+  respond(201, item);
+
+  const result = await musicWorkWriter("http://selah.test").create(
+    "Grace",
+    "k1",
+  );
+
+  expect(result).toEqual({ ok: true, value: work });
+  expect(sent().method).toBe("POST");
+  expect(sent().headers.get("Idempotency-Key")).toBe("k1");
+  expect(await sent().json()).toEqual({ title: "Grace" });
+});
+
+test("updates a work by a merge patch at its revision", async () => {
+  respond(200, item);
+
+  const result = await musicWorkWriter("http://selah.test").update(
+    { id: "w1", revision: 1 },
+    "Grace",
+  );
+
+  expect(result).toEqual({ ok: true, value: work });
+  expect(sent().method).toBe("PATCH");
+  expect(sent().url).toBe("http://selah.test/api/v1/music-works/w1");
+  expect(sent().headers.get("If-Match")).toBe('"1"');
+  expect(sent().headers.get("Content-Type")).toBe(
+    "application/merge-patch+json",
+  );
+});
+
+test.each([
+  [403, "forbidden"],
+  [412, "conflict"],
+])("turns a %i problem from a write into a %s error", async (status, kind) => {
+  respond(
+    status,
+    { type: "/problems/x", title: "x", status, request_id: "r1" },
+    "application/problem+json",
+  );
+
+  expect(
+    await musicWorkWriter("http://selah.test").update(
+      { id: "w1", revision: 1 },
+      "Grace",
+    ),
+  ).toEqual({ ok: false, error: { kind, requestId: "r1" } });
+});
+
+test("returns an unavailable error when a write fails", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+  );
+
+  expect(
+    await musicWorkWriter("http://selah.test").create("Grace", "k1"),
+  ).toEqual({ ok: false, error: { kind: "unavailable" } });
 });

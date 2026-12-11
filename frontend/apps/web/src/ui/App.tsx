@@ -8,7 +8,7 @@ import {
 import { useState } from "react";
 import { LoadError } from "./errors";
 import { LocalePicker } from "./LocalePicker";
-import { MusicWorkList, type ListMusicWorks } from "./MusicWorkList";
+import { MusicWorkList, type LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import {
   SignIn,
@@ -48,12 +48,12 @@ const isUnauthenticated = (error: Readonly<Error>) =>
   error instanceof LoadError && error.appError.kind === "unauthenticated";
 
 export function App({
-  listMusicWorks,
+  library,
   identity,
   setupToken,
   signInLinkToken,
 }: {
-  readonly listMusicWorks: ListMusicWorks;
+  readonly library: LibraryActions;
   readonly identity: IdentityActions;
   readonly setupToken: string | null;
   readonly signInLinkToken: string | null;
@@ -116,7 +116,7 @@ export function App({
               onSignedIn={() => setView("musicWorks")}
             />
           )}
-          {view === "musicWorks" && <MusicWorkList list={listMusicWorks} />}
+          {view === "musicWorks" && <MusicWorkList library={library} />}
         </main>
       </QueryClientProvider>
     </I18nProvider>

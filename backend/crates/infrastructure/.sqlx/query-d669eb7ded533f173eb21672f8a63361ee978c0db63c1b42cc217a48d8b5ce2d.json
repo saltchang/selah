@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT member_id, action, occurred_at FROM audit_event",
+  "query": "SELECT member_id, action, occurred_at, target_id FROM audit_event",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,17 @@
             "name": "occurred_at"
           }
         }
+      },
+      {
+        "ordinal": 3,
+        "name": "target_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "audit_event",
+            "name": "target_id"
+          }
+        }
       }
     ],
     "parameters": {
@@ -43,8 +54,9 @@
     "nullable": [
       true,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "9e10433000cc3ec909a1e1115c103d3643b0ba1f8a3b97cd989d18a422d46a54"
+  "hash": "d669eb7ded533f173eb21672f8a63361ee978c0db63c1b42cc217a48d8b5ce2d"
 }

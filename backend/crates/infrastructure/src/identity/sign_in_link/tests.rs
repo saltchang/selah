@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use application::identity::IdentityStore;
 use domain::audit::AuditAction;
+use domain::shared::{Actor, Role};
 use sqlx::PgPool;
 
 use super::*;
@@ -157,7 +158,13 @@ async fn a_link_signs_in_once_in_the_browser_that_started_the_attempt(pool: PgPo
         .touch_session(hash(3), NOW, NOW - MINUTE, NOW - MINUTE)
         .await
         .unwrap();
-    assert_eq!(session, Some(member));
+    assert_eq!(
+        session,
+        Some(Actor {
+            member,
+            role: Role::Administrator
+        })
+    );
     let actions = sqlx::query_scalar!("SELECT action FROM audit_event")
         .fetch_all(&pool)
         .await

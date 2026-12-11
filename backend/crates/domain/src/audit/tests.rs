@@ -8,6 +8,8 @@ fn each_action_has_its_own_name() {
         AuditAction::SignInSucceeded,
         AuditAction::SignInFailed,
         AuditAction::SignedOut,
+        AuditAction::MusicWorkCreated,
+        AuditAction::MusicWorkUpdated,
     ]
     .map(AuditAction::as_str);
     assert_eq!(
@@ -17,7 +19,9 @@ fn each_action_has_its_own_name() {
             "password.set",
             "sign_in.succeeded",
             "sign_in.failed",
-            "sign_out"
+            "sign_out",
+            "music_work.created",
+            "music_work.updated"
         ]
     );
 }

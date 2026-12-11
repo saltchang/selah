@@ -1,15 +1,23 @@
 import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { activate } from "@selah/i18n";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { App, type IdentityActions } from "./App";
-import type { ListMusicWorks } from "./MusicWorkList";
+import type { LibraryActions, ListMusicWorks } from "./MusicWorkList";
 
 const work = (n: number): MusicWorkSummary => ({
   id: `w${n}`,
   title: `Work ${n}`,
   versionCount: n,
+  revision: 1,
 });
 
 const pages: Record<string, Awaited<ReturnType<ListMusicWorks>>> = {
@@ -42,18 +50,24 @@ const signedIn: IdentityActions = {
 };
 const unauthenticated: ListMusicWorks = failing("unauthenticated");
 
+const writes: Omit<LibraryActions, "list"> = {
+  get: failing("unexpected"),
+  create: failing("unexpected"),
+  update: failing("unexpected"),
+};
+
 const show = (
-  listMusicWorks: ListMusicWorks,
+  list: ListMusicWorks,
   identity: Partial<IdentityActions> = {},
-  setupToken: string | null = null,
-  signInLinkToken: string | null = null,
+  tokens: Readonly<{ setup?: string; signInLink?: string }> = {},
+  library: Partial<LibraryActions> = {},
 ) =>
   render(
     <App
-      listMusicWorks={listMusicWorks}
+      library={{ list, ...writes, ...library }}
       identity={{ ...signedIn, ...identity }}
-      setupToken={setupToken}
-      signInLinkToken={signInLinkToken}
+      setupToken={tokens.setup ?? null}
+      signInLinkToken={tokens.signInLink ?? null}
     />,
   );
 
@@ -165,7 +179,7 @@ test("sets the password of a setup link, then asks the member to sign in", async
         return done();
       },
     },
-    "t1",
+    { setup: "t1" },
   );
 
   fill("新密碼", "correct horse battery");
@@ -179,7 +193,11 @@ test("sets the password of a setup link, then asks the member to sign in", async
 });
 
 test("stops saying that the password is set once a sign-in fails", async () => {
-  show(unauthenticated, { signIn: failing("unauthenticated") }, "t1");
+  show(
+    unauthenticated,
+    { signIn: failing("unauthenticated") },
+    { setup: "t1" },
+  );
   fill("新密碼", "correct horse battery");
   fireEvent.click(screen.getByRole("button", { name: "設定密碼" }));
   await screen.findByRole("status");
@@ -193,7 +211,7 @@ test("stops saying that the password is set once a sign-in fails", async () => {
 });
 
 test("says that a used or expired setup link cannot set a password", async () => {
-  show(unauthenticated, { setPassword: failing("notFound") }, "t1");
+  show(unauthenticated, { setPassword: failing("notFound") }, { setup: "t1" });
 
   fill("新密碼", "correct horse battery");
   fireEvent.click(screen.getByRole("button", { name: "設定密碼" }));
@@ -289,8 +307,7 @@ test("signs in with a sign-in link when the member presses the button", async ()
         return done();
       },
     },
-    null,
-    "t1",
+    { signInLink: "t1" },
   );
 
   expect(tokens).toEqual([]);
@@ -301,7 +318,11 @@ test("signs in with a sign-in link when the member presses the button", async ()
 });
 
 test("shows the sign-in page and says why when a sign-in link is unusable", async () => {
-  show(unauthenticated, { signInWithLink: failing("notFound") }, null, "t1");
+  show(
+    unauthenticated,
+    { signInWithLink: failing("notFound") },
+    { signInLink: "t1" },
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "登入" }));
 
@@ -312,7 +333,11 @@ test("shows the sign-in page and says why when a sign-in link is unusable", asyn
 });
 
 test("stays on the sign-in link page and says why when the server cannot be reached", async () => {
-  show(unauthenticated, { signInWithLink: failing("unavailable") }, null, "t1");
+  show(
+    unauthenticated,
+    { signInWithLink: failing("unavailable") },
+    { signInLink: "t1" },
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "登入" }));
 
@@ -322,4 +347,268 @@ test("stays on the sign-in link page and says why when the server cannot be reac
   expect(
     screen.getByRole("heading", { level: 1, name: "以連結登入" }),
   ).toBeDefined();
+});
+
+const edit = async (title: string, typed: string) => {
+  fireEvent.click(
+    await screen.findByRole("button", { name: `修改「${title}」` }),
+  );
+  const form = screen.getByRole("form", { name: `修改「${title}」` });
+  fireEvent.change(within(form).getByLabelText("標題"), {
+    target: { value: typed },
+  });
+};
+
+const created = { id: "w9", title: "New work", versionCount: 1, revision: 1 };
+
+test("creates a work and keeps it in sight", async () => {
+  const keys: string[] = [];
+  const lists = [listing(pages), listing(pages)];
+  show(
+    (cursor) => lists.shift()!(cursor),
+    {},
+    {},
+    {
+      create: (_title, key) => {
+        keys.push(key);
+        return Promise.resolve({ ok: true, value: created });
+      },
+    },
+  );
+  await screen.findByText("Work 1 · 1 個版本");
+
+  fill("標題", "New work");
+  fireEvent.click(screen.getByRole("button", { name: "新增" }));
+
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "已新增「New work」。",
+  );
+  expect(
+    within(
+      screen.getByRole("region", { name: "在這個頁面新增的作品" }),
+    ).getByText("New work · 1 個版本"),
+  ).toBeDefined();
+  await waitFor(() => expect(lists).toHaveLength(0));
+  expect(keys).toHaveLength(1);
+});
+
+test("keeps the created title in the message after a rename", async () => {
+  const renamed = { ...created, title: "Grace", revision: 2 };
+  show(
+    listing(pages),
+    {},
+    {},
+    {
+      create: () => Promise.resolve({ ok: true, value: created }),
+      update: () => Promise.resolve({ ok: true, value: renamed }),
+    },
+  );
+  await screen.findByText("Work 1 · 1 個版本");
+  fill("標題", "New work");
+  fireEvent.click(screen.getByRole("button", { name: "新增" }));
+
+  await edit("New work", "Grace");
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+  expect(await screen.findByText("Grace · 1 個版本")).toBeDefined();
+  expect(screen.getByRole("status").textContent).toBe("已新增「New work」。");
+});
+
+test("sends the same idempotency key again after a failed create", async () => {
+  const keys: string[] = [];
+  const answers = [
+    { ok: false as const, error: { kind: "unavailable" as const } },
+    { ok: true as const, value: created },
+  ];
+  show(
+    listing(pages),
+    {},
+    {},
+    {
+      create: (_title, key) => {
+        keys.push(key);
+        return Promise.resolve(answers.shift()!);
+      },
+    },
+  );
+  await screen.findByText("Work 1 · 1 個版本");
+
+  fill("標題", "New work");
+  fireEvent.click(screen.getByRole("button", { name: "新增" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "無法連上 selah。請檢查網路連線後再試一次。",
+  );
+  expect(screen.getByLabelText<HTMLInputElement>("標題").value).toBe(
+    "New work",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "新增" }));
+
+  await screen.findByRole("status");
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+});
+
+test("changes the title of a work and shows the list again", async () => {
+  const renamed = { ...work(1), title: "Grace", revision: 2 };
+  const lists = [
+    listing(pages),
+    listing({
+      ...pages,
+      first: { ok: true, value: { items: [renamed], nextCursor: null } },
+    }),
+  ];
+  const updates: unknown[] = [];
+  show(
+    (cursor) => lists.shift()!(cursor),
+    {},
+    {},
+    {
+      update: (target, title) => {
+        updates.push([target, title]);
+        return Promise.resolve({ ok: true, value: renamed });
+      },
+    },
+  );
+
+  await edit("Work 1", "Grace");
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+  expect(await screen.findByText("Grace · 1 個版本")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "儲存" })).toBeNull();
+  expect(updates).toEqual([[work(1), "Grace"]]);
+});
+
+test("reloads the list when someone else changed the work first", async () => {
+  const lists = [listing(pages), listing(pages)];
+  show(
+    (cursor) => lists.shift()!(cursor),
+    {},
+    {},
+    {
+      update: failing("conflict"),
+    },
+  );
+
+  await edit("Work 1", "Grace");
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "其他人在這段時間修改了它。頁面已顯示他們的修改，請再試一次。",
+  );
+  await waitFor(() => expect(lists).toHaveLength(0));
+  expect(
+    within(
+      screen.getByRole("form", { name: "修改「Work 1」" }),
+    ).getByLabelText<HTMLInputElement>("標題").value,
+  ).toBe("Grace");
+});
+
+test("reads back a created work that someone else changed first (#15)", async () => {
+  const theirs = { ...created, title: "Theirs", revision: 2 };
+  const revisions: number[] = [];
+  show(
+    listing(pages),
+    {},
+    {},
+    {
+      create: () => Promise.resolve({ ok: true, value: created }),
+      get: (id) =>
+        Promise.resolve(
+          id === created.id
+            ? { ok: true, value: theirs }
+            : { ok: false, error: { kind: "notFound" } },
+        ),
+      update: ({ revision }, title) => {
+        revisions.push(revision);
+        return Promise.resolve(
+          revision === theirs.revision
+            ? { ok: true, value: { ...theirs, title, revision: 3 } }
+            : { ok: false, error: { kind: "conflict" } },
+        );
+      },
+    },
+  );
+  await screen.findByText("Work 1 · 1 個版本");
+  fill("標題", "New work");
+  fireEvent.click(screen.getByRole("button", { name: "新增" }));
+
+  await edit("New work", "Mine");
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+  const createdWorks = screen.getByRole("region", {
+    name: "在這個頁面新增的作品",
+  });
+  expect(
+    await within(createdWorks).findByText("Theirs · 1 個版本"),
+  ).toBeDefined();
+  await within(createdWorks).findByRole("alert");
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+  expect(
+    await within(createdWorks).findByText("Mine · 1 個版本"),
+  ).toBeDefined();
+  expect(revisions).toEqual([1, 2]);
+});
+
+test("says why it could not read back a work that someone else changed first", async () => {
+  const reads: string[] = [];
+  show(
+    listing(pages),
+    {},
+    {},
+    {
+      create: () => Promise.resolve({ ok: true, value: created }),
+      get: (id) => {
+        reads.push(id);
+        return failing("unavailable")();
+      },
+      update: failing("conflict"),
+    },
+  );
+  await screen.findByText("Work 1 · 1 個版本");
+  fill("標題", "New work");
+  fireEvent.click(screen.getByRole("button", { name: "新增" }));
+
+  await edit("Work 1", "Grace");
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+  await screen.findByRole("alert");
+  await edit("New work", "Mine");
+  fireEvent.click(
+    within(screen.getByRole("form", { name: "修改「New work」" })).getByRole(
+      "button",
+      { name: "儲存" },
+    ),
+  );
+
+  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+  const [readBack, conflict] = screen.getAllByRole("alert");
+  expect(readBack?.textContent).toBe(
+    "無法連上 selah。請檢查網路連線後再試一次。",
+  );
+  expect(conflict?.textContent).toBe(
+    "其他人在這段時間修改了它。頁面已顯示他們的修改，請再試一次。",
+  );
+  expect(reads).toEqual([created.id]);
+});
+
+test.each<[AppErrorKind, string]>([
+  ["forbidden", "你的權限角色不能做這件事。"],
+  ["invalid", "請輸入 1 到 200 個字元的標題。"],
+])("says why a %s change failed", async (kind, why) => {
+  show(listing(pages), {}, {}, { update: failing(kind) });
+
+  await edit("Work 1", "Grace");
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(why);
+});
+
+test("closes the edit form without a change", async () => {
+  show(listing(pages));
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "修改「Work 1」" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+
+  expect(screen.queryByRole("button", { name: "儲存" })).toBeNull();
 });

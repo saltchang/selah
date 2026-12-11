@@ -31,12 +31,18 @@ impl WorkTitle {
     }
 }
 
+/// The number of a music work's state. Each change adds 1, so a client that sends an older revision has not seen
+/// the latest change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Revision(pub u32);
+
 /// What a list of music works shows for one work.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MusicWorkSummary {
     pub id: MusicWorkId,
     pub title: WorkTitle,
     pub version_count: u32,
+    pub revision: Revision,
 }
 
 #[cfg(test)]
