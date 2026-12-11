@@ -20,7 +20,7 @@ Preconditions:
 
 - verify-selah 的 Launch 已完成，HTTP port 是 `18080`。
 - Linux 的 scenario 需要 WebKitGTK 4.1、`webkit2gtk-driver`、`xvfb`、`gnome-keyring`、`xdg-utils` 與 `tauri-driver` 2.2.0。CI 的 `image` job 以 apt 與 `cargo install` 安裝它們。
-- `frontend/apps/app/src-tauri/target/debug/selah-app` 是這個 commit 以 `pnpm --filter app tauri build --debug --bundles deb` 建置的 App。
+- 實機檢查表需要一支 Android 手機、一台 Android 平板，以及手機與平板都連得到、執行這個 commit 的建置的 selah。這個 selah 以 `https` 提供服務，憑證要是裝置信任的憑證，因為 App 只對這台裝置上的 server 接受 `http`。
 - 實機檢查表需要一支 Android 手機、一台 Android 平板，以及手機與平板都連得到、執行這個 commit 的建置的 selah。
 
 Scenario：
