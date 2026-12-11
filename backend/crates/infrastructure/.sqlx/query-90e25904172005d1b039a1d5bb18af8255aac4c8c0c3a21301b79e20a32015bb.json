@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE session SET last_used_at = $2\n             WHERE token_hash = $1 AND created_at > $3 AND last_used_at > $4\n             RETURNING member_id",
+  "query": "UPDATE session SET last_used_at = $2\n             WHERE token_hash = $1 AND created_at > $3 AND last_used_at > $4 AND client = $5\n             RETURNING member_id",
   "describe": {
     "columns": [
       {
@@ -20,12 +20,13 @@
         "Bytea",
         "Timestamptz",
         "Timestamptz",
-        "Timestamptz"
+        "Timestamptz",
+        "Text"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "06a3624be454b98d27ed62bb2a5e093095dfdf4c7dfacfb7c068d26e84fd93f7"
+  "hash": "90e25904172005d1b039a1d5bb18af8255aac4c8c0c3a21301b79e20a32015bb"
 }

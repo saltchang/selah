@@ -3,7 +3,7 @@ use std::fmt::Write;
 use application::identity::TokenSource;
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::fill;
-use domain::identity::{Token, TokenHash};
+use domain::identity::{CodeChallenge, CodeVerifier, Token, TokenHash};
 
 const TOKEN_BYTES: usize = 32;
 
@@ -29,8 +29,16 @@ impl TokenSource for RandomTokens {
     }
 
     fn hash(&self, token: &Token) -> TokenHash {
-        let mut hash = [0_u8; 32];
-        hash.copy_from_slice(digest(&SHA256, token.expose().as_bytes()).as_ref());
-        TokenHash(hash)
+        TokenHash(sha256(token.expose()))
     }
+
+    fn challenge(&self, verifier: &CodeVerifier) -> CodeChallenge {
+        CodeChallenge(sha256(verifier.expose()))
+    }
+}
+
+fn sha256(text: &str) -> [u8; 32] {
+    let mut hash = [0_u8; 32];
+    hash.copy_from_slice(digest(&SHA256, text.as_bytes()).as_ref());
+    hash
 }

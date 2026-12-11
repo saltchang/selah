@@ -10,6 +10,7 @@ const DAY: Duration = Duration::from_hours(24);
 
 struct Session {
     member: MemberId,
+    client: Client,
     created_at: SystemTime,
     used_at: SystemTime,
 }
@@ -19,6 +20,7 @@ struct State {
     members: Vec<(Email, Option<String>)>,
     links: HashMap<TokenHash, (MemberId, SystemTime, bool)>,
     sessions: HashMap<TokenHash, Session>,
+    app_authorizations: HashMap<TokenHash, (MemberId, CodeChallenge, SystemTime)>,
     events: Vec<(Option<MemberId>, AuditAction)>,
     link_races: bool,
     down: bool,
@@ -82,6 +84,7 @@ impl IdentityStore for InMemory {
         self.respond(move |state| {
             state.members[index_of(member)].1 = None;
             state.sessions.retain(|_, session| session.member != member);
+            state.app_authorizations.retain(|_, (owner, _, _)| *owner != member);
             state.links.retain(|_, (owner, _, _)| *owner != member);
             state.links.insert(link, (member, expires_at, false));
             state.events.push((event.member, event.action));
@@ -124,10 +127,17 @@ impl IdentityStore for InMemory {
         })
     }
 
-    fn start_session(&self, member: MemberId, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()> {
+    fn start_session(
+        &self,
+        member: MemberId,
+        session: TokenHash,
+        client: Client,
+        event: AuditEvent,
+    ) -> PortFuture<'_, ()> {
         self.respond(move |state| {
             let started = Session {
                 member,
+                client,
                 created_at: event.occurred_at,
                 used_at: event.occurred_at,
             };
@@ -139,15 +149,15 @@ impl IdentityStore for InMemory {
     fn touch_session(
         &self,
         session: TokenHash,
+        client: Client,
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
     ) -> PortFuture<'_, Option<MemberId>> {
         self.respond(move |state| {
-            let session = state
-                .sessions
-                .get_mut(&session)
-                .filter(|session| session.created_at > created_after && session.used_at > used_after)?;
+            let session = state.sessions.get_mut(&session).filter(|session| {
+                session.client == client && session.created_at > created_after && session.used_at > used_after
+            })?;
             session.used_at = now;
             Some(session.member)
         })
@@ -157,6 +167,29 @@ impl IdentityStore for InMemory {
         self.respond(move |state| {
             state.sessions.remove(&session);
             state.events.push((event.member, event.action));
+        })
+    }
+
+    fn authorize_app(
+        &self,
+        code: TokenHash,
+        member: MemberId,
+        challenge: CodeChallenge,
+        expires_at: SystemTime,
+    ) -> PortFuture<'_, ()> {
+        self.respond(move |state| {
+            state.app_authorizations.insert(code, (member, challenge, expires_at));
+        })
+    }
+
+    fn use_app_authorization(
+        &self,
+        code: TokenHash,
+        now: SystemTime,
+    ) -> PortFuture<'_, Option<(MemberId, CodeChallenge)>> {
+        self.respond(move |state| {
+            let (member, challenge, expires_at) = state.app_authorizations.remove(&code)?;
+            (expires_at > now).then_some((member, challenge))
         })
     }
 }
@@ -178,6 +211,20 @@ impl TokenSource for InMemory {
         hash[..8].copy_from_slice(&token.expose().as_bytes()[56..]);
         TokenHash(hash)
     }
+
+    fn challenge(&self, verifier: &CodeVerifier) -> CodeChallenge {
+        challenge_of(verifier)
+    }
+}
+
+fn challenge_of(verifier: &CodeVerifier) -> CodeChallenge {
+    let mut challenge = [0; 32];
+    challenge.copy_from_slice(&verifier.expose().as_bytes()[..32]);
+    CodeChallenge(challenge)
+}
+
+fn verifier(letter: &str) -> CodeVerifier {
+    CodeVerifier::parse(letter.repeat(43)).unwrap()
 }
 
 impl PasswordHasher for InMemory {
@@ -241,7 +288,7 @@ fn with_admin() -> (Identity, Arc<InMemory>) {
 fn an_administrator_sets_a_password_with_the_setup_link_then_signs_in() {
     let (identity, ports) = with_admin();
     let session = block_on(identity.sign_in(&email(), &right())).unwrap();
-    assert_eq!(block_on(identity.authenticate(&session)), Ok(member_id(0)));
+    assert_eq!(block_on(identity.authenticate(&session, Client::Web)), Ok(member_id(0)));
     assert_eq!(
         ports.events(),
         [
@@ -318,7 +365,7 @@ fn a_new_setup_link_removes_the_password_the_sessions_and_the_earlier_link() {
     block_on(identity.create_admin(&email())).unwrap();
 
     assert_eq!(
-        block_on(identity.authenticate(&session)),
+        block_on(identity.authenticate(&session, Client::Web)),
         Err(AppError::Unauthenticated)
     );
     assert_eq!(
@@ -391,7 +438,7 @@ fn successful_sign_ins_are_not_limited() {
 fn an_unknown_session_token_does_not_authenticate() {
     let (identity, _) = with_admin();
     assert_eq!(
-        block_on(identity.authenticate(&unknown_token())),
+        block_on(identity.authenticate(&unknown_token(), Client::Web)),
         Err(AppError::Unauthenticated)
     );
 }
@@ -401,10 +448,10 @@ fn a_session_ends_after_30_days_without_use() {
     let (identity, ports) = with_admin();
     let session = block_on(identity.sign_in(&email(), &right())).unwrap();
     ports.advance(29 * DAY);
-    assert!(block_on(identity.authenticate(&session)).is_ok());
+    assert!(block_on(identity.authenticate(&session, Client::Web)).is_ok());
     ports.advance(30 * DAY);
     assert_eq!(
-        block_on(identity.authenticate(&session)),
+        block_on(identity.authenticate(&session, Client::Web)),
         Err(AppError::Unauthenticated)
     );
 }
@@ -415,11 +462,11 @@ fn a_session_in_use_ends_90_days_after_the_sign_in() {
     let session = block_on(identity.sign_in(&email(), &right())).unwrap();
     for _ in 0..4 {
         ports.advance(20 * DAY);
-        assert!(block_on(identity.authenticate(&session)).is_ok());
+        assert!(block_on(identity.authenticate(&session, Client::Web)).is_ok());
     }
     ports.advance(10 * DAY);
     assert_eq!(
-        block_on(identity.authenticate(&session)),
+        block_on(identity.authenticate(&session, Client::Web)),
         Err(AppError::Unauthenticated)
     );
 }
@@ -430,7 +477,7 @@ fn signing_out_ends_the_session_and_writes_one_event() {
     let session = block_on(identity.sign_in(&email(), &right())).unwrap();
     assert_eq!(block_on(identity.sign_out(&session)), Ok(()));
     assert_eq!(
-        block_on(identity.authenticate(&session)),
+        block_on(identity.authenticate(&session, Client::Web)),
         Err(AppError::Unauthenticated)
     );
     assert_eq!(ports.events()[3..], [(Some(member_id(0)), AuditAction::SignedOut)]);
@@ -449,6 +496,108 @@ fn each_use_case_passes_on_the_store_error() {
         Err(down.clone())
     );
     assert_eq!(block_on(identity.sign_in(&email(), &right())).err(), Some(down.clone()));
-    assert_eq!(block_on(identity.authenticate(&session)), Err(down.clone()));
-    assert_eq!(block_on(identity.sign_out(&session)), Err(down));
+    assert_eq!(
+        block_on(identity.authenticate(&session, Client::Web)),
+        Err(down.clone())
+    );
+    assert_eq!(block_on(identity.sign_out(&session)), Err(down.clone()));
+    assert_eq!(
+        block_on(identity.authorize_app(&session, challenge_of(&verifier("v")))).err(),
+        Some(down.clone())
+    );
+    assert_eq!(
+        block_on(identity.start_app_session(&unknown_token(), &verifier("v"))).err(),
+        Some(down)
+    );
+}
+
+/// An administrator with the password `right()`, a web session and an App authorization code for `verifier("v")`.
+fn with_app_authorization() -> (Identity, Arc<InMemory>, Token) {
+    let (identity, ports) = with_admin();
+    let web = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let code = block_on(identity.authorize_app(&web, challenge_of(&verifier("v")))).unwrap();
+    (identity, ports, code)
+}
+
+#[test]
+fn the_app_exchanges_the_code_and_the_verifier_for_an_app_session() {
+    let (identity, ports, code) = with_app_authorization();
+    let session = block_on(identity.start_app_session(&code, &verifier("v"))).unwrap();
+    assert_eq!(block_on(identity.authenticate(&session, Client::App)), Ok(member_id(0)));
+    assert_eq!(
+        ports.events()[3..],
+        [(Some(member_id(0)), AuditAction::SignInSucceeded)]
+    );
+}
+
+#[test]
+fn an_app_session_does_not_authenticate_as_a_web_session_and_the_reverse() {
+    let (identity, _, code) = with_app_authorization();
+    let app = block_on(identity.start_app_session(&code, &verifier("v"))).unwrap();
+    let web = block_on(identity.sign_in(&email(), &right())).unwrap();
+    assert_eq!(
+        block_on(identity.authenticate(&app, Client::Web)),
+        Err(AppError::Unauthenticated)
+    );
+    assert_eq!(
+        block_on(identity.authenticate(&web, Client::App)),
+        Err(AppError::Unauthenticated)
+    );
+}
+
+#[test]
+fn only_a_web_session_authorizes_the_app() {
+    let (identity, _, code) = with_app_authorization();
+    let app = block_on(identity.start_app_session(&code, &verifier("v"))).unwrap();
+    assert_eq!(
+        block_on(identity.authorize_app(&app, challenge_of(&verifier("v")))).err(),
+        Some(AppError::Unauthenticated)
+    );
+    assert_eq!(
+        block_on(identity.authorize_app(&unknown_token(), challenge_of(&verifier("v")))).err(),
+        Some(AppError::Unauthenticated)
+    );
+}
+
+#[test]
+fn a_code_starts_one_app_session_only() {
+    let (identity, _, code) = with_app_authorization();
+    block_on(identity.start_app_session(&code, &verifier("v"))).unwrap();
+    assert_eq!(
+        block_on(identity.start_app_session(&code, &verifier("v"))).err(),
+        Some(AppError::Unauthenticated)
+    );
+}
+
+#[test]
+fn a_wrong_verifier_starts_no_app_session_and_uses_the_code_up() {
+    let (identity, _, code) = with_app_authorization();
+    assert_eq!(
+        block_on(identity.start_app_session(&code, &verifier("w"))).err(),
+        Some(AppError::Unauthenticated)
+    );
+    assert_eq!(
+        block_on(identity.start_app_session(&code, &verifier("v"))).err(),
+        Some(AppError::Unauthenticated)
+    );
+}
+
+#[test]
+fn a_code_expires_after_5_minutes() {
+    let (identity, ports, code) = with_app_authorization();
+    ports.advance(5 * MINUTE);
+    assert_eq!(
+        block_on(identity.start_app_session(&code, &verifier("v"))).err(),
+        Some(AppError::Unauthenticated)
+    );
+}
+
+#[test]
+fn a_new_setup_link_removes_the_codes_of_the_member() {
+    let (identity, _, code) = with_app_authorization();
+    block_on(identity.create_admin(&email())).unwrap();
+    assert_eq!(
+        block_on(identity.start_app_session(&code, &verifier("v"))).err(),
+        Some(AppError::Unauthenticated)
+    );
 }

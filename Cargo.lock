@@ -87,6 +87,7 @@ version = "0.1.0"
 dependencies = [
  "application",
  "axum",
+ "base64 0.22.1",
  "domain",
  "http-body-util",
  "jsonschema",

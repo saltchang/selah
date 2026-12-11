@@ -11,7 +11,7 @@ use application::clock::Clock;
 use application::error::{AppError, PortFuture};
 use application::identity::{Credential, Identity, IdentityStore, PasswordHasher, TokenSource};
 use domain::audit::AuditEvent;
-use domain::identity::{Email, Password, Token, TokenHash};
+use domain::identity::{Client, CodeChallenge, CodeVerifier, Email, Password, Token, TokenHash};
 use domain::shared::MemberId;
 use uuid::Uuid;
 
@@ -23,7 +23,8 @@ pub const SESSION_COOKIE: &str = "__Host-selah_session";
 struct State {
     password_hash: Option<String>,
     link: Option<TokenHash>,
-    sessions: Vec<TokenHash>,
+    sessions: Vec<(TokenHash, Client)>,
+    app_authorizations: Vec<(TokenHash, CodeChallenge)>,
 }
 
 /// One member, `EMAIL`. Each port fails once `down` is set.
@@ -83,22 +84,44 @@ impl IdentityStore for Members {
         })
     }
 
-    fn start_session(&self, _: MemberId, session: TokenHash, _: AuditEvent) -> PortFuture<'_, ()> {
-        self.respond(move |state| state.sessions.push(session))
+    fn start_session(&self, _: MemberId, session: TokenHash, client: Client, _: AuditEvent) -> PortFuture<'_, ()> {
+        self.respond(move |state| state.sessions.push((session, client)))
     }
 
     fn touch_session(
         &self,
         session: TokenHash,
+        client: Client,
         _: SystemTime,
         _: SystemTime,
         _: SystemTime,
     ) -> PortFuture<'_, Option<MemberId>> {
-        self.respond(move |state| state.sessions.contains(&session).then_some(MEMBER))
+        self.respond(move |state| state.sessions.contains(&(session, client)).then_some(MEMBER))
     }
 
     fn end_session(&self, session: TokenHash, _: AuditEvent) -> PortFuture<'_, ()> {
-        self.respond(move |state| state.sessions.retain(|known| *known != session))
+        self.respond(move |state| state.sessions.retain(|(known, _)| *known != session))
+    }
+
+    fn authorize_app(
+        &self,
+        code: TokenHash,
+        _: MemberId,
+        challenge: CodeChallenge,
+        _: SystemTime,
+    ) -> PortFuture<'_, ()> {
+        self.respond(move |state| state.app_authorizations.push((code, challenge)))
+    }
+
+    fn use_app_authorization(
+        &self,
+        code: TokenHash,
+        _: SystemTime,
+    ) -> PortFuture<'_, Option<(MemberId, CodeChallenge)>> {
+        self.respond(move |state| {
+            let index = state.app_authorizations.iter().position(|(known, _)| *known == code)?;
+            Some((MEMBER, state.app_authorizations.remove(index).1))
+        })
     }
 }
 
@@ -119,6 +142,19 @@ impl TokenSource for Members {
         hash.copy_from_slice(&token.expose().as_bytes()[32..]);
         TokenHash(hash)
     }
+
+    /// The first 32 bytes of the verifier, which `challenge_of` encodes.
+    fn challenge(&self, verifier: &CodeVerifier) -> CodeChallenge {
+        let mut challenge = [0; 32];
+        challenge.copy_from_slice(&verifier.expose().as_bytes()[..32]);
+        CodeChallenge(challenge)
+    }
+}
+
+/// The `code_challenge` that matches `verifier` with these ports.
+pub fn challenge_of(verifier: &str) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&verifier.as_bytes()[..32])
 }
 
 impl PasswordHasher for Members {

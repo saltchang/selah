@@ -71,3 +71,33 @@ fn debug_output_hides_a_password_and_a_token() {
     let token = Token::parse("ab".repeat(32)).unwrap();
     assert_eq!(format!("{password:?} {token:?}"), "Password(…) Token(…)");
 }
+
+#[test]
+fn a_code_verifier_holds_43_to_128_unreserved_characters() {
+    for length in [43, 128] {
+        assert!(
+            CodeVerifier::parse("aZ0-._~".repeat(19)[..length].to_owned()).is_ok(),
+            "{length}"
+        );
+    }
+    for raw in ["a".repeat(42), "a".repeat(129), format!("{}+", "a".repeat(42))] {
+        assert_eq!(
+            CodeVerifier::parse(raw.clone()).err(),
+            Some(IdentityError::InvalidCodeVerifier),
+            "{raw}"
+        );
+    }
+}
+
+#[test]
+fn a_code_verifier_is_not_printed() {
+    let verifier = CodeVerifier::parse("a".repeat(43)).unwrap();
+    assert_eq!(format!("{verifier:?}"), "CodeVerifier(…)");
+    assert_eq!(verifier.expose(), "a".repeat(43));
+}
+
+#[test]
+fn clients_store_their_names() {
+    assert_eq!(Client::Web.as_str(), "web");
+    assert_eq!(Client::App.as_str(), "app");
+}

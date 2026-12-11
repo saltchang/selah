@@ -4,7 +4,8 @@ use std::time::{Duration, SystemTime};
 
 use domain::audit::{AuditAction, AuditEvent};
 use domain::identity::{
-    Email, Password, SESSION_ABSOLUTE_TIMEOUT, SESSION_IDLE_TIMEOUT, SETUP_LINK_LIFETIME, Token, TokenHash,
+    APP_AUTHORIZATION_LIFETIME, Client, CodeChallenge, CodeVerifier, Email, Password, SESSION_ABSOLUTE_TIMEOUT,
+    SESSION_IDLE_TIMEOUT, SETUP_LINK_LIFETIME, Token, TokenHash,
 };
 use domain::shared::MemberId;
 
@@ -26,7 +27,8 @@ pub trait IdentityStore: Send + Sync {
     /// The administrator with this email. Creates the member when no member has the email.
     // shortcut: every member is an administrator; refuse the email of another role once a second role exists.
     fn administrator<'a>(&'a self, email: &'a Email) -> PortFuture<'a, MemberId>;
-    /// Removes the member's password, sessions and earlier setup links, then stores `link` as the member's setup link.
+    /// Removes the member's password, sessions, App authorization codes and earlier setup links, then stores `link` as
+    /// the member's setup link.
     fn replace_credentials(
         &self,
         member: MemberId,
@@ -40,23 +42,47 @@ pub trait IdentityStore: Send + Sync {
     /// link is used or expired at the time of the event.
     fn set_password<'a>(&'a self, link: TokenHash, password_hash: &'a str, event: AuditEvent) -> PortFuture<'a, bool>;
     fn credential<'a>(&'a self, email: &'a Email) -> PortFuture<'a, Option<Credential>>;
-    /// Stores a session created at the time of the event.
-    fn start_session(&self, member: MemberId, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
-    /// The member of a session created after `created_after` and last used after `used_after`. Marks it used at `now`.
+    /// Stores a session of the client, created at the time of the event.
+    fn start_session(
+        &self,
+        member: MemberId,
+        session: TokenHash,
+        client: Client,
+        event: AuditEvent,
+    ) -> PortFuture<'_, ()>;
+    /// The member of a session of the client created after `created_after` and last used after `used_after`. Marks
+    /// it used at `now`.
     fn touch_session(
         &self,
         session: TokenHash,
+        client: Client,
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
     ) -> PortFuture<'_, Option<MemberId>>;
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
+    /// Stores an App authorization code of the member for the code challenge.
+    fn authorize_app(
+        &self,
+        code: TokenHash,
+        member: MemberId,
+        challenge: CodeChallenge,
+        expires_at: SystemTime,
+    ) -> PortFuture<'_, ()>;
+    /// Removes the App authorization code. Resolves to its member and code challenge when it expires after `now`.
+    fn use_app_authorization(
+        &self,
+        code: TokenHash,
+        now: SystemTime,
+    ) -> PortFuture<'_, Option<(MemberId, CodeChallenge)>>;
 }
 
 pub trait TokenSource: Send + Sync {
     /// A new token of 256 random bits.
     fn generate(&self) -> Token;
     fn hash(&self, token: &Token) -> TokenHash;
+    /// The `S256` code challenge of the verifier.
+    fn challenge(&self, verifier: &CodeVerifier) -> CodeChallenge;
 }
 
 pub trait PasswordHasher: Send + Sync {
@@ -186,25 +212,64 @@ impl Identity {
             self.audit.record(event(known, AuditAction::SignInFailed, now)).await?;
             return Err(AppError::Unauthenticated);
         };
-        let session = self.tokens.generate();
-        let event = event(Some(member), AuditAction::SignInSucceeded, now);
-        self.store
-            .start_session(member, self.tokens.hash(&session), event)
-            .await?;
+        let session = self.start_session(member, Client::Web, now).await?;
         self.throttle.forgive(email, now);
         Ok(session)
     }
 
-    /// The member of a session that was used in the last 30 days and created in the last 90 days.
+    /// Returns a single-use App authorization code for the member of the web session. The code is valid for 5
+    /// minutes with the verifier of the code challenge.
+    ///
+    /// # Errors
+    ///
+    /// Returns `AppError::Unauthenticated` when the token is not a valid web session, or the store's error.
+    pub async fn authorize_app(&self, session: &Token, challenge: CodeChallenge) -> Result<Token, AppError> {
+        let member = self.authenticate(session, Client::Web).await?;
+        let code = self.tokens.generate();
+        let expires_at = self.clock.now() + APP_AUTHORIZATION_LIFETIME;
+        self.store
+            .authorize_app(self.tokens.hash(&code), member, challenge, expires_at)
+            .await?;
+        Ok(code)
+    }
+
+    /// Uses the App authorization code up and returns the token of a new App session when the verifier matches the
+    /// code challenge.
+    ///
+    /// # Errors
+    ///
+    /// Returns `AppError::Unauthenticated` when the code is unknown, used or expired, or the verifier does not match,
+    /// or the store's error.
+    pub async fn start_app_session(&self, code: &Token, verifier: &CodeVerifier) -> Result<Token, AppError> {
+        let now = self.clock.now();
+        let authorization = self.store.use_app_authorization(self.tokens.hash(code), now).await?;
+        let expected = self.tokens.challenge(verifier);
+        let (member, _) = authorization
+            .filter(|(_, challenge)| *challenge == expected)
+            .ok_or(AppError::Unauthenticated)?;
+        self.start_session(member, Client::App, now).await
+    }
+
+    async fn start_session(&self, member: MemberId, client: Client, now: SystemTime) -> Result<Token, AppError> {
+        let session = self.tokens.generate();
+        let event = event(Some(member), AuditAction::SignInSucceeded, now);
+        self.store
+            .start_session(member, self.tokens.hash(&session), client, event)
+            .await?;
+        Ok(session)
+    }
+
+    /// The member of a session of the client that was used in the last 30 days and created in the last 90 days.
     ///
     /// # Errors
     ///
     /// Returns `AppError::Unauthenticated` when no such session has the token, or the store's error.
-    pub async fn authenticate(&self, session: &Token) -> Result<MemberId, AppError> {
+    pub async fn authenticate(&self, session: &Token, client: Client) -> Result<MemberId, AppError> {
         let now = self.clock.now();
         self.store
             .touch_session(
                 self.tokens.hash(session),
+                client,
                 now,
                 now - SESSION_ABSOLUTE_TIMEOUT,
                 now - SESSION_IDLE_TIMEOUT,
@@ -213,13 +278,13 @@ impl Identity {
             .ok_or(AppError::Unauthenticated)
     }
 
-    /// Ends the session, so its token no longer authenticates.
+    /// Ends the web session, so its token no longer authenticates.
     ///
     /// # Errors
     ///
-    /// Returns `AppError::Unauthenticated` when no valid session has the token, or the store's error.
+    /// Returns `AppError::Unauthenticated` when no valid web session has the token, or the store's error.
     pub async fn sign_out(&self, session: &Token) -> Result<(), AppError> {
-        let member = self.authenticate(session).await?;
+        let member = self.authenticate(session, Client::Web).await?;
         let event = event(Some(member), AuditAction::SignedOut, self.clock.now());
         self.store.end_session(self.tokens.hash(session), event).await
     }

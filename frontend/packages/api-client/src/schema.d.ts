@@ -48,6 +48,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app-authorizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Authorize the Tauri App to start a session
+         * @description Returns a single-use App authorization code for the member of the web session. The code is valid for 5 minutes. `createAppSession` exchanges it for an App session with the verifier of the code challenge (RFC 7636). Only the cookie of a web session authorizes this request.
+         */
+        post: operations["authorizeApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an App session with an App authorization code
+         * @description Uses the App authorization code up and returns the token of a new App session when the code verifier matches the code challenge of `authorizeApp`. The Tauri App sends the token as a bearer token.
+         */
+        post: operations["createAppSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/music-works": {
         parameters: {
             query?: never;
@@ -99,6 +139,22 @@ export interface components {
             /** Format: email */
             email: string;
             password: components["schemas"]["Password"];
+        };
+        AppAuthorizationRequest: {
+            /** @description The base64url SHA-256 of the code verifier, without padding (`S256` of RFC 7636). */
+            code_challenge: string;
+        };
+        Token: string;
+        AppAuthorization: {
+            code: components["schemas"]["Token"];
+        };
+        AppSessionRequest: {
+            code: components["schemas"]["Token"];
+            /** @description The code verifier of RFC 7636. */
+            code_verifier: string;
+        };
+        AppSession: {
+            token: components["schemas"]["Token"];
         };
         MusicWorkItem: {
             /** Format: uuid */
@@ -296,6 +352,76 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    authorizeApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppAuthorizationRequest"];
+            };
+        };
+        responses: {
+            /** @description The App authorization code. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppAuthorization"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createAppSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description The token of the App session. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The App authorization code is unknown, used or older than 5 minutes, or the code verifier does not match. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listMusicWorks: {
         parameters: {
             query?: {
@@ -313,6 +439,8 @@ export interface operations {
             /** @description One page of music works. */
             200: {
                 headers: {
+                    /** @description The release of the server, such as `0.1.0`. */
+                    "Selah-Version"?: string;
                     [name: string]: unknown;
                 };
                 content: {

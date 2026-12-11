@@ -24,6 +24,11 @@ paths:
       responses:
         "200":
           description: One page of music works.
+          headers:
+            Selah-Version:
+              description: The release of the server, such as `0.1.0`.
+              schema:
+                type: string
           content:
             application/json:
               schema:
