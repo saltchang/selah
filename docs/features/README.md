@@ -10,6 +10,7 @@
 - [selah-migrate.md](selah-migrate.md)：`selah migrate` 套用 migration，以及 app role 的權限。
 - [identity.md](identity.md)：`selah create-admin` 的設定連結、設定密碼、密碼登入、登出，以及活動紀錄。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
+- [reference-deployment.md](reference-deployment.md)：以 `deploy/` 的 Docker Compose 檔啟動 selah 與 Caddy，以及 migration 失敗時不啟動 selah。它的 scenario 需要 Docker，不用 verify-selah 的 Launch。
 
 ## 所有 scenario 需要的狀態
 
