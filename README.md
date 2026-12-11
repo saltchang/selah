@@ -54,3 +54,5 @@ docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-adm
 | `pnpm e2e` | 對 `http://127.0.0.1:8080` 執行 Playwright 的 E2E 測試；`SELAH_URL` 可改成其他網址。測試在 `deploy/compose.yaml` 的部署中執行 `selah create-admin`，建立 `e2e@selah.test` 與 `e2e-identity@selah.test` 兩位管理者 |
 | `cargo clippy --workspace --all-targets -- -D warnings` | 後端的檢查 |
 | `cargo llvm-cov nextest --workspace` | 後端的測試與 coverage |
+
+<!-- proof of #67 -->
