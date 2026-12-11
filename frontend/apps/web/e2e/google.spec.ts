@@ -5,7 +5,7 @@ import { clearMail, signInLinkMailedTo } from "./mailpit";
 // e2e/oidc-mock.ts stands in for Google. `selah create-admin` creates the member that the Google account belongs to.
 const email = "e2e-google@selah.test";
 const failed =
-  "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用密碼登入。";
+  "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用密碼或登入連結登入。";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });

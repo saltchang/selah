@@ -37,7 +37,7 @@ const messages = {
   providerFailed: /*i18n*/ {
     id: "identity.signIn.providerFailed",
     message:
-      "Signing in with Google failed. The email of the Google account must be a member's email. Try again later, or sign in with a password.",
+      "Signing in with Google failed. The email of the Google account must be a member's email. Try again later, or sign in with a password or a sign-in link.",
   },
   mismatch: /*i18n*/ {
     id: "identity.signIn.mismatch",

@@ -51,7 +51,7 @@ fn google_issuer() -> String {
 pub struct Http {
     pub addr: SocketAddr,
     pub hsts_include_subdomains: bool,
-    /// The URL that members open selah at. `selah create-admin`, the sign-in link mail and signing in with Google read it.
+    /// The URL that members open selah at. The links and redirects that selah sends members to start with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_url: Option<String>,
 }

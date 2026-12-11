@@ -281,7 +281,7 @@ test("says that a sign-in with Google failed, and keeps the password sign-in", a
   show(unauthenticated, withGoogle, { signInFailed: true });
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用密碼登入。",
+    "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用密碼或登入連結登入。",
   );
   expect(screen.getByLabelText("密碼")).toBeDefined();
   expect(
