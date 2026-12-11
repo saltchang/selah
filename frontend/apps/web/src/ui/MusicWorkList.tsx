@@ -5,7 +5,6 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { errors, LoadError } from "./errors";
 import {
-  CreatedMessage,
   CreateMusicWorkForm,
   MusicWorkItem,
   type CreateMusicWork,
@@ -58,15 +57,12 @@ function CreatedWorks({
   readonly item: Item;
 }) {
   const { _ } = useLingui();
-  if (!works[0]) return null;
+  if (works.length === 0) return null;
   return (
-    <>
-      <CreatedMessage title={works[0].title} />
-      <section aria-labelledby="created-music-works">
-        <h2 id="created-music-works">{_(messages.created)}</h2>
-        <ul>{works.map(item)}</ul>
-      </section>
-    </>
+    <section aria-labelledby="created-music-works">
+      <h2 id="created-music-works">{_(messages.created)}</h2>
+      <ul>{works.map(item)}</ul>
+    </section>
   );
 }
 

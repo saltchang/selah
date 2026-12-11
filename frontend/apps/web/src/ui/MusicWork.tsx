@@ -47,6 +47,7 @@ const failures: Record<AppErrorKind, Message> = {
 interface Attempt {
   readonly title: string;
   readonly failure: AppErrorKind | null;
+  readonly created?: string;
 }
 
 const firstAttempt: Attempt = { title: "", failure: null };
@@ -92,7 +93,7 @@ export function CreateMusicWorkForm({
       if (!result.ok) return { title, failure: result.error.kind };
       setIdempotencyKey(crypto.randomUUID());
       onCreated(result.value);
-      return firstAttempt;
+      return { ...firstAttempt, created: result.value.title };
     },
     firstAttempt,
   );
@@ -101,6 +102,11 @@ export function CreateMusicWorkForm({
     <form action={submit} aria-labelledby="create-music-work">
       <h2 id="create-music-work">{_(messages.createTitle)}</h2>
       {attempt.failure && <p role="alert">{_(failures[attempt.failure])}</p>}
+      {attempt.created && (
+        <output>
+          {_({ ...messages.created, values: { title: attempt.created } })}
+        </output>
+      )}
       <p>
         <TitleField id="new-title" defaultValue={attempt.title} />{" "}
         <button type="submit" disabled={pending}>
@@ -109,11 +115,6 @@ export function CreateMusicWorkForm({
       </p>
     </form>
   );
-}
-
-export function CreatedMessage({ title }: { readonly title: string }) {
-  const { _ } = useLingui();
-  return <output>{_({ ...messages.created, values: { title } })}</output>;
 }
 
 function EditTitleForm({

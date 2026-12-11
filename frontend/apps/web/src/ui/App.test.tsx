@@ -276,6 +276,23 @@ test("creates a work and keeps it in sight", async () => {
   expect(keys).toHaveLength(1);
 });
 
+test("keeps the created title in the message after a rename", async () => {
+  const renamed = { ...created, title: "Grace", revision: 2 };
+  show(listing(pages), {}, null, {
+    create: () => Promise.resolve({ ok: true, value: created }),
+    update: () => Promise.resolve({ ok: true, value: renamed }),
+  });
+  await screen.findByText("Work 1 · 1 個版本");
+  fill("標題", "New work");
+  fireEvent.click(screen.getByRole("button", { name: "新增" }));
+
+  await edit("New work", "Grace");
+  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+  expect(await screen.findByText("Grace · 1 個版本")).toBeDefined();
+  expect(screen.getByRole("status").textContent).toBe("已新增「New work」。");
+});
+
 test("sends the same idempotency key again after a failed create", async () => {
   const keys: string[] = [];
   const answers = [
