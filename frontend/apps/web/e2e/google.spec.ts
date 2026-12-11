@@ -77,6 +77,7 @@ test("a member who starts in the App signs in with Google and the browser asks t
 }) => {
   const request = appSignInRequest("google-app");
   await page.goto(request.page);
+  await page.getByRole("button", { name: "允許 App 登入" }).click();
   await page.getByRole("link", { name: "以 Google 登入" }).click();
   await page.getByLabel("Google email").fill(email);
   await page.getByLabel("Workspace domain").fill("selah.test");

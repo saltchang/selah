@@ -415,7 +415,6 @@ async fn signs_in_with_google(checker: &mut Checker, google: Arc<ProviderSignIn>
             .unwrap()
     };
     let location = |headers: &HeaderMap| headers[header::LOCATION].to_str().unwrap().to_owned();
-    let cookies = set_cookies;
 
     assert_eq!(
         checker.get(Works::Count(0), providers, providers).await,
@@ -435,7 +434,7 @@ async fn signs_in_with_google(checker: &mut Checker, google: Arc<ProviderSignIn>
         .split_once("state=")
         .map(|(url, state)| (url.to_owned(), state.to_owned()))
         .unwrap();
-    let [attempt, no_app] = cookies(&headers).try_into().unwrap();
+    let [attempt, no_app] = set_cookies(&headers).try_into().unwrap();
     let (pair, attributes) = attempt.split_once("; ").unwrap();
     assert!(pair.starts_with("__Host-selah_sign_in="), "{attempt}");
     assert_eq!(attributes, "Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax");
@@ -449,7 +448,7 @@ async fn signs_in_with_google(checker: &mut Checker, google: Arc<ProviderSignIn>
     assert_eq!((status, location(&headers)), (303, "/sign-in-failed".to_owned()));
     let (status, _, headers) = checker.call(Works::Count(0), callback, send(&finish, pair)).await;
     assert_eq!((status, location(&headers)), (303, "/".to_owned()));
-    let [cleared, no_app, session] = cookies(&headers).try_into().unwrap();
+    let [cleared, no_app, session] = set_cookies(&headers).try_into().unwrap();
     assert_eq!(
         cleared,
         "__Host-selah_sign_in=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"

@@ -158,12 +158,13 @@ fn sign_in(app: AppHandle, state: State<'_, Arc<Selah>>) -> Result<(), Failure> 
     let server = state.server()?;
     let (pending, page) = sign_in::begin(&server, rand::random(), rand::random(), now());
     let stored = pending.stored().ok_or(Failure::Storage)?;
-    pending_entry(&server)?
-        .set_password(&stored)
-        .map_err(|_| Failure::Storage)?;
-    app.opener()
-        .open_url(page.as_str(), None::<&str>)
-        .map_err(|_| Failure::Unreachable)
+    let entry = pending_entry(&server)?;
+    entry.set_password(&stored).map_err(|_| Failure::Storage)?;
+    app.opener().open_url(page.as_str(), None::<&str>).map_err(|_| {
+        // No deep link comes back when the browser did not open.
+        let _ = entry.delete_credential();
+        Failure::Unreachable
+    })
 }
 
 #[expect(

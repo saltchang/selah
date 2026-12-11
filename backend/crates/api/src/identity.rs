@@ -91,7 +91,7 @@ impl AppSignInRequest {
     }
 
     fn of(headers: &HeaderMap) -> Option<Self> {
-        let (code_challenge, state) = cookie_value(headers, APP_SIGN_IN_COOKIE)?.split_once('.')?;
+        let (code_challenge, state) = cookie_values(headers, APP_SIGN_IN_COOKIE).next()?.split_once('.')?;
         Self {
             code_challenge: code_challenge.to_owned(),
             state: state.to_owned(),
@@ -166,10 +166,6 @@ fn session_token(headers: &HeaderMap) -> Option<Token> {
 
 fn cookie_token(headers: &HeaderMap, cookie: &str) -> Option<Token> {
     cookie_values(headers, cookie).find_map(|value| Token::parse(value.to_owned()).ok())
-}
-
-fn cookie_value<'a>(headers: &'a HeaderMap, cookie: &str) -> Option<&'a str> {
-    cookie_values(headers, cookie).next()
 }
 
 fn cookie_values<'a>(headers: &'a HeaderMap, cookie: &str) -> impl Iterator<Item = &'a str> {

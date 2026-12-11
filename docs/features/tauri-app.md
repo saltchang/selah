@@ -50,7 +50,7 @@ Scenario：
   3. 按下「在瀏覽器登入」。系統瀏覽器開啟「登入 selah App」頁。
   4. 在瀏覽器登入，按下「允許 App 登入」，再按下「開啟 selah App」。系統回到 selah App。
   5. App 顯示作品列表。關閉 App 再開啟，App 不必再登入就顯示作品列表。
-  6. 在 Android 的「開發人員選項」開啟「不保留活動」。按下「登出」，再按下「在瀏覽器登入」。在瀏覽器以 Google 或登入連結登入，按下「允許 App 登入」與「開啟 selah App」。App 顯示作品列表。完成後關閉「不保留活動」。
+  6. 在 Android 的「開發人員選項」開啟「不保留活動」，讓 Android 在 App 離開畫面時結束 App 的程序。按下「登出」，再按下「在瀏覽器登入」。在瀏覽器以 Google 或登入連結登入，按下「允許 App 登入」與「開啟 selah App」。App 顯示作品列表。完成後關閉「不保留活動」。
   7. 開啟一件作品中大於 10 MB 的 PDF 樂譜檔。樂譜閱讀器顯示第一頁。
   8. 按下「登出」。App 顯示登入畫面。關閉 App 再開啟，App 仍顯示登入畫面。
 
@@ -61,6 +61,5 @@ Scenario：
 - App 以 `xdg-open` 開啟登入頁。`$STATE/bin` 不在 `PATH` 的最前面時，系統的 `xdg-open` 開啟真的瀏覽器，`opened.txt` 沒有網址，Linux 的 scenario 失敗。`xdg-open` 在有 X 顯示時先用桌面預設的瀏覽器，不讀 `BROWSER`。
 - App 不信任 Caddy 的 certificate authority，所以 `SELAH_APP_SERVER` 指向 selah 的 HTTP port，不經過 Caddy。
 - 手機與平板連不到 server 時，實機檢查表停在步驟 2 或 4，原因不在 feature。
-- 實機檢查表的步驟 6 沒有開啟「不保留活動」時，Android 不一定結束 App 的程序，步驟 6 通過也不代表程序結束後能完成登入。
 - 步驟 7 需要 server 上有大於 10 MB 的 PDF 樂譜檔。沒有時，以網頁上傳一個。
 - `server-outdated` 與 `app-outdated` 的 scenario 只測 App 的判斷與畫面，沒有讓 App 連到真的舊發行版或更新的主版本。v0.2.0 以前的發行版對不認得的 `/api` 路徑回 `404`，`backend/crates/api/src/lib.rs` 的 `/api/{*path}` route 仍是這樣。

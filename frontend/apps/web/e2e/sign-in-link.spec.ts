@@ -60,6 +60,7 @@ test("a member who starts in the App signs in with a mailed link and the browser
   const request = appSignInRequest("link-app");
   await clearMail(page, member);
   await page.goto(request.page);
+  await page.getByRole("button", { name: "允許 App 登入" }).click();
   await page.getByLabel("Email").fill(member);
   await page.getByRole("button", { name: "寄登入連結給我" }).click();
   await expect(page.getByRole("status")).toHaveText(linkSent);
