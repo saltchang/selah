@@ -19,9 +19,9 @@ exit 0
 EOF
 chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH" CHECKS="$work/checks" GITHUB_REPOSITORY=owner/repo
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 
 cd "$work" && git init --quiet --initial-branch main repo && cd repo
-git config user.email test@example.com && git config user.name test
 commit() { mkdir -p "$(dirname "$1")" && echo "$RANDOM" >>"$1" && git add "$1" && git commit --quiet -m "$1" && git rev-parse HEAD; }
 passed() { printf '%s\n' "${@:2}" >"$CHECKS/$1"; }
 passed_elsewhere() { printf '%s\n' "${@:2}" >"$CHECKS/$1.other"; }
