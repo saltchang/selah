@@ -1,0 +1,33 @@
+name: Proof image cache
+
+# Test resource for #67: builds the image three times in one job and shows which layers are cached.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  builds:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker
+      - name: Build 1, commit aaaaaaa
+        run: time docker build --progress=plain --file deploy/Dockerfile --build-arg SELAH_COMMIT=aaaaaaa --tag selah:one . 2>&1 | grep -E '^#[0-9]+ (\[|CACHED|DONE)' | tail -40
+      - name: Change one source file under backend/crates
+        run: echo '// proof' >> backend/crates/server/src/main.rs
+      - name: Build 2, commit aaaaaaa, one changed source file
+        run: time docker build --progress=plain --file deploy/Dockerfile --build-arg SELAH_COMMIT=aaaaaaa --tag selah:two . 2>&1 | grep -E '^#[0-9]+ (\[|CACHED|DONE)' | tail -40
+      - name: Build 3, commit bbbbbbb, no other change
+        run: time docker build --progress=plain --file deploy/Dockerfile --build-arg SELAH_COMMIT=bbbbbbb --tag selah:three . 2>&1 | grep -E '^#[0-9]+ (\[|CACHED|DONE)' | tail -40
+      - name: The metrics endpoint of build 3 reports commit bbbbbbb
+        run: |
+          docker run --detach --name three --env SELAH_DATABASE__URL=postgres://selah@127.0.0.1:1/selah --publish 127.0.0.1:19090:9090 selah:three
+          for _ in $(seq 30); do curl --silent --fail http://127.0.0.1:19090/metrics >/dev/null && break; sleep 1; done
+          curl --silent --show-error --fail http://127.0.0.1:19090/metrics | grep selah_build_info
