@@ -1,6 +1,8 @@
 import { lingui } from "@lingui/vite-plugin";
 import react from "@vitejs/plugin-react";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
@@ -17,6 +19,27 @@ const precompress = (): Plugin => ({
   },
 });
 
+// PDF.js fetches its WebAssembly decoders from `wasmUrl` by their file names, so they are served at /pdfjs/ unhashed.
+// The JBIG2 and JPEG 2000 decoders draw scanned scores; qcms converts ICC colors. PDF.js does not run PDF scripts here.
+const pdfjsWasm = (): Plugin => ({
+  name: "pdfjs-wasm",
+  apply: "build",
+  generateBundle() {
+    const wasm = join(
+      dirname(
+        createRequire(import.meta.url).resolve("pdfjs-dist/package.json"),
+      ),
+      "wasm",
+    );
+    for (const name of ["jbig2.wasm", "openjpeg.wasm", "qcms_bg.wasm"])
+      this.emitFile({
+        type: "asset",
+        fileName: `pdfjs/${name}`,
+        source: readFileSync(join(wasm, name)),
+      });
+  },
+});
+
 export default defineConfig({
   plugins: [
     react(),
@@ -26,6 +49,7 @@ export default defineConfig({
       failOnCompileError: true,
     }),
     precompress(),
+    pdfjsWasm(),
   ],
   build: { modulePreload: { polyfill: false } },
   test: {

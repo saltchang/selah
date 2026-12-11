@@ -112,6 +112,10 @@ msgid "library.musicWork.invalidTitle"
 msgstr "請輸入 1 到 200 個字元的標題。"
 
 #. js-lingui-explicit-id
+msgid "library.musicWork.scores"
+msgstr "「{title}」的樂譜"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.title"
 msgstr "標題"
 
@@ -138,6 +142,70 @@ msgstr "作品"
 #. js-lingui-explicit-id
 msgid "library.musicWorks.versions"
 msgstr "{count} 個版本"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.file"
+msgstr "PDF 檔"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.invalidFile"
+msgstr "請選擇不超過 50 MB 的 PDF 檔。"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.loading"
+msgstr "正在載入版本…"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.none"
+msgstr "還沒有樂譜檔。"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.page"
+msgstr "第 {page} 頁"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.read"
+msgstr "閱讀{type}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.reading"
+msgstr "正在開啟樂譜檔…"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.scoreType"
+msgstr "譜種"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.submit"
+msgstr "上傳"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.upload"
+msgstr "上傳 PDF 樂譜檔"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.uploaded"
+msgstr "已上傳{type}。"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.version"
+msgstr "編號 {number}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.chord"
+msgstr "和弦譜"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.lead"
+msgstr "主領譜"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.numbered"
+msgstr "簡譜"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.staff"
+msgstr "五線譜"
 
 #. js-lingui-explicit-id
 msgid "library.updateMusicWork.edit"

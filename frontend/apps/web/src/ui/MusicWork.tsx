@@ -8,6 +8,7 @@ import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { useActionState, useState } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
+import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
 
 export type CreateMusicWork = ReturnType<typeof createMusicWork>;
 export type UpdateMusicWork = ReturnType<typeof updateMusicWork>;
@@ -30,6 +31,10 @@ const messages = {
   edit: /*i18n*/ {
     id: "library.updateMusicWork.edit",
     message: "Edit “{title}”",
+  },
+  scores: /*i18n*/ {
+    id: "library.musicWork.scores",
+    message: "Scores of “{title}”",
   },
   save: /*i18n*/ { id: "library.updateMusicWork.save", message: "Save" },
   cancel: /*i18n*/ { id: "common.cancel", message: "Cancel" },
@@ -166,16 +171,19 @@ function EditTitleForm({
 export function MusicWorkItem({
   work,
   update,
+  scoreFiles,
   onChanged,
   onStale,
 }: {
   readonly work: MusicWorkSummary;
   readonly update: UpdateMusicWork;
+  readonly scoreFiles: ScoreFileActions;
   readonly onChanged: (work: MusicWorkSummary) => void;
   readonly onStale: () => Promise<AppErrorKind | null>;
 }) {
   const { _ } = useLingui();
   const [editing, setEditing] = useState(false);
+  const [showingScores, setShowingScores] = useState(false);
   const { title, versionCount } = work;
 
   return (
@@ -195,6 +203,16 @@ export function MusicWorkItem({
         <button type="button" onClick={() => setEditing(true)}>
           {_({ ...messages.edit, values: { title } })}
         </button>
+      )}{" "}
+      <button
+        type="button"
+        aria-expanded={showingScores}
+        onClick={() => setShowingScores((showing) => !showing)}
+      >
+        {_({ ...messages.scores, values: { title } })}
+      </button>
+      {showingScores && (
+        <ScoreFiles musicWorkId={work.id} actions={scoreFiles} />
       )}
     </li>
   );
