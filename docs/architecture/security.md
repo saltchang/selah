@@ -33,7 +33,7 @@
 | 12 | 樂譜檔儲存 | 繞過權限直接取檔 | Information disclosure | Bucket 不公開，沒有 pre-signed URL（[樂譜檔儲存](architecture.md#樂譜檔儲存)規則 3） |
 | 13 | 樂譜檔儲存 | 惡意的 MusicXML（XML external entity、ZIP bomb）或 MIDI | Denial of service、Information disclosure | Server 不解析、不解壓縮樂譜檔；client 只下載這些樂譜格式，不顯示 |
 | 14 | 部署 | Secret 從 log 或 repo 外洩 | Information disclosure | Secret 只從環境變數或 secret 檔讀取，在 log 中遮蔽；CI 與每次 push 前掃描 secret |
-| 15 | Tauri App | 裝置上的惡意程式或 webview 中的 script 讀取 token | Information disclosure | 見 [Tauri App](#tauri-app) |
+| 15 | Tauri App | 裝置上的惡意程式或 webview 中的 script 讀取 token 或等待中的登入的 PKCE verifier；成員登出後 token 仍然有效 | Information disclosure、Spoofing | 見 [Tauri App](#tauri-app) 的規則 2、3、6 與 7 |
 | 16 | 供應鏈 | 依賴套件、Action 或建置流程被入侵；被竄改的 image 或 App 到達教會 | Tampering | 見[供應鏈](#供應鏈) |
 | 17 | 稽核 | 成員否認做過的修改；入侵者刪除紀錄 | Repudiation | 每個修改與登入都寫活動紀錄；API server 的 role 不能修改活動紀錄（[資料庫 role](#資料庫-role)） |
 | 18 | API server | 邀請的連結或共用邀請連結被轉寄 | Spoofing | 邀請的 token 單次使用、有期限，並綁定受邀的 email；共用邀請連結的限制見[帳號](#帳號) |
@@ -169,17 +169,20 @@ Server 把 token 放在 cookie：`__Host-` 前綴、`Secure`、`HttpOnly`、`Sam
 
 Tauri App 的 webview 與 server 不同站，所以不能用 cookie；App 用 bearer token。
 
-1. 所有登入方法都在系統瀏覽器進行（RFC 8252），不在 webview 中，所以 passkey 與第三方登入在每個平台都能用：App 以 PKCE challenge 開啟 server 的登入頁；成員登入後，server 以 deep link 交給 App 單次使用的 code；App 以 code 與 PKCE verifier 換取 token。App 不經手密碼。
+1. 所有登入方法都在系統瀏覽器進行（RFC 8252），不在 webview 中，所以 passkey 與第三方登入在每個平台都能用：App 以 PKCE challenge 開啟 server 的登入頁；成員登入後，server 以 deep link 交給 App 單次使用的 code；App 以 code 與 PKCE verifier 換取 token。App 不經手密碼。成員在登入頁改用 Google 或登入連結時，server 驗證 App 的 challenge 與 state，把它們存在 cookie `__Host-selah_app_sign_in` 10 分鐘。登入完成後，server 把瀏覽器帶回固定的 `/app-sign-in`，不接受其他導向位址。成員仍要按下「允許 App 登入」，server 才交出 code。
 2. Token 存在作業系統的安全儲存（Keychain、Credential Manager、Secret Service、Android Keystore），不進 webview 的 JavaScript。
 3. Webview 透過 App 的 Rust 程序呼叫 API，由 Rust 程序加上 token。
 4. Webview 只能使用 App 明確允許的指令，並且不能載入遠端的 script。
 5. Server 只對 client 類型 `app` 的登入工作階段接受 bearer token，只對 `web` 的接受 cookie。
+6. App 把等待 deep link 的登入（PKCE verifier 與 state）存在規則 2 的安全儲存，所以 Android 結束 App 的程序之後，新的程序仍能完成登入。App 取出它之後立刻刪除，所以一次登入只回應一個 deep link。登入開始 15 分鐘後，App 刪除它而不使用。Verifier 不進 URL，也不交給 server 保存。
+7. 成員在 App 登出時，server 先結束 App 工作階段，App 才刪除裝置上的 token 與離線儲存。Server 無法連線時，App 保留 token，成員可以再登出一次。
+8. App 以 App 內建的公開根憑證驗證 server 的憑證，不讀作業系統的憑證儲存。App 只連到憑證受公開信任的 server，不支援以教會自己的 CA 簽發憑證的 server。
 
 這個登入流程沒有 spike。各平台的驗證狀態如下：
 
 | 平台 | 驗證狀態 |
 | --- | --- |
-| Linux 桌面 | CI 的 `image` 以 tauri-driver 執行 App：成員在系統瀏覽器登入，deep link 把結果交回 App，App 顯示作品列表。 |
+| Linux 桌面 | CI 的 `image` 以 tauri-driver 執行 App：App 開啟登入頁後結束程序；成員在系統瀏覽器登入，deep link 把結果交給新的 App 程序，App 顯示作品列表。成員登出後，App 重新啟動時停在登入畫面。 |
 | Android 手機與平板 | CI 的 `android` 在模擬器安裝 debug APK，App 顯示第一個畫面。需求方照 [Tauri App](../features/tauri-app.md) 的實機檢查表在實機確認系統瀏覽器登入與 deep link。 |
 | Windows、macOS、iOS 與 iPadOS | 尚未驗證：目前沒有這些平台的裝置與付費的 runner。 |
 

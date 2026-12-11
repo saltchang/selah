@@ -10,6 +10,7 @@
     "allow-set-server",
     "allow-signed-in",
     "allow-sign-in",
+    "allow-forget-session",
     "allow-api-request"
   ]
 }

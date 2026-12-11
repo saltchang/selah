@@ -1,3 +1,4 @@
+import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { activate } from "@selah/i18n";
@@ -75,6 +76,11 @@ const writes: Omit<LibraryActions, "list"> = {
   },
 };
 
+const appRequest: AppSignInRequest = {
+  codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+  state: "s1",
+};
+
 const show = (
   list: ListMusicWorks,
   identity: Partial<IdentityActions> = {},
@@ -83,6 +89,7 @@ const show = (
     signInLink?: string;
     signInFailed?: boolean;
     authorizeApp?: AuthorizeAppAction;
+    appSignIn?: AppSignInRequest | null;
   }> = {},
   library: Partial<LibraryActions> = {},
 ) =>
@@ -93,7 +100,14 @@ const show = (
       setupToken={arrival.setup ?? null}
       signInLinkToken={arrival.signInLink ?? null}
       signInFailed={arrival.signInFailed ?? false}
-      authorizeApp={arrival.authorizeApp ?? null}
+      appSignIn={
+        arrival.appSignIn === undefined
+          ? arrival.authorizeApp
+            ? appRequest
+            : null
+          : arrival.appSignIn
+      }
+      authorizeApp={arrival.authorizeApp ?? failing("unexpected")}
     />,
   );
 
@@ -343,6 +357,78 @@ test("says why the App could not be authorized", async () => {
     "無法連上 selah。請檢查網路連線後再試一次。",
   );
   expect(screen.getByRole("button", { name: "允許 App 登入" })).toBeDefined();
+});
+
+test("carries the App sign-in request through Google", async () => {
+  show(unauthenticated, withGoogle, {
+    authorizeApp: authorizing({
+      ok: false,
+      error: { kind: "unauthenticated" },
+    }),
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "允許 App 登入" }));
+  const google = await screen.findByRole("link", { name: "以 Google 登入" });
+
+  expect(google.getAttribute("href")).toBe(
+    `/api/v1/sign-in/google?code_challenge=${appRequest.codeChallenge}&state=s1`,
+  );
+});
+
+test("carries the App sign-in request through a sign-in link", async () => {
+  const requests: unknown[] = [];
+  show(
+    unauthenticated,
+    {
+      signInMethods: offers(true),
+      requestSignInLink: (email: string, app: AppSignInRequest | null) => {
+        requests.push([email, app]);
+        return done();
+      },
+    },
+    {
+      authorizeApp: authorizing({
+        ok: false,
+        error: { kind: "unauthenticated" },
+      }),
+    },
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "允許 App 登入" }));
+  await requestLink();
+
+  await screen.findByRole("status");
+  expect(requests).toEqual([["admin@selah.test", appRequest]]);
+});
+
+test("asks the member to allow the App after a sign-in link that carried the App sign-in request", async () => {
+  const requests: AppSignInRequest[] = [];
+  show(
+    listing(pages),
+    {
+      signInWithLink: () =>
+        Promise.resolve({ ok: true as const, value: appRequest }),
+    },
+    {
+      signInLink: "t1",
+      appSignIn: null,
+      authorizeApp: (request) => {
+        requests.push(request);
+        return Promise.resolve({ ok: true, value: appLink });
+      },
+    },
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "登入" }));
+  const allow = await screen.findByRole("button", { name: "允許 App 登入" });
+  expect(requests).toEqual([]);
+  fireEvent.click(allow);
+
+  expect(
+    await screen.findByRole("link", { name: "開啟 selah App" }),
+  ).toBeDefined();
+  expect(requests).toEqual([appRequest]);
+  expect(screen.queryByText(/Work 1/)).toBeNull();
 });
 
 test("offers Google on the sign-in page only when the server configured it", async () => {

@@ -8,6 +8,14 @@ msgstr ""
 "Language: zh-Hant-TW\n"
 
 #. js-lingui-explicit-id
+msgid "app.appOutdated.body"
+msgstr "教會執行的 selah 發行版比這個 App 支援的新。請從 app store 更新 App。"
+
+#. js-lingui-explicit-id
+msgid "app.appOutdated.title"
+msgstr "App 需要更新"
+
+#. js-lingui-explicit-id
 msgid "app.server.connect"
 msgstr "連線"
 

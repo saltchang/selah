@@ -4,13 +4,20 @@ import { expect, test, vi } from "vitest";
 const commands: Record<string, unknown> = {
   server: "https://selah.example.org/",
   signed_in: true,
-  api_request: {
-    status: 200,
-    headers: [["content-type", "application/json"]],
-    body: Array.from(
-      new TextEncoder().encode('{"items":[],"next_cursor":null}'),
-    ),
-  },
+  api_request: (() => {
+    const head = new TextEncoder().encode(
+      JSON.stringify({
+        status: 200,
+        headers: [["content-type", "application/json"]],
+      }),
+    );
+    const body = new TextEncoder().encode('{"items":[],"next_cursor":null}');
+    const framed = new Uint8Array(4 + head.length + body.length);
+    new DataView(framed.buffer).setUint32(0, head.length);
+    framed.set(head, 4);
+    framed.set(body, 4 + head.length);
+    return framed.buffer;
+  })(),
 };
 
 vi.mock("@tauri-apps/api/core", () => ({

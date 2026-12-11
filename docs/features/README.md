@@ -14,7 +14,7 @@
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 - [music-work-changes.md](music-work-changes.md)：建立作品與修改標題的表單與 API、讀取一件作品的 API、同時編輯、重送的請求、跨站的請求、權限角色與活動紀錄。
 - [score-files.md](score-files.md)：上傳 PDF 樂譜檔、慢速上傳的逾時、以樂譜閱讀器閱讀、下載與 `Range`、取代與清理，以及 `selah check-storage`。
-- [tauri-app.md](tauri-app.md)：Linux 桌面與 Android 的 Tauri App 以系統瀏覽器登入、看作品列表、bearer token，以及 server 太舊的訊息，包括實機檢查表。
+- [tauri-app.md](tauri-app.md)：Linux 桌面與 Android 的 Tauri App 以系統瀏覽器登入（包括 App 的程序結束後）、看作品列表、登出、bearer token，以及 server 或 App 需要更新的訊息，包括實機檢查表。
 - [offline.md](offline.md)：把作品與 PDF 樂譜檔存到裝置、斷網時開啟、儲存失敗的訊息、登出與撤銷時刪除離線儲存，包括 Android 的實機檢查表。
 - [releases.md](releases.md)：發行版的 image tag、平台、簽章與 attestation 的驗證、附上的 Compose 檔，以及 release notes 的升級限制。它的 scenario 需要一個公開的發行版，不用 verify-selah 的 Launch。
 - [reference-deployment.md](reference-deployment.md)：以 `deploy/` 的 Docker Compose 檔啟動 selah 與 Caddy、migration 失敗時不啟動 selah，以及升級、備份與還原。它的 scenario 需要 Docker，不用 verify-selah 的 Launch。

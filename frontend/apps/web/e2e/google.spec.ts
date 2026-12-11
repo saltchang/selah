@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { setupLink } from "./admin";
+import { allowAndTrade, appSignInRequest, bearer, withoutCookie } from "./app";
 import { clearMail, signInLinkMailedTo } from "./mailpit";
 
 // e2e/oidc-mock.ts stands in for Google. `selah create-admin` creates the member that the Google account belongs to.
@@ -65,6 +66,29 @@ test("a member signs in with Google, signs out and signs in again", async ({
     await expectSignedIn(page);
     await signOut(page);
   }
+});
+
+test("a member who starts in the App signs in with Google and the browser asks to allow the App", async ({
+  page,
+  baseURL,
+}: {
+  readonly page: Page;
+  readonly baseURL: string | undefined;
+}) => {
+  const request = appSignInRequest("google-app");
+  await page.goto(request.page);
+  await page.getByRole("button", { name: "允許 App 登入" }).click();
+  await page.getByRole("link", { name: "以 Google 登入" }).click();
+  await page.getByLabel("Google email").fill(email);
+  await page.getByLabel("Workspace domain").fill("selah.test");
+  await continueAtGoogle(page);
+
+  expect(new URL(page.url()).pathname).toBe("/app-sign-in");
+  const token = await allowAndTrade(page, baseURL, request);
+  const works = await (
+    await withoutCookie(baseURL)
+  ).get("/api/v1/music-works", bearer(token));
+  expect(works.status()).toBe(200);
 });
 
 for (const tamper of ["signature", "issuer", "audience", "nonce"]) {

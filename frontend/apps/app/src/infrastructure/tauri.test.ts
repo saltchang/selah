@@ -1,6 +1,6 @@
 import { musicWorkReader } from "web/infrastructure/library";
 import { expect, test, vi } from "vitest";
-import { appConnection, appFetch, type Tauri } from "./tauri";
+import { appConnection, appFetch, appSignOut, type Tauri } from "./tauri";
 
 const tauriAnswering = (answer: (command: string) => unknown) => {
   const invoke = vi.fn((command: string, _args?: unknown) => {
@@ -17,12 +17,26 @@ const tauriAnswering = (answer: (command: string) => unknown) => {
 
 const bytes = (text: string) => Array.from(new TextEncoder().encode(text));
 
+/** A response as `api_request` frames it: head length, JSON head, then body. */
+const framed = (
+  status: number,
+  headers: readonly (readonly [string, string])[],
+  body: string | ArrayLike<number>,
+): ArrayBuffer => {
+  const head = new TextEncoder().encode(JSON.stringify({ status, headers }));
+  const content =
+    typeof body === "string" ? new TextEncoder().encode(body) : body;
+  const all = new Uint8Array(4 + head.length + content.length);
+  new DataView(all.buffer).setUint32(0, head.length);
+  all.set(head, 4);
+  all.set(content, 4 + head.length);
+  return all.buffer;
+};
+
 test("sends an API request through the Rust process with its path, headers and body", async () => {
-  const { tauri, invoke } = tauriAnswering(() => ({
-    status: 201,
-    headers: [["content-type", "application/json"]],
-    body: bytes('{"id":"w1"}'),
-  }));
+  const { tauri, invoke } = tauriAnswering(() =>
+    framed(201, [["content-type", "application/json"]], '{"id":"w1"}'),
+  );
 
   const response = await appFetch(tauri)(
     new Request("tauri://localhost/api/v1/music-works?x=1", {
@@ -48,11 +62,7 @@ test("sends an API request through the Rust process with its path, headers and b
 });
 
 test("sends a request without a body as a null body", async () => {
-  const { tauri, invoke } = tauriAnswering(() => ({
-    status: 204,
-    headers: [],
-    body: [],
-  }));
+  const { tauri, invoke } = tauriAnswering(() => framed(204, [], ""));
 
   const response = await appFetch(tauri)(
     new Request("tauri://localhost/api/v1/session", { method: "DELETE" }),
@@ -65,10 +75,10 @@ test("sends a request without a body as a null body", async () => {
 });
 
 test("lets the web client's adapter read the music works through the Rust process", async () => {
-  const { tauri } = tauriAnswering(() => ({
-    status: 200,
-    headers: [["content-type", "application/json"]],
-    body: bytes(
+  const { tauri } = tauriAnswering(() =>
+    framed(
+      200,
+      [["content-type", "application/json"]],
       JSON.stringify({
         items: [
           { id: "w1", title: "Amazing Grace", version_count: 1, revision: 1 },
@@ -76,7 +86,7 @@ test("lets the web client's adapter read the music works through the Rust proces
         next_cursor: null,
       }),
     ),
-  }));
+  );
 
   const page = await musicWorkReader("tauri://localhost", appFetch(tauri)).list(
     null,
@@ -122,4 +132,48 @@ test("reports whether the Rust process kept the server and opened the browser", 
   expect(await connection.setServer("selah")).toBe(false);
   expect(invoke).toHaveBeenCalledWith("set_server", { url: "selah" });
   expect(await connection.signIn()).toBe(true);
+});
+
+test("reads a body larger than 10 MB from the Rust process byte for byte", async () => {
+  const body = new Uint8Array(11 * 1024 * 1024).map((_, index) => index % 251);
+  const { tauri } = tauriAnswering(() =>
+    framed(200, [["content-type", "application/pdf"]], body),
+  );
+
+  const response = await appFetch(tauri)(
+    new Request("tauri://localhost/api/v1/score-files/f1/content"),
+  );
+
+  expect(response.headers.get("content-type")).toBe("application/pdf");
+  const received = new Uint8Array(await response.arrayBuffer());
+  expect(received.length).toBe(body.length);
+  expect(received.every((byte, index) => byte === body[index])).toBe(true);
+});
+
+test.each([
+  ["signed out", { ok: true, value: null }],
+  ["already signed out", { ok: false, error: { kind: "unauthenticated" } }],
+] as const)(
+  "deletes the token in the Rust process once the server %s",
+  async (_name, result) => {
+    const { tauri, invoke } = tauriAnswering(() => null);
+    const gateway = { signOut: vi.fn(() => Promise.resolve(result)) };
+
+    expect(await appSignOut(gateway, tauri).signOut()).toEqual(result);
+    expect(gateway.signOut).toHaveBeenCalled();
+    expect(invoke).toHaveBeenCalledWith("forget_session");
+  },
+);
+
+test("keeps the token while the server cannot sign the member out", async () => {
+  const { tauri, invoke } = tauriAnswering(() => null);
+  const unavailable = { ok: false, error: { kind: "unavailable" } } as const;
+
+  const result = await appSignOut(
+    { signOut: () => Promise.resolve(unavailable) },
+    tauri,
+  ).signOut();
+
+  expect(result).toEqual(unavailable);
+  expect(invoke).not.toHaveBeenCalled();
 });

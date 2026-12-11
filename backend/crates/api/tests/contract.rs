@@ -27,6 +27,20 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 const METHODS: [&str; 5] = ["get", "put", "post", "patch", "delete"];
+const APP_CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+const NO_APP_SIGN_IN: &str = "__Host-selah_app_sign_in=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax";
+
+fn app_sign_in_cookie() -> String {
+    format!("__Host-selah_app_sign_in={APP_CHALLENGE}.s1; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax")
+}
+
+fn set_cookies(headers: &HeaderMap) -> Vec<String> {
+    headers
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|value| value.to_str().unwrap().to_owned())
+        .collect()
+}
 
 enum Works {
     Count(u32),
@@ -378,6 +392,13 @@ async fn signs_the_app_in(checker: &mut Checker) {
     let web_cookie = std::mem::replace(&mut checker.cookie, app_cookie);
     assert_eq!(checker.post(authorize, &request).await.0, 401);
     checker.cookie = web_cookie;
+
+    let sign_out = Request::delete("/api/v1/session")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(checker.call(Works::Count(0), "/api/v1/session", sign_out).await.0, 204);
+    assert_eq!(checker.call(Works::Count(1), list, as_app(token)).await.0, 401);
 }
 
 /// Calls the Google sign-in operations: first without a Google configuration, then with one. Each request is
@@ -394,13 +415,6 @@ async fn signs_in_with_google(checker: &mut Checker, google: Arc<ProviderSignIn>
             .unwrap()
     };
     let location = |headers: &HeaderMap| headers[header::LOCATION].to_str().unwrap().to_owned();
-    let cookies = |headers: &HeaderMap| -> Vec<String> {
-        headers
-            .get_all(header::SET_COOKIE)
-            .iter()
-            .map(|value| value.to_str().unwrap().to_owned())
-            .collect()
-    };
 
     assert_eq!(
         checker.get(Works::Count(0), providers, providers).await,
@@ -420,10 +434,11 @@ async fn signs_in_with_google(checker: &mut Checker, google: Arc<ProviderSignIn>
         .split_once("state=")
         .map(|(url, state)| (url.to_owned(), state.to_owned()))
         .unwrap();
-    let [attempt] = cookies(&headers).try_into().unwrap();
+    let [attempt, no_app] = set_cookies(&headers).try_into().unwrap();
     let (pair, attributes) = attempt.split_once("; ").unwrap();
     assert!(pair.starts_with("__Host-selah_sign_in="), "{attempt}");
     assert_eq!(attributes, "Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax");
+    assert_eq!(no_app, NO_APP_SIGN_IN);
 
     let finish = format!(
         "{callback}?code={}&state={state}&scope=openid",
@@ -433,14 +448,49 @@ async fn signs_in_with_google(checker: &mut Checker, google: Arc<ProviderSignIn>
     assert_eq!((status, location(&headers)), (303, "/sign-in-failed".to_owned()));
     let (status, _, headers) = checker.call(Works::Count(0), callback, send(&finish, pair)).await;
     assert_eq!((status, location(&headers)), (303, "/".to_owned()));
-    let [cleared, session] = cookies(&headers).try_into().unwrap();
+    let [cleared, no_app, session] = set_cookies(&headers).try_into().unwrap();
     assert_eq!(
         cleared,
         "__Host-selah_sign_in=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
     );
+    assert_eq!(no_app, NO_APP_SIGN_IN);
     assert!(session.starts_with("__Host-selah_session="), "{session}");
     let (status, _, headers) = checker.call(Works::Count(0), callback, send(&finish, pair)).await;
     assert_eq!((status, location(&headers)), (303, "/sign-in-failed".to_owned()));
+
+    signs_in_to_the_app_with_google(checker, send, location).await;
+}
+
+/// Starts signing in with Google with the App sign-in request of the Tauri App, and finishes on `/app-sign-in`.
+async fn signs_in_to_the_app_with_google(
+    checker: &mut Checker,
+    send: impl Fn(&str, &str) -> Request<Body>,
+    location: impl Fn(&HeaderMap) -> String,
+) {
+    let start = "/api/v1/sign-in/google";
+    let callback = "/api/v1/sign-in/google/callback";
+    let invalid = format!("{start}?code_challenge=x&state=s1");
+    let (status, _, headers) = checker.call(Works::Count(0), start, send(&invalid, "")).await;
+    assert_eq!((status, location(&headers)), (303, "/sign-in-failed".to_owned()));
+    assert_eq!(set_cookies(&headers), Vec::<String>::new());
+
+    let with_app = format!("{start}?code_challenge={APP_CHALLENGE}&state=s1");
+    let (status, _, headers) = checker.call(Works::Count(0), start, send(&with_app, "")).await;
+    assert_eq!(status, 303);
+    let state = location(&headers).split_once("state=").unwrap().1.to_owned();
+    let [attempt, app] = set_cookies(&headers).try_into().unwrap();
+    assert_eq!(app, app_sign_in_cookie());
+    let pairs = [&attempt, &app]
+        .map(|cookie| cookie.split_once("; ").unwrap().0)
+        .join("; ");
+
+    let finish = format!("{callback}?code={}&state={state}", common::CODE.replace(' ', "+"));
+    let (status, _, headers) = checker.call(Works::Count(0), callback, send(&finish, &pairs)).await;
+    assert_eq!(
+        (status, location(&headers)),
+        (303, format!("/app-sign-in#code_challenge={APP_CHALLENGE}&state=s1"))
+    );
+    assert_eq!(set_cookies(&headers)[1], NO_APP_SIGN_IN);
 }
 
 const METHODS_PATH: &str = "/api/v1/sign-in-methods";
@@ -474,7 +524,7 @@ async fn signs_in_with_a_link(checker: &mut Checker) {
     assert_eq!(status, 422);
     let (status, _, headers) = checker.post(links_path, &request).await;
     assert_eq!(status, 202);
-    let cookie = headers[header::SET_COOKIE].to_str().unwrap();
+    let [cookie, _] = set_cookies(&headers).try_into().unwrap();
     let (pair, attributes) = cookie.split_once("; ").unwrap();
     assert!(pair.starts_with("__Host-selah_sign_in_attempt="), "{cookie}");
     assert_eq!(attributes, "Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax");
@@ -508,13 +558,44 @@ async fn signs_in_with_a_link(checker: &mut Checker) {
 
     let mut statuses = Vec::new();
     let mut retry_after = None;
-    for _ in 0..5 {
+    for _ in 0..4 {
         let (status, _, headers) = checker.post(links_path, &request).await;
         statuses.push(status);
         retry_after = headers.get(header::RETRY_AFTER).cloned();
     }
-    assert_eq!(statuses, [202, 202, 202, 202, 429]);
+    assert_eq!(statuses, [202, 202, 202, 429]);
     assert_eq!(retry_after.unwrap(), "3600");
+}
+
+/// Requests a sign-in link with the App sign-in request of the Tauri App, and gets the request back with the session.
+async fn signs_in_to_the_app_with_a_link(checker: &mut Checker) {
+    let links = checker.sign_in_links.clone().unwrap();
+    let invalid_app = json!({ "email": common::EMAIL, "app_sign_in": { "code_challenge": "x", "state": "s1" } });
+    let (status, invalid, _) = checker.post(LINKS_PATH, &invalid_app).await;
+    assert_eq!(
+        (status, &invalid["errors"]),
+        (422, &json!([{ "pointer": "/app_sign_in", "code": "invalid" }]))
+    );
+    let with_app = json!({ "email": common::EMAIL, "app_sign_in": { "code_challenge": APP_CHALLENGE, "state": "s1" } });
+    let (status, _, headers) = checker.post(LINKS_PATH, &with_app).await;
+    assert_eq!((status, &set_cookies(&headers)[1]), (202, &app_sign_in_cookie()));
+    let pairs = set_cookies(&headers)
+        .iter()
+        .map(|cookie| cookie.split_once("; ").unwrap().0.to_owned())
+        .collect::<Vec<_>>()
+        .join("; ");
+    let link = common::mail_latest(&checker.members, &links).await.unwrap();
+    let request = Request::post(LINK_SESSION_PATH)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::COOKIE, pairs)
+        .body(Body::from(json!({ "token": link }).to_string()))
+        .unwrap();
+    let (status, app, headers) = checker.call(Works::Count(0), LINK_SESSION_PATH, request).await;
+    assert_eq!(
+        (status, app),
+        (200, json!({ "code_challenge": APP_CHALLENGE, "state": "s1" }))
+    );
+    assert_eq!(set_cookies(&headers)[2], NO_APP_SIGN_IN);
 }
 
 /// Calls `createMusicWork`, `updateMusicWork` and `getMusicWork` with the statuses that only they return.
@@ -688,6 +769,7 @@ async fn every_operation_conforms_to_the_contract() {
 
     sets_a_password_and_signs_in(&mut checker, &link).await;
     signs_the_app_in(&mut checker).await;
+    signs_in_to_the_app_with_a_link(&mut checker).await;
     signs_in_with_a_link(&mut checker).await;
     creates_and_updates_a_music_work(&mut checker).await;
     lists_versions(&mut checker).await;

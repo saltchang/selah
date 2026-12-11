@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { setupLink } from "./admin";
+import { allowAndTrade, appSignInRequest } from "./app";
 import { clearMail, mailCount, signInLinkMailedTo } from "./mailpit";
 
 // Each run uses new emails, because the server counts the requests of an email for an hour.
@@ -47,6 +48,26 @@ test("signs in with a mailed link once", async ({
 
   await signInWith(page, link);
   await expect(page.getByRole("alert")).toHaveText(linkUnusable);
+});
+
+test("a member who starts in the App signs in with a mailed link and the browser asks to allow the App", async ({
+  page,
+  baseURL,
+}: {
+  readonly page: Page;
+  readonly baseURL: string | undefined;
+}) => {
+  const request = appSignInRequest("link-app");
+  await clearMail(page, member);
+  await page.goto(request.page);
+  await page.getByRole("button", { name: "允許 App 登入" }).click();
+  await page.getByLabel("Email").fill(member);
+  await page.getByRole("button", { name: "寄登入連結給我" }).click();
+  await expect(page.getByRole("status")).toHaveText(linkSent);
+
+  await signInWith(page, await signInLinkMailedTo(page, member));
+
+  expect(await allowAndTrade(page, baseURL, request)).not.toBe("");
 });
 
 test("does not sign in another browser with the link", async ({

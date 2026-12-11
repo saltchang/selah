@@ -1,10 +1,13 @@
 import { useLingui } from "@lingui/react";
+import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
 import { useActionState } from "react";
 import { errors } from "./errors";
 
 /** Authorizes the Tauri App and returns the deep link that hands the App authorization code to it. */
-export type AuthorizeAppAction = () => Promise<Result<string>>;
+export type AuthorizeAppAction = (
+  request: AppSignInRequest,
+) => Promise<Result<string>>;
 
 const messages = {
   title: /*i18n*/ {
@@ -27,15 +30,17 @@ type Attempt =
 
 export function AppSignIn({
   authorizeApp,
+  request,
   onUnauthenticated,
 }: {
   readonly authorizeApp: AuthorizeAppAction;
+  readonly request: AppSignInRequest;
   readonly onUnauthenticated: () => void;
 }) {
   const { _ } = useLingui();
   const [attempt, submit, pending] = useActionState(
     async (): Promise<Attempt> => {
-      const result = await authorizeApp();
+      const result = await authorizeApp(request);
       if (result.ok) return { link: result.value, failure: null };
       if (result.error.kind === "unauthenticated") onUnauthenticated();
       return { link: null, failure: result.error.kind };

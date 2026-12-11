@@ -3,6 +3,7 @@ import { useActionState, useEffect, useState } from "react";
 import { MusicWorkList, type LibraryActions } from "web/ui/MusicWorkList";
 import { textOf } from "web/ui/form";
 import { Shell } from "web/ui/Shell";
+import { SignOut, type SignOutAction } from "web/ui/SignOut";
 
 /** What the App's screens need from its Rust process. */
 export interface AppConnection {
@@ -13,7 +14,7 @@ export interface AppConnection {
   /** Opens the sign-in page in the system browser; false when the browser does not open. */
   readonly signIn: () => Promise<boolean>;
   readonly on: (
-    event: "signed-in" | "sign-in-failed" | "server-outdated",
+    event: "signed-in" | "sign-in-failed" | "server-outdated" | "app-outdated",
     handler: () => void,
   ) => Promise<() => void>;
 }
@@ -57,6 +58,15 @@ const messages = {
     message:
       "This App does not work with the release of selah that your church runs. Ask the operator of your church's selah to upgrade it.",
   },
+  appOutdatedTitle: /*i18n*/ {
+    id: "app.appOutdated.title",
+    message: "The App needs an update",
+  },
+  appOutdated: /*i18n*/ {
+    id: "app.appOutdated.body",
+    message:
+      "Your church runs a newer release of selah than this App works with. Update the App from the app store.",
+  },
 };
 
 type View =
@@ -64,7 +74,8 @@ type View =
   | "server"
   | { readonly signIn: "failed" | null }
   | "musicWorks"
-  | "serverOutdated";
+  | "serverOutdated"
+  | "appOutdated";
 
 const firstView = async (connection: AppConnection): Promise<View> => {
   if ((await connection.server()) === null) return "server";
@@ -133,12 +144,16 @@ function SignInInBrowser({
   );
 }
 
-function ServerOutdated() {
+function Outdated({ side }: { readonly side: "server" | "app" }) {
   const { _ } = useLingui();
+  const [title, body] =
+    side === "server"
+      ? [messages.serverOutdatedTitle, messages.serverOutdated]
+      : [messages.appOutdatedTitle, messages.appOutdated];
   return (
     <section>
-      <h1>{_(messages.serverOutdatedTitle)}</h1>
-      <p>{_(messages.serverOutdated)}</p>
+      <h1>{_(title)}</h1>
+      <p>{_(body)}</p>
     </section>
   );
 }
@@ -147,9 +162,11 @@ function ServerOutdated() {
 export function App({
   library,
   connection,
+  signOut,
 }: {
   readonly library: LibraryActions;
   readonly connection: AppConnection;
+  readonly signOut: SignOutAction;
 }) {
   const [view, setView] = useState<View>("loading");
 
@@ -159,6 +176,7 @@ export function App({
       connection.on("signed-in", () => setView("musicWorks")),
       connection.on("sign-in-failed", () => setView({ signIn: "failed" })),
       connection.on("server-outdated", () => setView("serverOutdated")),
+      connection.on("app-outdated", () => setView("appOutdated")),
     ];
     return () => {
       for (const stop of stops) void stop.then((unlisten) => unlisten());
@@ -166,7 +184,17 @@ export function App({
   }, [connection]);
 
   return (
-    <Shell onUnauthenticated={() => setView({ signIn: null })} actions={null}>
+    <Shell
+      onUnauthenticated={() => setView({ signIn: null })}
+      actions={
+        view === "musicWorks" ? (
+          <SignOut
+            signOut={signOut}
+            onSignedOut={() => setView({ signIn: null })}
+          />
+        ) : null
+      }
+    >
       <>
         {view === "server" && (
           <ServerForm
@@ -181,7 +209,8 @@ export function App({
           />
         )}
         {view === "musicWorks" && <MusicWorkList library={library} />}
-        {view === "serverOutdated" && <ServerOutdated />}
+        {view === "serverOutdated" && <Outdated side="server" />}
+        {view === "appOutdated" && <Outdated side="app" />}
       </>
     </Shell>
   );

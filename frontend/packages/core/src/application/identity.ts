@@ -4,6 +4,12 @@ import type { Result } from "./result";
 /** A third-party provider that members sign in with. */
 export type SignInProvider = "google";
 
+/** What the Tauri App asks for when it opens `/app-sign-in#code_challenge=<challenge>&state=<state>` in the system browser. */
+export interface AppSignInRequest {
+  readonly codeChallenge: string;
+  readonly state: string;
+}
+
 /** The sign-in methods besides the password that the deployment offers. */
 export interface SignInMethods {
   readonly signInLink: boolean;
@@ -20,8 +26,15 @@ export interface IdentityGateway {
   readonly authorizeApp: (codeChallenge: string) => Promise<Result<string>>;
   readonly signInProviders: () => Promise<Result<readonly SignInProvider[]>>;
   readonly signInMethods: () => Promise<Result<SignInMethods>>;
-  readonly requestSignInLink: (email: string) => Promise<Result<null>>;
-  readonly signInWithLink: (token: string) => Promise<Result<null>>;
+  /** The server keeps `app` for the browser that uses the link. */
+  readonly requestSignInLink: (
+    email: string,
+    app: AppSignInRequest | null,
+  ) => Promise<Result<null>>;
+  /** Returns the App sign-in request that the browser carried, if any. */
+  readonly signInWithLink: (
+    token: string,
+  ) => Promise<Result<AppSignInRequest | null>>;
 }
 
 export const setPassword =
@@ -42,7 +55,10 @@ export const signedOut = (result: Result<null>): boolean =>
 
 /** Signs out and then deletes the device's offline storage (docs/architecture/architecture.md#同步 rule 5). */
 export const signOut =
-  (gateway: IdentityGateway, storage: Pick<OfflineStorage<unknown>, "clear">) =>
+  (
+    gateway: Pick<IdentityGateway, "signOut">,
+    storage: Pick<OfflineStorage<unknown>, "clear">,
+  ) =>
   async (): Promise<Result<null>> => {
     const result = await gateway.signOut();
     if (signedOut(result)) await storage.clear();
@@ -64,10 +80,10 @@ export const signInMethods =
 
 export const requestSignInLink =
   (gateway: IdentityGateway) =>
-  (email: string): Promise<Result<null>> =>
-    gateway.requestSignInLink(email);
+  (email: string, app: AppSignInRequest | null): Promise<Result<null>> =>
+    gateway.requestSignInLink(email, app);
 
 export const signInWithLink =
   (gateway: IdentityGateway) =>
-  (token: string): Promise<Result<null>> =>
+  (token: string): Promise<Result<AppSignInRequest | null>> =>
     gateway.signInWithLink(token);

@@ -89,6 +89,20 @@ const lastOpened = (): string =>
     ? (readFileSync(opened, "utf8").trim().split("\n").at(-1) ?? "")
     : "";
 
+// The sign-in screen: one button, and no server URL or sign-out. Clicking the button would start another sign-in, so
+// the test only waits for the screen. A WebDriver session runs one command at a time, so the finds run in turn.
+const atSignIn = async (app: Readonly<Awaited<ReturnType<typeof startApp>>>) =>
+  expect
+    .poll(
+      async () => [
+        (await app.find("main form button")).length,
+        (await app.find("input[name=url]")).length,
+        (await app.find("header form")).length,
+      ],
+      { timeout: 30_000 },
+    )
+    .toEqual([1, 0, 0]);
+
 const allowApp = async (page: Page) =>
   page.getByRole("button", { name: "允許 App 登入" }).click();
 
@@ -96,41 +110,67 @@ test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs in to the Tauri App in the system browser and lists the music works", async ({
+test("signs in to the Tauri App in the system browser after the App's process ended, and signs out", async ({
   page,
 }: {
   readonly page: Page;
 }) => {
-  // Starting the App, two sign-ins and the hand-over of the link take longer than the default 30 seconds.
-  test.setTimeout(180_000);
+  // Starting the App three times, two sign-ins and the hand-over of the link take longer than the default 30 seconds.
+  test.setTimeout(240_000);
   await setPassword(page, setupLink(email));
+  const first = await startApp();
+  try {
+    await first.type("input[name=url]", server);
+    await first.click("form button");
+    await expect
+      .poll(async () => (await first.find("input[name=url]")).length)
+      .toBe(0);
+    await first.click("form button");
+    await expect.poll(lastOpened).toContain(`${server}/app-sign-in#`);
+  } catch (error) {
+    await first.attachScreen();
+    throw error;
+  } finally {
+    // As Android does while the member uses the browser, the App's process ends before the deep link comes back.
+    await first.quit();
+  }
+
+  await page.goto(lastOpened());
+  await allowApp(page);
+  await signIn(page, email);
+  await allowApp(page);
+  const link =
+    (await page
+      .getByRole("link", { name: "開啟 selah App" })
+      .getAttribute("href")) ?? "";
+
   const app = await startApp();
   try {
-    await app.type("input[name=url]", server);
-    await app.click("form button");
-    await expect
-      .poll(async () => (await app.find("input[name=url]")).length)
-      .toBe(0);
-    await app.click("form button");
-
-    await expect.poll(lastOpened).toContain(`${server}/app-sign-in#`);
-    await page.goto(lastOpened());
-    await allowApp(page);
-    await signIn(page, email);
-    await allowApp(page);
-    const link =
-      (await page
-        .getByRole("link", { name: "開啟 selah App" })
-        .getAttribute("href")) ?? "";
+    await atSignIn(app);
     // The system browser opens a selah link as a second process of the App, which hands the link to the first.
     const handOver = spawnSync(application ?? "", [link], { timeout: 30_000 });
 
     expect(handOver.status).toBe(0);
     await expect.poll(async () => (await app.find("main li")).length).toBe(50);
+
+    await app.click("header form button");
+    await atSignIn(app);
+    expect(await app.find("main li")).toHaveLength(0);
   } catch (error) {
     await app.attachScreen();
     throw error;
   } finally {
     await app.quit();
+  }
+
+  const again = await startApp();
+  try {
+    await atSignIn(again);
+    expect(await again.find("main li")).toHaveLength(0);
+  } catch (error) {
+    await again.attachScreen();
+    throw error;
+  } finally {
+    await again.quit();
   }
 });

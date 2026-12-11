@@ -97,10 +97,8 @@ if (root) {
           signInWithLink: signInWithLink(gateway),
         }}
         setupToken={setupToken}
-        authorizeApp={
-          appSignInRequest &&
-          appLinkFor(authorizeApp(gateway), appSignInRequest)
-        }
+        appSignIn={appSignInRequest}
+        authorizeApp={appLinkFor(authorizeApp(gateway))}
         signInLinkToken={signInLinkToken}
         signInFailed={signInFailed}
       />

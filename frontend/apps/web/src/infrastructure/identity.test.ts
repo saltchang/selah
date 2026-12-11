@@ -121,7 +121,7 @@ test("reads whether the deployment offers a sign-in link", async () => {
 test("sends the email to request a sign-in link", async () => {
   respond(202);
 
-  expect(await gateway().requestSignInLink("a@selah.test")).toEqual({
+  expect(await gateway().requestSignInLink("a@selah.test", null)).toEqual({
     ok: true,
     value: null,
   });
@@ -129,6 +129,31 @@ test("sends the email to request a sign-in link", async () => {
     method: "POST",
     url: "http://selah.test/api/v1/sign-in-links",
     body: JSON.stringify({ email: "a@selah.test" }),
+  });
+});
+
+test("sends the App sign-in request with the email", async () => {
+  respond(202);
+
+  await gateway().requestSignInLink("a@selah.test", {
+    codeChallenge: "c1",
+    state: "s1",
+  });
+
+  expect((await sent()).body).toBe(
+    JSON.stringify({
+      email: "a@selah.test",
+      app_sign_in: { code_challenge: "c1", state: "s1" },
+    }),
+  );
+});
+
+test("returns the App sign-in request that the browser carried to the sign-in with a link", async () => {
+  respond(200, { code_challenge: "c1", state: "s1" });
+
+  expect(await gateway().signInWithLink("t1")).toEqual({
+    ok: true,
+    value: { codeChallenge: "c1", state: "s1" },
   });
 });
 

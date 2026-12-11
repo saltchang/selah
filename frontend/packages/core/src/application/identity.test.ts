@@ -21,7 +21,7 @@ const recording = (result: Result<null>) => {
   const calls: unknown[][] = [];
   const answer =
     (name: string) =>
-    (...args: readonly string[]) => {
+    (...args: readonly unknown[]) => {
       calls.push([name, ...args]);
       return Promise.resolve(result);
     };
@@ -130,6 +130,8 @@ test("lists the configured providers through the gateway", async () => {
   expect(calls).toEqual([["signInProviders"]]);
 });
 
+const app = { codeChallenge: "c".repeat(43), state: "s1" };
+
 test("reads the sign-in methods, requests a link and signs in with it through the gateway", async () => {
   const { calls, gateway } = recording({ ok: true, value: null });
 
@@ -137,7 +139,7 @@ test("reads the sign-in methods, requests a link and signs in with it through th
     ok: true,
     value: { signInLink: true },
   });
-  expect(await requestSignInLink(gateway)("a@selah.test")).toEqual({
+  expect(await requestSignInLink(gateway)("a@selah.test", app)).toEqual({
     ok: true,
     value: null,
   });
@@ -147,7 +149,7 @@ test("reads the sign-in methods, requests a link and signs in with it through th
   });
   expect(calls).toEqual([
     ["signInMethods"],
-    ["requestSignInLink", "a@selah.test"],
+    ["requestSignInLink", "a@selah.test", app],
     ["signInWithLink", "t1"],
   ]);
 });

@@ -88,7 +88,9 @@ paths:
       operationId: signOut
       tags: [identity]
       summary: Sign out
-      description: Ends the session of the cookie and removes the cookie.
+      description: >-
+        Ends the session of the cookie, or the App session of the bearer token, and removes the cookie. After that the
+        server refuses the cookie or the token.
       responses:
         "204":
           description: The session is ended.
@@ -139,8 +141,22 @@ paths:
         browser with the cookie `__Host-selah_sign_in`, and sends the browser to Google. When the server has no Google
         configuration or cannot reach Google, it sends the browser to `/sign-in-failed`. After 20 requests from one
         client address in a minute, the response is `429` until the oldest request is a minute old, and the server
-        starts no attempt.
+        starts no attempt. With `code_challenge` and `state`, the browser comes from `/app-sign-in`: the server sets
+        the cookie `__Host-selah_app_sign_in` with both values, and `finishGoogleSignIn` sends the browser back to
+        `/app-sign-in`. Without them, the server removes that cookie. When only one of them is set or a value is
+        invalid, the server sends the browser to `/sign-in-failed` and starts no attempt.
       security: []
+      parameters:
+        - name: code_challenge
+          in: query
+          description: The code challenge of the App sign-in request.
+          schema:
+            $ref: "#/components/schemas/CodeChallenge"
+        - name: state
+          in: query
+          description: The state of the App sign-in request.
+          schema:
+            $ref: "#/components/schemas/AppSignInState"
       responses:
         "303":
           $ref: "#/components/responses/SignInRedirect"
@@ -162,7 +178,9 @@ paths:
         token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the
         member with the same email when Google is authoritative for the email: a Gmail address, or a verified email
         with the Google Workspace claim `hd`. It never creates a member. On success it sets the session cookie and
-        sends the browser to `/`; otherwise it sends the browser to `/sign-in-failed`.
+        sends the browser to `/`, or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie
+        `__Host-selah_app_sign_in` holds an App sign-in request; otherwise it sends the browser to `/sign-in-failed`.
+        Either way it removes that cookie.
       security: []
       parameters:
         - name: code
@@ -220,7 +238,9 @@ paths:
         only when a member has the email, but the response is the same either way. The link works once, for 10
         minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour,
         or 20 requests from one client address in an hour, the response is `429` until the oldest of those requests
-        is an hour old. A request that gets `429` queues no mail.
+        is an hour old. A request that gets `429` queues no mail. With `app_sign_in`, the server sets the cookie
+        `__Host-selah_app_sign_in` with the App sign-in request, and `signInWithLink` returns it; without it, the
+        server removes that cookie.
       security: []
       requestBody:
         required: true
@@ -235,7 +255,7 @@ paths:
             Set-Cookie:
               description: >-
                 The attempt cookie `__Host-selah_sign_in_attempt`, with `Path=/`, `Max-Age=600`, `Secure`, `HttpOnly`
-                and `SameSite=Lax`.
+                and `SameSite=Lax`, and the cookie `__Host-selah_app_sign_in` or its removal.
               schema:
                 type: string
         "400":
@@ -263,7 +283,10 @@ paths:
       operationId: signInWithLink
       tags: [identity]
       summary: Sign in with a sign-in link
-      description: Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie.
+      description: >-
+        Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie. When the
+        cookie `__Host-selah_app_sign_in` holds an App sign-in request, the response is `200` with that request, so
+        the web client shows `/app-sign-in`; otherwise it is `204`. Either way the server removes that cookie.
       security: []
       requestBody:
         required: true
@@ -272,6 +295,19 @@ paths:
             schema:
               $ref: "#/components/schemas/SignInLinkUse"
       responses:
+        "200":
+          description: The member is signed in, and the browser carried this App sign-in request.
+          headers:
+            Set-Cookie:
+              description: >-
+                The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of the attempt cookie
+                and of `__Host-selah_app_sign_in`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSignInRequest"
         "204":
           description: The member is signed in.
           headers:
@@ -432,6 +468,26 @@ components:
       properties:
         email:
           $ref: "#/components/schemas/Email"
+        app_sign_in:
+          $ref: "#/components/schemas/AppSignInRequest"
+    AppSignInRequest:
+      description: What the Tauri App asks for when it opens `/app-sign-in#code_challenge=<challenge>&state=<state>`.
+      type: object
+      additionalProperties: false
+      required: [code_challenge, state]
+      properties:
+        code_challenge:
+          $ref: "#/components/schemas/CodeChallenge"
+        state:
+          $ref: "#/components/schemas/AppSignInState"
+    CodeChallenge:
+      description: The base64url SHA-256 of the code verifier, without padding (`S256` of RFC 7636).
+      type: string
+      pattern: ^[A-Za-z0-9_-]{43}$
+    AppSignInState:
+      description: The value that the Tauri App checks in the deep link that answers its sign-in.
+      type: string
+      pattern: ^[A-Za-z0-9_-]{1,64}$
     SignInLinkUse:
       type: object
       additionalProperties: false
@@ -465,9 +521,7 @@ components:
       required: [code_challenge]
       properties:
         code_challenge:
-          description: The base64url SHA-256 of the code verifier, without padding (`S256` of RFC 7636).
-          type: string
-          pattern: ^[A-Za-z0-9_-]{43}$
+          $ref: "#/components/schemas/CodeChallenge"
     AppAuthorization:
       type: object
       additionalProperties: false

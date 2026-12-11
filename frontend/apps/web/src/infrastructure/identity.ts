@@ -1,4 +1,7 @@
-import type { IdentityGateway } from "@selah/core/application/identity";
+import type {
+  AppSignInRequest,
+  IdentityGateway,
+} from "@selah/core/application/identity";
 import type { Result } from "@selah/core/application/result";
 import { createApiClient, type Fetch } from "@selah/api-client";
 import { failure, unreachable } from "./problem";
@@ -16,6 +19,29 @@ const done = async (
     return response.ok
       ? { ok: true, value: null }
       : failure(response.status, error);
+  } catch {
+    return unreachable;
+  }
+};
+
+const carried = async (
+  request: Readonly<
+    Promise<
+      Answer & {
+        data?: Readonly<{ code_challenge: string; state: string }>;
+      }
+    >
+  >,
+): Promise<Result<AppSignInRequest | null>> => {
+  try {
+    const { data, error, response } = await request;
+    if (!response.ok) return failure(response.status, error);
+    return {
+      ok: true,
+      value: data
+        ? { codeChallenge: data.code_challenge, state: data.state }
+        : null,
+    };
   } catch {
     return unreachable;
   }
@@ -71,9 +97,23 @@ export const identityGateway = (
         return unreachable;
       }
     },
-    requestSignInLink: (email) =>
-      done(client.POST("/api/v1/sign-in-links", { body: { email } })),
+    requestSignInLink: (email, app) =>
+      done(
+        client.POST("/api/v1/sign-in-links", {
+          body: {
+            email,
+            ...(app && {
+              app_sign_in: {
+                code_challenge: app.codeChallenge,
+                state: app.state,
+              },
+            }),
+          },
+        }),
+      ),
     signInWithLink: (token) =>
-      done(client.POST("/api/v1/sign-in-links/session", { body: { token } })),
+      carried(
+        client.POST("/api/v1/sign-in-links/session", { body: { token } }),
+      ),
   };
 };

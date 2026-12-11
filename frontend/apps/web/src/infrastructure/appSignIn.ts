@@ -1,10 +1,5 @@
+import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { Result } from "@selah/core/application/result";
-
-/** What the Tauri App asks for when it opens `/app-sign-in#code_challenge=<challenge>&state=<state>` in the system browser. */
-export interface AppSignInRequest {
-  readonly codeChallenge: string;
-  readonly state: string;
-}
 
 export const appSignInRequestOf = ({
   pathname,
@@ -19,11 +14,11 @@ export const appSignInRequestOf = ({
 
 /** Authorizes the App with the request's code challenge and returns the deep link that hands the code to it. */
 export const appLinkFor =
-  (
-    authorizeApp: (codeChallenge: string) => Promise<Result<string>>,
-    { codeChallenge, state }: AppSignInRequest,
-  ) =>
-  async (): Promise<Result<string>> => {
+  (authorizeApp: (codeChallenge: string) => Promise<Result<string>>) =>
+  async ({
+    codeChallenge,
+    state,
+  }: AppSignInRequest): Promise<Result<string>> => {
     const result = await authorizeApp(codeChallenge);
     return result.ok
       ? {
