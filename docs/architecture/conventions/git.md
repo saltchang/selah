@@ -11,7 +11,7 @@ selah 用 trunk-based development，每個 issue 一個短期 branch 與一個 P
 
 ## CI 的檢查
 
-PR 合併前要通過五個 required check：`quick`、`backend`、`frontend`、`image` 與 `security`。一個 job 只在它的輸入與同一個 PR 上一次成功時不同才執行，否則以 `if:` 跳過並回報結果。輸入是 job 讀取的檔案；修改 CI 的 workflow 或判斷 script 時，每個 job 都執行。PR 的 branch 必須與 `main` 同步，所以合併後的 `main` 與 PR 最後一次通過檢查的內容相同。
+PR 合併前要通過五個 required check：`quick`、`backend`、`frontend`、`image` 與 `security`。一個 job 只在它的輸入與同一個 PR 上一次成功時不同才執行，否則以 `if:` 跳過並回報結果。輸入是 job 讀取的檔案；修改 CI 的 workflow 或判斷 script 時，每個 job 都執行。來自 fork 的 PR 不沿用之前的 commit 的結果，每個 job 依 PR 的全部修改判斷是否執行，因為列為輸入的檔案能執行沒有列為輸入的檔案。PR 的 branch 必須與 `main` 同步，所以合併後的 `main` 與 PR 最後一次通過檢查的內容相同。
 
 | Check | 執行的時機 | 內容 |
 | --- | --- | --- |

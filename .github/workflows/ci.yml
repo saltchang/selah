@@ -55,6 +55,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE_SHA: ${{ github.event.before }}
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: .github/ci/changes.sh
       - name: Run gitleaks on the commits of the PR, or weekly on the whole history
         if: steps.changes.outputs.secrets == 'true'

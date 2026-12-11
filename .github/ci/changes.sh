@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Decides which jobs and steps of ci.yml run: docs/architecture/conventions/git.md#ci-的檢查
 # A job runs when its inputs differ from the newest PR commit on which the job succeeded.
-# Environment: EVENT, ACTION, DRAFT, BASE_SHA, HEAD_SHA, BEFORE_SHA, GITHUB_REPOSITORY, GITHUB_OUTPUT.
+# Environment: EVENT, ACTION, DRAFT, FORK, BASE_SHA, HEAD_SHA, BEFORE_SHA, GITHUB_REPOSITORY, GITHUB_OUTPUT.
 set -euo pipefail
 
 ci='^\.github/(workflows/ci\.yml|ci/|actions/)'
@@ -11,7 +11,7 @@ image="^(deploy/|\.dockerignore$)|$rust|$web"
 lockfiles='^(Cargo\.lock|pnpm-lock\.yaml|deny\.toml|\.grype\.yaml)$'
 image_layers='^(Cargo\.lock|pnpm-lock\.yaml|deploy/Dockerfile|\.grype\.yaml)$'
 perf='^(deploy/perf/|deploy/seed\.sql$|\.github/workflows/perf\.yml$)'
-docs='^docs/|\.md$'
+docs='\.md$'
 # Read only by quick, image or security. Any path that no list names, such as rust-toolchain or
 # .pnpmfile.cjs, counts as an input of backend and frontend: a new tool config can change how tests run.
 others="$docs|^(deploy/|\.github/|\.claude/)|^(\.gitignore|\.prettier(ignore|rc\.json)|\.s10x\.toml|lefthook\.yml|commitlint\.config\.mjs)\$"
@@ -35,7 +35,10 @@ fi
 
 # Lines of "<job> <commit>", newest commit first, then the old head of a force push.
 # Only ci.yml counts: another workflow can name a job backend too.
-passed=$({ git rev-list "$fork..$HEAD_SHA"; echo "$before"; } | grep . | awk '!seen[$0]++' | while read -r sha; do
+# A fork reuses no pass: a listed input can run an unlisted file, which a later commit changes unseen.
+# A branch of this repo needs write access, which can change the workflows anyway.
+passed=
+[ "${FORK:-false}" = true ] || passed=$({ git rev-list "$fork..$HEAD_SHA"; echo "$before"; } | grep . | awk '!seen[$0]++' | while read -r sha; do
   gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100" --jq '.workflow_runs[].id' |
     while read -r run; do
       gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=all&per_page=100" \

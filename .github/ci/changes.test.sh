@@ -33,7 +33,7 @@ check() {
   local expected=$1 name actual
   shift
   : >"$work/output"
-  env EVENT=pull_request ACTION=synchronize DRAFT=false BASE_SHA="$base" BEFORE_SHA= GITHUB_OUTPUT="$work/output" "$@" \
+  env EVENT=pull_request ACTION=synchronize DRAFT=false FORK=false BASE_SHA="$base" BEFORE_SHA= GITHUB_OUTPUT="$work/output" "$@" \
     "$script" >/dev/null
   for pair in $expected; do
     name=${pair%=*}
@@ -175,6 +175,14 @@ unlisted_file_runs_backend_and_frontend() {
   passed "$first" "${all_jobs[@]}"
   second=$(commit rust-toolchain)
   check "backend=true frontend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+fork_reuses_no_pass() {
+  local first second
+  first=$(commit backend/src/fork.rs)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit docs/fork.md)
+  check "quick=true backend=true frontend=false image=true security=true" HEAD_SHA="$second" BEFORE_SHA="$first" FORK=true
 }
 
 moving_a_file_out_of_backend_runs_backend() {
