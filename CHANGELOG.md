@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/saltchang/selah/compare/v0.2.0...v0.3.0) (2026-12-11)
+
+
+### Features
+
+* [issue [#18](https://github.com/saltchang/selah/issues/18)] 新增 Tauri App 外殼，成員在 Linux 桌面與 Android 以系統瀏覽器登入並看到作品列表 ([#64](https://github.com/saltchang/selah/issues/64)) ([ebd2a63](https://github.com/saltchang/selah/commit/ebd2a63de4a9d71960f256e9774d9fb93bd6558c))
+* [issue [#22](https://github.com/saltchang/selah/issues/22)] 新增備份與還原 script，CI 演練從上一個發行版升級、備份與還原 ([#78](https://github.com/saltchang/selah/issues/78)) ([3fb05dd](https://github.com/saltchang/selah/commit/3fb05ddce05cd00100b7b6e0c59384060fa8423a))
+
+
+### Bug Fixes
+
+* [issue [#8](https://github.com/saltchang/selah/issues/8)] 發版的重跑不重複簽署，release PR 改為核准 CI run ([#76](https://github.com/saltchang/selah/issues/76)) ([7d7ac4c](https://github.com/saltchang/selah/commit/7d7ac4c8669c25920079565af2684c84e9b4bfda))
+
 ## [0.2.0](https://github.com/saltchang/selah/releases/tag/v0.2.0) (2026-12-11)
 
 
