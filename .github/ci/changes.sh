@@ -12,6 +12,9 @@ lockfiles='^(Cargo\.lock|pnpm-lock\.yaml|deny\.toml|\.grype\.yaml)$'
 image_layers='^(Cargo\.lock|pnpm-lock\.yaml|deploy/Dockerfile|\.grype\.yaml)$'
 perf='^(deploy/perf/|deploy/seed\.sql$|\.github/workflows/perf\.yml$)'
 docs='^docs/|\.md$'
+# Read only by quick, image or security. Any path that no list names, such as rust-toolchain or
+# .pnpmfile.cjs, counts as an input of backend and frontend: a new tool config can change how tests run.
+others="$docs|^(deploy/|\.github/|\.claude/)|^(\.gitignore|\.prettier(ignore|rc\.json)|\.s10x\.toml|lefthook\.yml|commitlint\.config\.mjs)\$"
 
 output() { echo "$1=$2" | tee -a "$GITHUB_OUTPUT"; }
 
@@ -54,8 +57,8 @@ output secrets "$quick"
 
 backend=$(changed_since "$(last_pass backend)")
 frontend=$(changed_since "$(last_pass frontend)")
-output backend "$(has "$backend" "$ci|$rust" && echo true || echo false)"
-output frontend "$(has "$frontend" "$ci|$web" && echo true || echo false)"
+output backend "$({ has "$backend" "$ci|$rust" || lacks_only "$backend" "$image|$lockfiles|$others"; } && echo true || echo false)"
+output frontend "$({ has "$frontend" "$ci|$web" || lacks_only "$frontend" "$image|$lockfiles|$others"; } && echo true || echo false)"
 
 if [ "$DRAFT" = true ]; then
   for name in image image_scan security dependencies workflows; do output "$name" false; done

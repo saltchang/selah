@@ -169,6 +169,14 @@ cargo_config_change_runs_backend() {
   check "backend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
 
+unlisted_file_runs_backend_and_frontend() {
+  local first second
+  first=$(commit backend/src/toolchain.rs)
+  passed "$first" "${all_jobs[@]}"
+  second=$(commit rust-toolchain)
+  check "backend=true frontend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
 moving_a_file_out_of_backend_runs_backend() {
   local first second
   first=$(commit backend/src/moved.rs)

@@ -16,8 +16,8 @@ PR 合併前要通過五個 required check：`quick`、`backend`、`frontend`、
 | Check | 執行的時機 | 內容 |
 | --- | --- | --- |
 | `quick` | PR 的每次 push、開啟、重新開啟、轉成 ready，以及 PR 的 title 或描述修改時 | Commit message 與 PR title 的檢查；secret 掃描與 Prettier，在同一個 commit 已通過時不重跑；判斷其他 job 是否執行 |
-| `backend` | 後端或 `openapi/` 有變更 | Rust 的 format、lint、分層、測試與 coverage |
-| `frontend` | 前端或 `openapi/` 有變更 | 前端的 lint、分層、型別、測試、翻譯與 API 契約 |
+| `backend` | 後端、`openapi/`，或沒有列為任何檢查的輸入的檔案有變更 | Rust 的 format、lint、分層、測試與 coverage |
+| `frontend` | 前端、`openapi/`，或沒有列為任何檢查的輸入的檔案有變更 | 前端的 lint、分層、型別、測試、翻譯與 API 契約 |
 | `image` | PR 不是 draft，而且後端、前端或 `deploy/` 有變更 | Image build、E2E、Lighthouse CI 與參考部署的檢查；lockfile 或 `deploy/Dockerfile` 有變更時另外掃描 image 的弱點 |
 | `security` | PR 不是 draft，而且 `docs/` 與 Markdown 以外的檔案有變更 | SAST；lockfile 有變更時另外執行依賴的政策檢查與弱點掃描；`.github/` 有變更時另外執行 workflow 稽核與 Scorecard |
 
