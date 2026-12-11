@@ -67,7 +67,8 @@ jobs:
           git /repo --no-banner --redact --verbose
           ${BASE_SHA:+--log-opts="$BASE_SHA..$HEAD_SHA"}
       - if: github.event_name == 'pull_request'
-        uses: ./.github/actions/pnpm-install
+        # $/ refers to this repo at the commit of the run; Semgrep reads it as a mutable tag.
+        uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
       - name: Check the PR title
         if: github.event_name == 'pull_request'
         env:
@@ -153,7 +154,7 @@ jobs:
           persist-credentials: false
           # The breaking-change check reads the contract of the last release and of the base branch.
           fetch-depth: 0
-      - uses: ./.github/actions/pnpm-install
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
       - run: pnpm lint
       - run: pnpm lint:layers
       - run: pnpm typecheck
@@ -223,7 +224,7 @@ jobs:
           for _ in $(seq 30); do curl --silent --fail http://127.0.0.1:18080/health/live && break; sleep 1; done
           curl --silent --show-error --fail --output /dev/null --write-out '%{http_code}\n' http://127.0.0.1:18080/health/live
           docker rm --force selah-readonly
-      - uses: ./.github/actions/pnpm-install
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           # This job builds the image: it restores no package cache that another run could have written.
           restore-cache: false
@@ -319,7 +320,7 @@ jobs:
           semgrep scan --config p/default --error --metrics off
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
-      - uses: ./.github/actions/pnpm-install
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
       - name: Check the licenses against deny.toml
         if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
@@ -430,7 +431,7 @@ jobs:
   perf:
     needs: quick
     if: needs.quick.outputs.perf == 'true'
-    uses: ./.github/workflows/perf.yml
+    uses: $/.github/workflows/perf.yml
     with:
       build: true
     permissions:
@@ -512,7 +513,7 @@ jobs:
           cargo nextest run --locked --package infrastructure --package server --no-run
       - if: github.event_name == 'schedule' || needs.publish.outputs.pnpm == 'true'
         id: pnpm
-        uses: ./.github/actions/pnpm-install
+        uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
       - if: github.event_name == 'schedule' || needs.publish.outputs.pnpm == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
