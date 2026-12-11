@@ -4,6 +4,7 @@ mod common;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use api::{AppState, SecurityHeaders, router};
 use application::error::PortFuture;
@@ -52,8 +53,15 @@ impl MusicWorkRepository for NoWorks {
     }
 }
 
+/// A web client directory of its own for each call: tests that run at the same time rewrite no shared file.
 fn web_dir() -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("api-web");
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+    let name = format!(
+        "api-web-{}-{}",
+        std::process::id(),
+        CALLS.fetch_add(1, Ordering::Relaxed)
+    );
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     std::fs::create_dir_all(dir.join("assets")).unwrap();
     std::fs::write(dir.join("index.html"), "<!doctype html><title>selah</title>").unwrap();
     std::fs::write(dir.join("assets/index-abc123.js"), "export {};").unwrap();
