@@ -52,8 +52,6 @@ const library = {
     }),
 } as unknown as LibraryActions;
 
-const forget = () => Promise.resolve();
-
 const heading = (name: string) =>
   screen.findByRole("heading", { level: 1, name });
 
@@ -63,9 +61,7 @@ test("asks for the server URL on the first start", async () => {
     server: () => Promise.resolve(null),
     setServer,
   });
-  render(
-    <App library={library} connection={connection} forgetDevice={forget} />,
-  );
+  render(<App library={library} connection={connection} />);
 
   await heading("Connect to your church's selah");
   fireEvent.change(screen.getByLabelText("Server URL"), {
@@ -82,9 +78,7 @@ test("says how to type the server URL when the Rust process refuses it", async (
     server: () => Promise.resolve(null),
     setServer: () => Promise.resolve(false),
   });
-  render(
-    <App library={library} connection={connection} forgetDevice={forget} />,
-  );
+  render(<App library={library} connection={connection} />);
 
   await heading("Connect to your church's selah");
   fireEvent.change(screen.getByLabelText("Server URL"), {
@@ -100,9 +94,7 @@ test("says how to type the server URL when the Rust process refuses it", async (
 test("opens the browser to sign in and shows the music works once the deep link signed the member in", async () => {
   const signIn = vi.fn(() => Promise.resolve(true));
   const { connection, emit } = connected({ signIn });
-  render(
-    <App library={library} connection={connection} forgetDevice={forget} />,
-  );
+  render(<App library={library} connection={connection} />);
 
   fireEvent.click(
     await screen.findByRole("button", { name: "Sign in in the browser" }),
@@ -118,9 +110,7 @@ test("opens the browser to sign in and shows the music works once the deep link 
 
 test("shows the music works at once when the member signed in before", async () => {
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
-  render(
-    <App library={library} connection={connection} forgetDevice={forget} />,
-  );
+  render(<App library={library} connection={connection} />);
 
   expect(
     await screen.findByText(/Amazing Grace/, { selector: "span" }),
@@ -129,9 +119,7 @@ test("shows the music works at once when the member signed in before", async () 
 
 test("asks the member to sign in again when the sign-in did not finish", async () => {
   const { connection, emit } = connected();
-  render(
-    <App library={library} connection={connection} forgetDevice={forget} />,
-  );
+  render(<App library={library} connection={connection} />);
 
   await heading("Sign in");
   emit("sign-in-failed");
@@ -143,9 +131,7 @@ test("asks the member to sign in again when the sign-in did not finish", async (
 
 test("says when the App cannot open the browser", async () => {
   const { connection } = connected({ signIn: () => Promise.resolve(false) });
-  render(
-    <App library={library} connection={connection} forgetDevice={forget} />,
-  );
+  render(<App library={library} connection={connection} />);
 
   fireEvent.click(
     await screen.findByRole("button", { name: "Sign in in the browser" }),
@@ -160,9 +146,7 @@ test("asks for an upgrade of the server when the server's release is too old for
   const { connection, emit } = connected({
     signedIn: () => Promise.resolve(true),
   });
-  render(
-    <App library={library} connection={connection} forgetDevice={forget} />,
-  );
+  render(<App library={library} connection={connection} />);
 
   await screen.findByText(/Amazing Grace/, { selector: "span" });
   emit("server-outdated");
@@ -181,7 +165,6 @@ test("asks for an upgrade of the server when the server has no App sign-in at co
     <App
       library={library}
       connection={{ ...outdated.connection, setServer }}
-      forgetDevice={forget}
     />,
   );
 
@@ -202,40 +185,26 @@ test("asks the member to sign in when the server ends the App session", async ()
     list: () =>
       Promise.resolve({ ok: false, error: { kind: "unauthenticated" } }),
   } as unknown as LibraryActions;
-  const forgetDevice = vi.fn(forget);
-  render(
-    <App library={ended} connection={connection} forgetDevice={forgetDevice} />,
-  );
+  render(<App library={ended} connection={connection} />);
 
   expect(await heading("Sign in")).toBeDefined();
-  expect(forgetDevice).not.toHaveBeenCalled();
 });
 
-test("deletes the offline storage and asks the member to sign in when the server revoked the session", async () => {
+test("asks the member to sign in when the server revoked the session", async () => {
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
   const revoked = {
     offline,
     list: () =>
       Promise.resolve({ ok: false, error: { kind: "sessionRevoked" } }),
   } as unknown as LibraryActions;
-  const forgetDevice = vi.fn(forget);
-  render(
-    <App
-      library={revoked}
-      connection={connection}
-      forgetDevice={forgetDevice}
-    />,
-  );
+  render(<App library={revoked} connection={connection} />);
 
   expect(await heading("Sign in")).toBeDefined();
-  expect(forgetDevice).toHaveBeenCalledOnce();
 });
 
 test("stops listening to the Rust process when the App closes", async () => {
   const { connection, handlers } = connected();
-  const { unmount } = render(
-    <App library={library} connection={connection} forgetDevice={forget} />,
-  );
+  const { unmount } = render(<App library={library} connection={connection} />);
   await heading("Sign in");
 
   unmount();

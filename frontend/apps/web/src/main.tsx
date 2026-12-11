@@ -31,6 +31,7 @@ import {
   scoreFileReader,
   scoreFileWriter,
 } from "./infrastructure/scoreFile";
+import { forgettingRevokedSession } from "./infrastructure/problem";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
 import {
   setupTokenOf,
@@ -53,11 +54,12 @@ if (setupToken !== null || signInLinkToken !== null || signInFailed)
 const origin = window.location.origin;
 const gateway = identityGateway(origin);
 const appSignInRequest = appSignInRequestOf(window.location);
-const reader = musicWorkReader(origin);
-const writer = musicWorkWriter(origin);
-const versionReader = scoreFileReader(origin);
-const content = scoreFileContent(origin);
 const storage = indexedDbStorage();
+const apiFetch = forgettingRevokedSession(fetch, storage.clear);
+const reader = musicWorkReader(origin, apiFetch);
+const writer = musicWorkWriter(origin, apiFetch);
+const versionReader = scoreFileReader(origin, apiFetch);
+const content = scoreFileContent(origin, apiFetch);
 // The service worker keeps the app shell, so the web client opens without a connection (docs/architecture/architecture.md#離線).
 if (import.meta.env.PROD) void navigator.serviceWorker?.register("/sw.js");
 const root = document.getElementById("root");
@@ -72,7 +74,7 @@ if (root) {
           update: updateMusicWork(writer),
           scoreFiles: {
             versions: listVersions(versionReader),
-            upload: uploadScoreFile(scoreFileWriter(origin)),
+            upload: uploadScoreFile(scoreFileWriter(origin, apiFetch)),
             read: pdfScoreReader(content),
           },
           offline: {
@@ -93,7 +95,6 @@ if (root) {
           signInMethods: signInMethods(gateway),
           requestSignInLink: requestSignInLink(gateway),
           signInWithLink: signInWithLink(gateway),
-          forgetDevice: storage.clear,
         }}
         setupToken={setupToken}
         authorizeApp={

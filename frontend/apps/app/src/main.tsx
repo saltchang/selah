@@ -19,6 +19,7 @@ import {
   scoreFileReader,
   scoreFileWriter,
 } from "web/infrastructure/scoreFile";
+import { forgettingRevokedSession } from "web/infrastructure/problem";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
 import { appConnection, appFetch } from "./infrastructure/tauri";
 import { App } from "./ui/App";
@@ -27,12 +28,12 @@ await activate(pickLocale(navigator.languages));
 
 // The Rust process sends each request to the server that the member chose; the webview's origin only fills the URL.
 const origin = window.location.origin;
-const fetch = appFetch();
+const storage = indexedDbStorage();
+const fetch = forgettingRevokedSession(appFetch(), storage.clear);
 const reader = musicWorkReader(origin, fetch);
 const writer = musicWorkWriter(origin, fetch);
 const versionReader = scoreFileReader(origin, fetch);
 const content = scoreFileContent(origin, fetch);
-const storage = indexedDbStorage();
 const root = document.getElementById("root");
 if (root) {
   createRoot(root).render(
@@ -59,7 +60,6 @@ if (root) {
           },
         }}
         connection={appConnection()}
-        forgetDevice={storage.clear}
       />
     </StrictMode>,
   );

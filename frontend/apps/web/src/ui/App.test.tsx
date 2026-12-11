@@ -49,7 +49,6 @@ const signedIn: IdentityActions = {
   signInMethods: offers(false),
   requestSignInLink: done,
   signInWithLink: done,
-  forgetDevice: done,
 };
 const withGoogle: Partial<IdentityActions> = {
   listSignInProviders: () => Promise.resolve({ ok: true, value: ["google"] }),
@@ -825,17 +824,10 @@ test("says why the device cannot list the saved works", async () => {
   );
 });
 
-test("deletes the offline storage and shows the sign-in page when the server revoked the session", async () => {
-  const forgotten: string[] = [];
-  show(failing("sessionRevoked"), {
-    forgetDevice: () => {
-      forgotten.push("all");
-      return done();
-    },
-  });
+test("shows the sign-in page when the server revoked the session", async () => {
+  show(failing("sessionRevoked"));
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "登入" }),
   ).toBeDefined();
-  expect(forgotten).toEqual(["all"]);
 });

@@ -147,11 +147,9 @@ function ServerOutdated() {
 export function App({
   library,
   connection,
-  forgetDevice,
 }: {
   readonly library: LibraryActions;
   readonly connection: AppConnection;
-  readonly forgetDevice: () => Promise<unknown>;
 }) {
   const [view, setView] = useState<View>("loading");
 
@@ -168,11 +166,7 @@ export function App({
   }, [connection]);
 
   return (
-    <Shell
-      onUnauthenticated={() => setView({ signIn: null })}
-      forgetDevice={forgetDevice}
-      actions={null}
-    >
+    <Shell onUnauthenticated={() => setView({ signIn: null })} actions={null}>
       <>
         {view === "server" && (
           <ServerForm

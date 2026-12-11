@@ -9,7 +9,7 @@
 - `offline.app-shell`：Web client 在連線時開過一次後，斷網時重新載入仍顯示頁面。Service worker 不快取 `/api/` 與 `/health/` 的回應；頁面的導覽先走網路，斷網時才用快取的 `index.html`。
 - `offline.save-failed`：裝置無法儲存（如空間不足）時，頁面寫出「「<標題>」無法離線使用。」，離線儲存沒有這件作品。
 - `offline.sign-out`：成員登出後，client 刪除整個離線儲存。登出時連不上 server，成員仍在登入狀態，client 保留離線儲存。
-- `offline.session-revoked`：Server 對已撤銷的登入工作階段回 `401` 與 `/problems/session-revoked`。Client 收到後刪除整個離線儲存並顯示登入頁。登入工作階段過期時 server 回 `/problems/unauthenticated`，client 保留離線儲存。
+- `offline.session-revoked`：Server 對已撤銷的登入工作階段回 `401` 與 `/problems/session-revoked`。Client 從任何一個 API 回應收到它時，先刪除整個離線儲存：作品列表改顯示登入頁，樂譜閱讀器與作品表單寫出「這台裝置已被登出。請重新登入。」。登入工作階段過期時 server 回 `/problems/unauthenticated`，client 保留離線儲存。
 
 ## How to get to it (user POV)
 
