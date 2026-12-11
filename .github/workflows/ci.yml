@@ -307,6 +307,11 @@ jobs:
             printf selah | gnome-keyring-daemon --unlock --components=secrets > /dev/null
             tauri-driver &
             pnpm --filter web exec playwright test --project member --no-deps e2e/tauri-app.spec.ts'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() && needs.quick.outputs.app == 'true' }}
+        with:
+          name: tauri-app-e2e
+          path: frontend/apps/web/test-results
       - name: Run Lighthouse CI
         id: lighthouse
         run: |

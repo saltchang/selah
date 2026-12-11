@@ -54,7 +54,10 @@ const startApp = async () => {
       value: css,
     })) as readonly Element[];
   const one = async (css: string) => {
-    await expect.poll(async () => (await find(css)).length).toBeGreaterThan(0);
+    // The webview renders in software under Xvfb, so the first screen can take longer than expect's 5 seconds.
+    await expect
+      .poll(async () => (await find(css)).length, { timeout: 30_000 })
+      .toBeGreaterThan(0);
     const [element] = await find(css);
     return `${session}/element/${element?.[elementKey] ?? ""}`;
   };
@@ -64,6 +67,18 @@ const startApp = async () => {
       webDriver("POST", `${await one(css)}/value`, { text }),
     click: async (css: string) =>
       webDriver("POST", `${await one(css)}/click`, {}),
+    attachScreen: async () => {
+      const source = (await webDriver("GET", `${session}/source`)) as string;
+      const png = (await webDriver("GET", `${session}/screenshot`)) as string;
+      await test.info().attach("app-source.html", {
+        body: source,
+        contentType: "text/html",
+      });
+      await test.info().attach("app-screen.png", {
+        body: Buffer.from(png, "base64"),
+        contentType: "image/png",
+      });
+    },
     quit: () => webDriver("DELETE", session),
   };
 };
@@ -109,6 +124,9 @@ test("signs in to the Tauri App in the system browser and lists the music works"
 
     expect(handOver.status).toBe(0);
     await expect.poll(async () => (await app.find("main li")).length).toBe(50);
+  } catch (error) {
+    await app.attachScreen();
+    throw error;
   } finally {
     await app.quit();
   }
