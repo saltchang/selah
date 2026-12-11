@@ -74,7 +74,7 @@ check_library
 step "Roll back with the image as docs/self-hosting/README.md#回退 says, then upgrade again"
 # A migration that the previous release cannot run on fails this step. Such a PR replaces this step with the restore
 # of the pre-upgrade backup that docs/self-hosting/README.md#回退 gives, and its release notes forbid rolling back with
-# the image.
+# the image. Once a release with that migration is out, the drill starts from it, so the next PR puts this step back.
 old up --detach --wait --no-deps selah
 rolled_back=$(old ps --format '{{.Image}}' selah)
 echo "selah runs $rolled_back"
