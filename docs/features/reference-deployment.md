@@ -37,7 +37,7 @@ Scenario：
 
 ## Gotchas
 
-- PR 不是 draft，而且後端、前端或 `deploy/` 有變更時，CI 的 `image` job 執行這些 scenario，順序是「不啟動 Caddy」在「Migration 失敗時 selah 不啟動」之前。
+- PR 不是 draft，而且後端、前端、`deploy/` 或 CI 的設定有變更時，CI 的 `image` job 執行這些 scenario，順序是「不啟動 Caddy」在「Migration 失敗時 selah 不啟動」之前。
 - `SELAH_URL` 不是 `https` 開頭時，key exchange 的測試在 CI 之外被跳過，`pnpm e2e` 仍然成功。確認輸出沒有 `skipped`。
 - PostgreSQL 的 container 內，經過 socket 或 `127.0.0.1` 的連線不需要密碼。以這種連線手動檢查時，每個 role 都能登入，看起來像密碼沒有分開。`deploy/check-passwords.sh` 經過 host name `postgres` 連線。
 - `SELAH_DOMAIN` 是 `localhost` 時，Caddy 以自己的憑證機構簽發憑證，所以 `curl` 需要 `--insecure`。

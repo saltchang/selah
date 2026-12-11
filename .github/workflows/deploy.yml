@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   dev:
-    if: github.event.deployment.environment == 'dev' && github.event.deployment_status.state != 'in_progress' && github.event.deployment_status.state != 'queued'
+    if: github.event.deployment.environment == 'dev' && contains(fromJSON('["success", "failure", "error"]'), github.event.deployment_status.state)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # The dev environment holds the BASE_URL secret; the job creates no deployment, so only the dev environment reports one.
