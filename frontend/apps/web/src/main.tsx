@@ -52,10 +52,10 @@ if (setupToken !== null || signInLinkToken !== null || signInFailed)
   removeArrivalFromAddressBarAndHistory();
 
 const origin = window.location.origin;
-const gateway = identityGateway(origin);
 const appSignInRequest = appSignInRequestOf(window.location);
 const storage = indexedDbStorage();
 const apiFetch = forgettingRevokedSession(fetch, storage.clear);
+const gateway = identityGateway(origin, apiFetch);
 const reader = musicWorkReader(origin, apiFetch);
 const writer = musicWorkWriter(origin, apiFetch);
 const versionReader = scoreFileReader(origin, apiFetch);

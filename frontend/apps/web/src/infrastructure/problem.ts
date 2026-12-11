@@ -17,13 +17,19 @@ export const kindOf = (status: number): AppErrorKind =>
 
 const sessionRevoked = "/problems/session-revoked";
 
+const isRevoked = (problem: unknown): boolean =>
+  typeof problem === "object" &&
+  problem !== null &&
+  "type" in problem &&
+  problem.type === sessionRevoked;
+
 export const failure = (
   status: number,
   problem: Readonly<{ type?: string; request_id?: string }> | undefined,
 ): Result<never> => ({
   ok: false,
   error: {
-    kind: problem?.type === sessionRevoked ? "sessionRevoked" : kindOf(status),
+    kind: isRevoked(problem) ? "sessionRevoked" : kindOf(status),
     requestId: problem?.request_id,
   },
 });
@@ -32,12 +38,6 @@ export const unreachable: Result<never> = {
   ok: false,
   error: { kind: "unavailable" },
 };
-
-const isRevoked = (problem: unknown): boolean =>
-  typeof problem === "object" &&
-  problem !== null &&
-  "type" in problem &&
-  problem.type === sessionRevoked;
 
 /**
  * Wraps `fetch` so that the device deletes its offline storage with `forget` before any caller sees a response that
