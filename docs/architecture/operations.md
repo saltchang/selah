@@ -9,7 +9,7 @@
 | 提供的內容 | 位置 | 說明 |
 | --- | --- | --- |
 | Container image | `ghcr.io` 上本 repo 的 package | 內含 API server、建置好的 web client 與 migration |
-| 參考部署 | `deploy/` 的 Docker Compose 檔與設定範例；每個發行版也附上這兩個檔 | API server、執行一次的 migration、PostgreSQL 19，以及資料庫與樂譜檔的兩個 volume；選用的 Caddy 提供 TLS |
+| 參考部署 | `deploy/` 的 Docker Compose 檔、設定範例，以及 Compose 檔掛載的 Caddy 設定與 PostgreSQL 初始化 script；每個發行版也附上這些檔 | API server、執行一次的 migration、PostgreSQL 19，以及資料庫與樂譜檔的兩個 volume；選用的 Caddy 提供 TLS |
 | 備份與還原 script | `deploy/` | 見[備份與還原](#備份與還原) |
 | 自架指南 | `docs/self-hosting/` | 安裝、反向 proxy、升級、備份與還原 |
 | Tauri App | 每個發行版的安裝檔 | 見[發版](#發版) |
