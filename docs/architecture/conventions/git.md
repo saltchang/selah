@@ -23,7 +23,8 @@ PR 合併前要通過五個 required check：`quick`、`backend`、`frontend`、
 
 規則：
 
-1. `main` 的 run 只建置並發布 image，不重跑測試與掃描。
-2. 每週的排程執行依賴的弱點掃描、`main` 的 image 弱點掃描、Scorecard、整個歷史的 secret 掃描與 mutation testing。k6 每天排程。PR 修改 k6 的輸入時，k6 與其他 job 一樣，在輸入與上一次成功時不同才執行。
-3. 快取只由 `main` 的 run 寫入，PR 的 run 只讀取，因為 PR 寫入的快取只有該 PR 讀得到。每次 `main` 的 run 寫入 image layer 的快取；合併的 commit 修改了 `Cargo.lock` 時寫入 Rust 的快取，修改了 `pnpm-lock.yaml` 時寫入 pnpm 的快取；每週的排程寫入兩者。
-4. 開發者在 review 之前把 PR 轉成 ready，`image` 與 `security` 才會執行。
+1. `main` 的 run 只建置並發布 image、更新 release PR 與發版（[發版](../operations.md#發版)），不重跑測試與掃描。
+2. Release PR 由 CI 以 `GITHUB_TOKEN` 更新，GitHub 不為它啟動 `pull_request` 的 run。CI 更新 release PR 後以 `workflow_dispatch` 對它執行 CI，這個 run 與 `main` 比較，判斷哪些 job 執行。
+3. 每週的排程執行依賴的弱點掃描、`main` 的 image 弱點掃描、Scorecard、整個歷史的 secret 掃描與 mutation testing。k6 每天排程。PR 修改 k6 的輸入時，k6 與其他 job 一樣，在輸入與上一次成功時不同才執行。
+4. 快取只由 `main` 的 run 寫入，PR 的 run 只讀取，因為 PR 寫入的快取只有該 PR 讀得到。每次 `main` 的 run 寫入 image layer 的快取；合併的 commit 修改了 `Cargo.lock` 時寫入 Rust 的快取，修改了 `pnpm-lock.yaml` 時寫入 pnpm 的快取；每週的排程寫入兩者。
+5. 開發者在 review 之前把 PR 轉成 ready，`image` 與 `security` 才會執行。

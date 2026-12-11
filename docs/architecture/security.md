@@ -276,9 +276,9 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 | 弱點掃描 | 依賴與 image 都掃描；有已有修補的 critical 或 high 弱點時 CI 失敗 |
 | SAST | 每個修改程式碼的 PR 掃描程式碼；有發現時 CI 失敗 |
 | GitHub Actions | 以完整 commit SHA 釘選；每個 job 只有它需要的權限；workflow 經靜態稽核 |
-| SBOM | 每個 image 一份 CycloneDX SBOM，附在 release 並 attest 到 image |
-| Image 簽署 | Release workflow 以 cosign keyless 簽署每個 image；維運者升級前驗證簽章 |
-| Build provenance | 每個 image 與每個 Tauri App 安裝檔都有 SLSA provenance |
+| SBOM | 每個發行版的 image 一份 CycloneDX SBOM，附在發行版並 attest 到 image |
+| Image 簽署 | CI 在發版時以 cosign keyless 簽署發行版的 image；維運者升級前驗證簽章、SBOM 與 build provenance |
+| Build provenance | CI 建置每個 image 時 attest SLSA provenance；每個 Tauri App 安裝檔也有 |
 | Tauri App 簽署 | 每個平台以該平台的機制簽署（macOS 另加 notarization）；Tauri updater 只安裝簽章正確的更新 |
 | Secret 掃描 | CI、每次 push 前，以及 GitHub 的 push protection |
 | 弱點通報 | Repo 的 `SECURITY.md` 請通報者用 GitHub 的 private vulnerability reporting；修補期限見[非功能需求](README.md#資安a11y-與語系) |
