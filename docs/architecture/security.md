@@ -185,6 +185,8 @@ Tauri App 的 webview 與 server 不同站，所以不能用 cookie；App 用 be
 
 Deep link 只用自訂 scheme `selah://`。自架時每間教會的網域不同；universal link 與 app link 要把網域寫進 App，並在每個網域放驗證檔，一個 App 無法事先列出所有教會的網域。
 
+自訂 scheme 的已知風險：裝置上另一個 App 也能註冊 `selah://`。攻擊者以自己的 PKCE challenge 做出 `/app-sign-in` 連結，成員按下「允許 App 登入」後，code 可能交給攻擊者的 App，攻擊者再以自己的 verifier 換得成員的 App 工作階段。PKCE 只擋住攔截別人發起的登入，擋不住攻擊者發起的登入。Phase 0 接受這個風險；App 發行到 app store 之前，同意頁要提醒成員只在剛從 App 按下登入時允許。
+
 ## 資料庫 role
 
 | Role | 用在 | 權限 |

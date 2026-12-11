@@ -70,25 +70,8 @@ const startApp = async () => {
     attachScreen: async () => {
       const source = (await webDriver("GET", `${session}/source`)) as string;
       const png = (await webDriver("GET", `${session}/screenshot`)) as string;
-      // The errors of the first start are gone, so the App starts again under another URL while the script records them.
-      const script = (await webDriver("POST", `${session}/execute/async`, {
-        script: `const done = arguments[arguments.length - 1];
-          const errors = [];
-          const record = (e) => errors.push(String(e?.error ?? e) + "\\n" + (e?.error?.stack ?? e?.stack ?? ""));
-          const consoleError = console.error;
-          console.error = (...args) => { errors.push(args.map((a) => String(a) + "\\n" + (a?.stack ?? "")).join(" ")); consoleError(...args); };
-          addEventListener("error", record);
-          addEventListener("unhandledrejection", (e) => record(e.reason));
-          const src = document.querySelector("script[type=module]")?.src ?? "";
-          import(src + "?again").then(
-            () => setTimeout(() => done(["root: " + document.getElementById("root")?.innerHTML, ...errors].join("\\n---\\n")), 3000),
-            (e) => done(String(e) + "\\n" + e?.stack));`,
-        args: [],
-      })) as string;
-      console.log(`The App's script: ${script}`);
       const files = {
         "app-source.html": source,
-        "app-script.txt": script,
         "app-screen.png": Buffer.from(png, "base64"),
       };
       for (const [name, body] of Object.entries(files)) {
