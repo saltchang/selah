@@ -164,7 +164,6 @@ test("signs in to the Tauri App in the system browser after the App's process en
     await app.quit();
   }
 
-  // The App deleted the token on the device, so it starts at the sign-in screen.
   const again = await startApp();
   try {
     await atSignIn(again);

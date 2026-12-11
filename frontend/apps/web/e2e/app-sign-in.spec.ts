@@ -43,7 +43,6 @@ test("ends the App session when the App signs out, so its token no longer works"
   expect((await api.get("/api/v1/music-works", bearer(token))).status()).toBe(
     401,
   );
-  // The member's web session in the same browser stays signed in.
   expect((await page.request.get("/api/v1/music-works")).status()).toBe(200);
 });
 

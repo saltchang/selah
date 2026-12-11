@@ -99,6 +99,8 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 
 參考部署的 Caddy 終止 TLS，並把請求轉給 selah。Caddy 的預設設定就符合 selah 的 [TLS 規則](../architecture/security.md#後量子密碼)，所以 `Caddyfile` 不需要修改。
 
+selah App 只連線到憑證受公開信任的 server。App 以 App 內建的公開根憑證驗證 server 的憑證，不讀手機或電腦的憑證儲存。Caddy 從公開的 certificate authority 取得的憑證符合這個條件。以教會自己的 CA 簽發的憑證，App 不接受，成員只能用網頁。
+
 Caddy 在 Docker 網路 `172.31.81.0/29` 上以固定位址 `172.31.81.2` 連到 selah，並把連線的來源位址寫進 `X-Forwarded-For`，不採用 client 送來的 `X-Forwarded-For`。selah 只相信這個位址送來的 `X-Forwarded-For`，所以以成員的 IP 計算登入次數。主機的其他網路已經使用這個網段時，`docker compose up` 會失敗；這時改 `compose.yaml` 的網段與 Caddy 的位址，並把 `.env` 的 `SELAH_TRUSTED_PROXIES` 設成新的位址。
 
 要改用自己的反向 proxy：
