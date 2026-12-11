@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Response } from "@playwright/test";
 
 interface MusicWorkPage {
   readonly items: readonly { readonly title: string }[];
@@ -67,10 +67,13 @@ test("reads back a created work that someone else changed first (#15)", async ({
     .getByRole("form", { name: "新增作品" })
     .getByLabel("標題")
     .fill(title);
-  // The list reloads only after the create responds, so the first response is the create's.
-  const response = page.waitForResponse("**/api/v1/music-works");
+  // The page lists the works with a GET to the same URL, and that GET can still be loading.
+  const response = page.waitForResponse(
+    (candidate: Readonly<Response>) =>
+      candidate.request().method() === "POST" &&
+      new URL(candidate.url()).pathname === "/api/v1/music-works",
+  );
   await page.getByRole("button", { name: "新增", exact: true }).click();
-  expect((await response).request().method()).toBe("POST");
   const { id } = (await (await response).json()) as { readonly id: string };
   const theirs = await page.request.patch(`/api/v1/music-works/${id}`, {
     headers: {
