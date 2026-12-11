@@ -101,7 +101,7 @@ msgstr "密碼已設定。請用這組密碼登入。"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.providerFailed"
-msgstr "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用密碼或登入連結登入。"
+msgstr "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用其他方式登入。"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.requestLink"
