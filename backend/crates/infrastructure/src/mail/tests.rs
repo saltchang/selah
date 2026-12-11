@@ -188,3 +188,15 @@ fn mailer_settings() -> SmtpSettings<'static> {
         public_url: "https://selah.example.org",
     }
 }
+
+#[tokio::test]
+async fn an_unreadable_reply_is_unavailable_and_the_error_holds_no_email() {
+    let (port, _) = fake_smtp_server(Some(b"oops <member@example.org> is not a reply\r\n")).await;
+
+    let sent = mailer(port).send_sign_in_link(&member(), &token()).await;
+
+    let Err(AppError::Unavailable(error)) = sent else {
+        panic!("{sent:?}");
+    };
+    assert!(!error.contains("member@"), "{error}");
+}

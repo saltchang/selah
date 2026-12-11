@@ -88,6 +88,9 @@ impl SmtpMailer {
 /// The SMTP service's reply can repeat the recipient's address, so of a reply the error keeps only the code.
 fn refusal(error: &lettre::transport::smtp::Error) -> AppError {
     let Some(code) = error.status() else {
+        if error.is_response() {
+            return AppError::Unavailable("the SMTP service sent a reply that is not SMTP".to_owned());
+        }
         return AppError::Unavailable(error.to_string());
     };
     if error.is_permanent() {
