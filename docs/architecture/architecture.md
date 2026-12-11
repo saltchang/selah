@@ -424,7 +424,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | --- | --- |
 | App shell | Web client：service worker 的 precache，下次啟動時更新。Tauri App：打包在 App 中，以 Tauri updater 或 app store 更新。 |
 | 歌單、版本、歌詞 | IndexedDB |
-| PDF 樂譜檔 | IndexedDB，以 SHA-256 為 key，所以兩份歌單共用的檔案只存一次 |
+| PDF 樂譜檔 | IndexedDB，以樂譜檔 ID 為 key，所以兩份歌單共用的檔案只存一次 |
 | 尚未送出的使用事件 | IndexedDB |
 
 規則：
@@ -447,6 +447,8 @@ API 的主版本在路徑中：`/api/v1/...`。
 5. 成員被停權或移除、該裝置的登入工作階段被撤銷、成員登出，或另一位成員在同一裝置登入時，client 刪除整個離線儲存。
 
 [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) 與 [offline-pwa-webkit](https://github.com/saltchang/selah/tree/spike-offline-pwa-webkit/spikes/offline-pwa) 在 Linux 的 headless Chromium 與 WebKit 中確認了 app shell 與已存的樂譜檔離線可用。iPadOS 與 iOS 的離線儲存尚未在實機驗證：Linux 的 WebKit 不是 iPadOS 與 iOS 的 Safari，看不出 Safari 7 天後刪除網站資料的行為與實機的儲存空間上限。#20 在 Android 的 Tauri App 與 Chrome 確認離線儲存。
+
+Phase 0 還沒有歌單，所以 #20 的切片存一件作品：成員按「存到裝置」，client 存作品、它的每個版本與每個 PDF 樂譜檔。切片做了儲存的內容的規則 1、2 與 6，以及同步規則 5 中的撤銷與登出；儲存前顯示大小、到期移除、持久儲存與定期更新由產品功能的 issue 處理。
 
 ## 效能設計
 
