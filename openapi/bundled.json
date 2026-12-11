@@ -52,6 +52,9 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "description": "The setup link is unknown, used or older than 30 minutes.",
             "content": {
@@ -124,6 +127,9 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "408": {
             "$ref": "#/components/responses/Timeout"
           },
@@ -181,6 +187,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "408": {
             "$ref": "#/components/responses/Timeout"
@@ -248,6 +257,218 @@
           },
           "422": {
             "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMusicWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "Create a music work",
+        "description": "Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A key the client creates for each new music work, such as a UUID.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicWorkChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The music work is created.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "description": "The path of the music work.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicWorkItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getMusicWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "Get a music work",
+        "description": "Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current title and `ETag`.",
+        "responses": {
+          "200": {
+            "description": "The music work.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicWorkItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateMusicWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "Change the title of a music work",
+        "description": "Changes the music work by a JSON Merge Patch (RFC 7396). Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "The `ETag` of the music work, such as `\"3\"`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicWorkChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The music work after the change.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicWorkItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -368,7 +589,8 @@
         "required": [
           "id",
           "title",
-          "version_count"
+          "version_count",
+          "revision"
         ],
         "properties": {
           "id": {
@@ -383,6 +605,11 @@
           "version_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "revision": {
+            "description": "The revision that `If-Match` sends back. It is the number in `ETag`.",
+            "type": "integer",
+            "minimum": 1
           }
         }
       },
@@ -409,11 +636,35 @@
             ]
           }
         }
+      },
+      "MusicWorkChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
       }
     },
     "responses": {
       "BadRequest": {
         "description": "The request body is not JSON, or its content type is not `application/json`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The member's role may not do this, or another site sent the request.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -480,6 +731,44 @@
               "$ref": "#/components/schemas/Problem"
             }
           }
+        }
+      },
+      "NotFound": {
+        "description": "No music work has the ID.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "PreconditionFailed": {
+        "description": "The resource changed after the revision in `If-Match`, or `If-Match` holds no revision.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "PreconditionRequired": {
+        "description": "The request has no `If-Match` header.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    },
+    "headers": {
+      "ETag": {
+        "description": "The revision of the music work, such as `\"3\"`. Each change adds 1.",
+        "schema": {
+          "type": "string"
         }
       }
     }

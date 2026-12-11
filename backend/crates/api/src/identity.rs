@@ -92,13 +92,14 @@ pub async fn sign_out(State(state): State<Arc<AppState>>, headers: HeaderMap) ->
     Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, session_cookie("", 0))]))
 }
 
-/// Lets the request through when its cookie holds a valid session.
+/// Lets the request through when its cookie holds a valid session, with the session's `Actor` as an extension.
 pub async fn require_session(
     State(state): State<Arc<AppState>>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Result<Response, Problem> {
     let session = session_token(request.headers()).ok_or_else(Problem::unauthenticated)?;
-    state.identity.authenticate(&session).await?;
+    let actor = state.identity.authenticate(&session).await?;
+    request.extensions_mut().insert(actor);
     Ok(next.run(request).await)
 }

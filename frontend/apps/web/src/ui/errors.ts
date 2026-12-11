@@ -12,6 +12,15 @@ export class LoadError extends Error {
 }
 
 export const errors: Record<AppErrorKind, Message> = {
+  conflict: /*i18n*/ {
+    id: "error.conflict",
+    message:
+      "Someone else changed this in the meantime. The page now shows their change. Try again.",
+  },
+  forbidden: /*i18n*/ {
+    id: "error.forbidden",
+    message: "Your role does not allow this.",
+  },
   invalid: /*i18n*/ {
     id: "error.invalid",
     message: "The request was not valid.",

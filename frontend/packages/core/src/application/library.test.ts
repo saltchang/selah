@@ -1,15 +1,21 @@
 import { expect, test } from "vitest";
-import type { MusicWorkReader } from "./library";
-import { listMusicWorks } from "./library";
+import type { MusicWorkReader, MusicWorkWriter } from "./library";
+import {
+  createMusicWork,
+  getMusicWork,
+  listMusicWorks,
+  updateMusicWork,
+} from "./library";
 
 const page = {
-  items: [{ id: "w1", title: "Amazing Grace", versionCount: 2 }],
+  items: [{ id: "w1", title: "Amazing Grace", versionCount: 2, revision: 1 }],
   nextCursor: "w1",
 };
 
 test("reads the page after the cursor from the reader", async () => {
   const cursors: (string | null)[] = [];
   const reader: MusicWorkReader = {
+    get: () => Promise.reject(new Error("not read")),
     list: (cursor) => {
       cursors.push(cursor);
       return Promise.resolve({ ok: true, value: page });
@@ -24,6 +30,7 @@ test("reads the page after the cursor from the reader", async () => {
 
 test("returns the reader's error", async () => {
   const reader: MusicWorkReader = {
+    get: () => Promise.reject(new Error("not read")),
     list: () =>
       Promise.resolve({
         ok: false,
@@ -35,4 +42,62 @@ test("returns the reader's error", async () => {
     ok: false,
     error: { kind: "unavailable", requestId: "r1" },
   });
+});
+
+const work = { id: "w1", title: "Amazing Grace", versionCount: 1, revision: 1 };
+
+test("reads one work by its ID from the reader", async () => {
+  const ids: string[] = [];
+  const reader: MusicWorkReader = {
+    list: () => Promise.reject(new Error("not listed")),
+    get: (id) => {
+      ids.push(id);
+      return Promise.resolve({ ok: true, value: work });
+    },
+  };
+
+  expect(await getMusicWork(reader)("w1")).toEqual({ ok: true, value: work });
+  expect(ids).toEqual(["w1"]);
+});
+
+const recording = () => {
+  const calls: unknown[] = [];
+  const writer: MusicWorkWriter = {
+    create: (title, key) => {
+      calls.push(["create", title, key]);
+      return Promise.resolve({ ok: true, value: work });
+    },
+    update: (target, title) => {
+      calls.push(["update", target, title]);
+      return Promise.resolve({
+        ok: false,
+        error: { kind: "conflict", requestId: "r2" },
+      });
+    },
+  };
+  return { writer, calls };
+};
+
+test("creates a work with the title and the idempotency key", async () => {
+  const { writer, calls } = recording();
+
+  const result = await createMusicWork(writer)("Amazing Grace", "k1");
+
+  expect(result).toEqual({ ok: true, value: work });
+  expect(calls).toEqual([["create", "Amazing Grace", "k1"]]);
+});
+
+test("updates a work at its revision and returns the writer's error", async () => {
+  const { writer, calls } = recording();
+
+  const result = await updateMusicWork(writer)(
+    { id: "w1", revision: 3 },
+    "Grace",
+  );
+
+  expect(result).toEqual({
+    ok: false,
+    error: { kind: "conflict", requestId: "r2" },
+  });
+  expect(calls).toEqual([["update", { id: "w1", revision: 3 }, "Grace"]]);
 });

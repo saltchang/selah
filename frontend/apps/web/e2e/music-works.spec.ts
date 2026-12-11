@@ -10,12 +10,12 @@ test("lists the first page of music works and loads the next page", async ({
   const works = page.getByRole("main").getByRole("listitem");
 
   await expect(works).toHaveCount(50);
-  await expect(works.first()).toHaveText("Music work 0001 · 4 個版本");
+  await expect(works.first()).toContainText("Music work 0001 · 4 個版本");
 
   await page.getByRole("button", { name: "載入更多" }).click();
 
   await expect(works).toHaveCount(100);
-  await expect(works.last()).toHaveText("Music work 0100 · 4 個版本");
+  await expect(works.last()).toContainText("Music work 0100 · 4 個版本");
 });
 
 test("shows the list page in English after the member picks English", async ({

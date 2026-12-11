@@ -10,12 +10,14 @@ use std::sync::Arc;
 
 use api::{AppState, SecurityHeaders, router};
 use application::error::{AppError, PortFuture};
+use application::idempotency::IdempotencyKey;
 use application::identity::Identity;
 use application::library::MusicWorkRepository;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, header};
-use domain::library::{MusicWorkSummary, WorkTitle};
+use domain::audit::AuditEvent;
+use domain::library::{MusicWorkSummary, Revision, WorkTitle};
 use domain::shared::MusicWorkId;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -29,20 +31,80 @@ enum Works {
     Failing(fn() -> AppError),
 }
 
+fn work(n: u32) -> MusicWorkSummary {
+    MusicWorkSummary {
+        id: MusicWorkId::new(Uuid::from_u128(u128::from(n))),
+        title: WorkTitle::parse(&format!("Work {n}")).unwrap(),
+        version_count: n % 3,
+        revision: Revision(1),
+    }
+}
+
+impl Works {
+    /// Work 1 with `title`, after the change from `revision`, when the works hold work 1 at revision 1.
+    fn change(&self, id: MusicWorkId, revision: Revision, title: &WorkTitle) -> Result<MusicWorkSummary, AppError> {
+        match self {
+            Self::Failing(error) => Err(error()),
+            Self::Count(total) if *total == 0 || id != work(1).id => Err(AppError::NotFound),
+            Self::Count(_) if revision != Revision(1) => Err(AppError::PreconditionFailed),
+            Self::Count(_) => Ok(MusicWorkSummary {
+                title: title.clone(),
+                revision: Revision(2),
+                ..work(1)
+            }),
+        }
+    }
+}
+
 impl MusicWorkRepository for Works {
     fn list(&self, after: Option<MusicWorkId>, count: usize) -> PortFuture<'_, Vec<MusicWorkSummary>> {
         let result = match self {
             Self::Failing(error) => Err(error()),
             Self::Count(total) => Ok((1..=*total)
-                .map(|n| MusicWorkSummary {
-                    id: MusicWorkId::new(Uuid::from_u128(u128::from(n))),
-                    title: WorkTitle::parse(&format!("Work {n}")).unwrap(),
-                    version_count: n % 3,
-                })
+                .map(work)
                 .filter(|work| after.is_none_or(|after| work.id > after))
                 .take(count)
                 .collect()),
         };
+        Box::pin(async { result })
+    }
+
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+        let result = match self {
+            Self::Failing(error) => Err(error()),
+            Self::Count(total) => (1..=*total)
+                .map(work)
+                .find(|work| work.id == id)
+                .ok_or(AppError::NotFound),
+        };
+        Box::pin(async { result })
+    }
+
+    fn create<'a>(
+        &'a self,
+        title: &'a WorkTitle,
+        _: Option<&'a IdempotencyKey>,
+        _: AuditEvent,
+    ) -> PortFuture<'a, MusicWorkSummary> {
+        let result = match self {
+            Self::Failing(error) => Err(error()),
+            Self::Count(_) => Ok(MusicWorkSummary {
+                title: title.clone(),
+                version_count: 1,
+                ..work(1)
+            }),
+        };
+        Box::pin(async { result })
+    }
+
+    fn update<'a>(
+        &'a self,
+        id: MusicWorkId,
+        revision: Revision,
+        title: &'a WorkTitle,
+        _: AuditEvent,
+    ) -> PortFuture<'a, MusicWorkSummary> {
+        let result = self.change(id, revision, title);
         Box::pin(async { result })
     }
 }
@@ -52,13 +114,14 @@ fn contract() -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-fn app(works: Works, identity: &Arc<Identity>) -> Router {
+fn app(works: Works, identity: &Arc<Identity>, members: &Arc<common::Members>) -> Router {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("contract-web");
     std::fs::create_dir_all(&dir).unwrap();
     let state = AppState {
         probes: Vec::new(),
         music_works: Arc::new(works),
         identity: identity.clone(),
+        clock: members.clone(),
     };
     router(state, &dir, &SecurityHeaders::default())
 }
@@ -75,6 +138,7 @@ struct Checker {
     contract: Value,
     called: BTreeSet<String>,
     identity: Arc<Identity>,
+    members: Arc<common::Members>,
     cookie: String,
 }
 
@@ -97,6 +161,26 @@ impl Checker {
         .await
     }
 
+    /// Sends `method path` as the signed-in member with `headers` and `body`, and checks the response against the
+    /// operation of `template`.
+    async fn write(
+        &mut self,
+        works: Works,
+        (method, template, path): (&str, &str, &str),
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> (u16, Value, HeaderMap) {
+        let request = headers.iter().fold(
+            Request::builder()
+                .method(method)
+                .uri(path)
+                .header(header::COOKIE, &self.cookie),
+            |request, (name, value)| request.header(*name, *value),
+        );
+        let request = request.body(Body::from(body.to_owned())).unwrap();
+        self.call(works, template, request).await
+    }
+
     /// Sends `request` and checks the response against the operation that `template` and its method document.
     async fn call(&mut self, works: Works, template: &str, request: Request<Body>) -> (u16, Value, HeaderMap) {
         let call = format!("{} {}", request.method(), request.uri());
@@ -105,7 +189,10 @@ impl Checker {
         self.called
             .insert(operation["operationId"].as_str().unwrap().to_owned());
 
-        let response = app(works, &self.identity).oneshot(request).await.unwrap();
+        let response = app(works, &self.identity, &self.members)
+            .oneshot(request)
+            .await
+            .unwrap();
         let status = response.status().as_u16();
         let headers = response.headers().clone();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
@@ -197,14 +284,75 @@ async fn sets_a_password_and_signs_in(checker: &mut Checker, link: &str) {
     assert_eq!(retry_after.unwrap(), "900");
 }
 
+/// Calls `createMusicWork`, `updateMusicWork` and `getMusicWork` with the statuses that only they return.
+async fn creates_and_updates_a_music_work(checker: &mut Checker) {
+    let list = "/api/v1/music-works";
+    let json = ("content-type", "application/json");
+    let create = ("POST", list, list);
+    let (status, created, headers) = checker
+        .write(
+            Works::Count(0),
+            create,
+            &[json, ("idempotency-key", "k1")],
+            r#"{"title":"One"}"#,
+        )
+        .await;
+    assert_eq!(
+        (status, &created["title"], &created["revision"]),
+        (201, &json!("One"), &json!(1))
+    );
+    assert_eq!(headers[header::ETAG], "\"1\"");
+    let (status, ..) = checker.write(Works::Count(0), create, &[json], r#"{"title":""}"#).await;
+    assert_eq!(status, 422);
+    let cross_site = [json, ("sec-fetch-site", "cross-site")];
+    let (status, ..) = checker
+        .write(Works::Count(0), create, &cross_site, r#"{"title":"One"}"#)
+        .await;
+    assert_eq!(status, 403);
+
+    let id = Uuid::from_u128(1);
+    let path = format!("{list}/{id}");
+    let update = ("PATCH", "/api/v1/music-works/{id}", path.as_str());
+    let merge_patch = ("content-type", "application/merge-patch+json");
+    let title = r#"{"title":"Two"}"#;
+    let (status, updated, headers) = checker
+        .write(Works::Count(1), update, &[merge_patch, ("if-match", "\"1\"")], title)
+        .await;
+    assert_eq!(
+        (status, &updated["title"], &updated["revision"]),
+        (200, &json!("Two"), &json!(2))
+    );
+    assert_eq!(headers[header::ETAG], "\"2\"");
+    for (if_match, expected) in [(None, 428), (Some("\"2\""), 412), (Some("W/\"1\""), 412)] {
+        let headers: Vec<_> = [Some(merge_patch), if_match.map(|value| ("if-match", value))]
+            .into_iter()
+            .flatten()
+            .collect();
+        let (status, ..) = checker.write(Works::Count(1), update, &headers, title).await;
+        assert_eq!(status, expected, "{if_match:?}");
+    }
+    let (status, ..) = checker
+        .write(Works::Count(0), update, &[merge_patch, ("if-match", "\"1\"")], title)
+        .await;
+    assert_eq!(status, 404);
+
+    let one = "/api/v1/music-works/{id}";
+    let (status, read) = checker.get(Works::Count(1), one, &path).await;
+    assert_eq!((status, &read["revision"]), (200, &json!(1)));
+    assert_eq!(checker.get(Works::Count(0), one, &path).await.0, 404);
+    assert_eq!(checker.get(Works::Count(0), one, &format!("{list}/x")).await.0, 404);
+}
+
 #[tokio::test]
 async fn every_operation_conforms_to_the_contract() {
-    let identity = common::identity(&Arc::default());
+    let members = Arc::default();
+    let identity = common::identity(&members);
     let link = common::setup_link(&identity).await;
     let mut checker = Checker {
         contract: contract(),
         called: BTreeSet::new(),
         identity,
+        members,
         cookie: String::new(),
     };
     let list = "/api/v1/music-works";
@@ -217,6 +365,7 @@ async fn every_operation_conforms_to_the_contract() {
     );
 
     sets_a_password_and_signs_in(&mut checker, &link).await;
+    creates_and_updates_a_music_work(&mut checker).await;
 
     let (status, first) = checker.get(Works::Count(51), list, list).await;
     assert_eq!((status, first["items"].as_array().unwrap().len()), (200, 50));
