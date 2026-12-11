@@ -5,6 +5,7 @@ mod common;
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use api::{AppState, SecurityHeaders, router};
 use application::error::{AppError, PortFuture};
@@ -19,7 +20,9 @@ use axum::response::Response;
 use domain::audit::AuditEvent;
 use domain::library::{MusicWorkSummary, Revision, WorkTitle};
 use domain::shared::MusicWorkId;
+use futures_util::StreamExt;
 use http_body_util::BodyExt;
+use tokio::time::Instant;
 use tower::ServiceExt;
 
 const SECURITY_HEADERS: [&str; 10] = [
@@ -359,7 +362,9 @@ async fn a_request_that_takes_too_long_is_a_problem() {
         .header(header::COOKIE, cookie)
         .body(Body::empty())
         .unwrap();
+    let started = Instant::now();
     let response = app.oneshot(request).await.unwrap();
+    assert_eq!(started.elapsed(), Duration::from_secs(30));
     assert_eq!(response.status(), StatusCode::REQUEST_TIMEOUT);
     assert_eq!(header_value(&response, "content-type"), "application/problem+json");
     assert_eq!(body_json(response).await["type"], "/problems/timeout");
@@ -536,6 +541,78 @@ async fn an_upload_over_the_score_file_limit_without_a_length_is_a_problem() {
     assert_eq!(
         (status, problem),
         (StatusCode::PAYLOAD_TOO_LARGE, serde_json::json!("/problems/too-large"))
+    );
+}
+
+/// Sends a PDF upload whose body is `body`, and answers with the status, the problem type and how long the server
+/// took.
+async fn upload_with(body: Body) -> (StatusCode, serde_json::Value, Duration) {
+    let members: Arc<common::Members> = Arc::default();
+    let (state, cookie) = signed_in_as(&members, Vec::new(), Arc::new(NoWorks)).await;
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let upload = format!("/api/v1/versions/{}/score-files/staff", common::VERSION.as_uuid());
+    let request = Request::put(upload).header(header::COOKIE, cookie).body(body).unwrap();
+    let started = Instant::now();
+    let response = app.oneshot(request).await.unwrap();
+    let took = started.elapsed();
+    let status = response.status();
+    let problem = if status.is_success() {
+        serde_json::Value::Null
+    } else {
+        body_json(response).await["type"].clone()
+    };
+    (status, problem, took)
+}
+
+/// The PDF fixture, then `count` more bytes, each `gap` after the one before.
+fn pdf_then_bytes(count: usize, gap: Duration) -> Body {
+    let first = futures_util::stream::once(async { Ok::<_, std::io::Error>(common::PDF.to_vec()) });
+    let rest = futures_util::stream::iter(0..count).then(move |_| async move {
+        tokio::time::sleep(gap).await;
+        Ok(vec![b'\n'])
+    });
+    Body::from_stream(first.chain(rest))
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upload_that_sends_data_at_least_every_30_seconds_takes_longer_than_30_seconds() {
+    let (status, _, took) = upload_with(pdf_then_bytes(6, Duration::from_secs(20))).await;
+    assert_eq!((status, took), (StatusCode::OK, Duration::from_mins(2)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upload_that_sends_no_data_for_30_seconds_is_a_problem() {
+    let first = futures_util::stream::once(async { Ok::<_, std::io::Error>(common::PDF.to_vec()) });
+    let body = Body::from_stream(first.chain(futures_util::stream::pending()));
+    let timed_out = (
+        StatusCode::REQUEST_TIMEOUT,
+        serde_json::json!("/problems/timeout"),
+        Duration::from_secs(30),
+    );
+    assert_eq!(upload_with(body).await, timed_out);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upload_whose_client_sends_no_body_is_a_problem() {
+    let body = Body::from_stream(futures_util::stream::pending::<Result<Vec<u8>, std::io::Error>>());
+    let timed_out = (
+        StatusCode::REQUEST_TIMEOUT,
+        serde_json::json!("/problems/timeout"),
+        Duration::from_secs(30),
+    );
+    assert_eq!(upload_with(body).await, timed_out);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upload_that_takes_longer_than_10_minutes_is_a_problem() {
+    let (status, problem, took) = upload_with(pdf_then_bytes(usize::MAX, Duration::from_secs(20))).await;
+    assert_eq!(
+        (status, problem, took),
+        (
+            StatusCode::REQUEST_TIMEOUT,
+            serde_json::json!("/problems/timeout"),
+            Duration::from_mins(10)
+        )
     );
 }
 

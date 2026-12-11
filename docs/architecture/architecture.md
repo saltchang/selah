@@ -216,7 +216,7 @@ selah/
 | `Forbidden` | 403 | `/problems/forbidden` |
 | `NotFound` | 404 | `/problems/not-found` |
 | route 不支援請求的 method | 405 | `/problems/method-not-allowed` |
-| 請求超過 30 秒的逾時 | 408 | `/problems/timeout` |
+| 請求超過[逾時](#失敗處理) | 408 | `/problems/timeout` |
 | `Conflict` | 409 | `/problems/conflict` |
 | revision 過期 | 412 | `/problems/precondition-failed` |
 | request body 超過大小上限 | 413 | `/problems/too-large` |
@@ -287,7 +287,7 @@ selah/
 4. 上傳時，server 檢查大小不超過[單一樂譜檔上限](README.md#規模上限)，並依檔案內容判斷樂譜格式（PDF、MusicXML、MIDI），不信任副檔名與 `Content-Type`。Server 不解析、不解壓縮樂譜檔。
 5. 下載以串流送出，支援 `Range` 請求；server 不把整個檔案讀進記憶體。瀏覽器每次使用快取的樂譜檔前都向 server 重新驗證，所以停權的成員讀不到快取中的檔案。
 6. 樂譜閱讀器只顯示 PDF 樂譜檔；其他樂譜格式由成員下載，用其他程式開啟。
-7. 沒有任何樂譜檔使用一個 hash 之後，背景工作延後 24 小時才刪除檔案，所以在這之前做的資料庫備份所指的檔案都還在。
+7. 沒有任何樂譜檔使用一個 hash 之後，每小時執行的清理 task（[背景工作](#背景工作)規則 2）延後 24 小時才刪除檔案，所以在這之前做的資料庫備份所指的檔案都還在。
 
 ## 搜尋
 
@@ -312,7 +312,7 @@ Spike 在規模上限的資料量下量到的最差 p95 見[決定總表](decisi
 ## 背景工作
 
 1. 背景工作存在 PostgreSQL 的 `job` 資料表，由 API server 內的 worker 執行。沒有另一個 worker container，也沒有訊息佇列。
-2. 工作種類：寄信、刪除沒有人使用的樂譜檔，以及清理過期的資料（上傳暫存檔、登入工作階段、邀請、使用事件、活動紀錄）。
+2. 工作種類：寄信，以及清理過期的資料（登入工作階段、邀請、使用事件、活動紀錄）。刪除沒有人使用的樂譜檔與清理上傳暫存檔不是 `job` 資料表的工作，而是每個 API server 內每小時執行一次的 task。兩個 API server 同時執行這個 task 時，資料列的鎖讓一個檔案只被刪除一次。
 3. 每個工作都要能重複執行而結果不變。失敗時以 exponential backoff 重試；最後一次失敗後標為 `failed`，並計入 metrics。
 4. 多個 API server 同時執行時（如 rolling update），一個工作只由一個 worker 取得，一次定期工作只執行一次。
 
@@ -491,7 +491,7 @@ Phase 0 還沒有歌單，所以 #20 的切片存一件作品：成員按「存�
 規則：
 
 1. 每個對外呼叫（資料庫、樂譜檔儲存、SMTP、provider）都有逾時。
-2. 每個請求有 30 秒的逾時與 body 大小上限。
+2. 每個請求有 30 秒的逾時與 body 大小上限。上傳樂譜檔的請求不用 30 秒的逾時，而是 client 30 秒沒有送出資料就逾時，整個請求最長 10 分鐘；上傳速度每秒 200 KB 的成員約 4 分鐘傳完 50 MB 的樂譜檔。
 3. API server 沒有只存在記憶體中的資料，rate limit 的計數除外（[發行與部署](operations.md#發行與部署)規則 5）。
 
 ## a11y

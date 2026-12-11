@@ -12,7 +12,7 @@ use crate::library::may_edit_library;
 /// How long the store keeps a file that no score file uses, so that a database backup made before still finds its
 /// files (docs/architecture/architecture.md#樂譜檔儲存, rule 7).
 pub const UNUSED_FILE_RETENTION: Duration = Duration::from_hours(24);
-/// How long the store keeps a staged file. An upload ends within the 30-second request timeout, so an older staged
+/// How long the store keeps a staged file. An upload ends within the 10-minute upload timeout, so an older staged
 /// file belongs to an upload that a timeout, a closed connection or a stopped server cut off.
 pub const STAGED_FILE_RETENTION: Duration = Duration::from_hours(1);
 

@@ -25,16 +25,19 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{any, get, post, put};
 use client_limit::ClientLimit;
-use tower::ServiceBuilder;
+use tower::{Layer, ServiceBuilder};
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::services::{ServeDir, ServeFile};
-use tower_http::timeout::TimeoutLayer;
+use tower_http::timeout::{RequestBodyTimeoutLayer, TimeoutLayer};
 
 pub use security_headers::SecurityHeaders;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// A member who uploads at 200 KB per second sends a 50 MB score file in about 4 minutes.
+const UPLOAD_TIMEOUT: Duration = Duration::from_mins(10);
+const UPLOAD_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const BODY_LIMIT_BYTES: usize = 1024 * 1024;
 const CLIENT_LIMIT: usize = 20;
 
@@ -108,16 +111,23 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         .route("/api", any(problem::not_found))
         .route("/api/", any(problem::not_found))
         .route("/api/{*path}", any(problem::not_found))
-        .layer(RequestBodyLimitLayer::new(BODY_LIMIT_BYTES))
-        // Added after the body limit, which it replaces with the score file limit of the upload use case.
+        .layer((RequestBodyLimitLayer::new(BODY_LIMIT_BYTES), timeout(REQUEST_TIMEOUT)))
+        // Added after the body limit and the request timeout. The upload use case has the score file limit instead of
+        // the body limit, and the upload timeouts instead of the request timeout.
         .route(
             "/api/v1/versions/{id}/score-files/{score_type}",
-            put(score_file::upload).route_layer(require_session),
+            put(score_file::upload).route_layer(require_session).layer((
+                timeout(UPLOAD_TIMEOUT),
+                RequestBodyTimeoutLayer::new(UPLOAD_IDLE_TIMEOUT),
+            )),
         )
         .method_not_allowed_fallback(problem::method_not_allowed)
         .with_state(state)
-        .nest_service("/assets", ServeDir::new(web_dir.join("assets")).precompressed_gzip())
-        .fallback_service(ServeDir::new(web_dir).fallback(index))
+        .nest_service(
+            "/assets",
+            timeout(REQUEST_TIMEOUT).layer(ServeDir::new(web_dir.join("assets")).precompressed_gzip()),
+        )
+        .fallback_service(timeout(REQUEST_TIMEOUT).layer(ServeDir::new(web_dir).fallback(index)))
         .layer(
             ServiceBuilder::new()
                 .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
@@ -129,10 +139,10 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
                 .layer(CatchPanicLayer::custom(|_| {
                     tracing::error!("the request panicked");
                     problem::Problem::internal().into_response()
-                }))
-                .layer(TimeoutLayer::with_status_code(
-                    StatusCode::REQUEST_TIMEOUT,
-                    REQUEST_TIMEOUT,
-                )),
+                })),
         )
+}
+
+fn timeout(limit: Duration) -> TimeoutLayer {
+    TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, limit)
 }
