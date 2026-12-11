@@ -79,15 +79,21 @@ impl MusicWorkRepository for NoWorks {
     }
 }
 
-/// Writes the files once: a write in one test truncates the file that another test is serving.
+/// nextest runs each test in its own process, and every process writes the same files.
+/// A file is replaced by a rename, so a test that serves it never reads a truncated file.
 fn web_dir() -> PathBuf {
     static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     DIR.get_or_init(|| {
         let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("api-web");
         std::fs::create_dir_all(dir.join("assets")).unwrap();
-        std::fs::write(dir.join("index.html"), "<!doctype html><title>selah</title>").unwrap();
-        std::fs::write(dir.join("assets/index-abc123.js"), "export {};").unwrap();
-        std::fs::write(dir.join("assets/index-abc123.js.gz"), "gzip of the script").unwrap();
+        let write = |name: &str, contents: &str| {
+            let staged = dir.join(format!("{name}.{}", std::process::id()));
+            std::fs::write(&staged, contents).unwrap();
+            std::fs::rename(staged, dir.join(name)).unwrap();
+        };
+        write("index.html", "<!doctype html><title>selah</title>");
+        write("assets/index-abc123.js", "export {};");
+        write("assets/index-abc123.js.gz", "gzip of the script");
         dir
     })
     .clone()
