@@ -1,0 +1,37 @@
+use semver::Version;
+use url::Url;
+
+/// The oldest server release that has the App sign-in. The App supports the releases from it up to the next major
+/// version (docs/architecture/architecture.md#版本策略 rule 6).
+// shortcut: the App does not know when a server release came out, so it does not drop releases older than 12 months;
+// add their release dates once the first server release exists.
+const OLDEST_SUPPORTED_SERVER: Version = Version::new(0, 1, 0);
+
+/// The origin of the server URL that the member types, such as `https://selah.example.org`.
+pub fn origin_of(typed: &str) -> Option<Url> {
+    let url = Url::parse(typed.trim()).ok()?;
+    let web = matches!(url.scheme(), "https" | "http") && url.host().is_some();
+    web.then(|| Url::parse(&url.origin().ascii_serialization()).ok())
+        .flatten()
+}
+
+/// Whether the App works with the server release that the server sends as `Selah-Version`.
+pub fn supports(server_release: &str) -> bool {
+    Version::parse(server_release)
+        .is_ok_and(|release| release.major == OLDEST_SUPPORTED_SERVER.major && release >= OLDEST_SUPPORTED_SERVER)
+}
+
+/// Whether the webview may send a request to this path: only the API, so the token goes to nothing else.
+pub fn is_api(path_and_query: &str) -> bool {
+    path_and_query.starts_with("/api/v1/") && !path_and_query.contains("..")
+}
+
+/// Whether the App passes on this request header from the webview. The Rust process sets the credentials itself.
+pub fn passes_on(header: &str) -> bool {
+    ["accept", "content-type", "if-match", "idempotency-key"]
+        .iter()
+        .any(|name| header.eq_ignore_ascii_case(name))
+}
+
+#[cfg(test)]
+mod tests;

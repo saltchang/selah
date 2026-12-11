@@ -3192,6 +3192,7 @@ dependencies = [
  "dbus-secret-service-keyring-store",
  "keyring-core",
  "rand",
+ "semver",
  "serde",
  "serde_json",
  "sha2 0.10.9",
