@@ -66,3 +66,83 @@ fn debug_output_hides_the_database_url() {
         Ok(())
     });
 }
+
+#[test]
+fn google_is_off_until_its_client_is_set() {
+    figment::Jail::expect_with(|jail| {
+        jail.set_env("SELAH_DATABASE__URL", "postgres://env/selah");
+        assert!(load(None).unwrap().auth.google.is_none());
+        jail.set_env("SELAH_AUTH__GOOGLE__CLIENT_ID", "client.apps.googleusercontent.com");
+        assert_eq!(load(None).unwrap_err().key, "auth.google.client_secret");
+        jail.create_file("google-secret", "hunter2\n")?;
+        jail.set_env("SELAH_AUTH__GOOGLE__CLIENT_SECRET_FILE", "google-secret");
+        let config = load(None).unwrap();
+        let google = config.auth.google.as_ref().unwrap();
+        assert_eq!(google.issuer, "https://accounts.google.com");
+        assert_eq!(google.client_secret.expose_secret(), "hunter2");
+        assert!(!format!("{config:?}").contains("hunter2"));
+        Ok(())
+    });
+}
+
+#[test]
+fn public_url_is_an_http_url_without_the_trailing_slash() {
+    let http = |url: Option<&str>| Http {
+        addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+        hsts_include_subdomains: false,
+        public_url: url.map(str::to_owned),
+    };
+    assert_eq!(
+        http(Some("https://selah.example/")).public_url("x"),
+        Ok("https://selah.example")
+    );
+    assert_eq!(
+        http(None).public_url("x"),
+        Err("x needs the URL that members open selah at".to_owned())
+    );
+    assert!(http(Some("selah.example")).public_url("x").is_err());
+}
+
+#[test]
+fn smtp_is_optional() {
+    figment::Jail::expect_with(|jail| {
+        jail.set_env("SELAH_DATABASE__URL", "postgres://db/selah");
+        assert!(load(None).unwrap().smtp.is_none());
+        Ok(())
+    });
+}
+
+#[test]
+fn reads_smtp_with_the_password_from_a_file() {
+    figment::Jail::expect_with(|jail| {
+        jail.create_file("smtp-password", "hunter2\n")?;
+        jail.set_env("SELAH_DATABASE__URL", "postgres://db/selah");
+        jail.set_env("SELAH_SMTP__HOST", "smtp.example.org");
+        jail.set_env("SELAH_SMTP__PORT", "587");
+        jail.set_env("SELAH_SMTP__TLS", "starttls");
+        jail.set_env("SELAH_SMTP__USERNAME", "selah");
+        jail.set_env("SELAH_SMTP__PASSWORD_FILE", "smtp-password");
+        jail.set_env("SELAH_SMTP__FROM", "selah <selah@example.org>");
+        let config = load(None).unwrap();
+        assert!(!format!("{config:?}").contains("hunter2"));
+        let smtp = config.smtp.unwrap();
+        assert_eq!(
+            (smtp.host.as_str(), smtp.port, smtp.tls),
+            ("smtp.example.org", 587, SmtpTls::Starttls)
+        );
+        assert_eq!(smtp.password.unwrap().expose_secret(), "hunter2");
+        Ok(())
+    });
+}
+
+#[test]
+fn names_the_missing_smtp_key() {
+    figment::Jail::expect_with(|jail| {
+        jail.set_env("SELAH_DATABASE__URL", "postgres://db/selah");
+        jail.set_env("SELAH_SMTP__HOST", "smtp.example.org");
+        jail.set_env("SELAH_SMTP__PORT", "587");
+        jail.set_env("SELAH_SMTP__TLS", "tls");
+        assert_eq!(load(None).unwrap_err().key, "smtp.from");
+        Ok(())
+    });
+}

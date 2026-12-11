@@ -16,6 +16,35 @@ pub struct Config {
     pub metrics: Metrics,
     pub database: Database,
     pub web: Web,
+    pub storage: Storage,
+    /// Without it, members have no sign-in link.
+    #[serde(default)]
+    pub smtp: Option<Smtp>,
+    #[serde(default)]
+    pub auth: Auth,
+}
+
+/// The third-party providers that members can sign in with. Each one is off until the operator configures it.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Auth {
+    #[serde(default)]
+    pub google: Option<Google>,
+}
+
+/// The OAuth client that the operator creates in the Google Cloud console.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Google {
+    pub client_id: String,
+    pub client_secret: SecretString,
+    /// The `OpenID` Connect issuer, which a test replaces with a mock provider.
+    #[serde(default = "google_issuer")]
+    pub issuer: String,
+}
+
+fn google_issuer() -> String {
+    "https://accounts.google.com".to_owned()
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -23,7 +52,7 @@ pub struct Config {
 pub struct Http {
     pub addr: SocketAddr,
     pub hsts_include_subdomains: bool,
-    /// The URL that members open selah at, which only `selah create-admin` reads.
+    /// The URL that members open selah at. The links and redirects that selah sends members to start with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_url: Option<String>,
 }
@@ -55,12 +84,43 @@ pub struct Web {
     pub dir: PathBuf,
 }
 
+/// The score file store on the local file system.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Storage {
+    pub dir: PathBuf,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Smtp {
+    pub host: String,
+    pub port: u16,
+    pub tls: SmtpTls,
+    #[serde(default)]
+    pub username: Option<String>,
+    #[serde(default)]
+    pub password: Option<SecretString>,
+    /// The sender, such as `selah <selah@example.org>`.
+    pub from: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SmtpTls {
+    Tls,
+    Starttls,
+    /// Only for a test SMTP server on the same host.
+    None,
+}
+
 #[derive(Serialize)]
 struct Defaults {
     http: Http,
     metrics: Metrics,
     database: DatabaseDefaults,
     web: Web,
+    storage: Storage,
 }
 
 impl Default for Defaults {
@@ -78,7 +138,28 @@ impl Default for Defaults {
             web: Web {
                 dir: PathBuf::from("frontend/apps/web/dist"),
             },
+            storage: Storage {
+                dir: PathBuf::from("data/score-files"),
+            },
         }
+    }
+}
+
+impl Http {
+    /// `public_url` without the trailing `/`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason when the URL is missing or does not start with `https://` or `http://`.
+    pub fn public_url(&self, needed_by: &str) -> Result<&str, String> {
+        let url = self
+            .public_url
+            .as_deref()
+            .ok_or_else(|| format!("{needed_by} needs the URL that members open selah at"))?;
+        if !url.starts_with("https://") && !url.starts_with("http://") {
+            return Err("must start with https:// or http://".to_owned());
+        }
+        Ok(url.trim_end_matches('/'))
     }
 }
 

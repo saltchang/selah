@@ -45,6 +45,20 @@ async fn lists_at_most_count_works_after_the_cursor(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn finds_one_work_by_its_id(pool: PgPool) {
+    insert(&pool, "One", &[]).await;
+    let two = insert(&pool, "Two", &[4]).await;
+    let repository = PgMusicWorkRepository::new(pool);
+    let work = repository.find(two).await.unwrap();
+    assert_eq!(
+        (work.title.as_str(), work.version_count, work.revision),
+        ("Two", 1, Revision(1))
+    );
+    let missing = repository.find(MusicWorkId::new(Uuid::nil())).await.unwrap_err();
+    assert!(matches!(missing, AppError::NotFound), "{missing:?}");
+}
+
+#[sqlx::test]
 async fn a_title_that_breaks_the_domain_rule_is_unexpected(pool: PgPool) {
     pool.execute("INSERT INTO music_work (title) VALUES (E'Amazing\\u0001Grace')")
         .await
@@ -58,4 +72,155 @@ async fn a_closed_pool_is_unavailable(pool: PgPool) {
     pool.close().await;
     let error = PgMusicWorkRepository::new(pool).list(None, 10).await.unwrap_err();
     assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
+}
+
+const NOW: SystemTime = SystemTime::UNIX_EPOCH;
+const DAY: Duration = Duration::from_hours(24);
+
+async fn member(pool: &PgPool) -> domain::shared::MemberId {
+    let id =
+        sqlx::query_scalar!("INSERT INTO member (email, role) VALUES ('editor@example.com', 'editor') RETURNING id")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    domain::shared::MemberId::new(id)
+}
+
+fn event(member: domain::shared::MemberId, action: domain::audit::AuditAction, at: SystemTime) -> AuditEvent {
+    AuditEvent {
+        member: Some(member),
+        action,
+        occurred_at: at,
+    }
+}
+
+fn title(text: &str) -> WorkTitle {
+    WorkTitle::parse(text).unwrap()
+}
+
+/// The number of works, versions and activity log records.
+async fn counts(pool: &PgPool) -> (i64, i64, i64) {
+    let row = sqlx::query!(
+        r#"SELECT (SELECT count(*) FROM music_work) AS "works!", (SELECT count(*) FROM version) AS "versions!",
+                  (SELECT count(*) FROM audit_event) AS "events!""#
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    (row.works, row.versions, row.events)
+}
+
+#[sqlx::test]
+async fn create_adds_the_first_version_after_the_largest_catalog_number_and_a_record(pool: PgPool) {
+    insert(&pool, "Amazing Grace", &[1, 7]).await;
+    let member = member(&pool).await;
+    let created = event(member, domain::audit::AuditAction::MusicWorkCreated, NOW);
+    let work = PgMusicWorkRepository::new(pool.clone())
+        .create(&title("奇異恩典"), None, created)
+        .await
+        .unwrap();
+    assert_eq!(
+        (work.title.as_str(), work.version_count, work.revision),
+        ("奇異恩典", 1, Revision(1))
+    );
+    let number = sqlx::query_scalar!(
+        "SELECT catalog_number FROM version WHERE music_work_id = $1",
+        work.id.as_uuid()
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(number, 8);
+    let record = sqlx::query!("SELECT action, target_id FROM audit_event")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        (record.action.as_str(), record.target_id),
+        ("music_work.created", Some(work.id.as_uuid()))
+    );
+}
+
+#[sqlx::test]
+async fn the_same_idempotency_key_creates_one_work_for_a_day(pool: PgPool) {
+    let member = member(&pool).await;
+    let repository = PgMusicWorkRepository::new(pool.clone());
+    let key = IdempotencyKey::parse("draft-1").unwrap();
+    let one = title("One");
+    let create = |at| {
+        let created = event(member, domain::audit::AuditAction::MusicWorkCreated, at);
+        repository.create(&one, Some(&key), created)
+    };
+    let first = create(NOW + DAY).await.unwrap();
+    assert_eq!(create(NOW + DAY + DAY - Duration::from_secs(1)).await.unwrap(), first);
+    assert_eq!(counts(&pool).await, (1, 1, 1));
+    assert_ne!(create(NOW + DAY + DAY).await.unwrap().id, first.id);
+    assert_eq!(counts(&pool).await, (2, 2, 2));
+}
+
+#[sqlx::test]
+async fn a_failing_record_writes_no_work_version_or_record(pool: PgPool) {
+    let nobody = domain::shared::MemberId::new(Uuid::nil());
+    let created = event(nobody, domain::audit::AuditAction::MusicWorkCreated, NOW);
+    let error = PgMusicWorkRepository::new(pool.clone())
+        .create(&title("One"), None, created)
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AppError::Unexpected(_)), "{error:?}");
+    assert_eq!(counts(&pool).await, (0, 0, 0));
+}
+
+#[sqlx::test]
+async fn update_needs_the_current_revision(pool: PgPool) {
+    let id = insert(&pool, "One", &[1]).await;
+    let member = member(&pool).await;
+    let repository = PgMusicWorkRepository::new(pool.clone());
+    let two = title("Two");
+    let updated = |revision| {
+        let event = event(member, domain::audit::AuditAction::MusicWorkUpdated, NOW);
+        repository.update(id, Revision(revision), &two, event)
+    };
+    let work = updated(1).await.unwrap();
+    assert_eq!((work.title.as_str(), work.revision), ("Two", Revision(2)));
+    assert_eq!(updated(1).await, Err(AppError::PreconditionFailed));
+    assert_eq!(counts(&pool).await, (1, 1, 1));
+    let missing = event(member, domain::audit::AuditAction::MusicWorkUpdated, NOW);
+    let error = repository
+        .update(MusicWorkId::new(Uuid::nil()), Revision(1), &title("Two"), missing)
+        .await;
+    assert_eq!(error, Err(AppError::NotFound));
+}
+
+#[sqlx::test]
+async fn a_failing_update_record_keeps_the_old_title(pool: PgPool) {
+    let id = insert(&pool, "One", &[1]).await;
+    let nobody = domain::shared::MemberId::new(Uuid::nil());
+    let updated = event(nobody, domain::audit::AuditAction::MusicWorkUpdated, NOW);
+    assert!(
+        PgMusicWorkRepository::new(pool.clone())
+            .update(id, Revision(1), &title("Two"), updated)
+            .await
+            .is_err()
+    );
+    let works = PgMusicWorkRepository::new(pool).list(None, 10).await.unwrap();
+    assert_eq!((works[0].title.as_str(), works[0].revision), ("One", Revision(1)));
+}
+
+#[sqlx::test]
+async fn a_stale_update_needs_no_second_connection(
+    options: sqlx::postgres::PgPoolOptions,
+    connect: sqlx::postgres::PgConnectOptions,
+) {
+    let pool = options
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(1))
+        .connect_with(connect)
+        .await
+        .unwrap();
+    let id = insert(&pool, "One", &[1]).await;
+    let member = member(&pool).await;
+    let repository = PgMusicWorkRepository::new(pool);
+    let stale = event(member, domain::audit::AuditAction::MusicWorkUpdated, NOW);
+    let error = repository.update(id, Revision(2), &title("Two"), stale).await;
+    assert_eq!(error, Err(AppError::PreconditionFailed));
 }

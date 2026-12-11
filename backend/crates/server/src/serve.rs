@@ -2,21 +2,35 @@ use std::future::Future;
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use api::{AppState, SecurityHeaders};
-use application::identity::Identity;
+use application::identity::provider::ProviderSignIn;
+use application::identity::{Identity, SignInLinks};
+use application::job::{Outcome, Worker};
+use application::library::score_file::sweep_unused_files;
 use axum::Router;
+use domain::identity::Provider;
 use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
-use infrastructure::identity::{Argon2Hasher, PgIdentityStore, RandomTokens};
+use infrastructure::identity::{Argon2Hasher, OpenIdClient, OpenIdSettings, PgIdentityStore, RandomTokens};
+use infrastructure::job::PgJobQueue;
 use infrastructure::library::PgMusicWorkRepository;
+use infrastructure::library::file_store::FsScoreFileStore;
+use infrastructure::library::score_file::PgScoreFileRepository;
+use infrastructure::mail::{SmtpMailer, SmtpSettings, SmtpTls};
 use infrastructure::postgres::{PgPool, PostgresProbe, lazy_pool, pending_migrations};
 use secrecy::ExposeSecret;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
-use crate::config::{self, Config};
+use crate::config::{self, Config, Smtp};
 use crate::failure::Failure;
+
+/// How often the server deletes the stored files that no score file has used for 24 hours.
+const SWEEP_INTERVAL: Duration = Duration::from_hours(1);
+/// How long the worker waits before it looks for a due job again.
+const WORKER_POLL: Duration = Duration::from_secs(1);
 
 pub async fn run(config_file: Option<&Path>) -> ExitCode {
     match start(config_file).await {
@@ -33,7 +47,8 @@ async fn start(config_file: Option<&Path>) -> Result<(), Failure> {
     let pool = lazy_pool(config.database.url.expose_secret(), config.database.max_connections)
         .map_err(Failure::invalid("database.url"))?;
     check_migrations(&pool).await?;
-    let app = build(&config, pool)?;
+    let app = build(&config, pool.clone())?;
+    tokio::spawn(sweep_every_hour(pool, store(&config)));
     crate::metrics::install(config.metrics.addr).map_err(|error| Failure::Startup(error.to_string()))?;
     let listener = TcpListener::bind(config.http.addr)
         .await
@@ -76,11 +91,143 @@ pub fn identity(pool: PgPool) -> Result<Identity, Failure> {
     ))
 }
 
+/// Signing in with Google, when `auth.google` is set. Google sends the browser back to the callback under
+/// `http.public_url`.
+fn google(config: &Config, pool: &PgPool) -> Result<Option<Arc<ProviderSignIn>>, Failure> {
+    let Some(google) = &config.auth.google else {
+        return Ok(None);
+    };
+    let public_url = config
+        .http
+        .public_url("signing in with Google")
+        .map_err(Failure::invalid("http.public_url"))?;
+    let client = OpenIdClient::new(OpenIdSettings {
+        issuer: google.issuer.trim_end_matches('/').to_owned(),
+        client_id: google.client_id.clone(),
+        client_secret: google.client_secret.expose_secret().to_owned(),
+        redirect_uri: format!("{public_url}/api/v1/sign-in/google/callback"),
+    })
+    .map_err(|error| Failure::Startup(format!("{error:?}")))?;
+    Ok(Some(Arc::new(ProviderSignIn::new(
+        Provider::Google,
+        Arc::new(client),
+        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgAuditLog::new(pool.clone())),
+        Arc::new(RandomTokens),
+        Arc::new(SystemClock),
+    ))))
+}
+
+pub(crate) fn store(config: &Config) -> Arc<FsScoreFileStore> {
+    Arc::new(FsScoreFileStore::new(config.storage.dir.clone()))
+}
+
+/// Runs the sweep once an hour, starting now. A failed sweep only logs, and the next one retries.
+// shortcut: a task in each server, not a job in the `job` table: the worker runs only the sign-in link job and starts
+// only with SMTP configured, and the table has no recurring job. Move the sweep there once the worker runs recurring
+// jobs without SMTP. The sweep's row locks keep two servers from deleting one file twice.
+async fn sweep_every_hour(pool: PgPool, store: Arc<FsScoreFileStore>) {
+    let repository = PgScoreFileRepository::new(pool);
+    let mut interval = tokio::time::interval(SWEEP_INTERVAL);
+    loop {
+        interval.tick().await;
+        match sweep_unused_files(&repository, store.as_ref(), &SystemClock).await {
+            Ok(deleted) => tracing::info!(deleted, "deleted the unused score files"),
+            Err(error) => tracing::warn!(?error, "deleting the unused score files failed; the next sweep retries"),
+        }
+    }
+}
+
+/// The sign-in link use cases when the operator configured SMTP. Starts the worker that mails the links.
+fn sign_in_links(config: &Config, pool: &PgPool) -> Result<Option<Arc<SignInLinks>>, Failure> {
+    let Some(smtp) = &config.smtp else {
+        tracing::info!("no SMTP configuration; members have no sign-in link");
+        return Ok(None);
+    };
+    let public_url = config
+        .http
+        .public_url("the sign-in link mail")
+        .map_err(Failure::invalid("http.public_url"))?;
+    let mailer = SmtpMailer::new(smtp_settings(smtp, public_url)?).map_err(Failure::invalid("smtp"))?;
+    let links = Arc::new(SignInLinks::new(
+        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(mailer),
+        Arc::new(RandomTokens),
+        Arc::new(SystemClock),
+    ));
+    let worker = Worker::new(
+        Arc::new(PgJobQueue::new(pool.clone())),
+        links.clone(),
+        Arc::new(SystemClock),
+    );
+    tokio::spawn(run_worker(worker));
+    Ok(Some(links))
+}
+
+fn smtp_settings<'a>(smtp: &'a Smtp, public_url: &'a str) -> Result<SmtpSettings<'a>, Failure> {
+    let credentials = match (&smtp.username, &smtp.password) {
+        (Some(user), Some(password)) => Some((user.clone(), password.expose_secret().to_owned())),
+        (None, None) => None,
+        (Some(_), None) => return Err(Failure::invalid("smtp.password")("a user name needs a password")),
+        (None, Some(_)) => return Err(Failure::invalid("smtp.username")("a password needs a user name")),
+    };
+    Ok(SmtpSettings {
+        host: &smtp.host,
+        port: smtp.port,
+        tls: match smtp.tls {
+            config::SmtpTls::Tls => SmtpTls::Tls,
+            config::SmtpTls::Starttls => SmtpTls::StartTls,
+            config::SmtpTls::None => SmtpTls::None,
+        },
+        credentials,
+        from: &smtp.from,
+        public_url,
+    })
+}
+
+/// Runs due jobs until the process stops. A job that the process stops in the middle of runs again after its lease.
+async fn run_worker(worker: Worker) {
+    loop {
+        let idle = match worker.run_next().await {
+            Ok(outcome) => report(outcome),
+            Err(error) => {
+                tracing::warn!(error = ?error, "the worker cannot reach the job queue");
+                true
+            }
+        };
+        if idle {
+            tokio::time::sleep(WORKER_POLL).await;
+        }
+    }
+}
+
+/// Logs the outcome, and tells whether no job was due.
+fn report(outcome: Outcome) -> bool {
+    match outcome {
+        Outcome::Idle => return true,
+        Outcome::Completed => {}
+        Outcome::Retried { error, at } => {
+            let retry_in_secs = at.duration_since(SystemTime::now()).unwrap_or_default().as_secs();
+            tracing::warn!(error, retry_in_secs, "a background job failed; it runs again later");
+        }
+        Outcome::Failed { error } => {
+            metrics::counter!("selah_jobs_failed_total").increment(1);
+            tracing::error!(error, "a background job failed for the last time");
+        }
+    }
+    false
+}
+
 fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
     let state = AppState {
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
+        google: google(config, &pool)?,
+        score_files: Arc::new(PgScoreFileRepository::new(pool.clone())),
+        score_store: store(config),
+        sign_in_links: sign_in_links(config, &pool)?,
         identity: Arc::new(identity(pool)?),
+        clock: Arc::new(SystemClock),
     };
     let headers = SecurityHeaders {
         hsts_include_subdomains: config.http.hsts_include_subdomains,
@@ -116,4 +263,5 @@ fn shutdown_signal() -> std::io::Result<impl Future<Output = ()> + Send + 'stati
 }
 
 #[cfg(test)]
+#[expect(clippy::result_large_err, reason = "figment::Jail closures return figment::Error")]
 mod tests;

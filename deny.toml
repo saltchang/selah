@@ -5,7 +5,7 @@ all-features = true
 unmaintained = "all"
 yanked = "deny"
 
-# Also the allowlist for npm packages: the npm-dependencies job in .github/workflows/security.yml reads it.
+# Also the allowlist for npm packages: the security job in .github/workflows/ci.yml reads it.
 [licenses]
 allow = [
   "0BSD",

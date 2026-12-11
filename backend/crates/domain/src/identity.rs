@@ -2,6 +2,7 @@ use std::fmt;
 use std::time::Duration;
 
 pub const SETUP_LINK_LIFETIME: Duration = Duration::from_mins(30);
+pub const SIGN_IN_ATTEMPT_LIFETIME: Duration = Duration::from_mins(10);
 pub const SESSION_IDLE_TIMEOUT: Duration = Duration::from_hours(30 * 24);
 pub const SESSION_ABSOLUTE_TIMEOUT: Duration = Duration::from_hours(90 * 24);
 pub const APP_AUTHORIZATION_LIFETIME: Duration = Duration::from_mins(5);
@@ -75,7 +76,7 @@ impl fmt::Debug for Password {
     }
 }
 
-/// The secret of a session or a setup link: 256 random bits as 64 hex characters. `Debug` does not print it.
+/// The secret of a session, a setup link, a sign-in link or a sign-in attempt: 256 random bits as 64 hex characters. `Debug` does not print it.
 #[derive(PartialEq, Eq)]
 pub struct Token(String);
 
@@ -152,6 +153,21 @@ impl Client {
         match self {
             Self::Web => "web",
             Self::App => "app",
+        }
+    }
+}
+
+/// A service that members sign in with, named the way the API and the database store it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Provider {
+    Google,
+}
+
+impl Provider {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Google => "google",
         }
     }
 }

@@ -7,5 +7,6 @@ lint = "pnpm lint && pnpm format:check && cargo fmt --all --check && cargo clipp
 [ship]
 # Workflow files under .github/workflows/ that ship triggers, each with workflow_dispatch.
 # release = "release.yml"
-deploy = "deploy.yml"
 # rollback = "rollback.yml"
+# A read-only command that ship runs after the merge. It waits for the Deploy run that the dev environment's report starts.
+smoke = "deploy/dev-deploy-result.sh"

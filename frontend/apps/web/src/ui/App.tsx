@@ -1,47 +1,84 @@
 import { useState } from "react";
 import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
-import { MusicWorkList, type ListMusicWorks } from "./MusicWorkList";
+import { MusicWorkList, type LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { Shell } from "./Shell";
-import { SignIn, type SignInAction } from "./SignIn";
+import {
+  SignIn,
+  type ListSignInProviders,
+  type RequestSignInLinkAction,
+  type SignInAction,
+  type SignInMethodsAction,
+  type SignInNotice,
+} from "./SignIn";
+import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
 import { SignOut, type SignOutAction } from "./SignOut";
 
 export interface IdentityActions {
   readonly setPassword: SetPasswordAction;
   readonly signIn: SignInAction;
   readonly signOut: SignOutAction;
+  readonly listSignInProviders: ListSignInProviders;
+  readonly signInMethods: SignInMethodsAction;
+  readonly requestSignInLink: RequestSignInLinkAction;
+  readonly signInWithLink: SignInWithLinkAction;
 }
 
 type View =
-  "setPassword" | "passwordSet" | "signIn" | "musicWorks" | "appSignIn";
+  | "setPassword"
+  | "signInWithLink"
+  | { readonly signIn: SignInNotice }
+  | "musicWorks"
+  | "appSignIn";
 
 const viewAfterSignIn = (authorizeApp: AuthorizeAppAction | null): View =>
   authorizeApp === null ? "musicWorks" : "appSignIn";
 
+const firstView = (
+  setupToken: string | null,
+  signInLinkToken: string | null,
+  signInFailed: boolean,
+  authorizeApp: AuthorizeAppAction | null,
+): View => {
+  if (setupToken !== null) return "setPassword";
+  if (signInLinkToken !== null) return "signInWithLink";
+  return signInFailed
+    ? { signIn: "providerFailed" }
+    : viewAfterSignIn(authorizeApp);
+};
+
 export function App({
-  listMusicWorks,
+  library,
   identity,
   setupToken,
+  signInLinkToken,
+  signInFailed,
   authorizeApp,
 }: {
-  readonly listMusicWorks: ListMusicWorks;
+  readonly library: LibraryActions;
   readonly identity: IdentityActions;
   readonly setupToken: string | null;
+  readonly signInLinkToken: string | null;
+  readonly signInFailed: boolean;
   /** Set when the Tauri App opened `/app-sign-in` to sign in. */
   readonly authorizeApp: AuthorizeAppAction | null;
 }) {
   const [view, setView] = useState<View>(() =>
-    setupToken === null ? viewAfterSignIn(authorizeApp) : "setPassword",
+    firstView(setupToken, signInLinkToken, signInFailed, authorizeApp),
   );
+  const showSignIn = () => {
+    setView({ signIn: null });
+  };
+  const signedIn = () => {
+    setView(viewAfterSignIn(authorizeApp));
+  };
+
   return (
     <Shell
-      onUnauthenticated={() => setView("signIn")}
+      onUnauthenticated={showSignIn}
       actions={
         view === "musicWorks" ? (
-          <SignOut
-            signOut={identity.signOut}
-            onSignedOut={() => setView("signIn")}
-          />
+          <SignOut signOut={identity.signOut} onSignedOut={showSignIn} />
         ) : null
       }
     >
@@ -50,23 +87,34 @@ export function App({
           <SetPassword
             setPassword={identity.setPassword}
             token={setupToken}
-            onPasswordSet={() => setView("passwordSet")}
+            onPasswordSet={() => setView({ signIn: "passwordSet" })}
           />
         )}
-        {(view === "signIn" || view === "passwordSet") && (
+        {view === "signInWithLink" && signInLinkToken !== null && (
+          <SignInWithLink
+            signInWithLink={identity.signInWithLink}
+            token={signInLinkToken}
+            onSignedIn={signedIn}
+            onUnusable={() => setView({ signIn: "linkUnusable" })}
+          />
+        )}
+        {typeof view === "object" && (
           <SignIn
             signIn={identity.signIn}
-            passwordSet={view === "passwordSet"}
-            onSignedIn={() => setView(viewAfterSignIn(authorizeApp))}
+            listProviders={identity.listSignInProviders}
+            signInMethods={identity.signInMethods}
+            requestSignInLink={identity.requestSignInLink}
+            notice={view.signIn}
+            onSignedIn={signedIn}
           />
         )}
         {view === "appSignIn" && authorizeApp !== null && (
           <AppSignIn
             authorizeApp={authorizeApp}
-            onUnauthenticated={() => setView("signIn")}
+            onUnauthenticated={showSignIn}
           />
         )}
-        {view === "musicWorks" && <MusicWorkList list={listMusicWorks} />}
+        {view === "musicWorks" && <MusicWorkList library={library} />}
       </>
     </Shell>
   );

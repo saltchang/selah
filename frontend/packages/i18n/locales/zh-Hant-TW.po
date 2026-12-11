@@ -8,8 +8,20 @@ msgstr ""
 "Language: zh-Hant-TW\n"
 
 #. js-lingui-explicit-id
+msgid "common.cancel"
+msgstr "取消"
+
+#. js-lingui-explicit-id
 msgid "common.retry"
 msgstr "再試一次"
+
+#. js-lingui-explicit-id
+msgid "error.conflict"
+msgstr "其他人在這段時間修改了它。頁面已顯示他們的修改，請再試一次。"
+
+#. js-lingui-explicit-id
+msgid "error.forbidden"
+msgstr "你的權限角色不能做這件事。"
 
 #. js-lingui-explicit-id
 msgid "error.invalid"
@@ -76,12 +88,36 @@ msgid "identity.setPassword.title"
 msgstr "設定密碼"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.google"
+msgstr "以 Google 登入"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.invalidEmail"
+msgstr "請輸入有效的 email。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.linkSent"
+msgstr "如果這個 email 屬於一位成員，selah 會把登入連結寄到這個 email。請在 10 分鐘內用這個瀏覽器開啟連結。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.linkUnusable"
+msgstr "這個登入連結已使用過、已超過 10 分鐘、不是這個瀏覽器最新要求的連結，或屬於另一個瀏覽器。請在開啟連結的瀏覽器重新要求連結。"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.mismatch"
 msgstr "Email 與密碼不相符。"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.passwordSet"
 msgstr "密碼已設定。請用這組密碼登入。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.providerFailed"
+msgstr "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用其他方式登入。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.requestLink"
+msgstr "寄登入連結給我"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.submit"
@@ -92,8 +128,48 @@ msgid "identity.signIn.title"
 msgstr "登入"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.tooManyLinks"
+msgstr "這個 email 要求了太多次登入連結。請 1 小時後再試。"
+
+#. js-lingui-explicit-id
+msgid "identity.signInWithLink.submit"
+msgstr "登入"
+
+#. js-lingui-explicit-id
+msgid "identity.signInWithLink.title"
+msgstr "以連結登入"
+
+#. js-lingui-explicit-id
 msgid "identity.signOut"
 msgstr "登出"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.created"
+msgstr "已新增「{title}」。"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.submit"
+msgstr "新增"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.title"
+msgstr "新增作品"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.invalidTitle"
+msgstr "請輸入 1 到 200 個字元的標題。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.scores"
+msgstr "「{title}」的樂譜"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.title"
+msgstr "標題"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.created"
+msgstr "在這個頁面新增的作品"
 
 #. js-lingui-explicit-id
 msgid "library.musicWorks.empty"
@@ -114,6 +190,78 @@ msgstr "作品"
 #. js-lingui-explicit-id
 msgid "library.musicWorks.versions"
 msgstr "{count} 個版本"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.file"
+msgstr "PDF 檔"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.invalidFile"
+msgstr "請選擇不超過 50 MB 的 PDF 檔。"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.loading"
+msgstr "正在載入版本…"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.none"
+msgstr "還沒有樂譜檔。"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.page"
+msgstr "第 {page} 頁"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.read"
+msgstr "閱讀{type}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.reading"
+msgstr "正在開啟樂譜檔…"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.scoreType"
+msgstr "譜種"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.submit"
+msgstr "上傳"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.upload"
+msgstr "上傳 PDF 樂譜檔"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.uploaded"
+msgstr "已上傳{type}。"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.version"
+msgstr "編號 {number}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.chord"
+msgstr "和弦譜"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.lead"
+msgstr "主領譜"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.numbered"
+msgstr "簡譜"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.staff"
+msgstr "五線譜"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.edit"
+msgstr "修改「{title}」"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.save"
+msgstr "儲存"
 
 #. js-lingui-explicit-id
 msgid "settings.locale"

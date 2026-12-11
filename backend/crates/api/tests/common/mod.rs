@@ -2,22 +2,33 @@
 #![expect(clippy::unwrap_used, reason = "a failed unwrap in a test helper fails the test")]
 #![allow(dead_code, reason = "each test binary uses a part of this module")]
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::Range;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use application::audit::AuditLog;
 use application::clock::Clock;
 use application::error::{AppError, PortFuture};
-use application::identity::{Credential, Identity, IdentityStore, PasswordHasher, TokenSource};
+use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
+use application::identity::{
+    Credential, Identity, IdentityStore, Mailer, PasswordHasher, SignInLinkStore, SignInLinks, TokenSource,
+};
+use application::library::score_file::{
+    ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
+};
 use domain::audit::AuditEvent;
-use domain::identity::{Client, CodeChallenge, CodeVerifier, Email, Password, Token, TokenHash};
-use domain::shared::MemberId;
+use domain::identity::{Client, CodeChallenge, CodeVerifier, Email, Password, Provider, Token, TokenHash};
+use domain::library::{ContentHash, ScoreFile, ScoreFormat, VersionSummary};
+use domain::shared::{Actor, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId};
 use uuid::Uuid;
 
 pub const EMAIL: &str = "admin@example.com";
 pub const PASSWORD: &str = "correct horse battery";
 pub const SESSION_COOKIE: &str = "__Host-selah_session";
+pub const SIGN_IN_COOKIE: &str = "__Host-selah_sign_in";
+pub const CODE: &str = "google code";
 
 #[derive(Default)]
 struct State {
@@ -25,14 +36,26 @@ struct State {
     link: Option<TokenHash>,
     sessions: Vec<(TokenHash, Client)>,
     app_authorizations: Vec<(TokenHash, CodeChallenge)>,
+    provider_attempts: Vec<(TokenHash, SignInAttempt)>,
+    nonce: Option<String>,
+    attempts: Vec<Attempt>,
+    mailed: Vec<String>,
 }
 
-/// One member, `EMAIL`. Each port fails once `down` is set.
+struct Attempt {
+    browser: TokenHash,
+    email: Email,
+    link: Option<TokenHash>,
+    used: bool,
+}
+
+/// One member, `EMAIL`, who is an administrator, or a viewer once `viewer` is set. Each port fails once `down` is set.
 #[derive(Default)]
 pub struct Members {
     state: Mutex<State>,
     tokens: AtomicU64,
     pub down: Mutex<Option<fn() -> AppError>>,
+    pub viewer: AtomicBool,
 }
 
 const MEMBER: MemberId = MemberId::new(Uuid::from_u128(1));
@@ -95,8 +118,14 @@ impl IdentityStore for Members {
         _: SystemTime,
         _: SystemTime,
         _: SystemTime,
-    ) -> PortFuture<'_, Option<MemberId>> {
-        self.respond(move |state| state.sessions.contains(&(session, client)).then_some(MEMBER))
+    ) -> PortFuture<'_, Option<Actor>> {
+        let role = if self.viewer.load(Ordering::Relaxed) {
+            Role::Viewer
+        } else {
+            Role::Administrator
+        };
+        let actor = Actor { member: MEMBER, role };
+        self.respond(move |state| state.sessions.contains(&(session, client)).then_some(actor))
     }
 
     fn end_session(&self, session: TokenHash, _: AuditEvent) -> PortFuture<'_, ()> {
@@ -122,6 +151,107 @@ impl IdentityStore for Members {
             let index = state.app_authorizations.iter().position(|(known, _)| *known == code)?;
             Some((MEMBER, state.app_authorizations.remove(index).1))
         })
+    }
+
+    fn start_provider_attempt(&self, browser: TokenHash, attempt: SignInAttempt, _: SystemTime) -> PortFuture<'_, ()> {
+        self.respond(move |state| state.provider_attempts.push((browser, attempt)))
+    }
+
+    fn take_provider_attempt(&self, browser: TokenHash, _: SystemTime) -> PortFuture<'_, Option<SignInAttempt>> {
+        self.respond(move |state| {
+            let index = state
+                .provider_attempts
+                .iter()
+                .position(|(known, _)| *known == browser)?;
+            Some(state.provider_attempts.remove(index).1)
+        })
+    }
+
+    fn linked_member<'a>(&'a self, _: Provider, _: &'a str) -> PortFuture<'a, Option<MemberId>> {
+        self.respond(|_| None)
+    }
+
+    fn link<'a>(&'a self, _: MemberId, _: Provider, _: &'a str, _: AuditEvent) -> PortFuture<'a, ()> {
+        self.respond(|_| ())
+    }
+}
+
+/// Google, which accepts the code `CODE` for the account with the email `EMAIL`.
+impl OpenIdProvider for Members {
+    fn authorization_url<'a>(&'a self, state: &'a str, nonce: &'a str, _: &'a str) -> PortFuture<'a, String> {
+        self.respond(move |known| {
+            known.nonce = Some(nonce.to_owned());
+            format!("https://accounts.google.test/auth?state={state}")
+        })
+    }
+
+    fn redeem<'a>(&'a self, code: &'a str, _: &'a str) -> PortFuture<'a, Option<ProviderAccount>> {
+        self.respond(move |state| {
+            (code == CODE).then(|| ProviderAccount {
+                subject: "google subject".to_owned(),
+                email: Some(EMAIL.to_owned()),
+                email_verified: true,
+                nonce: state.nonce.clone(),
+            })
+        })
+    }
+}
+
+fn attempt_index(attempt: SignInAttemptId) -> usize {
+    usize::try_from(attempt.as_uuid().as_u128()).unwrap()
+}
+
+impl State {
+    fn open_attempt(&mut self, browser: TokenHash, link: TokenHash) -> Option<&mut Attempt> {
+        self.attempts
+            .iter_mut()
+            .find(|attempt| attempt.browser == browser && attempt.link == Some(link) && !attempt.used)
+    }
+}
+
+/// Ignores time: every attempt stays open until it is used.
+impl SignInLinkStore for Members {
+    fn start_attempt<'a>(&'a self, browser: TokenHash, email: &'a Email, _: SystemTime) -> PortFuture<'a, ()> {
+        self.respond(move |state| {
+            state.attempts.push(Attempt {
+                browser,
+                email: email.clone(),
+                link: None,
+                used: false,
+            });
+        })
+    }
+
+    fn recipient(&self, attempt: SignInAttemptId, _: SystemTime) -> PortFuture<'_, Option<Email>> {
+        self.respond(move |state| {
+            let email = &state.attempts[attempt_index(attempt)].email;
+            (email.as_str() == EMAIL).then(|| email.clone())
+        })
+    }
+
+    fn set_link(&self, attempt: SignInAttemptId, link: TokenHash) -> PortFuture<'_, ()> {
+        self.respond(move |state| state.attempts[attempt_index(attempt)].link = Some(link))
+    }
+
+    fn link_member(&self, browser: TokenHash, link: TokenHash, _: SystemTime) -> PortFuture<'_, Option<MemberId>> {
+        self.respond(move |state| state.open_attempt(browser, link).map(|_| MEMBER))
+    }
+
+    fn use_link(&self, browser: TokenHash, link: TokenHash, session: TokenHash, _: AuditEvent) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            let Some(attempt) = state.open_attempt(browser, link) else {
+                return false;
+            };
+            attempt.used = true;
+            state.sessions.push((session, Client::Web));
+            true
+        })
+    }
+}
+
+impl Mailer for Members {
+    fn send_sign_in_link<'a>(&'a self, _: &'a Email, link: &'a Token) -> PortFuture<'a, ()> {
+        self.respond(|state| state.mailed.push(link.expose().to_owned()))
     }
 }
 
@@ -183,6 +313,34 @@ pub fn identity(members: &Arc<Members>) -> Arc<Identity> {
     ))
 }
 
+pub fn google(members: &Arc<Members>) -> Arc<ProviderSignIn> {
+    Arc::new(ProviderSignIn::new(
+        Provider::Google,
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+    ))
+}
+
+pub fn sign_in_links(members: &Arc<Members>) -> Arc<SignInLinks> {
+    Arc::new(SignInLinks::new(
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+    ))
+}
+
+/// Runs the mail job of the latest attempt, as the worker does, and returns the link's token when a mail went out.
+pub async fn mail_latest(members: &Members, links: &SignInLinks) -> Option<String> {
+    let latest = members.state.lock().unwrap().attempts.len() - 1;
+    let attempt = SignInAttemptId::new(Uuid::from_u128(latest as u128));
+    links.send(attempt).await.unwrap();
+    members.state.lock().unwrap().mailed.pop()
+}
+
 /// The token of a new setup link for `EMAIL`.
 pub async fn setup_link(identity: &Identity) -> String {
     let email = Email::parse(EMAIL).unwrap();
@@ -199,4 +357,166 @@ pub async fn session_cookie(identity: &Identity) -> String {
         .await
         .unwrap();
     format!("{SESSION_COOKIE}={}", session.expose())
+}
+
+/// Score files and their store in memory. Version `VERSION` exists. The store fails once `store_down` is set.
+#[derive(Default)]
+pub struct Scores {
+    files: Mutex<Vec<ScoreFile>>,
+    stored: Mutex<Vec<(ContentHash, Vec<u8>)>>,
+    staged: Mutex<Vec<(String, Vec<u8>)>>,
+    pub store_down: AtomicBool,
+}
+
+pub const VERSION: VersionId = VersionId::new(Uuid::from_u128(7));
+
+/// A small file that starts with the PDF signature.
+pub const PDF: &[u8] = b"%PDF-1.7\n0123456789abcdefghijklmnopqrstuvwxyz\n%%EOF\n";
+
+impl Scores {
+    fn available(&self) -> Result<(), AppError> {
+        if self.store_down.load(Ordering::Relaxed) {
+            Err(AppError::Unavailable("the store is down".to_owned()))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// A hash that tells apart the contents these tests use.
+fn hash_of(bytes: &[u8]) -> ContentHash {
+    let mut hasher = DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    let mut hash = [0; 32];
+    hash[..8].copy_from_slice(&hasher.finish().to_be_bytes());
+    ContentHash(hash)
+}
+
+struct Chunks(Vec<Vec<u8>>);
+
+impl ByteStream for Chunks {
+    fn next_chunk(&mut self) -> PortFuture<'_, Option<Vec<u8>>> {
+        let chunk = (!self.0.is_empty()).then(|| self.0.remove(0));
+        Box::pin(async move { Ok(chunk) })
+    }
+}
+
+impl ScoreFileStore for Scores {
+    fn stage<'a>(&'a self, bytes: &'a mut dyn ByteStream, limit: u64) -> PortFuture<'a, StagedFile> {
+        Box::pin(async move {
+            self.available()?;
+            let mut content = Vec::new();
+            while let Some(chunk) = bytes.next_chunk().await? {
+                content.extend(chunk);
+            }
+            if content.len() as u64 > limit {
+                return Err(AppError::TooLarge);
+            }
+            let name = format!("staged-{}", self.staged.lock().unwrap().len());
+            let file = StagedFile {
+                name: name.clone(),
+                hash: hash_of(&content),
+                size: content.len() as u64,
+                first_bytes: content.iter().copied().take(ScoreFormat::SIGNATURE_BYTES).collect(),
+            };
+            self.staged.lock().unwrap().push((name, content));
+            Ok(file)
+        })
+    }
+
+    fn keep<'a>(&'a self, staged: &'a StagedFile) -> PortFuture<'a, ()> {
+        let result = self.available().map(|()| {
+            let content = self
+                .staged
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|(name, _)| *name == staged.name)
+                .unwrap()
+                .1
+                .clone();
+            self.stored.lock().unwrap().push((staged.hash, content));
+        });
+        Box::pin(async move { result })
+    }
+
+    fn discard(&self, _: StagedFile) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn discard_staged_before(&self, _: SystemTime) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn read(&self, hash: ContentHash, range: Range<u64>) -> PortFuture<'_, Box<dyn ByteStream>> {
+        let result = self.available().map(|()| {
+            let stored = self.stored.lock().unwrap();
+            let content = &stored.iter().find(|(known, _)| *known == hash).unwrap().1;
+            let part = content[usize::try_from(range.start).unwrap()..usize::try_from(range.end).unwrap()].to_vec();
+            Box::new(Chunks(part.chunks(10).map(<[u8]>::to_vec).collect())) as Box<dyn ByteStream>
+        });
+        Box::pin(async move { result })
+    }
+
+    fn remove(&self, _: ContentHash) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn check(&self, _: ContentHash) -> PortFuture<'_, StoredState> {
+        Box::pin(async { Ok(StoredState::Intact) })
+    }
+}
+
+impl ScoreFileRepository for Scores {
+    fn attach<'a>(
+        &'a self,
+        upload: Upload<'a>,
+        store: &'a dyn ScoreFileStore,
+        _: AuditEvent,
+    ) -> PortFuture<'a, ScoreFile> {
+        Box::pin(async move {
+            if upload.version != VERSION {
+                return Err(AppError::NotFound);
+            }
+            store.keep(upload.file).await?;
+            let mut files = self.files.lock().unwrap();
+            files.retain(|file| file.score_type != upload.score_type);
+            let file = ScoreFile {
+                id: ScoreFileId::new(Uuid::from_u128(100 + files.len() as u128)),
+                version: upload.version,
+                score_type: upload.score_type,
+                format: upload.format,
+                hash: upload.file.hash,
+                size: upload.file.size,
+            };
+            files.push(file.clone());
+            Ok(file)
+        })
+    }
+
+    fn find(&self, id: ScoreFileId) -> PortFuture<'_, ScoreFile> {
+        let found = self.files.lock().unwrap().iter().find(|file| file.id == id).cloned();
+        Box::pin(async move { found.ok_or(AppError::NotFound) })
+    }
+
+    fn versions(&self, work: MusicWorkId) -> PortFuture<'_, Vec<VersionSummary>> {
+        let result = (work == MusicWorkId::new(Uuid::from_u128(1)))
+            .then(|| {
+                vec![VersionSummary {
+                    id: VERSION,
+                    catalog_number: 1,
+                    score_files: self.files.lock().unwrap().clone(),
+                }]
+            })
+            .ok_or(AppError::NotFound);
+        Box::pin(async move { result })
+    }
+
+    fn sweep<'a>(&'a self, _: SystemTime, _: SystemTime, _: &'a dyn ScoreFileStore) -> PortFuture<'a, usize> {
+        Box::pin(async { Ok(0) })
+    }
+
+    fn stored(&self) -> PortFuture<'_, Vec<ContentHash>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
 }

@@ -24,8 +24,28 @@ paths:
     $ref: identity.yaml#/paths/app-authorizations
   /api/v1/app-sessions:
     $ref: identity.yaml#/paths/app-sessions
+  /api/v1/sign-in-providers:
+    $ref: identity.yaml#/paths/sign-in-providers
+  /api/v1/sign-in/google:
+    $ref: identity.yaml#/paths/google-sign-in
+  /api/v1/sign-in/google/callback:
+    $ref: identity.yaml#/paths/google-callback
+  /api/v1/sign-in-methods:
+    $ref: identity.yaml#/paths/sign-in-methods
+  /api/v1/sign-in-links:
+    $ref: identity.yaml#/paths/sign-in-links
+  /api/v1/sign-in-links/session:
+    $ref: identity.yaml#/paths/sign-in-link-session
   /api/v1/music-works:
     $ref: library.yaml#/paths/music-works
+  /api/v1/music-works/{id}:
+    $ref: library.yaml#/paths/music-work
+  /api/v1/music-works/{id}/versions:
+    $ref: library.yaml#/paths/versions
+  /api/v1/versions/{id}/score-files/{score_type}:
+    $ref: library.yaml#/paths/score-file-upload
+  /api/v1/score-files/{id}/content:
+    $ref: library.yaml#/paths/score-file-content
 components:
   securitySchemes:
     session:

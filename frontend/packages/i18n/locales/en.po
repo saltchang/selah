@@ -8,8 +8,20 @@ msgstr ""
 "Language: en\n"
 
 #. js-lingui-explicit-id
+msgid "common.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
 msgid "common.retry"
 msgstr "Try again"
+
+#. js-lingui-explicit-id
+msgid "error.conflict"
+msgstr "Someone else changed this in the meantime. The page now shows their change. Try again."
+
+#. js-lingui-explicit-id
+msgid "error.forbidden"
+msgstr "Your role does not allow this."
 
 #. js-lingui-explicit-id
 msgid "error.invalid"
@@ -76,12 +88,36 @@ msgid "identity.setPassword.title"
 msgstr "Set your password"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.google"
+msgstr "Sign in with Google"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.invalidEmail"
+msgstr "Enter a valid email."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.linkSent"
+msgstr "If a member has this email, selah sends a sign-in link to it. Open the link in this browser within 10 minutes."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.linkUnusable"
+msgstr "This sign-in link was used, is older than 10 minutes, is not the latest link this browser asked for, or belongs to another browser. Ask for a new link in the browser that opens it."
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.mismatch"
 msgstr "The email and the password do not match."
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.passwordSet"
 msgstr "The password is set. Sign in with it."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.providerFailed"
+msgstr "Signing in with Google failed. The email of the Google account must be a member's email. Try again later, or sign in another way."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.requestLink"
+msgstr "Email me a sign-in link"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.submit"
@@ -92,8 +128,48 @@ msgid "identity.signIn.title"
 msgstr "Sign in"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.tooManyLinks"
+msgstr "Too many sign-in links for this email. Try again in an hour."
+
+#. js-lingui-explicit-id
+msgid "identity.signInWithLink.submit"
+msgstr "Sign in"
+
+#. js-lingui-explicit-id
+msgid "identity.signInWithLink.title"
+msgstr "Sign in with the link"
+
+#. js-lingui-explicit-id
 msgid "identity.signOut"
 msgstr "Sign out"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.created"
+msgstr "Created “{title}”."
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.submit"
+msgstr "Create"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.title"
+msgstr "New music work"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.invalidTitle"
+msgstr "Enter a title of 1 to 200 characters."
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.scores"
+msgstr "Scores of “{title}”"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.title"
+msgstr "Title"
+
+#. js-lingui-explicit-id
+msgid "library.musicWorks.created"
+msgstr "Created on this page"
 
 #. js-lingui-explicit-id
 msgid "library.musicWorks.empty"
@@ -114,6 +190,78 @@ msgstr "Music works"
 #. js-lingui-explicit-id
 msgid "library.musicWorks.versions"
 msgstr "{count, plural, one {# version} other {# versions}}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.file"
+msgstr "PDF file"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.invalidFile"
+msgstr "Choose a PDF file of at most 50 MB."
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.loading"
+msgstr "Loading versions…"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.none"
+msgstr "No score files yet."
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.page"
+msgstr "Page {page}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.read"
+msgstr "Read {type}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.reading"
+msgstr "Opening the score file…"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.scoreType"
+msgstr "Score type"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.submit"
+msgstr "Upload"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.upload"
+msgstr "Upload a PDF score file"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.uploaded"
+msgstr "Uploaded the {type}."
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.version"
+msgstr "Catalog number {number}"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.chord"
+msgstr "chord chart"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.lead"
+msgstr "lead sheet"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.numbered"
+msgstr "numbered notation"
+
+#. js-lingui-explicit-id
+msgid "library.scoreType.staff"
+msgstr "staff notation"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.edit"
+msgstr "Edit “{title}”"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.save"
+msgstr "Save"
 
 #. js-lingui-explicit-id
 msgid "settings.locale"

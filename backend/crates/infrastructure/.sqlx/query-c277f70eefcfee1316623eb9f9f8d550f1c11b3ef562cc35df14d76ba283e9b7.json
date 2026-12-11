@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE stored_file s SET unused_since = $1\n             WHERE unused_since IS NULL AND NOT EXISTS (SELECT 1 FROM score_file f WHERE f.sha256 = s.sha256)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c277f70eefcfee1316623eb9f9f8d550f1c11b3ef562cc35df14d76ba283e9b7"
+}

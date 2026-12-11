@@ -107,6 +107,38 @@ impl Problem {
         )
     }
 
+    pub const fn forbidden() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            "/problems/forbidden",
+            "The member may not do this, or another site sent the request.",
+        )
+    }
+
+    pub const fn range_not_satisfiable() -> Self {
+        Self::new(
+            StatusCode::RANGE_NOT_SATISFIABLE,
+            "/problems/range-not-satisfiable",
+            "The range lies outside the file.",
+        )
+    }
+
+    pub const fn precondition_failed() -> Self {
+        Self::new(
+            StatusCode::PRECONDITION_FAILED,
+            "/problems/precondition-failed",
+            "The resource changed after the revision in If-Match. Load it again.",
+        )
+    }
+
+    pub const fn precondition_required() -> Self {
+        Self::new(
+            StatusCode::PRECONDITION_REQUIRED,
+            "/problems/precondition-required",
+            "The request needs an If-Match header with the resource's revision.",
+        )
+    }
+
     /// The response carries `Retry-After`, in whole seconds rounded up.
     fn rate_limited(retry_after: Duration) -> Self {
         let seconds = retry_after.as_secs() + u64::from(retry_after.subsec_nanos() > 0);
@@ -150,7 +182,14 @@ impl From<AppError> for Problem {
         match error {
             AppError::NotFound => Self::not_found(),
             AppError::Unauthenticated => Self::unauthenticated(),
+            AppError::Forbidden => Self::forbidden(),
+            AppError::PreconditionFailed => Self::precondition_failed(),
             AppError::RateLimited(retry_after) => Self::rate_limited(retry_after),
+            AppError::TooLarge => Self::too_large(),
+            AppError::UnsupportedFormat => Self::validation(vec![FieldError {
+                pointer: String::new(),
+                code: "unsupported_format",
+            }]),
             AppError::Unavailable(reason) => {
                 tracing::error!(reason, "a dependency is unavailable");
                 Self::unavailable()

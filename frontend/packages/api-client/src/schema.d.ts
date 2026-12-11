@@ -88,6 +88,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sign-in-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the providers that members can sign in with
+         * @description Lists each provider that the operator configured. The sign-in page shows only these.
+         */
+        get: operations["listSignInProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start signing in with Google
+         * @description The browser opens this URL. The server starts a sign-in attempt that expires in 10 minutes, binds it to the browser with the cookie `__Host-selah_sign_in`, and sends the browser to Google. When the server has no Google configuration or cannot reach Google, it sends the browser to `/sign-in-failed`.
+         */
+        get: operations["startGoogleSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish signing in with Google
+         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same verified email. It never creates a member. On success it sets the session cookie and sends the browser to `/`; otherwise it sends the browser to `/sign-in-failed`.
+         */
+        get: operations["finishGoogleSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which sign-in methods the deployment offers
+         * @description Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP.
+         */
+        get: operations["getSignInMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a sign-in link
+         * @description Starts a sign-in attempt in this browser and queues a mail with a sign-in link to the email. The mail goes out only when a member has the email, but the response is the same either way. The link works once, for 10 minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour, the response is `429` until the oldest request is an hour old.
+         */
+        post: operations["requestSignInLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in-links/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with a sign-in link
+         * @description Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie.
+         */
+        post: operations["signInWithLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/music-works": {
         parameters: {
             query?: never;
@@ -100,6 +220,106 @@ export interface paths {
          * @description Returns one page of music works in the order they were created. To read the next page, send the page's `next_cursor` as `cursor`.
          */
         get: operations["listMusicWorks"];
+        put?: never;
+        /**
+         * Create a music work
+         * @description Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.
+         */
+        post: operations["createMusicWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/music-works/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a music work
+         * @description Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current title and `ETag`.
+         */
+        get: operations["getMusicWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the title of a music work
+         * @description Changes the music work by a JSON Merge Patch (RFC 7396). Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.
+         */
+        patch: operations["updateMusicWork"];
+        trace?: never;
+    };
+    "/api/v1/music-works/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions of a music work
+         * @description Returns every version of the music work in catalog number order, each with its score files.
+         */
+        get: operations["listVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/versions/{id}/score-files/{score_type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: string;
+                score_type: components["schemas"]["ScoreType"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload a score file
+         * @description Stores the request body as the version's score file of the score type. The new file replaces the version's file of the same score type and format. Only an administrator or an editor uploads a score file. The server decides the format from the file's content and ignores `Content-Type`. The server accepts only PDF files of at most 52428800 bytes (50 MB).
+         */
+        put: operations["uploadScoreFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/score-files/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the score file. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a score file
+         * @description Returns the content of the score file. A request with `Range` receives the requested bytes. The browser revalidates the file with `If-None-Match` before each use, so a member who loses access reads no cached file.
+         */
+        get: operations["downloadScoreFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -135,9 +355,10 @@ export interface components {
             /** @description Each invalid field, for a `/problems/validation` problem. */
             errors?: components["schemas"]["FieldError"][];
         };
+        /** Format: email */
+        Email: string;
         SignIn: {
-            /** Format: email */
-            email: string;
+            email: components["schemas"]["Email"];
             password: components["schemas"]["Password"];
         };
         AppAuthorizationRequest: {
@@ -156,21 +377,75 @@ export interface components {
         AppSession: {
             token: components["schemas"]["Token"];
         };
+        SignInProviders: {
+            items: "google"[];
+        };
+        SignInMethods: {
+            /** @description Whether members can sign in with a link sent by email. */
+            sign_in_link: boolean;
+        };
+        SignInLinkRequest: {
+            email: components["schemas"]["Email"];
+        };
+        SignInLinkUse: {
+            /** @description The token after `#token=` in the sign-in link. */
+            token: string;
+        };
         MusicWorkItem: {
             /** Format: uuid */
             id: string;
             title: string;
             version_count: number;
+            /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
+            revision: number;
         };
         MusicWorkPage: {
             items: components["schemas"]["MusicWorkItem"][];
             /** @description The cursor of the next page, or `null` on the last page. */
             next_cursor: string | null;
         };
+        MusicWorkChange: {
+            title: string;
+        };
+        /**
+         * @description The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).
+         * @enum {string}
+         */
+        ScoreType: "staff" | "numbered" | "chord" | "lead";
+        ScoreFileItem: {
+            /** Format: uuid */
+            id: string;
+            score_type: components["schemas"]["ScoreType"];
+            /**
+             * @description The file format. Clients treat a value they do not know as a file to download.
+             * @enum {string}
+             */
+            format: "pdf";
+            /** @description The file's size in bytes. */
+            size: number;
+        };
+        Version: {
+            /** Format: uuid */
+            id: string;
+            catalog_number: number;
+            score_files: components["schemas"]["ScoreFileItem"][];
+        };
+        VersionList: {
+            items: components["schemas"]["Version"][];
+        };
     };
     responses: {
         /** @description The request body is not JSON, or its content type is not `application/json`. */
         BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The member's role may not do this, or another site sent the request. */
+        Forbidden: {
             headers: {
                 [name: string]: unknown;
             };
@@ -232,10 +507,74 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The browser goes to Google, to `/` signed in, or to `/sign-in-failed`. */
+        SignInRedirect: {
+            headers: {
+                Location?: string;
+                /** @description Sets or removes the sign-in attempt cookie `__Host-selah_sign_in`, and on success sets the session cookie `__Host-selah_session`. Both have `Path=/`, `Secure`, `HttpOnly` and `SameSite=Lax`. */
+                "Set-Cookie"?: string;
+                [name: string]: unknown;
+            };
+            content?: never;
+        };
+        /** @description No music work has the ID. */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The resource changed after the revision in `If-Match`, or `If-Match` holds no revision. */
+        PreconditionFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The request has no `If-Match` header. */
+        PreconditionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No version has the ID. */
+        VersionNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The score file storage or the database is unavailable. */
+        StorageUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: never;
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description The revision of the music work, such as `"3"`. Each change adds 1. */
+        ETag: string;
+        /** @description The SHA-256 of the file's content in hex, in quotes. */
+        ScoreFileETag: string;
+        /** @description Always `bytes`. */
+        AcceptRanges: string;
+        /** @description Always `private, no-cache`. */
+        ScoreFileCacheControl: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -261,6 +600,7 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
             /** @description The setup link is unknown, used or older than 30 minutes. */
             404: {
                 headers: {
@@ -309,6 +649,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
@@ -346,6 +687,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
@@ -422,6 +764,176 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    listSignInProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The configured providers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInProviders"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    startGoogleSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            303: components["responses"]["SignInRedirect"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    finishGoogleSignIn: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                /** @description The error that Google returns instead of a code, such as `access_denied`. */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            303: components["responses"]["SignInRedirect"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getSignInMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-in methods besides the password. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInMethods"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    requestSignInLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description The attempt is started and the mail is queued. */
+            202: {
+                headers: {
+                    /** @description The attempt cookie `__Host-selah_sign_in_attempt`, with `Path=/`, `Max-Age=600`, `Secure`, `HttpOnly` and `SameSite=Lax`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The deployment has no SMTP configuration, so it offers no sign-in link. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            /** @description The email asked for too many sign-in links. */
+            429: {
+                headers: {
+                    /** @description The seconds to wait before the next try. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    signInWithLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInLinkUse"];
+            };
+        };
+        responses: {
+            /** @description The member is signed in. */
+            204: {
+                headers: {
+                    /** @description The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of the attempt cookie. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The link is unknown, used or older than 10 minutes, the request has no attempt cookie of the attempt, or the deployment offers no sign-in link. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listMusicWorks: {
         parameters: {
             query?: {
@@ -453,6 +965,264 @@ export interface operations {
             422: components["responses"]["Validation"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    createMusicWork: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key the client creates for each new music work, such as a UUID. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicWorkChange"];
+            };
+        };
+        responses: {
+            /** @description The music work is created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    /** @description The path of the music work. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicWorkItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getMusicWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The music work. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicWorkItem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateMusicWork: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `ETag` of the music work, such as `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["MusicWorkChange"];
+            };
+        };
+        responses: {
+            /** @description The music work after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicWorkItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            428: components["responses"]["PreconditionRequired"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions of the music work. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    uploadScoreFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: string;
+                score_type: components["schemas"]["ScoreType"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description The version's score file after the upload. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreFileItem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["VersionNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            /** @description The file is not a PDF, with the code `unsupported_format`, or the score type is not valid, with the code `invalid`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["StorageUnavailable"];
+        };
+    };
+    downloadScoreFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description One byte range, such as `bytes=0-1023`. The server returns the whole file for more than one range. */
+                Range?: string;
+                /** @description The `ETag` of the cached file. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description The ID of the score file. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole score file. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ScoreFileETag"];
+                    "Accept-Ranges": components["headers"]["AcceptRanges"];
+                    "Cache-Control": components["headers"]["ScoreFileCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description The bytes of the score file in `Range`. */
+            206: {
+                headers: {
+                    ETag: components["headers"]["ScoreFileETag"];
+                    /** @description The returned bytes and the file's size, such as `bytes 0-1023/52428`. */
+                    "Content-Range"?: string;
+                    "Cache-Control": components["headers"]["ScoreFileCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description The cached file in `If-None-Match` is the current one. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["ScoreFileETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description No score file has the ID. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            /** @description The range lies outside the file. */
+            416: {
+                headers: {
+                    /** @description The file's size, such as `bytes *\/52428`. */
+                    "Content-Range"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["StorageUnavailable"];
         };
     };
 }

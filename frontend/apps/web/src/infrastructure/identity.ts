@@ -44,5 +44,33 @@ export const identityGateway = (baseUrl: string): IdentityGateway => {
         return unreachable;
       }
     },
+    signInProviders: async () => {
+      try {
+        const { data, error, response } = await client.GET(
+          "/api/v1/sign-in-providers",
+        );
+        return data
+          ? { ok: true, value: data.items }
+          : failure(response.status, error);
+      } catch {
+        return unreachable;
+      }
+    },
+    signInMethods: async () => {
+      try {
+        const { data, error, response } = await client.GET(
+          "/api/v1/sign-in-methods",
+        );
+        return data
+          ? { ok: true, value: { signInLink: data.sign_in_link } }
+          : failure(response.status, error);
+      } catch {
+        return unreachable;
+      }
+    },
+    requestSignInLink: (email) =>
+      done(client.POST("/api/v1/sign-in-links", { body: { email } })),
+    signInWithLink: (token) =>
+      done(client.POST("/api/v1/sign-in-links/session", { body: { token } })),
   };
 };

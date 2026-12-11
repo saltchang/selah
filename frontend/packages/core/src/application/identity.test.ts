@@ -1,6 +1,15 @@
 import { expect, test } from "vitest";
 import type { IdentityGateway } from "./identity";
-import { authorizeApp, setPassword, signIn, signOut } from "./identity";
+import {
+  authorizeApp,
+  listSignInProviders,
+  requestSignInLink,
+  setPassword,
+  signIn,
+  signInMethods,
+  signInWithLink,
+  signOut,
+} from "./identity";
 import type { Result } from "./result";
 
 const refused: Result<null> = {
@@ -26,6 +35,16 @@ const recording = (result: Result<null>) => {
         result.ok ? { ok: true as const, value: "c1" } : result,
       );
     },
+    signInProviders: () => {
+      calls.push(["signInProviders"]);
+      return Promise.resolve({ ok: true, value: ["google"] as const });
+    },
+    signInMethods: () => {
+      calls.push(["signInMethods"]);
+      return Promise.resolve({ ok: true, value: { signInLink: true } });
+    },
+    requestSignInLink: answer("requestSignInLink"),
+    signInWithLink: answer("signInWithLink"),
   };
   return { calls, gateway };
 };
@@ -63,4 +82,36 @@ test("authorizes the App with the code challenge through the gateway", async () 
     value: "c1",
   });
   expect(calls).toEqual([["authorizeApp", "x".repeat(43)]]);
+});
+
+test("lists the configured providers through the gateway", async () => {
+  const { calls, gateway } = recording({ ok: true, value: null });
+
+  expect(await listSignInProviders(gateway)()).toEqual({
+    ok: true,
+    value: ["google"],
+  });
+  expect(calls).toEqual([["signInProviders"]]);
+});
+
+test("reads the sign-in methods, requests a link and signs in with it through the gateway", async () => {
+  const { calls, gateway } = recording({ ok: true, value: null });
+
+  expect(await signInMethods(gateway)()).toEqual({
+    ok: true,
+    value: { signInLink: true },
+  });
+  expect(await requestSignInLink(gateway)("a@selah.test")).toEqual({
+    ok: true,
+    value: null,
+  });
+  expect(await signInWithLink(gateway)("t1")).toEqual({
+    ok: true,
+    value: null,
+  });
+  expect(calls).toEqual([
+    ["signInMethods"],
+    ["requestSignInLink", "a@selah.test"],
+    ["signInWithLink", "t1"],
+  ]);
 });

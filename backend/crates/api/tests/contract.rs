@@ -7,15 +7,19 @@ mod common;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use api::{AppState, SecurityHeaders, router};
 use application::error::{AppError, PortFuture};
-use application::identity::Identity;
+use application::idempotency::IdempotencyKey;
+use application::identity::provider::ProviderSignIn;
+use application::identity::{Identity, SignInLinks};
 use application::library::MusicWorkRepository;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, header};
-use domain::library::{MusicWorkSummary, WorkTitle};
+use domain::audit::AuditEvent;
+use domain::library::{MusicWorkSummary, Revision, WorkTitle};
 use domain::shared::MusicWorkId;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -29,20 +33,80 @@ enum Works {
     Failing(fn() -> AppError),
 }
 
+fn work(n: u32) -> MusicWorkSummary {
+    MusicWorkSummary {
+        id: MusicWorkId::new(Uuid::from_u128(u128::from(n))),
+        title: WorkTitle::parse(&format!("Work {n}")).unwrap(),
+        version_count: n % 3,
+        revision: Revision(1),
+    }
+}
+
+impl Works {
+    /// Work 1 with `title`, after the change from `revision`, when the works hold work 1 at revision 1.
+    fn change(&self, id: MusicWorkId, revision: Revision, title: &WorkTitle) -> Result<MusicWorkSummary, AppError> {
+        match self {
+            Self::Failing(error) => Err(error()),
+            Self::Count(total) if *total == 0 || id != work(1).id => Err(AppError::NotFound),
+            Self::Count(_) if revision != Revision(1) => Err(AppError::PreconditionFailed),
+            Self::Count(_) => Ok(MusicWorkSummary {
+                title: title.clone(),
+                revision: Revision(2),
+                ..work(1)
+            }),
+        }
+    }
+}
+
 impl MusicWorkRepository for Works {
     fn list(&self, after: Option<MusicWorkId>, count: usize) -> PortFuture<'_, Vec<MusicWorkSummary>> {
         let result = match self {
             Self::Failing(error) => Err(error()),
             Self::Count(total) => Ok((1..=*total)
-                .map(|n| MusicWorkSummary {
-                    id: MusicWorkId::new(Uuid::from_u128(u128::from(n))),
-                    title: WorkTitle::parse(&format!("Work {n}")).unwrap(),
-                    version_count: n % 3,
-                })
+                .map(work)
                 .filter(|work| after.is_none_or(|after| work.id > after))
                 .take(count)
                 .collect()),
         };
+        Box::pin(async { result })
+    }
+
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+        let result = match self {
+            Self::Failing(error) => Err(error()),
+            Self::Count(total) => (1..=*total)
+                .map(work)
+                .find(|work| work.id == id)
+                .ok_or(AppError::NotFound),
+        };
+        Box::pin(async { result })
+    }
+
+    fn create<'a>(
+        &'a self,
+        title: &'a WorkTitle,
+        _: Option<&'a IdempotencyKey>,
+        _: AuditEvent,
+    ) -> PortFuture<'a, MusicWorkSummary> {
+        let result = match self {
+            Self::Failing(error) => Err(error()),
+            Self::Count(_) => Ok(MusicWorkSummary {
+                title: title.clone(),
+                version_count: 1,
+                ..work(1)
+            }),
+        };
+        Box::pin(async { result })
+    }
+
+    fn update<'a>(
+        &'a self,
+        id: MusicWorkId,
+        revision: Revision,
+        title: &'a WorkTitle,
+        _: AuditEvent,
+    ) -> PortFuture<'a, MusicWorkSummary> {
+        let result = self.change(id, revision, title);
         Box::pin(async { result })
     }
 }
@@ -52,13 +116,25 @@ fn contract() -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-fn app(works: Works, identity: &Arc<Identity>) -> Router {
+fn app(
+    works: Works,
+    identity: &Arc<Identity>,
+    members: &Arc<common::Members>,
+    scores: &Arc<common::Scores>,
+    google: Option<Arc<ProviderSignIn>>,
+    sign_in_links: Option<Arc<SignInLinks>>,
+) -> Router {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("contract-web");
     std::fs::create_dir_all(&dir).unwrap();
     let state = AppState {
         probes: Vec::new(),
         music_works: Arc::new(works),
+        score_files: scores.clone(),
+        score_store: scores.clone(),
         identity: identity.clone(),
+        google,
+        sign_in_links,
+        clock: members.clone(),
     };
     router(state, &dir, &SecurityHeaders::default())
 }
@@ -75,6 +151,10 @@ struct Checker {
     contract: Value,
     called: BTreeSet<String>,
     identity: Arc<Identity>,
+    google: Option<Arc<ProviderSignIn>>,
+    sign_in_links: Option<Arc<SignInLinks>>,
+    members: Arc<common::Members>,
+    scores: Arc<common::Scores>,
     cookie: String,
 }
 
@@ -102,6 +182,26 @@ impl Checker {
         .await
     }
 
+    /// Sends `method path` as the signed-in member with `headers` and `body`, and checks the response against the
+    /// operation of `template`.
+    async fn write(
+        &mut self,
+        works: Works,
+        (method, template, path): (&str, &str, &str),
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> (u16, Value, HeaderMap) {
+        let request = headers.iter().fold(
+            Request::builder()
+                .method(method)
+                .uri(path)
+                .header(header::COOKIE, &self.cookie),
+            |request, (name, value)| request.header(*name, *value),
+        );
+        let request = request.body(Body::from(body.to_owned())).unwrap();
+        self.call(works, template, request).await
+    }
+
     /// Sends `request` and checks the response against the operation that `template` and its method document.
     async fn call(&mut self, works: Works, template: &str, request: Request<Body>) -> (u16, Value, HeaderMap) {
         let call = format!("{} {}", request.method(), request.uri());
@@ -110,7 +210,17 @@ impl Checker {
         self.called
             .insert(operation["operationId"].as_str().unwrap().to_owned());
 
-        let response = app(works, &self.identity).oneshot(request).await.unwrap();
+        let response = app(
+            works,
+            &self.identity,
+            &self.members,
+            &self.scores,
+            self.google.clone(),
+            self.sign_in_links.clone(),
+        )
+        .oneshot(request)
+        .await
+        .unwrap();
         let status = response.status().as_u16();
         let headers = response.headers().clone();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
@@ -130,6 +240,13 @@ impl Checker {
             schema.is_object(),
             "{call} {status} returned the undocumented content type {content_type}"
         );
+        if !content_type.ends_with("json") {
+            return (
+                status,
+                Value::String(String::from_utf8_lossy(&bytes).into_owned()),
+                headers,
+            );
+        }
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         let root = json!({ "$ref": schema["$ref"], "components": self.contract["components"] });
         let validator = jsonschema::validator_for(&root).unwrap();
@@ -262,16 +379,298 @@ async fn signs_the_app_in(checker: &mut Checker) {
     checker.cookie = web_cookie;
 }
 
+/// Calls the Google sign-in operations: first without a Google configuration, then with one. Each request is
+/// marked as sent from another site, as the browser marks the redirect back from Google.
+async fn signs_in_with_google(checker: &mut Checker, google: Arc<ProviderSignIn>) {
+    let providers = "/api/v1/sign-in-providers";
+    let start = "/api/v1/sign-in/google";
+    let callback = "/api/v1/sign-in/google/callback";
+    let send = |path: &str, cookie: &str| {
+        Request::get(path)
+            .header(header::COOKIE, cookie)
+            .header("sec-fetch-site", "cross-site")
+            .body(Body::empty())
+            .unwrap()
+    };
+    let location = |headers: &HeaderMap| headers[header::LOCATION].to_str().unwrap().to_owned();
+    let cookies = |headers: &HeaderMap| -> Vec<String> {
+        headers
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .map(|value| value.to_str().unwrap().to_owned())
+            .collect()
+    };
+
+    assert_eq!(
+        checker.get(Works::Count(0), providers, providers).await,
+        (200, json!({ "items": [] }))
+    );
+    let (status, _, headers) = checker.call(Works::Count(0), start, send(start, "")).await;
+    assert_eq!((status, location(&headers)), (303, "/sign-in-failed".to_owned()));
+
+    checker.google = Some(google);
+    assert_eq!(
+        checker.get(Works::Count(0), providers, providers).await,
+        (200, json!({ "items": ["google"] }))
+    );
+    let (status, _, headers) = checker.call(Works::Count(0), start, send(start, "")).await;
+    assert_eq!(status, 303);
+    let (_, state) = location(&headers)
+        .split_once("state=")
+        .map(|(url, state)| (url.to_owned(), state.to_owned()))
+        .unwrap();
+    let [attempt] = cookies(&headers).try_into().unwrap();
+    let (pair, attributes) = attempt.split_once("; ").unwrap();
+    assert!(pair.starts_with("__Host-selah_sign_in="), "{attempt}");
+    assert_eq!(attributes, "Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax");
+
+    let finish = format!(
+        "{callback}?code={}&state={state}&scope=openid",
+        common::CODE.replace(' ', "+")
+    );
+    let (status, _, headers) = checker.call(Works::Count(0), callback, send(&finish, "")).await;
+    assert_eq!((status, location(&headers)), (303, "/sign-in-failed".to_owned()));
+    let (status, _, headers) = checker.call(Works::Count(0), callback, send(&finish, pair)).await;
+    assert_eq!((status, location(&headers)), (303, "/".to_owned()));
+    let [cleared, session] = cookies(&headers).try_into().unwrap();
+    assert_eq!(
+        cleared,
+        "__Host-selah_sign_in=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+    );
+    assert!(session.starts_with("__Host-selah_session="), "{session}");
+    let (status, _, headers) = checker.call(Works::Count(0), callback, send(&finish, pair)).await;
+    assert_eq!((status, location(&headers)), (303, "/sign-in-failed".to_owned()));
+}
+
+const METHODS_PATH: &str = "/api/v1/sign-in-methods";
+const LINKS_PATH: &str = "/api/v1/sign-in-links";
+const LINK_SESSION_PATH: &str = "/api/v1/sign-in-links/session";
+
+/// Calls `getSignInMethods` and the sign-in link operations as a deployment without SMTP answers them.
+async fn offers_no_sign_in_link_without_smtp(checker: &mut Checker) {
+    let links = checker.sign_in_links.take();
+    let request = Request::get(METHODS_PATH).body(Body::empty()).unwrap();
+    let (status, off, _) = checker.call(Works::Count(0), METHODS_PATH, request).await;
+    assert_eq!((status, off), (200, json!({ "sign_in_link": false })));
+    let email = json!({ "email": common::EMAIL });
+    assert_eq!(checker.post(LINKS_PATH, &email).await.0, 404);
+    let token = json!({ "token": "0".repeat(64) });
+    assert_eq!(checker.post(LINK_SESSION_PATH, &token).await.0, 404);
+    checker.sign_in_links = links;
+}
+
+/// Calls `getSignInMethods`, `requestSignInLink` and `signInWithLink` with each documented status.
+async fn signs_in_with_a_link(checker: &mut Checker) {
+    offers_no_sign_in_link_without_smtp(checker).await;
+    let links_path = LINKS_PATH;
+    let session = LINK_SESSION_PATH;
+    let links = checker.sign_in_links.clone().unwrap();
+    let request = Request::get(METHODS_PATH).body(Body::empty()).unwrap();
+    let (status, on, _) = checker.call(Works::Count(0), METHODS_PATH, request).await;
+    assert_eq!((status, on), (200, json!({ "sign_in_link": true })));
+    let request = json!({ "email": common::EMAIL });
+    let (status, ..) = checker.post(links_path, &json!({ "email": "x" })).await;
+    assert_eq!(status, 422);
+    let (status, _, headers) = checker.post(links_path, &request).await;
+    assert_eq!(status, 202);
+    let cookie = headers[header::SET_COOKIE].to_str().unwrap();
+    let (pair, attributes) = cookie.split_once("; ").unwrap();
+    assert!(pair.starts_with("__Host-selah_sign_in_attempt="), "{cookie}");
+    assert_eq!(attributes, "Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax");
+    let link = common::mail_latest(&checker.members, &links).await.unwrap();
+
+    let use_link = |cookie: &str, token: &str| {
+        Request::post(session)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, cookie)
+            .body(Body::from(json!({ "token": token }).to_string()))
+            .unwrap()
+    };
+    let (status, ..) = checker.call(Works::Count(0), session, use_link(pair, "x")).await;
+    assert_eq!(status, 422);
+    let (status, ..) = checker.call(Works::Count(0), session, use_link("other=1", &link)).await;
+    assert_eq!(status, 404);
+    let (status, _, headers) = checker.call(Works::Count(0), session, use_link(pair, &link)).await;
+    assert_eq!(status, 204);
+    let cookies: Vec<&str> = headers
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|value| value.to_str().unwrap())
+        .collect();
+    assert!(cookies[0].starts_with("__Host-selah_session="), "{cookies:?}");
+    assert_eq!(
+        cookies[1],
+        "__Host-selah_sign_in_attempt=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+    );
+    let (status, ..) = checker.call(Works::Count(0), session, use_link(pair, &link)).await;
+    assert_eq!(status, 404);
+
+    let mut statuses = Vec::new();
+    let mut retry_after = None;
+    for _ in 0..5 {
+        let (status, _, headers) = checker.post(links_path, &request).await;
+        statuses.push(status);
+        retry_after = headers.get(header::RETRY_AFTER).cloned();
+    }
+    assert_eq!(statuses, [202, 202, 202, 202, 429]);
+    assert_eq!(retry_after.unwrap(), "3600");
+}
+
+/// Calls `createMusicWork`, `updateMusicWork` and `getMusicWork` with the statuses that only they return.
+async fn creates_and_updates_a_music_work(checker: &mut Checker) {
+    let list = "/api/v1/music-works";
+    let json = ("content-type", "application/json");
+    let create = ("POST", list, list);
+    let (status, created, headers) = checker
+        .write(
+            Works::Count(0),
+            create,
+            &[json, ("idempotency-key", "k1")],
+            r#"{"title":"One"}"#,
+        )
+        .await;
+    assert_eq!(
+        (status, &created["title"], &created["revision"]),
+        (201, &json!("One"), &json!(1))
+    );
+    assert_eq!(headers[header::ETAG], "\"1\"");
+    let (status, ..) = checker.write(Works::Count(0), create, &[json], r#"{"title":""}"#).await;
+    assert_eq!(status, 422);
+    let cross_site = [json, ("sec-fetch-site", "cross-site")];
+    let (status, ..) = checker
+        .write(Works::Count(0), create, &cross_site, r#"{"title":"One"}"#)
+        .await;
+    assert_eq!(status, 403);
+
+    let id = Uuid::from_u128(1);
+    let path = format!("{list}/{id}");
+    let update = ("PATCH", "/api/v1/music-works/{id}", path.as_str());
+    let merge_patch = ("content-type", "application/merge-patch+json");
+    let title = r#"{"title":"Two"}"#;
+    let (status, updated, headers) = checker
+        .write(Works::Count(1), update, &[merge_patch, ("if-match", "\"1\"")], title)
+        .await;
+    assert_eq!(
+        (status, &updated["title"], &updated["revision"]),
+        (200, &json!("Two"), &json!(2))
+    );
+    assert_eq!(headers[header::ETAG], "\"2\"");
+    for (if_match, expected) in [(None, 428), (Some("\"2\""), 412), (Some("W/\"1\""), 412)] {
+        let headers: Vec<_> = [Some(merge_patch), if_match.map(|value| ("if-match", value))]
+            .into_iter()
+            .flatten()
+            .collect();
+        let (status, ..) = checker.write(Works::Count(1), update, &headers, title).await;
+        assert_eq!(status, expected, "{if_match:?}");
+    }
+    let (status, ..) = checker
+        .write(Works::Count(0), update, &[merge_patch, ("if-match", "\"1\"")], title)
+        .await;
+    assert_eq!(status, 404);
+
+    let one = "/api/v1/music-works/{id}";
+    let (status, read) = checker.get(Works::Count(1), one, &path).await;
+    assert_eq!((status, &read["revision"]), (200, &json!(1)));
+    assert_eq!(checker.get(Works::Count(0), one, &path).await.0, 404);
+    assert_eq!(checker.get(Works::Count(0), one, &format!("{list}/x")).await.0, 404);
+}
+
+const UPLOAD: &str = "/api/v1/versions/{id}/score-files/{score_type}";
+const DOWNLOAD: &str = "/api/v1/score-files/{id}/content";
+
+impl Checker {
+    /// Sends `PUT path` of `uploadScoreFile` with `headers` and `body`.
+    async fn upload(&mut self, path: &str, headers: &[(&str, &str)], body: &[u8]) -> (u16, Value) {
+        let body = std::str::from_utf8(body).unwrap();
+        let (status, body, _) = self.write(Works::Count(0), ("PUT", UPLOAD, path), headers, body).await;
+        (status, body)
+    }
+
+    /// Sends `GET path` of `downloadScoreFile` with `headers`.
+    async fn download(&mut self, path: &str, headers: &[(&str, &str)]) -> (u16, Value, HeaderMap) {
+        self.write(Works::Count(0), ("GET", DOWNLOAD, path), headers, "").await
+    }
+}
+
+/// Calls `listVersions` with each status it returns.
+async fn lists_versions(checker: &mut Checker) {
+    let versions = "/api/v1/music-works/{id}/versions";
+    let work = |n| format!("/api/v1/music-works/{}/versions", Uuid::from_u128(n));
+    let (status, listed) = checker.get(Works::Count(0), versions, &work(1)).await;
+    assert_eq!((status, &listed["items"][0]["score_files"]), (200, &json!([])));
+    assert_eq!(checker.get(Works::Count(0), versions, &work(2)).await.0, 404);
+}
+
+/// Calls `uploadScoreFile` with each status that only it returns, and resolves to the path of the uploaded file's
+/// content.
+async fn uploads_a_score_file(checker: &mut Checker) -> String {
+    let staff = format!("/api/v1/versions/{}/score-files/staff", common::VERSION.as_uuid());
+    let (status, uploaded) = checker.upload(&staff, &[], common::PDF).await;
+    assert_eq!(
+        (status, &uploaded["score_type"], &uploaded["format"]),
+        (200, &json!("staff"), &json!("pdf"))
+    );
+    let (status, not_pdf) = checker.upload(&staff, &[], b"plain text").await;
+    assert_eq!(
+        (status, &not_pdf["errors"][0]["code"]),
+        (422, &json!("unsupported_format"))
+    );
+    let unknown_type = staff.replace("staff", "tab");
+    assert_eq!(checker.upload(&unknown_type, &[], common::PDF).await.0, 422);
+    let other_version = format!("/api/v1/versions/{}/score-files/staff", Uuid::from_u128(8));
+    assert_eq!(checker.upload(&other_version, &[], common::PDF).await.0, 404);
+    let over = [("content-length", "52428801")];
+    assert_eq!(checker.upload(&staff, &over, b"").await.0, 413);
+
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    assert_eq!(checker.upload(&staff, &[], common::PDF).await.0, 403);
+    checker.members.viewer.store(false, Ordering::Relaxed);
+    checker.scores.store_down.store(true, Ordering::Relaxed);
+    assert_eq!(checker.upload(&staff, &[], common::PDF).await.0, 503);
+    checker.scores.store_down.store(false, Ordering::Relaxed);
+    format!("/api/v1/score-files/{}/content", uploaded["id"].as_str().unwrap())
+}
+
+/// Calls `downloadScoreFile` with each status that only it returns.
+async fn downloads_a_score_file(checker: &mut Checker, content: &str) {
+    let (status, whole, headers) = checker.download(content, &[]).await;
+    assert_eq!((status, whole.as_str().unwrap().as_bytes()), (200, common::PDF));
+    assert_eq!(headers[header::CACHE_CONTROL], "private, no-cache");
+    let etag = headers[header::ETAG].to_str().unwrap().to_owned();
+    let size = common::PDF.len();
+
+    let (status, part, headers) = checker.download(content, &[("range", "bytes=0-4")]).await;
+    assert_eq!((status, part), (206, json!("%PDF-")));
+    assert_eq!(headers[header::CONTENT_RANGE], format!("bytes 0-4/{size}").as_str());
+    assert_eq!(checker.download(content, &[("if-none-match", &etag)]).await.0, 304);
+    let (status, _, headers) = checker.download(content, &[("range", &format!("bytes={size}-"))]).await;
+    assert_eq!(status, 416);
+    assert_eq!(headers[header::CONTENT_RANGE], format!("bytes */{size}").as_str());
+    let missing = format!("/api/v1/score-files/{}/content", Uuid::from_u128(9));
+    assert_eq!(checker.download(&missing, &[]).await.0, 404);
+
+    checker.scores.store_down.store(true, Ordering::Relaxed);
+    assert_eq!(checker.download(content, &[]).await.0, 503);
+    checker.scores.store_down.store(false, Ordering::Relaxed);
+}
+
 #[tokio::test]
 async fn every_operation_conforms_to_the_contract() {
-    let identity = common::identity(&Arc::default());
+    let members = Arc::default();
+    let identity = common::identity(&members);
     let link = common::setup_link(&identity).await;
+    let google = common::google(&members);
     let mut checker = Checker {
         contract: contract(),
         called: BTreeSet::new(),
         identity,
+        google: None,
+        sign_in_links: Some(common::sign_in_links(&members)),
+        members,
+        scores: Arc::default(),
         cookie: String::new(),
     };
+    signs_in_with_google(&mut checker, google).await;
     let list = "/api/v1/music-works";
     let session = "/api/v1/session";
 
@@ -288,6 +687,11 @@ async fn every_operation_conforms_to_the_contract() {
 
     sets_a_password_and_signs_in(&mut checker, &link).await;
     signs_the_app_in(&mut checker).await;
+    signs_in_with_a_link(&mut checker).await;
+    creates_and_updates_a_music_work(&mut checker).await;
+    lists_versions(&mut checker).await;
+    let content = uploads_a_score_file(&mut checker).await;
+    downloads_a_score_file(&mut checker, &content).await;
 
     let (status, first) = checker.get(Works::Count(51), list, list).await;
     assert_eq!((status, first["items"].as_array().unwrap().len()), (200, 50));

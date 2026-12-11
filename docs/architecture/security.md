@@ -133,7 +133,7 @@
 1. Server 用 authorization code flow，加 PKCE、`state` 與 `nonce`，並驗證 ID token。Server 只取得 subject、email 與名稱，不儲存 provider 的 token。
 2. Server 以 provider 與 subject 找登入身分。
 3. 找不到時，只有在 email 已驗證後，server 才把登入身分連到同一個 email 的成員、接受該 email 的邀請，或開始註冊。Google 與 Apple 保證 email 已驗證；Facebook 與 LINE 不保證，所以 server 先寄確認信。
-4. 沒有 SMTP 設定，或 provider 沒有回傳 email 時，server 只接受已連結的登入身分。
+4. Provider 沒有回傳 email 時，server 只接受已連結的登入身分。沒有 SMTP 設定時，不保證 email 已驗證的 provider（Facebook 與 LINE）也只接受已連結的登入身分，因為 server 不能寄確認信。
 5. 成員在個人設定連結或移除登入身分。
 
 ### 教會 provider
@@ -253,6 +253,7 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 | 登入憑證與登入身分 | 密碼的 hash、passkey 的公鑰、加密的 TOTP secret、provider 的 subject | 到管理者移除成員 |
 | 登入工作階段 | Token 的 hash、client 類型、user agent、時間 | 到絕對逾時 |
 | 邀請 | 受邀的 email、權限角色 | 邀請被接受、過期或撤銷後 30 天 |
+| 登入嘗試 | 要求登入連結的 email、瀏覽器 cookie 與連結的 token hash、到期時間 | 到期約 1 天後，下一次有人要求登入連結時刪除 |
 | 活動紀錄 | 成員 ID、動作、對象、動作的細節、時間 | 5 年 |
 | 使用事件 | 成員 ID、事件種類、client 類型、client 的發行版、時間 | 25 個月；server 清除超過 13 個月的使用事件中的成員 ID |
 | Log | 成員 ID、route、status、時間 | 由維運者的 log 系統決定 |
@@ -273,7 +274,7 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 | 安裝 script | 只有列出的 npm 套件能執行安裝 script |
 | Rust 依賴政策 | `cargo-deny`：已知弱點、允許的授權、禁用的 crate、只用 crates.io |
 | 弱點掃描 | 依賴與 image 都掃描；有已有修補的 critical 或 high 弱點時 CI 失敗 |
-| SAST | 每個 PR 掃描程式碼；有發現時 CI 失敗 |
+| SAST | 每個修改程式碼的 PR 掃描程式碼；有發現時 CI 失敗 |
 | GitHub Actions | 以完整 commit SHA 釘選；每個 job 只有它需要的權限；workflow 經靜態稽核 |
 | SBOM | 每個 image 一份 CycloneDX SBOM，附在 release 並 attest 到 image |
 | Image 簽署 | Release workflow 以 cosign keyless 簽署每個 image；維運者升級前驗證簽章 |
@@ -281,7 +282,7 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 | Tauri App 簽署 | 每個平台以該平台的機制簽署（macOS 另加 notarization）；Tauri updater 只安裝簽章正確的更新 |
 | Secret 掃描 | CI、每次 push 前，以及 GitHub 的 push protection |
 | 弱點通報 | Repo 的 `SECURITY.md` 請通報者用 GitHub 的 private vulnerability reporting；修補期限見[非功能需求](README.md#資安a11y-與語系) |
-| Repo 健康度 | OpenSSF Scorecard 在每個 PR 與每週執行；Pinned-Dependencies、Token-Permissions 與 Dangerous-Workflow 不是滿分或有警告時 CI 失敗 |
+| Repo 健康度 | OpenSSF Scorecard 在修改 `.github/` 的 PR 與每週執行；Pinned-Dependencies、Token-Permissions 與 Dangerous-Workflow 不是滿分或有警告時 CI 失敗 |
 
 工具的選擇見[決定總表](decisions.md#建置與供應鏈)。
 

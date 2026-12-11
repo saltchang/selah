@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO stored_file (sha256, size) VALUES ($1, $2)\n             ON CONFLICT (sha256) DO UPDATE SET unused_since = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a8f9cc3e2cb86ca3bce419e9f554467d93a3ef282d0329888a598e26d8c0ca1a"
+}

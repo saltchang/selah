@@ -10,3 +10,8 @@ This repo uses s10x. Each issue moves through build and ship. The AI stops only 
 - 寫文件：讀[文件](docs/architecture/conventions/docs.md)。文件遵守 Controlled Language 原則與 selah 的補充規則。
 - Commit 或開 PR：讀[Git 與 PR](docs/architecture/conventions/git.md)。依修改的效果選 Conventional Commits 的 type，不手動打 tag 或修改版本號。
 - Review PR：讀[review 檢查清單](docs/architecture/conventions/review.md)。每個 PR 經過 code review，特定類型的 PR 另經資安 review。
+
+## s10x: build
+
+- 執行 `s10x:review` 之前，以 `gh pr ready` 把 PR 轉成 ready，讓 `image` 與 `security` 執行。
+- Gate 卡片列出 PR head 的五個 required check（`quick`、`backend`、`frontend`、`image` 與 `security`）各自的結果：通過、失敗或 skipped。規則見 [CI 的檢查](docs/architecture/conventions/git.md#ci-的檢查)。

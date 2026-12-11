@@ -1,40 +1,45 @@
+use std::collections::HashMap;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use domain::shared::Role;
 use uuid::Uuid;
 
 use super::*;
 use crate::tests::block_on;
 
-const MINUTE: Duration = Duration::from_mins(1);
+pub(super) const MINUTE: Duration = Duration::from_mins(1);
 const DAY: Duration = Duration::from_hours(24);
 
-struct Session {
-    member: MemberId,
-    client: Client,
+pub(super) struct Session {
+    pub(super) member: MemberId,
+    pub(super) client: Client,
     created_at: SystemTime,
     used_at: SystemTime,
 }
 
 #[derive(Default)]
-struct State {
-    members: Vec<(Email, Option<String>)>,
+pub(super) struct State {
+    pub(super) members: Vec<(Email, Option<String>)>,
     links: HashMap<TokenHash, (MemberId, SystemTime, bool)>,
-    sessions: HashMap<TokenHash, Session>,
+    pub(super) sessions: HashMap<TokenHash, Session>,
+    pub(super) attempts: HashMap<TokenHash, SignInAttempt>,
+    pub(super) identities: HashMap<(Provider, String), MemberId>,
     app_authorizations: HashMap<TokenHash, (MemberId, CodeChallenge, SystemTime)>,
     events: Vec<(Option<MemberId>, AuditAction)>,
     link_races: bool,
-    down: bool,
+    pub(super) down: bool,
 }
 
 #[derive(Default)]
-struct InMemory {
-    state: Mutex<State>,
+pub(super) struct InMemory {
+    pub(super) state: Mutex<State>,
     now: Mutex<Duration>,
     tokens: AtomicU64,
     verifications: AtomicU64,
 }
 
-fn member_id(index: usize) -> MemberId {
+pub(super) fn member_id(index: usize) -> MemberId {
     MemberId::new(Uuid::from_u128(index as u128 + 1))
 }
 
@@ -53,11 +58,11 @@ impl InMemory {
         Box::pin(async move { result })
     }
 
-    fn advance(&self, time: Duration) {
+    pub(super) fn advance(&self, time: Duration) {
         *self.now.lock().unwrap() += time;
     }
 
-    fn events(&self) -> Vec<(Option<MemberId>, AuditAction)> {
+    pub(super) fn events(&self) -> Vec<(Option<MemberId>, AuditAction)> {
         self.state.lock().unwrap().events.clone()
     }
 }
@@ -153,13 +158,16 @@ impl IdentityStore for InMemory {
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
-    ) -> PortFuture<'_, Option<MemberId>> {
+    ) -> PortFuture<'_, Option<Actor>> {
         self.respond(move |state| {
             let session = state.sessions.get_mut(&session).filter(|session| {
                 session.client == client && session.created_at > created_after && session.used_at > used_after
             })?;
             session.used_at = now;
-            Some(session.member)
+            Some(Actor {
+                member: session.member,
+                role: Role::Administrator,
+            })
         })
     }
 
@@ -190,6 +198,44 @@ impl IdentityStore for InMemory {
         self.respond(move |state| {
             let (member, challenge, expires_at) = state.app_authorizations.remove(&code)?;
             (expires_at > now).then_some((member, challenge))
+        })
+    }
+
+    fn start_provider_attempt(
+        &self,
+        browser: TokenHash,
+        attempt: SignInAttempt,
+        now: SystemTime,
+    ) -> PortFuture<'_, ()> {
+        self.respond(move |state| {
+            state.attempts.retain(|_, attempt| attempt.expires_at > now);
+            state.attempts.insert(browser, attempt);
+        })
+    }
+
+    fn take_provider_attempt(&self, browser: TokenHash, now: SystemTime) -> PortFuture<'_, Option<SignInAttempt>> {
+        self.respond(move |state| {
+            state
+                .attempts
+                .remove(&browser)
+                .filter(|attempt| attempt.expires_at > now)
+        })
+    }
+
+    fn linked_member<'a>(&'a self, provider: Provider, subject: &'a str) -> PortFuture<'a, Option<MemberId>> {
+        self.respond(move |state| state.identities.get(&(provider, subject.to_owned())).copied())
+    }
+
+    fn link<'a>(
+        &'a self,
+        member: MemberId,
+        provider: Provider,
+        subject: &'a str,
+        event: AuditEvent,
+    ) -> PortFuture<'a, ()> {
+        self.respond(move |state| {
+            state.identities.entry((provider, subject.to_owned())).or_insert(member);
+            state.events.push((event.member, event.action));
         })
     }
 }
@@ -256,7 +302,7 @@ fn identity() -> (Identity, Arc<InMemory>) {
     (identity, ports)
 }
 
-fn email() -> Email {
+pub(super) fn email() -> Email {
     Email::parse("admin@example.org").unwrap()
 }
 
@@ -264,7 +310,7 @@ fn password(raw: &str) -> Password {
     Password::parse(raw.to_owned()).unwrap()
 }
 
-fn right() -> Password {
+pub(super) fn right() -> Password {
     password("correct horse battery")
 }
 
@@ -277,7 +323,7 @@ fn unknown_token() -> Token {
 }
 
 /// An administrator who has set the password `right()`.
-fn with_admin() -> (Identity, Arc<InMemory>) {
+pub(super) fn with_admin() -> (Identity, Arc<InMemory>) {
     let (identity, ports) = identity();
     let link = block_on(identity.create_admin(&email())).unwrap();
     block_on(identity.set_password(&link, &right())).unwrap();
@@ -288,7 +334,13 @@ fn with_admin() -> (Identity, Arc<InMemory>) {
 fn an_administrator_sets_a_password_with_the_setup_link_then_signs_in() {
     let (identity, ports) = with_admin();
     let session = block_on(identity.sign_in(&email(), &right())).unwrap();
-    assert_eq!(block_on(identity.authenticate(&session, Client::Web)), Ok(member_id(0)));
+    assert_eq!(
+        block_on(identity.authenticate(&session, Client::Web)),
+        Ok(Actor {
+            member: member_id(0),
+            role: Role::Administrator
+        })
+    );
     assert_eq!(
         ports.events(),
         [
@@ -523,7 +575,10 @@ fn with_app_authorization() -> (Identity, Arc<InMemory>, Token) {
 fn the_app_exchanges_the_code_and_the_verifier_for_an_app_session() {
     let (identity, ports, code) = with_app_authorization();
     let session = block_on(identity.start_app_session(&code, &verifier("v"))).unwrap();
-    assert_eq!(block_on(identity.authenticate(&session, Client::App)), Ok(member_id(0)));
+    assert_eq!(
+        block_on(identity.authenticate(&session, Client::App)).map(|actor| actor.member),
+        Ok(member_id(0))
+    );
     assert_eq!(
         ports.events()[3..],
         [(Some(member_id(0)), AuditAction::SignInSucceeded)]

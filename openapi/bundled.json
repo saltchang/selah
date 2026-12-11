@@ -55,6 +55,9 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "description": "The setup link is unknown, used or older than 30 minutes.",
             "content": {
@@ -127,6 +130,9 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "408": {
             "$ref": "#/components/responses/Timeout"
           },
@@ -184,6 +190,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "408": {
             "$ref": "#/components/responses/Timeout"
@@ -319,6 +328,290 @@
         }
       }
     },
+    "/api/v1/sign-in-providers": {
+      "get": {
+        "operationId": "listSignInProviders",
+        "tags": [
+          "identity"
+        ],
+        "summary": "List the providers that members can sign in with",
+        "description": "Lists each provider that the operator configured. The sign-in page shows only these.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The configured providers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInProviders"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/sign-in/google": {
+      "get": {
+        "operationId": "startGoogleSignIn",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Start signing in with Google",
+        "description": "The browser opens this URL. The server starts a sign-in attempt that expires in 10 minutes, binds it to the browser with the cookie `__Host-selah_sign_in`, and sends the browser to Google. When the server has no Google configuration or cannot reach Google, it sends the browser to `/sign-in-failed`.",
+        "security": [],
+        "responses": {
+          "303": {
+            "$ref": "#/components/responses/SignInRedirect"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/sign-in/google/callback": {
+      "get": {
+        "operationId": "finishGoogleSignIn",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Finish signing in with Google",
+        "description": "Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same verified email. It never creates a member. On success it sets the session cookie and sends the browser to `/`; otherwise it sends the browser to `/sign-in-failed`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "description": "The error that Google returns instead of a code, such as `access_denied`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "$ref": "#/components/responses/SignInRedirect"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/sign-in-methods": {
+      "get": {
+        "operationId": "getSignInMethods",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Read which sign-in methods the deployment offers",
+        "description": "Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The sign-in methods besides the password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInMethods"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/sign-in-links": {
+      "post": {
+        "operationId": "requestSignInLink",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Mail a sign-in link",
+        "description": "Starts a sign-in attempt in this browser and queues a mail with a sign-in link to the email. The mail goes out only when a member has the email, but the response is the same either way. The link works once, for 10 minutes, and only in the browser that holds the attempt cookie. After 5 requests for one email in an hour, the response is `429` until the oldest request is an hour old.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInLinkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The attempt is started and the mail is queued.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The attempt cookie `__Host-selah_sign_in_attempt`, with `Path=/`, `Max-Age=600`, `Secure`, `HttpOnly` and `SameSite=Lax`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "description": "The deployment has no SMTP configuration, so it offers no sign-in link.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "429": {
+            "description": "The email asked for too many sign-in links.",
+            "headers": {
+              "Retry-After": {
+                "description": "The seconds to wait before the next try.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/sign-in-links/session": {
+      "post": {
+        "operationId": "signInWithLink",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Sign in with a sign-in link",
+        "description": "Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInLinkUse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The member is signed in.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of the attempt cookie.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "description": "The link is unknown, used or older than 10 minutes, the request has no attempt cookie of the attempt, or the deployment offers no sign-in link.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/music-works": {
       "get": {
         "operationId": "listMusicWorks",
@@ -384,6 +677,494 @@
           },
           "503": {
             "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMusicWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "Create a music work",
+        "description": "Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A key the client creates for each new music work, such as a UUID.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicWorkChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The music work is created.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "description": "The path of the music work.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicWorkItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getMusicWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "Get a music work",
+        "description": "Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current title and `ETag`.",
+        "responses": {
+          "200": {
+            "description": "The music work.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicWorkItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateMusicWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "Change the title of a music work",
+        "description": "Changes the music work by a JSON Merge Patch (RFC 7396). Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "The `ETag` of the music work, such as `\"3\"`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicWorkChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The music work after the change.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicWorkItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}/versions": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the music work.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listVersions",
+        "tags": [
+          "library"
+        ],
+        "summary": "List the versions of a music work",
+        "description": "Returns every version of the music work in catalog number order, each with its score files.",
+        "responses": {
+          "200": {
+            "description": "The versions of the music work.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/versions/{id}/score-files/{score_type}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the version.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "score_type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ScoreType"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "uploadScoreFile",
+        "tags": [
+          "library"
+        ],
+        "summary": "Upload a score file",
+        "description": "Stores the request body as the version's score file of the score type. The new file replaces the version's file of the same score type and format. Only an administrator or an editor uploads a score file. The server decides the format from the file's content and ignores `Content-Type`. The server accepts only PDF files of at most 52428800 bytes (50 MB).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "application/pdf"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The version's score file after the upload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreFileItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/VersionNotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "description": "The file is not a PDF, with the code `unsupported_format`, or the score type is not valid, with the code `invalid`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/score-files/{id}/content": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the score file.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "downloadScoreFile",
+        "tags": [
+          "library"
+        ],
+        "summary": "Download a score file",
+        "description": "Returns the content of the score file. A request with `Range` receives the requested bytes. The browser revalidates the file with `If-None-Match` before each use, so a member who loses access reads no cached file.",
+        "parameters": [
+          {
+            "name": "Range",
+            "in": "header",
+            "description": "One byte range, such as `bytes=0-1023`. The server returns the whole file for more than one range.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "The `ETag` of the cached file.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole score file.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ScoreFileETag"
+              },
+              "Accept-Ranges": {
+                "$ref": "#/components/headers/AcceptRanges"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/ScoreFileCacheControl"
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "application/pdf"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The bytes of the score file in `Range`.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ScoreFileETag"
+              },
+              "Content-Range": {
+                "description": "The returned bytes and the file's size, such as `bytes 0-1023/52428`.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/ScoreFileCacheControl"
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "application/pdf"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The cached file in `If-None-Match` is the current one.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ScoreFileETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "No score file has the ID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "416": {
+            "description": "The range lies outside the file.",
+            "headers": {
+              "Content-Range": {
+                "description": "The file's size, such as `bytes */52428`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -478,6 +1259,12 @@
           }
         }
       },
+      "Email": {
+        "type": "string",
+        "format": "email",
+        "minLength": 3,
+        "maxLength": 254
+      },
       "SignIn": {
         "type": "object",
         "additionalProperties": false,
@@ -487,10 +1274,7 @@
         ],
         "properties": {
           "email": {
-            "type": "string",
-            "format": "email",
-            "minLength": 3,
-            "maxLength": 254
+            "$ref": "#/components/schemas/Email"
           },
           "password": {
             "$ref": "#/components/schemas/Password"
@@ -557,13 +1341,71 @@
           }
         }
       },
+      "SignInProviders": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "google"
+              ]
+            }
+          }
+        }
+      },
+      "SignInMethods": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sign_in_link"
+        ],
+        "properties": {
+          "sign_in_link": {
+            "description": "Whether members can sign in with a link sent by email.",
+            "type": "boolean"
+          }
+        }
+      },
+      "SignInLinkRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/Email"
+          }
+        }
+      },
+      "SignInLinkUse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "description": "The token after `#token=` in the sign-in link.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
       "MusicWorkItem": {
         "type": "object",
         "additionalProperties": false,
         "required": [
           "id",
           "title",
-          "version_count"
+          "version_count",
+          "revision"
         ],
         "properties": {
           "id": {
@@ -578,6 +1420,11 @@
           "version_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "revision": {
+            "description": "The revision that `If-Match` sends back. It is the number in `ETag`.",
+            "type": "integer",
+            "minimum": 1
           }
         }
       },
@@ -604,11 +1451,117 @@
             ]
           }
         }
+      },
+      "MusicWorkChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "ScoreType": {
+        "description": "The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).",
+        "type": "string",
+        "enum": [
+          "staff",
+          "numbered",
+          "chord",
+          "lead"
+        ]
+      },
+      "ScoreFileItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "score_type",
+          "format",
+          "size"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "score_type": {
+            "$ref": "#/components/schemas/ScoreType"
+          },
+          "format": {
+            "description": "The file format. Clients treat a value they do not know as a file to download.",
+            "type": "string",
+            "enum": [
+              "pdf"
+            ]
+          },
+          "size": {
+            "description": "The file's size in bytes.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52428800
+          }
+        }
+      },
+      "Version": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "catalog_number",
+          "score_files"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalog_number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "score_files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreFileItem"
+            }
+          }
+        }
+      },
+      "VersionList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            }
+          }
+        }
       }
     },
     "responses": {
       "BadRequest": {
         "description": "The request body is not JSON, or its content type is not `application/json`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The member's role may not do this, or another site sent the request.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -675,6 +1628,98 @@
               "$ref": "#/components/schemas/Problem"
             }
           }
+        }
+      },
+      "SignInRedirect": {
+        "description": "The browser goes to Google, to `/` signed in, or to `/sign-in-failed`.",
+        "headers": {
+          "Location": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "Set-Cookie": {
+            "description": "Sets or removes the sign-in attempt cookie `__Host-selah_sign_in`, and on success sets the session cookie `__Host-selah_session`. Both have `Path=/`, `Secure`, `HttpOnly` and `SameSite=Lax`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "No music work has the ID.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "PreconditionFailed": {
+        "description": "The resource changed after the revision in `If-Match`, or `If-Match` holds no revision.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "PreconditionRequired": {
+        "description": "The request has no `If-Match` header.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "VersionNotFound": {
+        "description": "No version has the ID.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "StorageUnavailable": {
+        "description": "The score file storage or the database is unavailable.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    },
+    "headers": {
+      "ETag": {
+        "description": "The revision of the music work, such as `\"3\"`. Each change adds 1.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "ScoreFileETag": {
+        "description": "The SHA-256 of the file's content in hex, in quotes.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "AcceptRanges": {
+        "description": "Always `bytes`.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "ScoreFileCacheControl": {
+        "description": "Always `private, no-cache`.",
+        "schema": {
+          "type": "string"
         }
       }
     }
