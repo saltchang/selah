@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE stored_file SET unused_since = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a52752efc476ba44a13f4a7d4934806869ef98e168c4d7dc8150b8bbb8dbeefb"
+}

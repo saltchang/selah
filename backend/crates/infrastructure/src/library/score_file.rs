@@ -64,7 +64,6 @@ impl PgScoreFileRepository {
         .execute(&mut *transaction)
         .await
         .map_err(|error| to_app_error(&error))?;
-        store.keep(file).await?;
         let row = sqlx::query_as!(
             Row,
             r#"INSERT INTO score_file (version_id, score_type, format, sha256, uploaded_at) VALUES ($1, $2, $3, $4, $5)
@@ -84,6 +83,8 @@ impl PgScoreFileRepository {
         audit::insert(&mut *transaction, event, Some(row.id))
             .await
             .map_err(|error| to_app_error(&error))?;
+        // Last before the commit, so that a failed insert leaves no file in the store that no row names.
+        store.keep(file).await?;
         transaction.commit().await.map_err(|error| to_app_error(&error))?;
         score_file(&row)
     }
@@ -139,6 +140,14 @@ impl PgScoreFileRepository {
         unused_before: SystemTime,
         store: &dyn ScoreFileStore,
     ) -> Result<usize, AppError> {
+        // A mark can be wrong: the marking update rechecks a row that an upload committed with its old snapshot.
+        sqlx::query!(
+            "UPDATE stored_file s SET unused_since = NULL
+             WHERE unused_since IS NOT NULL AND EXISTS (SELECT 1 FROM score_file f WHERE f.sha256 = s.sha256)"
+        )
+        .execute(&self.pool)
+        .await
+        .map_err(|error| to_app_error(&error))?;
         sqlx::query!(
             "UPDATE stored_file s SET unused_since = $1
              WHERE unused_since IS NULL AND NOT EXISTS (SELECT 1 FROM score_file f WHERE f.sha256 = s.sha256)",

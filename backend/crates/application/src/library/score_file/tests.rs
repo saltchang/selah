@@ -43,6 +43,7 @@ impl ByteStream for Chunks {
 enum Call {
     Stage(u64),
     Discard(String),
+    DiscardStagedBefore(SystemTime),
     Read(ContentHash, Range<u64>),
     Check(ContentHash),
     Attach(VersionId, ScoreType, ScoreFormat, String, AuditEvent),
@@ -102,6 +103,11 @@ impl ScoreFileStore for Recorder {
 
     fn discard(&self, staged: StagedFile) -> PortFuture<'_, ()> {
         self.record(Call::Discard(staged.name));
+        Box::pin(async { Ok(()) })
+    }
+
+    fn discard_staged_before(&self, before: SystemTime) -> PortFuture<'_, ()> {
+        self.record(Call::DiscardStagedBefore(before));
         Box::pin(async { Ok(()) })
     }
 
@@ -289,12 +295,15 @@ fn lists_the_versions_of_a_known_work() {
 }
 
 #[test]
-fn sweeps_the_files_unused_for_24_hours() {
+fn sweeps_the_staged_files_older_than_an_hour_and_the_files_unused_for_24_hours() {
     let recorder = Recorder::default();
     assert_eq!(block_on(sweep_unused_files(&recorder, &recorder, &Fixed)), Ok(2));
     assert_eq!(
         recorder.calls(),
-        vec![Call::Sweep(Fixed.now(), NOW + Duration::from_hours(76))]
+        vec![
+            Call::DiscardStagedBefore(NOW + Duration::from_hours(99)),
+            Call::Sweep(Fixed.now(), NOW + Duration::from_hours(76))
+        ]
     );
 }
 

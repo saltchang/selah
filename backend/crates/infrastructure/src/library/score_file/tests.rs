@@ -139,6 +139,8 @@ async fn attach_to_a_missing_version_is_not_found(pool: PgPool) {
     let uploaded = upload(&repository, &test.store, &library, missing, b"%PDF-x").await;
     assert_eq!(uploaded, Err(AppError::NotFound));
     assert_eq!(repository.stored().await, Ok(vec![]));
+    let hash = staged(&test.store, b"%PDF-x").await.hash;
+    assert_eq!(test.store.check(hash).await, Ok(StoredState::Missing));
 }
 
 #[sqlx::test]
@@ -164,6 +166,28 @@ async fn a_replaced_file_stays_for_24_hours_then_the_sweep_deletes_it(pool: PgPo
     assert_eq!(test.store.check(old.hash).await, Ok(StoredState::Missing));
     assert_eq!(test.store.check(new.hash).await, Ok(StoredState::Intact));
     assert_eq!(repository.stored().await, Ok(vec![new.hash]));
+}
+
+#[sqlx::test]
+async fn the_sweep_clears_the_mark_of_a_file_in_use(pool: PgPool) {
+    let test = TestStore::new();
+    let library = library(&pool).await;
+    let repository = PgScoreFileRepository::new(pool.clone());
+    let first = upload(&repository, &test.store, &library, library.version, b"%PDF-a")
+        .await
+        .unwrap();
+    // A mark that a sweep wrote while an upload of the same content was committing.
+    sqlx::query!("UPDATE stored_file SET unused_since = $1", OffsetDateTime::from(NOW))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let sweep = |now: SystemTime| repository.sweep(now, now - 24 * HOUR, &test.store);
+    assert_eq!(sweep(NOW + 99 * HOUR).await, Ok(0));
+    upload(&repository, &test.store, &library, library.version, b"%PDF-b")
+        .await
+        .unwrap();
+    assert_eq!(sweep(NOW + 100 * HOUR).await, Ok(0));
+    assert_eq!(test.store.check(first.hash).await, Ok(StoredState::Intact));
 }
 
 #[sqlx::test]

@@ -109,6 +109,18 @@ async fn discards_a_staged_file() {
 }
 
 #[tokio::test]
+async fn discards_only_the_staged_files_written_before_the_time() {
+    let test = TestStore::new();
+    assert_eq!(test.store.discard_staged_before(SystemTime::now()).await, Ok(()));
+    let staged = stage(&test.store, &[b"x"], 100).await.unwrap();
+    test.store.discard_staged_before(SystemTime::UNIX_EPOCH).await.unwrap();
+    assert_eq!(staged_names(&test.store), vec![staged.name]);
+    let later = SystemTime::now() + Duration::from_secs(1);
+    test.store.discard_staged_before(later).await.unwrap();
+    assert_eq!(staged_names(&test.store), Vec::<String>::new());
+}
+
+#[tokio::test]
 async fn check_finds_a_missing_and_a_changed_file() {
     let test = TestStore::new();
     let staged = stage(&test.store, &[b"%PDF-1.7"], 100).await.unwrap();

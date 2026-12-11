@@ -1,7 +1,7 @@
 use std::io::{ErrorKind, SeekFrom};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use application::error::{AppError, PortFuture};
 use application::library::score_file::{ByteStream, ScoreFileStore, StagedFile, StoredState};
@@ -66,6 +66,20 @@ impl FsScoreFileStore {
         let directory = path.parent().unwrap_or(&self.root);
         within_timeout(fs::create_dir_all(directory)).await?;
         within_timeout(fs::rename(staged_path, path)).await
+    }
+
+    async fn remove_staged_before(&self, before: SystemTime) -> Result<(), AppError> {
+        let mut entries = match in_time(fs::read_dir(self.staging())).await? {
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+            listed => listed.map_err(|error| unavailable(&error))?,
+        };
+        while let Some(entry) = within_timeout(entries.next_entry()).await? {
+            let written = within_timeout(entry.metadata()).await?.modified();
+            if written.map_err(|error| unavailable(&error))? < before {
+                remove_if_present(&entry.path()).await?;
+            }
+        }
+        Ok(())
     }
 
     async fn open(&self, hash: ContentHash, range: Range<u64>) -> Result<Box<dyn ByteStream>, AppError> {
@@ -175,6 +189,10 @@ impl ScoreFileStore for FsScoreFileStore {
 
     fn discard(&self, staged: StagedFile) -> PortFuture<'_, ()> {
         Box::pin(async move { remove_if_present(&self.staging().join(staged.name)).await })
+    }
+
+    fn discard_staged_before(&self, before: SystemTime) -> PortFuture<'_, ()> {
+        Box::pin(self.remove_staged_before(before))
     }
 
     fn read(&self, hash: ContentHash, range: Range<u64>) -> PortFuture<'_, Box<dyn ByteStream>> {

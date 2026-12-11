@@ -12,6 +12,9 @@ use crate::library::may_edit_library;
 /// How long the store keeps a file that no score file uses, so that a database backup made before still finds its
 /// files (docs/architecture/architecture.md#樂譜檔儲存, rule 7).
 pub const UNUSED_FILE_RETENTION: Duration = Duration::from_hours(24);
+/// How long the store keeps a staged file. An upload ends within the 30-second request timeout, so an older staged
+/// file belongs to an upload that a timeout, a closed connection or a stopped server cut off.
+pub const STAGED_FILE_RETENTION: Duration = Duration::from_hours(1);
 
 /// Bytes that arrive a chunk at a time. `None` ends them.
 pub trait ByteStream: Send {
@@ -46,6 +49,8 @@ pub trait ScoreFileStore: Send + Sync {
     /// Moves the staged file to its hash. When the store holds the hash already, deletes the staged file.
     fn keep<'a>(&'a self, staged: &'a StagedFile) -> PortFuture<'a, ()>;
     fn discard(&self, staged: StagedFile) -> PortFuture<'_, ()>;
+    /// Deletes each staged file last written before `before`.
+    fn discard_staged_before(&self, before: SystemTime) -> PortFuture<'_, ()>;
     /// The bytes of the file in `range`, which lies within the file.
     fn read(&self, hash: ContentHash, range: Range<u64>) -> PortFuture<'_, Box<dyn ByteStream>>;
     /// Deletes the file. Deleting a file that is not there succeeds.
@@ -163,7 +168,8 @@ pub async fn list_versions(
     repository.versions(work).await
 }
 
-/// Deletes the stored files that no score file has used for `UNUSED_FILE_RETENTION`, and resolves to their number.
+/// Deletes the staged files older than `STAGED_FILE_RETENTION` and the stored files that no score file has used for
+/// `UNUSED_FILE_RETENTION`, and resolves to the number of stored files it deleted.
 ///
 /// # Errors
 ///
@@ -174,8 +180,9 @@ pub async fn sweep_unused_files(
     clock: &dyn Clock,
 ) -> Result<usize, AppError> {
     let now = clock.now();
-    let unused_before = now.checked_sub(UNUSED_FILE_RETENTION).unwrap_or(SystemTime::UNIX_EPOCH);
-    repository.sweep(now, unused_before, store).await
+    let before = |age| now.checked_sub(age).unwrap_or(SystemTime::UNIX_EPOCH);
+    store.discard_staged_before(before(STAGED_FILE_RETENTION)).await?;
+    repository.sweep(now, before(UNUSED_FILE_RETENTION), store).await
 }
 
 /// Each hash the store should hold but does not hold intact, with what the store found.

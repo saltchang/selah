@@ -263,6 +263,10 @@ impl ScoreFileStore for Scores {
         Box::pin(async { Ok(()) })
     }
 
+    fn discard_staged_before(&self, _: SystemTime) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
     fn read(&self, hash: ContentHash, range: Range<u64>) -> PortFuture<'_, Box<dyn ByteStream>> {
         let result = self.available().map(|()| {
             let stored = self.stored.lock().unwrap();
