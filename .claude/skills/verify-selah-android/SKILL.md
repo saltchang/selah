@@ -35,6 +35,8 @@ Give the device a key that can only forward these two ports, because a stolen ke
 restrict,port-forwarding,permitlisten="5037",permitopen="127.0.0.1:18080",command="/usr/bin/false" ssh-ed25519 AAAA... <name>
 ```
 
+`-R 5037` opens the device's adb server on the loopback address of the development machine, so every process and user on that machine can control the device during the run. Use a development machine that only you use, and close the SSH connection after the run.
+
 The SSH server must allow remote forwarding for that user (`AllowTcpForwarding all` or `remote`, with `PermitListen 5037`).
 
 The environment is ready when `adb devices` on the development machine lists the device as `device`. With the pairing done, steps 4 to 6 took about 2 minutes.
@@ -115,7 +117,7 @@ Measured on a development machine with 2 build cores and a phone on a long route
 | Build the APK after a change to the App's Rust code | 96 seconds |
 | Install the APK | 30 minutes over 50 KB per second |
 | Run the four flows | 124 seconds |
-| From a change to the App's code to the result of the four flows | about 34 minutes, 30 of them to install over 50 KB per second |
+| From a change to the App's code to the result of the four flows | about 34 minutes |
 
 ## Cleanup
 

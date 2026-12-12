@@ -193,11 +193,8 @@ test("signs in while the App's process keeps running", async ({
 
 test("signs in with 「不保留活動」 on", async () => {
   await shell("settings put global always_finish_activities 1");
-  try {
-    await signIn(async () => {});
-  } finally {
-    await shell("settings put global always_finish_activities 0");
-  }
+  await signIn(async () => {});
+  await shell("settings put global always_finish_activities 0");
 });
 
 test("signs in after Android ends the App's process while the App stays in recents", async () => {

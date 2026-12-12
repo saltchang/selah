@@ -13,7 +13,7 @@ use keyring_core::Entry;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
-#[cfg(desktop)]
+#[cfg(not(target_os = "android"))]
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
 use ureq::Agent;
@@ -311,8 +311,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // A Linux desktop without an installed package learns the selah scheme here.
     #[cfg(target_os = "linux")]
     app.deep_link().register_all()?;
-    // On Android the App reads deep links from `RunEvent::Opened` instead (see `run`).
-    #[cfg(desktop)]
+    #[cfg(not(target_os = "android"))]
     {
         let handle = app.handle().clone();
         app.deep_link()
