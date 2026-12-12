@@ -92,7 +92,7 @@ Image 規則：
 2. Beta 環境部署這個 digest 的 image，並為 Deployment 建立 Deployment status。這個 status 觸發 `deploy` workflow。Workflow 確認 state 是 `success`、`description` 與 `X.Y.Z` 的 digest 相同，再以 beta environment 的 secret `BASE_URL` 執行 `deploy/smoke.sh`，做法與 [dev 環境](#main-的自動部署)相同。
 3. 維護者在 beta 環境驗收後，執行 `promote` workflow，輸入版本號。`deploy/promote-check.sh` 先確認兩件事，任一不成立時 workflow 寫出原因並失敗：
    - 這個版本有一筆 `beta` 的 Deployment，它有 state 為 `success`、`description` 為該版本 digest 的 Deployment status；
-   - 這個版本不比目前的 stable 版舊。Stable 版是最新的一個不是 draft、也沒有 Pre-release 標記的發行版。
+   - 這個版本不比目前的 stable 版舊。Stable 版是不是 draft、也沒有 Pre-release 標記的發行版中版本號最大的一個。
 4. 通過後，CI 以 `docker buildx imagetools create` 把 `stable`、`X.Y` 與 `X` 改指到該版本的 digest，不重新建置。接著 CI 取消該發行版的 Pre-release 標記，並設為 Latest。
 5. 最後 CI 以 `deploy/verify-release.sh stable` 驗證。Cosign 的簽章與 SBOM 的 attestation 綁在 digest 上，所以 `stable` tag 沿用 `X.Y.Z` 的簽章。
 
