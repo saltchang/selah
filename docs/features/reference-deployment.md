@@ -50,4 +50,4 @@ Scenario：
 - `SELAH_DOMAIN` 是 `localhost` 時，Caddy 以自己的憑證機構簽發憑證，所以 `curl` 需要 `--insecure`。
 - 「Migration 失敗時 selah 不啟動」與「升級、備份與還原的演練」改變狀態，放在最後執行，演練在最後。之後以 `docker compose --file deploy/compose.yaml down --volumes` 清除。
 - 沒有設定 `SELAH_IMAGE` 時，Docker Compose 拉取 `main` 的 image，scenario 測到的不是這個 commit。
-- 演練從最新、不是 draft，而且已附 `selah-deploy-*.tar.gz` 的發行版開始，所以 `gh` 要能讀 repo 的 Releases。Release job 上傳參考部署之前，演練從前一個發行版開始。GHCR 的 `selah` package 不是 public 時，拉取發行版的 image 失敗，演練也失敗。
+- 演練從最新、不是 draft、沒有 Pre-release 標記，而且已附 `selah-deploy-*.tar.gz` 的發行版開始，就是 stable 版，所以 `gh` 要能讀 repo 的 Releases。還沒有 stable 版時，演練從最新的 Pre-release 開始。Release job 上傳參考部署之前，演練跳過該發行版。GHCR 的 `selah` package 不是 public 時，拉取發行版的 image 失敗，演練也失敗。

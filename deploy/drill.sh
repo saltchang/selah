@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The drill of docs/self-hosting/README.md: installs the latest release with the reference deployment as an operator
+# The drill of docs/self-hosting/README.md: installs the stable release with the reference deployment as an operator
 # does, adds a music work with a score file, upgrades to the image of this commit, then backs up and restores. A restore
 # from a backup that lacks one score file must fail. CI runs it in the image job after the other scenarios of the
 # reference deployment.
@@ -35,11 +35,14 @@ check_library() {
   echo "music work $work_id and its score file $score_file are readable"
 }
 
-step "Install the latest release as docs/self-hosting/README.md#安裝 says"
-# A 0.x release is a pre-release, which GitHub does not count as the latest release. The release job uploads the
-# reference deployment some time after release-please creates the release, so a release without it is skipped.
+step "Install the stable release as docs/self-hosting/README.md#安裝 says"
+# The stable release is the newest one without the Pre-release mark; a pre-release is on the beta channel. The release
+# job uploads the reference deployment some time after release-please creates the release, so a release without it is
+# skipped.
+# shortcut: until the promote workflow makes the first release stable, the drill starts from the newest pre-release.
+# Delete the fallback once a stable release exists.
 tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select((.draft | not)
-  and any(.assets[]; .name | test("^selah-deploy-.*\\.tar\\.gz$")))] | sort_by(.created_at) | last | .tag_name')
+  and any(.assets[]; .name | test("^selah-deploy-.*\\.tar\\.gz$")))] | sort_by((.prerelease | not), .created_at) | last | .tag_name')
 [ -n "$tag" ] || { echo "no release has the reference deployment"; exit 1; }
 gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'selah-deploy-*.tar.gz' --dir "$work" --clobber
 release=$(find "$work" -maxdepth 1 -name 'selah-deploy-*.tar.gz' -printf '%f\n' | sed 's/\.tar\.gz$//')

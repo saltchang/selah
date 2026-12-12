@@ -1,6 +1,8 @@
 name: Deploy
+# deploy/dev-deploy-result.sh finds the runs of dev by this title.
+run-name: Deploy to ${{ github.event.deployment.environment }}
 
-# The dev environment pulls the image by itself and reports it as a GitHub Deployment status.
+# The dev and beta environments pull the image by themselves and report it as a GitHub Deployment status.
 # That report starts this workflow, so no runner waits for the image or the report: docs/architecture/operations.md#main-的自動部署
 on:
   deployment_status:
@@ -9,46 +11,50 @@ permissions:
   contents: read
 
 jobs:
-  dev:
-    if: github.event.deployment.environment == 'dev' && contains(fromJSON('["success", "failure", "error"]'), github.event.deployment_status.state)
+  check:
+    if: contains(fromJSON('["dev", "beta"]'), github.event.deployment.environment) && contains(fromJSON('["success", "failure", "error"]'), github.event.deployment_status.state)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # The dev environment holds the BASE_URL secret; the job creates no deployment, so only the dev environment reports one.
+    # Each environment holds its BASE_URL secret; the job creates no deployment, so only the environment reports one.
     environment:
-      name: dev
+      name: ${{ github.event.deployment.environment }}
       deployment: false
     permissions:
       contents: read
       packages: read
+    env:
+      ENVIRONMENT: ${{ github.event.deployment.environment }}
+      # dev runs the image of a commit of main; beta runs the image of the release that the deploy-beta workflow names.
+      IMAGE: ghcr.io/${{ github.repository }}:${{ github.event.deployment.environment == 'beta' && github.event.deployment.payload.version || github.event.deployment.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check that the dev environment reports success
+      - name: Check that the environment reports success
         env:
           STATE: ${{ github.event.deployment_status.state }}
         run: |
-          echo "dev reports: $STATE"
+          echo "$ENVIRONMENT reports: $STATE"
           [ "$STATE" = success ]
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Check that the dev environment reports the digest of this commit's image
+      - name: Check that the environment reports the digest of the deployed image
         env:
-          IMAGE: ghcr.io/${{ github.repository }}:${{ github.event.deployment.sha }}
           REPORTED: ${{ github.event.deployment_status.description }}
         run: |
           digest=$(docker buildx imagetools inspect "$IMAGE" | awk '/^Digest:/ { print $2 }')
-          echo "image digest: $digest, dev reports: $REPORTED"
+          echo "$IMAGE digest: $digest, $ENVIRONMENT reports: $REPORTED"
           [ -n "$digest" ] && [ "$digest" = "$REPORTED" ]
-      - name: Check the readiness of the dev environment
+      - name: Check the readiness of the environment
         timeout-minutes: 2
         env:
           SMOKE_URL: ${{ secrets.BASE_URL }}
         run: deploy/smoke.sh
       - name: Show the time from the merge to a ready dev environment
+        if: env.ENVIRONMENT == 'dev'
         env:
           SHA: ${{ github.event.deployment.sha }}
         run: |

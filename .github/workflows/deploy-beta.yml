@@ -1,0 +1,43 @@
+name: Deploy beta
+
+# The maintainer runs it to put a release on the beta environment. It only creates the Deployment; the beta environment
+# pulls the image by itself and reports a Deployment status, which starts deploy.yml: docs/architecture/operations.md#beta-與-stable
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to deploy, such as 0.4.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# shell: bash adds pipefail, so a failed command before | tee fails the step.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy-beta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Create a beta Deployment of the release's image digest
+        run: |
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION is not a version X.Y.Z"; exit 1; }
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq --raw-output .digest)
+          [ -n "$digest" ] || { echo "::error::$IMAGE:$VERSION does not exist"; exit 1; }
+          jq --null-input --arg ref "v$VERSION" --arg version "$VERSION" --arg digest "$digest" \
+            '{ref: $ref, environment: "beta", payload: {version: $version, digest: $digest}, required_contexts: [], auto_merge: false,
+              description: $digest}' |
+            gh api "repos/$GH_REPO/deployments" --input - --jq '"Deployment \(.id): \(.ref) at \(.sha), \(.payload.digest)"' |
+            tee -a "$GITHUB_STEP_SUMMARY"

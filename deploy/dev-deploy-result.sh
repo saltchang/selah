@@ -9,8 +9,8 @@ sha=${1:-$(git ls-remote origin refs/heads/main | cut -f1)}
 deadline=$(($(date +%s) + ${DEPLOY_WAIT_SECONDS:-1500}))
 
 finished() {
-  gh run list --workflow deploy.yml --event deployment_status --commit "$sha" --json conclusion,status,url \
-    --jq '[.[] | select(.status == "completed" and .conclusion != "skipped")][0] // empty | "\(.conclusion) \(.url)"'
+  gh run list --workflow deploy.yml --event deployment_status --commit "$sha" --json conclusion,status,url,displayTitle \
+    --jq '[.[] | select(.displayTitle == "Deploy to dev" and .status == "completed" and .conclusion != "skipped")][0] // empty | "\(.conclusion) \(.url)"'
 }
 
 until run=$(finished) && [ -n "$run" ]; do

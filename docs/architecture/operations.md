@@ -65,17 +65,44 @@ Image 規則：
 
 ## 發版
 
-1. selah 用 Semantic Versioning。`backend/` 與 `frontend/` 用同一個版本號。`1.0.0` 之前的 `0.x` 是預先發行，GitHub 把它們標為 pre-release。
+1. selah 用 Semantic Versioning。`backend/` 與 `frontend/` 用同一個版本號，格式一律是 `X.Y.Z`，不帶 `-beta.N`。Pre-release 標記只代表 beta channel，0.x 的 stable 版也是一般發行版（[beta 與 stable](#beta-與-stable)）。
 2. CI 為 `main` 的每個 commit 建置並發布 image，並以 Sigstore attest 它的 SLSA build provenance（[`main` 的自動部署](#main-的自動部署)）。
 3. GHCR 上的 `selah` package 是公開的，維運者與 CI 的 `verify-release` job 不登入就能拉取 image。新的 package 預設是 private，所以 repo owner 在第一次發版前，於 package 的設定把可見度改為 public。
 4. release-please 依 Conventional Commits 維護一個 release PR，內容是下一個版本號與 `CHANGELOG.md`。CI 以 `GITHUB_TOKEN` 更新 release PR。GitHub 為這個更新建立 `pull_request` 的 CI run，但這個 run 等維護者核准後才執行，所以 release PR 的 required check 不會自動執行。Release PR 在每次合併進 `main` 後都會更新，所以 CI 不在每次更新後執行這些檢查。
 5. 維護者決定發版時，在 release PR 的 merge box 按 Approve workflows to run，核准最新一次更新的 CI run。這個 run 與 `main` 比較，判斷哪些 job 執行；release PR 修改 `Cargo.toml` 與 `Cargo.lock`，所以第一次核准的 run 執行 `backend`、`image` 與 `security`。之後核准的 run 只執行輸入與上一次通過時不同的 job。
 6. 五個 required check 都通過後，有 repo 寫入權限的人合併 release PR。合併後，release-please 打 tag，並建立 draft 的發行版。CI 先發布這個 commit 的 image，再以 cosign keyless 簽署它，並以 Syft 產生 CycloneDX SBOM 並 attest 到 image。
-7. 簽署與 attest 之後，CI 才為同一個 image 加上版本 tag，所以版本 tag 存在就代表 image 已簽署。CI 不重新建置，所以發行版的 image digest 與 `main` 上建置的相同。最後 CI 在發行版附上 SBOM 與參考部署的檔案，並公開發行版。另一個 job 在沒有建置與簽署的 runner 上，以維運者的方式驗證簽章、SBOM 與 build provenance。
+7. 簽署與 attest 之後，CI 才為同一個 image 加上版本 tag，所以版本 tag 存在就代表 image 已簽署。CI 不重新建置，所以發行版的 image digest 與 `main` 上建置的相同。最後 CI 在發行版附上 SBOM 與參考部署的檔案，並公開發行版，標為 Pre-release。另一個 job 在沒有建置與簽署的 runner 上，以維運者的方式驗證簽章、SBOM 與 build provenance。
 8. Sigstore 暫時失敗時，例如 `rekor.sigstore.dev` 回 `500`，`release` job 在簽署或 attest 的步驟失敗。維護者先在 <https://status.sigstore.dev/> 確認事故，再於 CI run 的頁面重跑失敗的 job。重跑的 job 使用 `release-please` job 已有的輸出，所以不再打 tag 或建立發行版。重跑的 `release` job 跳過前一次 attempt 已完成的簽署與 attest，版本 tag 每次都指向同一個 digest。
-9. 每個發行版有 image tag `X.Y.Z`、`X.Y` 與 `X`。發行版附的 Compose 檔以 `X.Y.Z` 與 digest 釘選 image。
+9. 每個 channel 的 image tag 見 [beta 與 stable](#beta-與-stable)。發行版附的 Compose 檔以 `X.Y.Z` 與 digest 釘選 image。本專案不提供 `latest` tag。
 10. Release notes 有 `CHANGELOG.md` 中這個發行版的內容，包括破壞性的修改。CI 另外加上新增的 migration、支援的 PostgreSQL 主要版本、能直接升到這個發行版的最舊發行版，以及以 image 回退時能回到的最舊發行版。後兩者是最近一個刪除資料表或欄位的發行版的前一個發行版（[升級路徑](#升級路徑)），而且不早於上一個主要版本的最後一個發行版。
 11. Tauri App 的安裝檔在發版時建置與簽署。
+
+### Beta 與 stable
+
+每個發行版先在 beta channel。維護者在 beta 環境驗收後，把同一個 image digest promote 到 stable channel，所以教會只拿到驗收過的版本。
+
+| Channel | Image tag | GitHub Release | 誰使用 |
+| --- | --- | --- | --- |
+| beta | `beta` 與 `X.Y.Z` | 標為 Pre-release | 維護者的 beta 環境 |
+| stable | `stable`、`X.Y`、`X` 與 `X.Y.Z` | 標為 Latest，沒有 Pre-release 標記 | 教會 |
+
+步驟：
+
+1. 維護者執行 `deploy-beta` workflow，輸入版本號。CI 建立一筆 GitHub Deployment：`environment` 是 `beta`，`ref` 是 `vX.Y.Z`，`payload` 是 `version` 與 `X.Y.Z` tag 指向的 `digest`。
+2. Beta 環境部署這個 digest 的 image，並為 Deployment 建立 Deployment status。這個 status 觸發 `deploy` workflow。Workflow 確認 state 是 `success`、`description` 與 `X.Y.Z` 的 digest 相同，再以 beta environment 的 secret `BASE_URL` 執行 `deploy/smoke.sh`，做法與 [dev 環境](#main-的自動部署)相同。
+3. 維護者在 beta 環境驗收後，執行 `promote` workflow，輸入版本號。`deploy/promote-check.sh` 先確認兩件事，任一不成立時 workflow 寫出原因並失敗：
+   - 這個版本有一筆 `beta` 的 Deployment，它有 state 為 `success`、`description` 為該版本 digest 的 Deployment status；
+   - 這個版本不比目前的 stable 版舊。Stable 版是不是 draft、也沒有 Pre-release 標記的發行版中版本號最大的一個。
+4. 通過後，CI 以 `deploy/verify-release.sh X.Y.Z` 驗證該版本，再以 `docker buildx imagetools create` 把 `stable`、`X.Y` 與 `X` 改指到該版本的 digest，不重新建置。接著 CI 取消該發行版的 Pre-release 標記，並設為 Latest。
+5. 最後 CI 以 `deploy/verify-release.sh stable` 驗證。Cosign 的簽章與 SBOM 的 attestation 綁在 digest 上，所以 `stable` tag 沿用 `X.Y.Z` 的簽章。
+
+Beta 環境不在本 repo。兩邊的約定與 [dev 環境](#main-的自動部署)相同，只有下列不同：
+
+| 項目 | 約定 |
+| --- | --- |
+| 部署的對象 | 部署端讀 `environment` 為 `beta` 的最新 Deployment，拉取 `ghcr.io/saltchang/selah@<payload.digest>`，不讀 `main` tag |
+| 回報 | 部署端為 CI 建立的那筆 Deployment 建立 Deployment status，不另外建立 Deployment；確認版本時比對 `selah_build_info` 的 `commit` 與 Deployment 的 `sha`；`description` 是 `payload.digest` |
+| Secret | Beta environment 有自己的 `BASE_URL` |
 
 ## 升級與回退
 
@@ -169,4 +196,4 @@ Metrics port 以 Prometheus 的格式提供：
 | `GET /health/live` | Process 能處理請求 | `200` |
 | `GET /health/ready` | PostgreSQL 在 1 秒內回應，且本發行版的 migration 全部套用 | `200`，或 `503` 與失敗的檢查名稱 |
 
-Health 端點不需要登入工作階段，只回傳檢查名稱與結果，不回傳版本號。部署後的檢查見 [`main` 的自動部署](#main-的自動部署)。Readiness 不檢查樂譜檔儲存，因為它失敗時只有樂譜檔的上傳與下載受影響（[可靠性](architecture.md#可靠性)）。
+Health 端點不需要登入工作階段，只回傳檢查名稱與結果，不回傳版本號。部署後的檢查見 [`main` 的自動部署](#main-的自動部署)與 [beta 與 stable](#beta-與-stable)。Readiness 不檢查樂譜檔儲存，因為它失敗時只有樂譜檔的上傳與下載受影響（[可靠性](architecture.md#可靠性)）。
