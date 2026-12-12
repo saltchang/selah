@@ -4,3 +4,4 @@
 fn main() {
     selah_app::run();
 }
+fn  badly_formatted ( ) { }
