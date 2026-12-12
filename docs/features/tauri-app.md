@@ -15,14 +15,14 @@
 
 ## How to get to it (user POV)
 
-成員安裝 Linux 的 deb 或 Android 的 APK，兩者都是 CI 的 artifact：`image` job 的 `selah-app-linux` 與 `android` job 的 `selah-app-android`。成員開啟 App，輸入 server 網址，按下「連線」，再按下「在瀏覽器登入」。
+成員安裝 Linux 的 deb 或 Android 的 APK，兩者都是 CI 的 artifact：`app` job 的 `selah-app-linux` 與 `android` job 的 `selah-app-android`。成員開啟 App，輸入 server 網址，按下「連線」，再按下「在瀏覽器登入」。
 
 ## Driving it with verify-selah
 
 Preconditions:
 
 - verify-selah 的 Launch 已完成，HTTP port 是 `18080`。
-- Linux 的 scenario 需要 WebKitGTK 4.1、`webkit2gtk-driver`、`xvfb`、`gnome-keyring`、`xdg-utils` 與 `tauri-driver` 2.2.0。CI 的 `image` job 以 apt 與 `cargo install` 安裝它們。
+- Linux 的 scenario 需要 WebKitGTK 4.1、`webkit2gtk-driver`、`xvfb`、`gnome-keyring`、`xdg-utils` 與 `tauri-driver` 2.2.0。CI 的 `app` job 以 `cargo install` 安裝 `tauri-driver`，再把它與 App 交給 `image` job。`image` job 以 apt 安裝其他套件，再執行登入的 E2E。
 - 實機檢查表需要一支 Android 手機、一台 Android 平板，以及手機與平板都連得到、執行這個 commit 的建置的 selah。這個 selah 以 `https` 提供服務，憑證要受公開信任，因為 App 只對這台裝置上的 server 接受 `http`，也不讀裝置的憑證儲存。
 
 Scenario：
