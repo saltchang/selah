@@ -42,7 +42,9 @@ jobs:
       - name: Find the release's image
         id: image
         run: |
-          echo "digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq --raw-output .digest)" | tee -a "$GITHUB_OUTPUT"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq --raw-output .digest)
+          [ -n "$digest" ] || { echo "::error::$IMAGE:$VERSION does not exist"; exit 1; }
+          echo "digest=$digest" | tee -a "$GITHUB_OUTPUT"
       - name: Check that the release passed the beta environment and is not older than stable
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
