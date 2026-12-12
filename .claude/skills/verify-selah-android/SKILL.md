@@ -115,6 +115,7 @@ Measured on a development machine with 2 build cores and a phone on a long route
 | Build the APK after a change to the App's Rust code | 96 seconds |
 | Install the APK | 30 minutes over 50 KB per second |
 | Run the four flows | 124 seconds |
+| From a change to the App's code to the result of the four flows | about 34 minutes, 30 of them to install over 50 KB per second |
 
 ## Cleanup
 

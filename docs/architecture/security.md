@@ -174,7 +174,7 @@ Tauri App 的 webview 與 server 不同站，所以不能用 cookie；App 用 be
 3. Webview 透過 App 的 Rust 程序呼叫 API，由 Rust 程序加上 token。
 4. Webview 只能使用 App 明確允許的指令，並且不能載入遠端的 script。
 5. Server 只對 client 類型 `app` 的登入工作階段接受 bearer token，只對 `web` 的接受 cookie。
-6. App 把等待 deep link 的登入（PKCE verifier 與 state）存在規則 2 的安全儲存，所以 Android 結束 App 的程序之後，新的程序仍能完成登入。App 取出它之後立刻刪除，所以一次登入只回應一個 deep link。登入開始 15 分鐘後，App 刪除它而不使用。Verifier 不進 URL，也不交給 server 保存。
+6. App 把等待 deep link 的登入（PKCE verifier 與 state）存在規則 2 的安全儲存，所以 Android 銷毀 App 的 Activity 或結束 App 的程序之後，App 仍能完成登入。App 取出它之後立刻刪除，所以一次登入只回應一個 deep link。登入開始 15 分鐘後，App 刪除它而不使用。Verifier 不進 URL，也不交給 server 保存。
 7. 成員在 App 登出時，server 先結束 App 工作階段，App 才刪除裝置上的 token 與離線儲存。Server 無法連線時，App 保留 token，成員可以再登出一次。
 8. App 以 App 內建的公開根憑證驗證 server 的憑證，不讀作業系統的憑證儲存。App 只連到憑證受公開信任的 server，不支援以教會自己的 CA 簽發憑證的 server。
 
@@ -183,7 +183,7 @@ Tauri App 的 webview 與 server 不同站，所以不能用 cookie；App 用 be
 | 平台 | 驗證狀態 |
 | --- | --- |
 | Linux 桌面 | CI 的 `image` 以 tauri-driver 執行 App：App 開啟登入頁後結束程序；成員在系統瀏覽器登入，deep link 把結果交給新的 App 程序，App 顯示作品列表。成員登出後，App 重新啟動時停在登入畫面。 |
-| Android 手機與平板 | CI 的 `android` 在模擬器安裝 debug APK，App 顯示第一個畫面。需求方照 [Tauri App](../features/tauri-app.md) 的實機檢查表在實機確認系統瀏覽器登入與 deep link。 |
+| Android 手機與平板 | CI 的 `android` 在模擬器安裝 debug APK，App 顯示第一個畫面。Agent 以 [verify-selah-android](../../.claude/skills/verify-selah-android/SKILL.md) 在 Android 手機執行四個登入流程，App 都顯示作品列表：程序持續執行、「不保留活動」開啟、Android 結束 App 的程序，以及成員從「最近使用的應用程式」滑掉 App。需求方照 [Tauri App](../features/tauri-app.md) 的實機檢查表在手機與平板確認其餘步驟。 |
 | Windows、macOS、iOS 與 iPadOS | 尚未驗證：目前沒有這些平台的裝置與付費的 runner。 |
 
 Deep link 只用自訂 scheme `selah://`。自架時每間教會的網域不同；universal link 與 app link 要把網域寫進 App，並在每個網域放驗證檔，一個 App 無法事先列出所有教會的網域。

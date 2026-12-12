@@ -6,7 +6,7 @@
 
 - `tauri-app.server`：App 第一次啟動時顯示「連線到教會的 selah」表單，只接受 `https` 網址，以及這台裝置上的 server（`localhost`、`127.0.0.1` 或 `::1`）的 `http` 網址，並記住網址的 origin。
 - `tauri-app.sign-in`：成員按下「在瀏覽器登入」後，系統瀏覽器開啟 `<server>/app-sign-in#code_challenge=<challenge>&state=<state>`。成員登入並按下「允許 App 登入」後，瀏覽器以 `selah://app-sign-in?code=<code>&state=<state>` 開回 App，App 以 code 與 PKCE verifier 呼叫 `POST /api/v1/app-sessions` 換得 token。成員在瀏覽器改用 Google 或登入連結時，瀏覽器登入後直接顯示「允許 App 登入」。
-- `tauri-app.process-ended`：App 把等待 deep link 的登入存在安全儲存。Android 在成員使用瀏覽器時結束 App 的程序之後，deep link 啟動新的程序，新的程序完成登入並顯示作品列表。一次登入只回應一個 deep link；登入開始 15 分鐘後，App 不再接受它的 deep link。
+- `tauri-app.process-ended`：App 把等待 deep link 的登入存在安全儲存。成員使用瀏覽器時，Android 可能銷毀 App 的 Activity，或結束 App 的程序。之後 deep link 重建 Activity 或啟動新的程序，App 完成登入並顯示作品列表。一次登入只回應一個 deep link；登入開始 15 分鐘後，App 不再接受它的 deep link。
 - `tauri-app.music-works`：登入後 App 顯示作品列表，與 web client 的列表相同。App 以 bearer token 讀樂譜檔，所以樂譜閱讀器與[存到裝置](offline.md)都能使用。App 讀得到 server 接受的最大樂譜檔，50 MiB。
 - `tauri-app.sign-out`：成員按下「登出」後，server 結束 App 工作階段，App 刪除裝置上的 token 與離線儲存，並顯示登入畫面。舊的 token 之後得到 `401`。Server 無法連線時，App 保留 token，顯示原因，成員可以再登出一次。
 - `tauri-app.bearer`：API 只對 `app` 登入工作階段的 token 接受 bearer token。以 `web` 登入工作階段的 token 當作 bearer token 時，API 回 `401`。
@@ -23,6 +23,7 @@ Preconditions:
 
 - verify-selah 的 Launch 已完成，HTTP port 是 `18080`。
 - Linux 的 scenario 需要 WebKitGTK 4.1、`webkit2gtk-driver`、`xvfb`、`gnome-keyring`、`xdg-utils` 與 `tauri-driver` 2.2.0。CI 的 `app` job 以 `cargo install` 安裝 `tauri-driver`，再把它與 App 交給 `image` job。`image` job 以 apt 安裝其他套件，再執行登入的 E2E。
+- Android 的 scenario 需要 [verify-selah-android](../../.claude/skills/verify-selah-android/SKILL.md) 的 Android 環境，以及這個 commit 的 debug APK 已安裝在裝置上。
 - 實機檢查表需要一支 Android 手機、一台 Android 平板，以及手機與平板都連得到、執行這個 commit 的建置的 selah。這個 selah 以 `https` 提供服務，憑證要受公開信任，因為 App 只對這台裝置上的 server 接受 `http`，也不讀裝置的憑證儲存。
 
 Scenario：
@@ -44,13 +45,18 @@ Scenario：
 
 - **需要更新的是 server 或 App，以及大於 10 MB 的回應**：執行 `pnpm --filter app test` 與在 `frontend/apps/app/src-tauri` 執行 `cargo test --locked`。`App.test.tsx` 的測試通過：App 收到 `server-outdated` 事件後顯示「selah server 需要升級」，收到 `app-outdated` 事件後顯示「App 需要更新」；按下「登出」後顯示登入畫面。`tauri.test.ts` 的測試通過：App 讀到 11 MiB 的 body，每個 byte 都相同；server 登出成功或已經沒有這個工作階段時才呼叫 `forget_session`。`server::tests` 的測試通過：`outdated` 對比 `0.1.0` 舊或無法讀取的發行版回 server，對主版本較新的發行版回 App；`lacks_app_sign_in` 只把 `404` 當成沒有 App 登入。`sign_in::tests` 的測試通過：等待中的登入在 15 分鐘內從保存的值還原，15 分鐘以後不還原。
 - **Android 模擬器顯示第一個畫面**：在 CI 的 `android` job 執行。`.github/ci/android-first-screen.sh` 印出 `The App shows its first screen.`，artifact `android-first-screen` 的 `first-screen.png` 顯示「連線到教會的 selah」表單。
+- **在 Android 裝置，Activity 被銷毀或程序結束後完成登入**：照 verify-selah-android 的 Run the flows 執行 `e2e/android-app.spec.ts`。4 個測試都通過，每個測試結束時 App 的列表有 50 筆：
+  1. App 的程序持續執行。
+  2. 「不保留活動」開啟。
+  3. App 留在「最近使用的應用程式」中，測試以 `am kill` 結束 App 的程序。
+  4. 測試從「最近使用的應用程式」移除 App 的 task，並結束 App 的程序。
 - **實機檢查表**：在 Android 手機與 Android 平板各做一次下列步驟，並錄影：
   1. 從 `selah-app-android` artifact 安裝 APK，開啟 selah App。畫面顯示「連線到教會的 selah」。
   2. 輸入 server 網址，按下「連線」。畫面顯示「登入」與「在瀏覽器登入」。
   3. 按下「在瀏覽器登入」。系統瀏覽器開啟「登入 selah App」頁。
   4. 在瀏覽器登入，按下「允許 App 登入」，再按下「開啟 selah App」。系統回到 selah App。
   5. App 顯示作品列表。關閉 App 再開啟，App 不必再登入就顯示作品列表。
-  6. 在 Android 的「開發人員選項」開啟「不保留活動」，讓 Android 在 App 離開畫面時結束 App 的程序。按下「登出」，再按下「在瀏覽器登入」。在瀏覽器以 Google 或登入連結登入，按下「允許 App 登入」與「開啟 selah App」。App 顯示作品列表。完成後關閉「不保留活動」。
+  6. 在 Android 的「開發人員選項」開啟「不保留活動」，讓 Android 在 App 離開畫面時銷毀 App 的 Activity。按下「登出」，再按下「在瀏覽器登入」。在瀏覽器以 Google 或登入連結登入，按下「允許 App 登入」與「開啟 selah App」。App 顯示作品列表。完成後關閉「不保留活動」。
   7. 開啟一件作品中大於 10 MB 的 PDF 樂譜檔。樂譜閱讀器顯示第一頁。
   8. 按下「登出」。App 顯示登入畫面。關閉 App 再開啟，App 仍顯示登入畫面。
 
