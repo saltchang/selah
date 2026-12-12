@@ -78,17 +78,21 @@ const bridge = async (socket: string) => {
   const connections = on(listener, "connection", {
     signal,
   }) as AsyncIterableIterator<[Socket]>;
+  const ignore = () => undefined;
   void (async () => {
     for await (const [client] of connections) {
-      const remote = await device.open(`localabstract:${socket}`);
-      remote.on("data", client.write.bind(client));
-      remote.on("close", client.destroy.bind(client));
-      client.on("close", () => void remote.close().catch(() => undefined));
       void (async () => {
+        const opening = device.open(`localabstract:${socket}`);
+        const timer = setTimeout(() => client.destroy(), 10_000);
+        const remote = await opening.finally(() => clearTimeout(timer));
+        if (client.destroyed) return remote.close();
+        remote.on("data", client.write.bind(client));
+        remote.on("close", client.destroy.bind(client));
+        client.on("close", () => void remote.close().catch(ignore));
         for await (const data of client) await remote.write(data as Buffer);
-      })().catch(() => undefined);
+      })().catch(() => client.destroy());
     }
-  })().catch(() => undefined);
+  })().catch(ignore);
   const address = listener.address();
   return {
     port: typeof address === "object" && address ? address.port : 0,
@@ -130,7 +134,6 @@ const signIn = async (disrupt: () => Promise<void>) => {
   const { port, close } = await bridge("chrome_devtools_remote");
   // The member's browser on Android does not show Playwright the tabs it opens after Playwright connects, so the test
   // connects once to close the tabs of this server that earlier runs left, and again after the App opens its tab.
-  // A connection made while the browser opens a tab can wait forever, so the test tries again with a short timeout.
   const attach = async (attempts: number): Promise<Browser> =>
     chromium
       .connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 30_000 })

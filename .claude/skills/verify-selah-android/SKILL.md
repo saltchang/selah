@@ -15,7 +15,7 @@ When `~/.config/selah/android-device.md` exists, read it before you start. It ho
 
 The device is a real Android phone or tablet. An emulator works the same way, but it needs hardware virtualization (`/dev/kvm`): without it, a software-emulated emulator did not finish booting in 73 minutes.
 
-Use a device that stays in one place, connected to a charger and a Wi-Fi network, as a test device that is always ready. The adb server runs on the device itself, so the device can stay away from the development machine:
+Use a device that stays in one place, connected to a charger and a Wi-Fi network, as a test device that is always ready. Use the device only for tests, and sign in to no personal account on it: its adb server stays open and its screen never locks. The adb server runs on the device itself, so the device can stay away from the development machine:
 
 1. On the device, turn on Developer options, then Wireless debugging. Wireless debugging needs a Wi-Fi network.
 2. Install Termux on the device, and `android-tools` and `openssh` in it (`pkg install android-tools openssh`), or `adb` (version 30 or later) and `openssh-client` in a Debian of `proot-distro`.
@@ -38,7 +38,7 @@ Give the device a key that can only forward these two ports, because a stolen ke
 restrict,port-forwarding,permitlisten="5037",permitopen="127.0.0.1:18080",command="/usr/bin/false" ssh-ed25519 AAAA... <name>
 ```
 
-`-R 5037` opens the device's adb server on the loopback address of the development machine, so every process and user on that machine can control the device while the connection is open. Use a development machine that only you use, or close the SSH connection after each run.
+`-R 5037` opens the device's adb server on the loopback address of the development machine, so every process and user on that machine can control the device while the connection is open. Use a development machine that only you use. Otherwise close the SSH connection after each run.
 
 The SSH server must allow remote forwarding for that user (`AllowTcpForwarding all` or `remote`, with `PermitListen 5037`).
 
@@ -106,21 +106,20 @@ Save the output of the Playwright run as `android-e2e.txt` in the evidence direc
 - 「不保留活動」 alone does not end the App's process: Android destroys the activity, and the process keeps running. To test a new process, end it with `am kill` or remove the App's task.
 - The SSH connection carries everything between the development machine and the device, and its speed depends on the route. A phone on a long route reached about 50 KB per second from the development machine, with 13% of the packets sent again, and a tablet on a fixed Wi-Fi network reached about 13 MB per second. Check the speed with `adb push` of a 20 MB file before you plan many installs.
 - When an install over a slow connection times out, adb stops answering. Run `adb kill-server` and `adb connect` on the device again.
-- When the device locks with a PIN, the browser opens no tab for the server, and the first test fails. adb cannot dismiss a PIN lock screen, so the owner of the device unlocks it. Step 6 of the Android environment keeps the device from locking while it charges.
-- The browser's DevTools socket can leave a connection unanswered while the browser opens a tab. The test then connects again, with a timeout of 30 seconds, up to 6 times.
+- When the device locks with a PIN, the browser opens no tab for the server, and the first test fails. See step 6 of the Android environment.
+- Opening the browser's DevTools socket through `device.open` can hang. The test then drops that connection after 10 seconds and connects again, up to 6 times.
 - The test leaves 「不保留活動」 off. When a run stops in the middle, turn it off with `adb shell settings put global always_finish_activities 0`.
 
 ## Measured times
 
-Measured on a development machine with 2 build cores, with a phone on a long route and with a tablet on a fixed Wi-Fi network:
+Measured on a development machine with 2 build cores, with a phone on a long route and with a tablet on a fixed Wi-Fi network. Building the APK after a change to the App's Rust code took 96 seconds on that machine.
 
 | Step | Phone | Tablet |
 | --- | --- | --- |
 | Make the Android environment ready the first time, pairing included | about 10 minutes | about 20 minutes |
 | Make the Android environment ready, pairing already done (steps 4 to 7) | about 2 minutes | about 2 minutes |
-| Build the APK after a change to the App's Rust code | 96 seconds | 96 seconds |
 | Install the APK | 30 minutes | 9 seconds |
-| Run the four flows | 124 seconds | 40 seconds |
+| Run the four flows | 124 seconds | 44 to 57 seconds |
 | From a change to the App's code to the result of the four flows | about 34 minutes | about 3 minutes |
 
 ## Cleanup
