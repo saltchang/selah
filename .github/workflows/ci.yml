@@ -192,11 +192,50 @@ jobs:
           BASE_REF: origin/${{ github.base_ref || 'main' }}
         run: openapi/breaking.sh "$BASE_REF"
 
+  # Runs beside image, which waits for it before the App's sign-in E2E. needs would run the two jobs one after the other.
+  app:
+    needs: quick
+    if: needs.quick.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      - name: Build and lint the Tauri App for Linux, with WebKitGTK, its WebDriver, Secret Service and tauri-driver
+        uses: $/.github/actions/tauri-app-linux # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      - name: Check the format of the Tauri App's Rust code, and run its tests
+        working-directory: frontend/apps/app/src-tauri
+        run: |
+          cargo fmt --check
+          cargo test --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selah-app-linux
+          path: frontend/apps/app/src-tauri/target/debug/bundle/deb/*.deb
+          if-no-files-found: error
+      - name: Put the App and tauri-driver in one folder for image
+        run: |
+          mkdir "$RUNNER_TEMP/app-e2e"
+          cp frontend/apps/app/src-tauri/target/debug/selah-app "$(command -v tauri-driver)" "$RUNNER_TEMP/app-e2e"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selah-app-e2e
+          path: ${{ runner.temp }}/app-e2e
+          if-no-files-found: error
+          # A re-run of only image in the next 7 days still downloads it.
+          retention-days: 7
+
   image:
     needs: quick
     if: needs.quick.outputs.image == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      # Reads whether the app job of the same run has finished.
+      actions: read
     env:
       # The reference deployment runs the image that this job builds.
       SELAH_IMAGE: selah:dev
@@ -235,24 +274,9 @@ jobs:
           docker rm --force selah-readonly
       - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
-          # This job builds the image: it restores no pnpm store. The App's Rust cache that it restores comes only from main runs.
+          # This job builds the image: it restores no pnpm store.
           restore-cache: false
       - run: pnpm --filter web exec playwright install --with-deps chromium webkit
-      - name: Build and lint the Tauri App for Linux, with WebKitGTK, its WebDriver, Secret Service and tauri-driver
-        if: needs.quick.outputs.app == 'true'
-        uses: $/.github/actions/tauri-app-linux # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
-      - name: Check the format of the Tauri App's Rust code, and run its tests
-        if: needs.quick.outputs.app == 'true'
-        working-directory: frontend/apps/app/src-tauri
-        run: |
-          cargo fmt --check
-          cargo test --locked
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: needs.quick.outputs.app == 'true'
-        with:
-          name: selah-app-linux
-          path: frontend/apps/app/src-tauri/target/debug/bundle/deb/*.deb
-          if-no-files-found: error
       - name: Install the reference deployment as docs/self-hosting/README.md says
         run: |
           cp deploy/.env.example deploy/.env
@@ -284,11 +308,42 @@ jobs:
         env:
           SELAH_URL: https://localhost
         run: pnpm e2e
+      - name: Wait for the app job of this run to finish
+        if: needs.quick.outputs.app == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs
+        run: |
+          for _ in $(seq 180); do
+            # A failed API call, such as an HTTP 502, waits for the next poll.
+            result=$(gh api --paginate "$JOBS" --jq '.jobs[] | select(.name == "app") | "\(.status) \(.conclusion)"' || true)
+            case "$result" in
+              "completed success") exit 0;;
+              completed*) echo "::error::The app job failed: its conclusion is ${result#completed }."; exit 1;;
+            esac
+            sleep 10
+          done
+          echo "::error::The app job did not finish in 30 minutes."
+          exit 1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.quick.outputs.app == 'true'
+        with:
+          name: selah-app-e2e
+          path: ${{ runner.temp }}/app-e2e
+      - name: Install what the Tauri App and tauri-driver need at run time
+        if: needs.quick.outputs.app == 'true'
+        run: |
+          # An artifact does not keep the executable bit.
+          chmod +x "$RUNNER_TEMP/app-e2e/selah-app" "$RUNNER_TEMP/app-e2e/tauri-driver"
+          echo "$RUNNER_TEMP/app-e2e" >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libwebkit2gtk-4.1-0 webkit2gtk-driver \
+            xvfb gnome-keyring dbus-daemon xdg-utils
       - name: Sign in to the Tauri App on Linux through tauri-driver and the system browser
         if: needs.quick.outputs.app == 'true'
         env:
           SELAH_URL: https://localhost
-          SELAH_APP: ${{ github.workspace }}/frontend/apps/app/src-tauri/target/debug/selah-app
+          SELAH_APP: ${{ runner.temp }}/app-e2e/selah-app
           SELAH_APP_OPENED: ${{ runner.temp }}/opened.txt
         run: |
           # The App opens the sign-in page with xdg-open, which prefers the browser of the desktop over BROWSER.
@@ -873,7 +928,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
-      - name: Compile what the image job compiles for the Tauri App, without running the tests
+      - name: Compile what the app job compiles for the Tauri App, without running the tests
         uses: $/.github/actions/tauri-app-linux # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           save-cache: true
