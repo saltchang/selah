@@ -51,6 +51,8 @@ jobs:
         run: deploy/release-notes.test.sh
       - name: Test the script that finds what an earlier release attempt signed and attested
         run: deploy/release-signed.test.sh
+      - name: Test the script that decides whether a release can become stable
+        run: deploy/promote-check.test.sh
       - name: Decide which jobs run
         id: changes
         env:
@@ -344,7 +346,7 @@ jobs:
           echo "$state"
           grep --extended-regexp --quiet '^migrate exited [1-9]' <<<"$state"
           if grep --quiet '^selah running' <<<"$state"; then exit 1; fi
-      - name: Upgrade from the latest release with the reference deployment, back up and restore as docs/self-hosting/README.md says
+      - name: Upgrade from the stable release with the reference deployment, back up and restore as docs/self-hosting/README.md says
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -487,6 +489,8 @@ jobs:
               *(("ci.yml", "release-please", scope) for scope in ("contents", "pull-requests", "issues")),
               *(("ci.yml", "release", scope) for scope in ("contents", "packages", "id-token", "attestations")),
               ("ci.yml", "prune-caches", "actions"),
+              ("deploy-beta.yml", "deploy-beta", "deployments"),
+              *(("promote.yml", "promote", scope) for scope in ("contents", "packages")),
           }
           def writes(permissions):
               if permissions == "write-all":
@@ -522,9 +526,10 @@ jobs:
           python3 - "$RUNNER_TEMP/scorecard.json" <<'PY'
           import json, re, sys
 
-          # release-please pushes the release PR branch, release publishes the release, and prune-caches deletes old caches.
+          # release-please pushes the release PR branch, release publishes the release, promote makes it stable, and
+          # prune-caches deletes old caches.
           allowed = {("ci.yml", "release-please", "contents"), ("ci.yml", "release", "contents"),
-                     ("ci.yml", "prune-caches", "actions")}
+                     ("promote.yml", "promote", "contents"), ("ci.yml", "prune-caches", "actions")}
           def job_at(file, line):
               headers = [(n, m[1]) for n, text in enumerate(open(f".github/workflows/{file}"), 1)
                          if (m := re.match(r"  ([\w-]+):\s*$", text))]
@@ -762,12 +767,13 @@ jobs:
           sbom-path: ${{ runner.temp }}/selah-${{ env.VERSION }}.cdx.json
           push-to-registry: true
           create-storage-record: false
-      # The version tags come after the signature, so a version tag always names a signed image.
-      - name: Tag the image with the version
+      # The version tags come after the signature, so a version tag always names a signed image. X.Y and X move only when
+      # the promote workflow makes a release stable.
+      - name: Tag the image with the version and beta
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
         run: |
-          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:${VERSION%.*}" --tag "$IMAGE:${VERSION%%.*}" "$IMAGE@$DIGEST"
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:beta" "$IMAGE@$DIGEST"
           tagged=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq --raw-output .digest)
           if [ "$tagged" != "$DIGEST" ]; then echo "::error::$VERSION is $tagged, not $DIGEST, the image of $SHA"; exit 1; fi
       - name: Pack the reference deployment with the image pinned to the release
@@ -781,10 +787,11 @@ jobs:
           if grep --quiet --line-regexp '## 升級' <<<"$body"; then exit 0; fi
           { echo "$body"; echo; deploy/release-notes.sh "$TAG"; } > "$RUNNER_TEMP/notes.md"
           gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
-      - name: Attach the files and publish the release
+      # A release is on the beta channel until the promote workflow makes it stable, whatever its version.
+      - name: Attach the files and publish the release as a pre-release
         run: |
           gh release upload --clobber "$TAG" "$RUNNER_TEMP/selah-deploy-$VERSION.tar.gz" "$RUNNER_TEMP/selah-$VERSION.cdx.json"
-          gh release edit "$TAG" --draft=false
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
 
   # Verifies the release the way an operator does, on a runner that built and signed nothing.
   verify-release:

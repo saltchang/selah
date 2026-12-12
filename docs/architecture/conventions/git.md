@@ -18,7 +18,7 @@ PR 合併前要通過五個 required check：`quick`、`backend`、`frontend`、
 | `quick` | PR 的每次 push、開啟、重新開啟、轉成 ready，以及 PR 的 title 或描述修改時 | Commit message 與 PR title 的檢查；secret 掃描與 Prettier，在同一個 commit 已通過時不重跑；判斷其他 job 是否執行 |
 | `backend` | 後端、`openapi/`，或 `.github/ci/changes.sh` 沒有列在任何清單的檔案有變更 | Rust 的 format、lint、分層、測試與 coverage |
 | `frontend` | 前端、`openapi/`，或 `.github/ci/changes.sh` 沒有列在任何清單的檔案有變更 | 前端的 lint、分層、型別、測試、翻譯與 API 契約 |
-| `image` | PR 不是 draft，而且有變更的檔案不全是 `docs/` 的檔案或只有 `quick` 與 `security` 讀取的檔案。只有 `quick` 與 `security` 讀取的檔案是 Markdown、`.github/` 與 `.claude/` 的檔案，以及 repo 根目錄中 Git、Prettier、s10x、lefthook、commitlint、release-please 與 cargo-deny 的設定檔。`docs/` 以外的其他檔案，包括沒有列在任何清單的檔案，都是 `image` 的輸入 | Image build、E2E、Lighthouse CI、參考部署的檢查，以及從最新、已附參考部署的發行版升級、備份與還原的演練；lockfile 或 `deploy/Dockerfile` 有變更時另外掃描 image 的弱點；App 的輸入（見 `android`）有變更時另外建置 Linux 桌面版的 App、執行它的 Rust 測試，並以 tauri-driver 執行登入的 E2E |
+| `image` | PR 不是 draft，而且有變更的檔案不全是 `docs/` 的檔案或只有 `quick` 與 `security` 讀取的檔案。只有 `quick` 與 `security` 讀取的檔案是 Markdown、`.github/` 與 `.claude/` 的檔案，以及 repo 根目錄中 Git、Prettier、s10x、lefthook、commitlint、release-please 與 cargo-deny 的設定檔。`docs/` 以外的其他檔案，包括沒有列在任何清單的檔案，都是 `image` 的輸入 | Image build、E2E、Lighthouse CI、參考部署的檢查，以及從 stable 版升級、備份與還原的演練；lockfile 或 `deploy/Dockerfile` 有變更時另外掃描 image 的弱點；App 的輸入（見 `android`）有變更時另外建置 Linux 桌面版的 App、執行它的 Rust 測試，並以 tauri-driver 執行登入的 E2E |
 | `android` | PR 不是 draft，而且 App 的輸入有變更。App 的輸入是 Tauri App、web client 的程式碼、`frontend/packages/` 與 `openapi/` | 建置 Android 的 debug APK，在模擬器安裝並確認 App 顯示第一個畫面。它不是 required check |
 | `security` | PR 不是 draft，而且 Markdown 以外的檔案有變更 | SAST；lockfile 有變更時另外執行依賴的政策檢查與弱點掃描；`.github/` 有變更時另外執行 workflow 稽核與 Scorecard |
 

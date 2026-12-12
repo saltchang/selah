@@ -2,6 +2,13 @@
 
 本指南給教會的維運者。它說明怎麼以參考部署在一台主機上安裝 selah。參考部署的內容與規則見[自架營運](../architecture/operations.md#發行與部署)。
 
+## 選擇發行版
+
+只安裝 stable 版。Stable 版是本專案在 beta 環境驗收過的發行版：
+
+- 在 [Releases](https://github.com/saltchang/selah/releases)，stable 版標為 Latest，或沒有 Pre-release 標記。標為 Pre-release 的發行版還在 beta channel，不要安裝。
+- 不以參考部署安裝時，使用 image tag `stable`，或固定一個 stable 版的 `X.Y.Z`。`X.Y` 與 `X` 也只指向 stable 版。本專案不提供 `latest` tag。
+
 ## 安裝
 
 主機需要：
@@ -12,7 +19,7 @@
 
 步驟：
 
-1. 從 repo 的 [Releases](https://github.com/saltchang/selah/releases) 下載發行版附的 `selah-deploy-X.Y.Z.tar.gz`，在主機上解開，再進入解開的目錄。這個目錄有 `compose.yaml`、`.env.example`、`Caddyfile`、`postgres/init.sh`、`verify-release.sh`、`backup.sh` 與 `restore.sh`；`compose.yaml` 釘選同一個發行版的 image。
+1. 從 repo 的 [Releases](https://github.com/saltchang/selah/releases) 下載 [stable 版](#選擇發行版)附的 `selah-deploy-X.Y.Z.tar.gz`，在主機上解開，再進入解開的目錄。這個目錄有 `compose.yaml`、`.env.example`、`Caddyfile`、`postgres/init.sh`、`verify-release.sh`、`backup.sh` 與 `restore.sh`；`compose.yaml` 釘選同一個發行版的 image。
 
    ```sh
    tar --extract --gzip --file selah-deploy-X.Y.Z.tar.gz
@@ -127,7 +134,7 @@ Caddy 在 Docker 網路 `172.31.81.0/29` 上以固定位址 `172.31.81.2` 連到
 
 以下步驟在各發行版目錄的上一層目錄執行。升級後保留舊的目錄，[回退](#回退)時要用。
 
-1. 設定目前的版本號與新的版本號，如：
+1. 設定目前的版本號與新的 [stable 版](#選擇發行版)的版本號，如：
 
    ```sh
    OLD=0.2.0
