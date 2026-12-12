@@ -83,7 +83,7 @@ SELAH_ANDROID=1 SELAH_URL=http://127.0.0.1:18080 SELAH_APP_SERVER=http://127.0.0
   pnpm --filter web exec playwright test --project member --no-deps e2e/android-app.spec.ts
 ```
 
-The test connects to the App's webview with Playwright's `_android`. It connects to the browser through its DevTools socket `chrome_devtools_remote`, which Chrome and Brave both open. It changes nothing in the browser except the newest sign-in tab of this server.
+The test connects to the App's webview with Playwright's `_android`. It connects to the browser through its DevTools socket `chrome_devtools_remote`, which Chrome and Brave both open. Before each flow it brings the browser that opens the server's links to the front and closes the tabs of this server. It changes nothing else in the browser.
 
 To look at the device yourself:
 
@@ -107,7 +107,8 @@ Save the output of the Playwright run as `android-e2e.txt` in the evidence direc
 - The SSH connection carries everything between the development machine and the device, and its speed depends on the route. A phone on a long route reached about 50 KB per second from the development machine, with 13% of the packets sent again, and a tablet on a fixed Wi-Fi network reached about 13 MB per second. Check the speed with `adb push` of a 20 MB file before you plan many installs.
 - When an install over a slow connection times out, adb stops answering. Run `adb kill-server` and `adb connect` on the device again.
 - When the device locks with a PIN, the browser opens no tab for the server, and the first test fails. See step 6 of the Android environment.
-- Opening the browser's DevTools socket through `device.open` can hang. The test then drops that connection after 10 seconds and connects again, up to 6 times.
+- Some devices freeze an app in the background: a Samsung tablet froze the browser 68 seconds after it left the screen. A frozen browser accepts a connection on its DevTools socket and never answers, so the test brings the browser to the front before it connects. To see whether the browser is frozen, run `adb shell 'grep freezer /proc/$(pidof <browser package>)/cgroup'`: a frozen process is in `freezer:/frozen`.
+- When opening the DevTools socket takes more than 10 seconds, or the browser does not answer within 30 seconds, the test connects again, up to 6 times.
 - The test leaves 「不保留活動」 off. When a run stops in the middle, turn it off with `adb shell settings put global always_finish_activities 0`.
 
 ## Measured times
@@ -119,7 +120,7 @@ Measured on a development machine with 2 build cores, with a phone on a long rou
 | Make the Android environment ready the first time, pairing included | about 10 minutes | about 20 minutes |
 | Make the Android environment ready, pairing already done (steps 4 to 7) | about 2 minutes | about 2 minutes |
 | Install the APK | 30 minutes | 9 seconds |
-| Run the four flows | 124 seconds | 44 to 57 seconds |
+| Run the four flows | 124 seconds | 45 to 77 seconds |
 | From a change to the App's code to the result of the four flows | about 34 minutes | about 3 minutes |
 
 ## Cleanup

@@ -1,5 +1,6 @@
 import { on, once } from "node:events";
 import { createServer, type Socket } from "node:net";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   _android as android,
   chromium,
@@ -100,6 +101,16 @@ const bridge = async (socket: string) => {
   };
 };
 
+/** Brings the browser that opens the server's links to the front. */
+const showBrowser = async () => {
+  const activity = await shell(
+    `cmd package resolve-activity --brief -a android.intent.action.VIEW -d ${server} | tail -n 1`,
+  );
+  const [browser] = activity.split("/");
+  expect(browser).toMatch(/^[\w.]+$/);
+  await shell(`monkey -p ${browser} -c android.intent.category.LAUNCHER 1`);
+};
+
 /** Signs in and allows the App in the browser tab that the App opened, then returns the 「開啟 selah App」 link. */
 const allowInBrowser = async (tab: Page) => {
   const link = tab.getByRole("link", { name: "開啟 selah App" });
@@ -130,10 +141,7 @@ const allowInBrowser = async (tab: Page) => {
  * App what Android or the member does while the browser is in front. The App then shows the music works.
  */
 const signIn = async (disrupt: () => Promise<void>) => {
-  const pressSignIn = await startSignIn();
   const { port, close } = await bridge("chrome_devtools_remote");
-  // The member's browser on Android does not show Playwright the tabs it opens after Playwright connects, so the test
-  // connects once to close the tabs of this server that earlier runs left, and again after the App opens its tab.
   const attach = async (attempts: number): Promise<Browser> =>
     chromium
       .connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 30_000 })
@@ -141,22 +149,35 @@ const signIn = async (disrupt: () => Promise<void>) => {
         if (attempts <= 1) throw error;
         return attach(attempts - 1);
       });
+  // The member's browser on Android does not show Playwright the tabs it opens after Playwright connects, so each
+  // look at the tabs of this server connects again.
   const connect = async () => {
     const browser = await attach(6);
-    const serverTabs = () =>
-      (browser.contexts()[0]?.pages() ?? []).filter((tab) =>
-        tab.url().startsWith(server),
-      );
+    const serverTabs = (browser.contexts()[0]?.pages() ?? []).filter((tab) =>
+      tab.url().startsWith(server),
+    );
     return { browser, serverTabs };
   };
-  try {
-    const earlier = await connect();
-    await Promise.all(earlier.serverTabs().map(async (tab) => tab.close()));
-    await earlier.browser.close();
-    await pressSignIn();
+  const signInTab = async (
+    attempts: number,
+  ): Promise<{ browser: Browser; tab: Page }> => {
     const { browser, serverTabs } = await connect();
-    const [tab] = serverTabs();
-    if (!tab) throw new Error("the browser has no tab of the server");
+    const [tab] = serverTabs;
+    if (tab) return { browser, tab };
+    await browser.close();
+    if (attempts <= 1) throw new Error("the browser has no tab of the server");
+    await sleep(1_000);
+    return signInTab(attempts - 1);
+  };
+  try {
+    // Some devices freeze a browser in the background, and a frozen browser never answers on its DevTools socket.
+    await showBrowser();
+    const earlier = await connect();
+    await Promise.all(earlier.serverTabs.map(async (tab) => tab.close()));
+    await earlier.browser.close();
+    const pressSignIn = await startSignIn();
+    await pressSignIn();
+    const { browser, tab } = await signInTab(30);
     await tab.bringToFront();
     const link = await allowInBrowser(tab);
     expect(await appPid()).not.toBe("");
