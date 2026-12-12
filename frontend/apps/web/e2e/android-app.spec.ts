@@ -15,7 +15,6 @@ const server = process.env["SELAH_APP_SERVER"] ?? "http://127.0.0.1:18080";
 const pkg = "io.github.saltchang.selah";
 const email = "android@selah.test";
 
-// The adb server lists one device, the device under test; every test uses it.
 let device: AndroidDevice;
 
 const shell = async (command: string) =>

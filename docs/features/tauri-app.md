@@ -66,6 +66,8 @@ Scenario：
 - Secret Service 沒有解鎖時，App 存不了 token，Linux 的 scenario 停在登入，原因不在 feature。
 - App 以 `xdg-open` 開啟登入頁。`$STATE/bin` 不在 `PATH` 的最前面時，系統的 `xdg-open` 開啟真的瀏覽器，`opened.txt` 沒有網址，Linux 的 scenario 失敗。`xdg-open` 在有 X 顯示時先用桌面預設的瀏覽器，不讀 `BROWSER`。
 - App 不信任 Caddy 的 certificate authority，所以 `SELAH_APP_SERVER` 指向 selah 的 HTTP port，不經過 Caddy。
+- `adb devices` 沒有列出狀態是 `device` 的裝置，或裝置上的 App 不是這個 commit 的建置時，Android 的 scenario 失敗或測到舊的 App，原因不在 feature。
+- 沒有設定 `SELAH_ANDROID=1` 時，`android-app.spec.ts` 跳過 4 個測試，Playwright 仍回報成功。
 - 手機與平板連不到 server 時，實機檢查表停在步驟 2 或 4，原因不在 feature。
 - 步驟 7 需要 server 上有大於 10 MB 的 PDF 樂譜檔。沒有時，以網頁上傳一個。
 - `server-outdated` 與 `app-outdated` 的 scenario 只測 App 的判斷與畫面，沒有讓 App 連到真的舊發行版或更新的主版本。v0.2.0 以前的發行版對不認得的 `/api` 路徑回 `404`，`backend/crates/api/src/lib.rs` 的 `/api/{*path}` route 仍是這樣。
