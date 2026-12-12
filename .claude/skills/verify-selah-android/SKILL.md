@@ -102,8 +102,9 @@ Save the output of the Playwright run as `android-e2e.txt` in the evidence direc
 - Playwright's locators time out in the App's webview. Read and change its DOM with `page.evaluate`.
 - Clicking the 「開啟 selah App」 link with Playwright waits for a navigation that never comes, because the link leaves the browser. Dispatch the click event instead.
 - 「不保留活動」 alone does not end the App's process: Android destroys the activity, and the process keeps running. To test a new process, end it with `am kill` or remove the App's task.
-- The SSH connection carries everything between the development machine and the device. On one long route it moved about 50 KB per second from the development machine to the device, with 13% of the packets sent again, so installing the 44 MB APK took 30 minutes. The device's own download from a nearby server reached 43 MB per second. Check the speed with `adb push` of a 2 MB file before you plan many installs.
+- The SSH connection carries everything between the development machine and the device. On one long route it moved about 50 KB per second from the development machine to the device, with 13% of the packets sent again. The device's own download from a nearby server reached 43 MB per second. Check the speed with `adb push` of a 2 MB file before you plan many installs.
 - When an install over a slow connection times out, adb stops answering. Run `adb kill-server` and `adb connect` on the device again.
+- When the device locks with a PIN, the browser opens no tab for the server, and the first test fails. adb cannot dismiss a PIN lock screen, so the owner of the device unlocks it. Run `adb shell svc power stayon true` before each run so that the device does not lock while it charges.
 - The test leaves 「不保留活動」 off. When a run stops in the middle, turn it off with `adb shell settings put global always_finish_activities 0`.
 
 ## Measured times
