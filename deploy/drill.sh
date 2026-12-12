@@ -44,7 +44,6 @@ step "Install the stable release as docs/self-hosting/README.md#安裝 says"
 tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select((.draft | not)
   and any(.assets[]; .name | test("^selah-deploy-.*\\.tar\\.gz$")))] | sort_by((.prerelease | not), .created_at) | last | .tag_name')
 [ -n "$tag" ] || { echo "no release has the reference deployment"; exit 1; }
-echo "$tag"
 gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'selah-deploy-*.tar.gz' --dir "$work" --clobber
 release=$(find "$work" -maxdepth 1 -name 'selah-deploy-*.tar.gz' -printf '%f\n' | sed 's/\.tar\.gz$//')
 echo "$release"

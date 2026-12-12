@@ -73,7 +73,7 @@ Image 規則：
 6. 五個 required check 都通過後，有 repo 寫入權限的人合併 release PR。合併後，release-please 打 tag，並建立 draft 的發行版。CI 先發布這個 commit 的 image，再以 cosign keyless 簽署它，並以 Syft 產生 CycloneDX SBOM 並 attest 到 image。
 7. 簽署與 attest 之後，CI 才為同一個 image 加上版本 tag，所以版本 tag 存在就代表 image 已簽署。CI 不重新建置，所以發行版的 image digest 與 `main` 上建置的相同。最後 CI 在發行版附上 SBOM 與參考部署的檔案，並公開發行版，標為 Pre-release。另一個 job 在沒有建置與簽署的 runner 上，以維運者的方式驗證簽章、SBOM 與 build provenance。
 8. Sigstore 暫時失敗時，例如 `rekor.sigstore.dev` 回 `500`，`release` job 在簽署或 attest 的步驟失敗。維護者先在 <https://status.sigstore.dev/> 確認事故，再於 CI run 的頁面重跑失敗的 job。重跑的 job 使用 `release-please` job 已有的輸出，所以不再打 tag 或建立發行版。重跑的 `release` job 跳過前一次 attempt 已完成的簽署與 attest，版本 tag 每次都指向同一個 digest。
-9. 發版時，CI 為 image 加上 `X.Y.Z` 與 `beta` 兩個 tag。`promote` workflow 再把 `stable`、`X.Y` 與 `X` 改指到 stable 版的 image。發行版附的 Compose 檔以 `X.Y.Z` 與 digest 釘選 image。本專案不提供 `latest` tag。
+9. 每個 channel 的 image tag 見 [beta 與 stable](#beta-與-stable)。發行版附的 Compose 檔以 `X.Y.Z` 與 digest 釘選 image。本專案不提供 `latest` tag。
 10. Release notes 有 `CHANGELOG.md` 中這個發行版的內容，包括破壞性的修改。CI 另外加上新增的 migration、支援的 PostgreSQL 主要版本、能直接升到這個發行版的最舊發行版，以及以 image 回退時能回到的最舊發行版。後兩者是最近一個刪除資料表或欄位的發行版的前一個發行版（[升級路徑](#升級路徑)），而且不早於上一個主要版本的最後一個發行版。
 11. Tauri App 的安裝檔在發版時建置與簽署。
 
@@ -93,7 +93,7 @@ Image 規則：
 3. 維護者在 beta 環境驗收後，執行 `promote` workflow，輸入版本號。`deploy/promote-check.sh` 先確認兩件事，任一不成立時 workflow 寫出原因並失敗：
    - 這個版本有一筆 `beta` 的 Deployment，它有 state 為 `success`、`description` 為該版本 digest 的 Deployment status；
    - 這個版本不比目前的 stable 版舊。Stable 版是不是 draft、也沒有 Pre-release 標記的發行版中版本號最大的一個。
-4. 通過後，CI 以 `docker buildx imagetools create` 把 `stable`、`X.Y` 與 `X` 改指到該版本的 digest，不重新建置。接著 CI 取消該發行版的 Pre-release 標記，並設為 Latest。
+4. 通過後，CI 以 `deploy/verify-release.sh X.Y.Z` 驗證該版本，再以 `docker buildx imagetools create` 把 `stable`、`X.Y` 與 `X` 改指到該版本的 digest，不重新建置。接著 CI 取消該發行版的 Pre-release 標記，並設為 Latest。
 5. 最後 CI 以 `deploy/verify-release.sh stable` 驗證。Cosign 的簽章與 SBOM 的 attestation 綁在 digest 上，所以 `stable` tag 沿用 `X.Y.Z` 的簽章。
 
 Beta 環境不在本 repo。兩邊的約定與 [dev 環境](#main-的自動部署)相同，只有下列不同：

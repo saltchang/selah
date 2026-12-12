@@ -38,7 +38,7 @@ given() {
   echo "[${statuses_json%,}]" >"${api}_deployments_7_statuses.json"
   for version in $stable; do releases+=("{\"tag_name\":\"v$version\",\"draft\":false,\"prerelease\":false}"); done
   releases+=('{"tag_name":"v9.0.0","draft":false,"prerelease":true}' '{"tag_name":"v9.1.0","draft":true,"prerelease":false}')
-  (IFS=, && echo "[${releases[*]}]") >"${api}_releases_per_page_100.json"
+  printf '%s\n' "${releases[@]}" | jq --slurp . >"${api}_releases_per_page_100.json"
 }
 
 failures=0

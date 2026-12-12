@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# shell: bash adds pipefail, so a failed command before | tee fails the step.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   deploy-beta:
     runs-on: ubuntu-24.04
