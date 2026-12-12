@@ -222,7 +222,8 @@ jobs:
           name: selah-app-e2e
           path: ${{ runner.temp }}/app-e2e
           if-no-files-found: error
-          retention-days: 1
+          # A re-run of only image in the next 7 days still downloads it.
+          retention-days: 7
 
   image:
     needs: quick
@@ -312,7 +313,8 @@ jobs:
           JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs
         run: |
           for _ in $(seq 180); do
-            result=$(gh api --paginate "$JOBS" --jq '.jobs[] | select(.name == "app") | "\(.status) \(.conclusion)"')
+            # A failed API call, such as an HTTP 502, waits for the next poll.
+            result=$(gh api --paginate "$JOBS" --jq '.jobs[] | select(.name == "app") | "\(.status) \(.conclusion)"' || true)
             case "$result" in
               "completed success") exit 0;;
               completed*) echo "::error::The app job failed: its conclusion is ${result#completed }."; exit 1;;
