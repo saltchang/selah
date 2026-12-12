@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/saltchang/selah/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+
+### Features
+
+* [issue [#20](https://github.com/saltchang/selah/issues/20)] 新增離線切片，成員把一件作品與它的 PDF 樂譜檔存到裝置後斷網仍能開啟 ([#79](https://github.com/saltchang/selah/issues/79)) ([f7427fd](https://github.com/saltchang/selah/commit/f7427fd5730fc443102b7eb7b3fd76913a74d57f))
+* [issue [#81](https://github.com/saltchang/selah/issues/81)] 補上登入的安全缺口：Google 帳號的自動連結、管理者的復原與每個 client IP 的 rate limit ([#87](https://github.com/saltchang/selah/issues/87)) ([11813f3](https://github.com/saltchang/selah/commit/11813f36ba6b480b4042491f4f6f6d284541d4da))
+* [issue [#83](https://github.com/saltchang/selah/issues/83)] 上傳樂譜檔在 30 秒沒有收到資料或超過 10 分鐘時才逾時，並更正三處文件 ([#89](https://github.com/saltchang/selah/issues/89)) ([e6f46cb](https://github.com/saltchang/selah/commit/e6f46cb663e8cf9673e9f8ea0bcf4f6cab77d8e9))
+* [issue [#84](https://github.com/saltchang/selah/issues/84)] App 一次完成登入、能登出，並開啟大於 10 MB 的樂譜檔 ([#90](https://github.com/saltchang/selah/issues/90)) ([052939f](https://github.com/saltchang/selah/commit/052939f1d1756ba3f481398ebf72d04d299959e0))
+* **deploy:** [issue [#94](https://github.com/saltchang/selah/issues/94)] 發版分成 beta 與 stable 兩個 channel，教會只拿到在 beta 環境驗收過的 image ([#97](https://github.com/saltchang/selah/issues/97)) ([6fbb412](https://github.com/saltchang/selah/commit/6fbb4123f2b763f0870b4bdcb292abbb2e357983))
+
 ## [0.3.0](https://github.com/saltchang/selah/compare/v0.2.0...v0.3.0) (2026-12-11)
 
 
