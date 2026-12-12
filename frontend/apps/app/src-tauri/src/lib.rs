@@ -13,6 +13,7 @@ use keyring_core::Entry;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(not(target_os = "android"))]
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
 use ureq::Agent;
@@ -310,11 +311,14 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // A Linux desktop without an installed package learns the selah scheme here.
     #[cfg(target_os = "linux")]
     app.deep_link().register_all()?;
-    let handle = app.handle().clone();
-    app.deep_link()
-        .on_open_url(move |event| on_deep_links(&handle, event.urls()));
-    if let Some(links) = app.deep_link().get_current()? {
-        on_deep_links(app.handle(), links);
+    #[cfg(not(target_os = "android"))]
+    {
+        let handle = app.handle().clone();
+        app.deep_link()
+            .on_open_url(move |event| on_deep_links(&handle, event.urls()));
+        if let Some(links) = app.deep_link().get_current()? {
+            on_deep_links(app.handle(), links);
+        }
     }
     Ok(())
 }
@@ -346,6 +350,20 @@ pub fn run() {
             forget_session,
             api_request
         ])
-        .run(tauri::generate_context!())
-        .expect("Tauri starts the App");
+        .build(tauri::generate_context!())
+        .expect("Tauri starts the App")
+        .run(on_run_event);
 }
+
+/// On Android the deep-link plugin misses a link that comes before the plugin loads, as when Android ends the App's
+/// process and recreates the activity for the link. tao reads the link of every activity's start and new intent, and
+/// Tauri passes it on as `RunEvent::Opened` after `setup`.
+#[cfg(target_os = "android")]
+fn on_run_event(app: &AppHandle, event: tauri::RunEvent) {
+    if let tauri::RunEvent::Opened { urls } = event {
+        on_deep_links(app, urls);
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn on_run_event(_: &AppHandle, _: tauri::RunEvent) {}
