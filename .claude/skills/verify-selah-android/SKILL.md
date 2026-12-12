@@ -9,6 +9,8 @@ This skill builds the App for Android, installs it on an Android device, and dri
 
 Paths below are relative to the root of the worktree under test. `$SKILL` is `.claude/skills/verify-selah-android`. `$ANDROID` is a directory outside the repo for the Android tools, such as `~/Android`. Start selah with [verify-selah](../verify-selah/SKILL.md) first: its `$STATE` and HTTP port `18080` are used below.
 
+When `~/.config/selah/android-device.md` exists, read it before you start. It holds the device, the SSH connection and the tool paths of this development machine, which stay out of the repo. Keep it up to date when they change.
+
 ## The Android environment
 
 The device is a real Android phone or tablet. An emulator works the same way, but it needs hardware virtualization (`/dev/kvm`): without it, a software-emulated emulator did not finish booting in 73 minutes.
