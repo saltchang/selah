@@ -13,14 +13,15 @@ Paths below are relative to the root of the worktree under test. `$SKILL` is `.c
 
 The device is a real Android phone or tablet. An emulator works the same way, but it needs hardware virtualization (`/dev/kvm`): without it, a software-emulated emulator did not finish booting in 73 minutes.
 
-The adb server runs on the device itself, so the device can stay away from the development machine:
+Use a device that stays in one place, connected to a charger and a Wi-Fi network, as a test device that is always ready. The adb server runs on the device itself, so the device can stay away from the development machine:
 
 1. On the device, turn on Developer options, then Wireless debugging. Wireless debugging needs a Wi-Fi network.
 2. Install Termux on the device, and `android-tools` and `openssh` in it (`pkg install android-tools openssh`), or `adb` (version 30 or later) and `openssh-client` in a Debian of `proot-distro`.
 3. Pair once: open "Pair device with pairing code", show Termux and Settings side by side in split screen, and run `adb pair 127.0.0.1:<pairing port> <code>`.
 4. Connect: `adb connect 127.0.0.1:<port>`, with the port that the Wireless debugging screen shows. The port changes each time Wireless debugging turns on.
 5. Run `termux-wake-lock` in Termux, and set the battery use of Termux to unrestricted.
-6. Open an SSH connection from the device to the development machine, and keep it open during the run:
+6. Turn on 「保持清醒」 (Stay awake) in Developer options, or run `adb shell settings put global stay_on_while_plugged_in 7`. The screen then stays on while the device charges, so the screen lock never starts, and the device keeps its PIN and biometrics. The setting stays after a restart.
+7. Open an SSH connection from the device to the development machine, and keep it open:
 
    ```sh
    ssh -i ~/.ssh/<key> -N -R 5037:127.0.0.1:5037 -L 18080:127.0.0.1:18080 <user>@<development machine>
@@ -35,11 +36,11 @@ Give the device a key that can only forward these two ports, because a stolen ke
 restrict,port-forwarding,permitlisten="5037",permitopen="127.0.0.1:18080",command="/usr/bin/false" ssh-ed25519 AAAA... <name>
 ```
 
-`-R 5037` opens the device's adb server on the loopback address of the development machine, so every process and user on that machine can control the device during the run. Use a development machine that only you use, and close the SSH connection after the run.
+`-R 5037` opens the device's adb server on the loopback address of the development machine, so every process and user on that machine can control the device while the connection is open. Use a development machine that only you use, or close the SSH connection after each run.
 
 The SSH server must allow remote forwarding for that user (`AllowTcpForwarding all` or `remote`, with `PermitListen 5037`).
 
-The environment is ready when `adb devices` on the development machine lists the device as `device`. With the pairing done, steps 4 to 6 took about 2 minutes.
+The environment is ready when `adb devices` on the development machine lists the device as `device`. With the pairing done, steps 4 to 7 took about 2 minutes. After the device restarts, Wireless debugging is off and the device is locked: the owner of the device unlocks it and does steps 4 and 7 again.
 
 ## Build
 
@@ -68,7 +69,7 @@ The environment is ready when `adb devices` on the development machine lists the
    - `CARGO_PROFILE_DEV_DEBUG=0` leaves out the Rust debug information, which makes the APK about 160 MB.
    - The `rm` makes Gradle package the APK again from the start. Gradle otherwise keeps the space of the old native library inside the APK, and the APK stays at 160 MB.
 
-3. Install it: `adb install -r <apk>`. The debug key of this machine signs the APK, so Android refuses to install it over an App signed by another key. Then `adb uninstall io.github.saltchang.selah` first: it deletes the App's server URL and session on the device, so ask the owner of the device before you run it.
+3. Install it: `adb install -r <apk>`. The APK under `$APK` is the output of the last build, whichever commit it came from. When you are not sure which build it is, build again. The debug key of this machine signs the APK, so Android refuses to install it over an App signed by another key. Then `adb uninstall io.github.saltchang.selah` first: it deletes the App's server URL and session on the device, so ask the owner of the device before you run it.
 
 ## Run the flows
 
@@ -90,7 +91,6 @@ To look at the device yourself:
 | See which activity is in front | `adb shell dumpsys activity activities \| grep topResumedActivity` |
 | See whether the App's process runs | `adb shell pidof io.github.saltchang.selah` |
 | Read the App's log | `adb logcat -d --pid=$(adb shell pidof io.github.saltchang.selah)` |
-| Keep the screen on while the device charges | `adb shell svc power stayon true`, and `false` when done |
 
 ## Evidence
 
@@ -102,24 +102,25 @@ Save the output of the Playwright run as `android-e2e.txt` in the evidence direc
 - Playwright's locators time out in the App's webview. Read and change its DOM with `page.evaluate`.
 - Clicking the 「開啟 selah App」 link with Playwright waits for a navigation that never comes, because the link leaves the browser. Dispatch the click event instead.
 - 「不保留活動」 alone does not end the App's process: Android destroys the activity, and the process keeps running. To test a new process, end it with `am kill` or remove the App's task.
-- The SSH connection carries everything between the development machine and the device. On one long route it moved about 50 KB per second from the development machine to the device, with 13% of the packets sent again. The device's own download from a nearby server reached 43 MB per second. Check the speed with `adb push` of a 2 MB file before you plan many installs.
+- The SSH connection carries everything between the development machine and the device, and its speed depends on the route. A phone on a long route reached about 50 KB per second from the development machine, with 13% of the packets sent again, and a tablet on a fixed Wi-Fi network reached about 13 MB per second. Check the speed with `adb push` of a 20 MB file before you plan many installs.
 - When an install over a slow connection times out, adb stops answering. Run `adb kill-server` and `adb connect` on the device again.
-- When the device locks with a PIN, the browser opens no tab for the server, and the first test fails. adb cannot dismiss a PIN lock screen, so the owner of the device unlocks it. Run `adb shell svc power stayon true` before each run so that the device does not lock while it charges.
+- When the device locks with a PIN, the browser opens no tab for the server, and the first test fails. adb cannot dismiss a PIN lock screen, so the owner of the device unlocks it. Step 6 of the Android environment keeps the device from locking while it charges.
+- The browser's DevTools socket can leave a connection unanswered while the browser opens a tab. The test then connects again, with a timeout of 30 seconds, up to 6 times.
 - The test leaves 「不保留活動」 off. When a run stops in the middle, turn it off with `adb shell settings put global always_finish_activities 0`.
 
 ## Measured times
 
-Measured on a development machine with 2 build cores and a phone on a long route:
+Measured on a development machine with 2 build cores, with a phone on a long route and with a tablet on a fixed Wi-Fi network:
 
-| Step | Time |
-| --- | --- |
-| Make the Android environment ready the first time, pairing included | about 10 minutes |
-| Make the Android environment ready, pairing already done (steps 4 to 6) | about 2 minutes |
-| Build the APK after a change to the App's Rust code | 96 seconds |
-| Install the APK | 30 minutes over 50 KB per second |
-| Run the four flows | 124 seconds |
-| From a change to the App's code to the result of the four flows | about 34 minutes |
+| Step | Phone | Tablet |
+| --- | --- | --- |
+| Make the Android environment ready the first time, pairing included | about 10 minutes | about 20 minutes |
+| Make the Android environment ready, pairing already done (steps 4 to 7) | about 2 minutes | about 2 minutes |
+| Build the APK after a change to the App's Rust code | 96 seconds | 96 seconds |
+| Install the APK | 30 minutes | 9 seconds |
+| Run the four flows | 124 seconds | 40 seconds |
+| From a change to the App's code to the result of the four flows | about 34 minutes | about 3 minutes |
 
 ## Cleanup
 
-Turn off 「不保留活動」 and `stayon`. Close the SSH connection on the device, and turn off Wireless debugging. Keep `$ANDROID`, the Gradle and Rust build output, and the evidence.
+Turn off 「不保留活動」. On a device that is not a test device that is always ready, also turn off 「保持清醒」, close the SSH connection and turn off Wireless debugging. Keep `$ANDROID`, the Gradle and Rust build output, and the evidence.

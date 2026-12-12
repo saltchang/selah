@@ -6,6 +6,7 @@ import {
   expect,
   test,
   type AndroidDevice,
+  type Browser,
   type Page,
 } from "@playwright/test";
 import { password, setPassword, setupLink } from "./admin";
@@ -129,10 +130,16 @@ const signIn = async (disrupt: () => Promise<void>) => {
   const { port, close } = await bridge("chrome_devtools_remote");
   // The member's browser on Android does not show Playwright the tabs it opens after Playwright connects, so the test
   // connects once to close the tabs of this server that earlier runs left, and again after the App opens its tab.
+  // A connection made while the browser opens a tab can wait forever, so the test tries again with a short timeout.
+  const attach = async (attempts: number): Promise<Browser> =>
+    chromium
+      .connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 30_000 })
+      .catch(async (error: unknown) => {
+        if (attempts <= 1) throw error;
+        return attach(attempts - 1);
+      });
   const connect = async () => {
-    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, {
-      timeout: 180_000,
-    });
+    const browser = await attach(6);
     const serverTabs = () =>
       (browser.contexts()[0]?.pages() ?? []).filter((tab) =>
         tab.url().startsWith(server),

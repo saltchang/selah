@@ -183,7 +183,7 @@ Tauri App 的 webview 與 server 不同站，所以不能用 cookie；App 用 be
 | 平台 | 驗證狀態 |
 | --- | --- |
 | Linux 桌面 | CI 的 `image` 以 tauri-driver 執行 App：App 開啟登入頁後結束程序；成員在系統瀏覽器登入，deep link 把結果交給新的 App 程序，App 顯示作品列表。成員登出後，App 重新啟動時停在登入畫面。 |
-| Android 手機與平板 | CI 的 `android` 在模擬器安裝 debug APK，App 顯示第一個畫面。Agent 以 [verify-selah-android](../../.claude/skills/verify-selah-android/SKILL.md) 在 Android 手機執行 [Tauri App](../features/tauri-app.md) 的 Android scenario：Android 銷毀 App 的 Activity 或結束 App 的程序之後，四個登入流程都顯示作品列表。需求方照 [Tauri App](../features/tauri-app.md) 的實機檢查表在手機與平板確認其餘步驟。 |
+| Android 手機與平板 | CI 的 `android` 在模擬器安裝 debug APK，App 顯示第一個畫面。Agent 以 [verify-selah-android](../../.claude/skills/verify-selah-android/SKILL.md) 在 Android 手機與平板執行 [Tauri App](../features/tauri-app.md) 的 Android scenario：Android 銷毀 App 的 Activity 或結束 App 的程序之後，四個登入流程都顯示作品列表。需求方照 [Tauri App](../features/tauri-app.md) 的實機檢查表在手機與平板確認其餘步驟。 |
 | Windows、macOS、iOS 與 iPadOS | 尚未驗證：目前沒有這些平台的裝置與付費的 runner。 |
 
 Deep link 只用自訂 scheme `selah://`。自架時每間教會的網域不同；universal link 與 app link 要把網域寫進 App，並在每個網域放驗證檔，一個 App 無法事先列出所有教會的網域。
