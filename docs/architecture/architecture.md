@@ -120,7 +120,7 @@ flowchart TB
   app["application<br/>（use case、port）"]
   domain["domain<br/>（型別與純函式：排序、分組、權限提示）"]
   client["api-client<br/>（由 OpenAPI 產生的型別與 client）"]
-  udomain["ui-domain<br/>（selah 專用的元件）"]
+  udomain["@selah/ui-domain<br/>（selah 專用的元件）"]
   ds["@selah/tokens、@selah/ui"]
 
   ui --> app
@@ -140,9 +140,9 @@ flowchart TB
 | `domain` | `frontend/packages/core` 的 `domain` 資料夾 | 只有自己 |
 | `application` | `frontend/packages/core` 的 `application` 資料夾 | `domain` |
 | `infrastructure` | 各 client 的 `infrastructure`、`frontend/packages/offline` | `domain`、`application`、`api-client`、瀏覽器與 Tauri API |
-| `ui` | 各 client 的 `ui` | `domain`、`application`、`ui-domain`、`@selah/tokens`、`@selah/ui`、React，以及 React Aria Components 的 `RouterProvider` 與 `I18nProvider` |
-| `ui-domain` | `frontend/packages/ui-domain` | 見[設計系統](design-system.md)的套件表 |
-| `@selah/tokens`、`@selah/ui` | `frontend/packages/tokens`、`frontend/packages/ui` | 見[設計系統](design-system.md)的套件表；不匯入 selah 的其他套件 |
+| `ui` | 各 client 的 `ui` | `domain`、`application`、`@selah/ui-domain`、`@selah/tokens`、`@selah/ui`、React，以及 React Aria Components 的 `RouterProvider` 與 `I18nProvider` |
+| `@selah/ui-domain` | `frontend/packages/ui-domain` | 見[設計系統](design-system.md)的套件表 |
+| `@selah/tokens`、`@selah/ui` | `frontend/packages/tokens`、`frontend/packages/ui` | 見[設計系統](design-system.md)的套件表 |
 | `api-client` | `frontend/packages/api-client` | 只有產生的程式碼與它的 runtime |
 | `i18n` | `frontend/packages/i18n` | 只有自己與 Lingui；`ui` 與進入點可匯入它 |
 

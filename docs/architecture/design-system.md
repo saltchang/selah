@@ -102,7 +102,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | --- | --- | --- | --- | --- |
 | AppShell | 每個畫面的外框：紙質背景、頂端列、離線的狀態列。頂端列的標誌由使用它的畫面以 props 傳入 | `.selah-paper`、`.selah`、`selah-home__topbar`、`selah-home__nav` | 手寫 | #132 |
 | PageBar | 畫面頂端的列：返回、Breadcrumbs 與操作 | `selah-page__bar`、`selah-alb__bar*`、`selah-pld__bar*`、`selah-pls__bar`、`selah-score-page__bar`、`selah-results__header*`、`selah-results__back`、`selah-search-overlay__bar`、`selah-search-overlay__back` | 手寫 | #132 |
-| DetailLayout | 作品、版本等一筆資料的版面：640 px 以上從列表開啟時在 side panel 顯示，直接開啟網址時以全頁顯示 | `selah-panel-*`、`selah-page`、`selah-page__container`、`selah-page__sheet` | 組合（Sheet、PageBar） | #132 |
+| DetailLayout | 作品、版本等一筆資料的版面：640 px 以上從列表開啟時在 side panel 顯示，直接開啟網址時以全頁顯示 | `selah-panel-*`、`selah-page`、`selah-page__container`、`selah-page__sheet` | 組合（Sheet、PageBar、EditBar、AlertDialog） | #132 |
 
 ### 歌單與服事模式
 
