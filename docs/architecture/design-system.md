@@ -46,7 +46,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
-| Icon | 以 Lucide 的圖示顯示一個圖示，線寬 1.5 | 原型的 inline SVG 與 Unicode 符號圖示（如 `◇`、`✉`、`◉`、`▶`） | 手寫 | #103 |
+| Icon | 以 Lucide 的圖示顯示一個圖示，線寬 1.5 | 原型的 inline SVG 與 Unicode 符號圖示（如 `◇`、`✉`、`◉`、`▶`） | 手寫 | #101 |
 | Link | 文字連結。Variant：`inline`、`chip` | `selah-staff-pdf-foot a`、`selah-adm-card__link`、`selah-results__see-more`、`selah-version-page__crumb-link`、`selah-lyric-nav__chip`、`selah-pld__version-pill`、`selah-alb__version-pill` | starter | #103 |
 | ToggleButton | 開或關一個狀態，如收藏與服事模式的明暗 | `FavoriteButton`、`selah-pls-svc__chrome-toggle` | starter | #103 |
 | Form | 表單與欄位的標籤、說明、必填標示與錯誤訊息 | `selah-ans__form`、`selah-ans__field`、`selah-ans__label`、`selah-ans__hint`、`selah-ans__req`、`selah-ans__optional`、`selah-ans__row`、`selah-ans__grid`、`selah-ans__quad`、`selah-am-invite__field`、`selah-am-invite__hint`、`selah-ar-confirm__label` | starter（Form 與 Field） | #103 |
@@ -100,9 +100,9 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
-| AppShell | 每個畫面的外框：紙質背景、頂端列、離線的狀態列。頂端列的標誌由使用它的畫面以 props 傳入 | `.selah-paper`、`.selah`、`selah-home__topbar`、`selah-home__nav` | 手寫 | #106 |
-| PageBar | 畫面頂端的列：返回、Breadcrumbs 與操作 | `selah-page__bar`、`selah-alb__bar*`、`selah-pld__bar*`、`selah-pls__bar`、`selah-score-page__bar`、`selah-results__header*`、`selah-results__back`、`selah-search-overlay__bar`、`selah-search-overlay__back` | 手寫 | #106 |
-| DetailLayout | 作品、版本等一筆資料的版面：640 px 以上從列表開啟時在 side panel 顯示，直接開啟網址時以全頁顯示 | `selah-panel-*`、`selah-page`、`selah-page__container`、`selah-page__sheet` | 組合（Sheet、PageBar） | #106 |
+| AppShell | 每個畫面的外框：紙質背景、頂端列、離線的狀態列。頂端列的標誌由使用它的畫面以 props 傳入 | `.selah-paper`、`.selah`、`selah-home__topbar`、`selah-home__nav` | 手寫 | #132 |
+| PageBar | 畫面頂端的列：返回、Breadcrumbs 與操作 | `selah-page__bar`、`selah-alb__bar*`、`selah-pld__bar*`、`selah-pls__bar`、`selah-score-page__bar`、`selah-results__header*`、`selah-results__back`、`selah-search-overlay__bar`、`selah-search-overlay__back` | 手寫 | #132 |
+| DetailLayout | 作品、版本等一筆資料的版面：640 px 以上從列表開啟時在 side panel 顯示，直接開啟網址時以全頁顯示 | `selah-panel-*`、`selah-page`、`selah-page__container`、`selah-page__sheet` | 組合（Sheet、PageBar） | #132 |
 
 ### 歌單與服事模式
 
@@ -110,7 +110,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | --- | --- | --- | --- | --- |
 | SortableList | 以拖曳或鍵盤調整順序的列表 | `DragList`、`selah-pld__list`、`selah-pld__row*`、`selah-pld__handle`、`selah-pld__num`、`selah-alb__row-edit-tools`、`selah-alb__row-icon-btn`、`selah-ana__tools` | 組合（GridList 加 React Aria 的拖放） | #107 |
 | SwipePager | 以左右滑動或方向鍵切換項目 | `selah-pls-svc__viewport`、`selah-pls-svc__track`、`selah-pls-svc__slide`、`selah-pls-svc__nav-arrow*` | 手寫 | #107 |
-| ServiceChrome | 服事模式的控制列，不操作幾秒後隱藏 | `selah-svc__chrome*`、`selah-svc__nav`、`selah-svc__foot`、`selah-svc__settings*`、`selah-pls-svc__chrome*`、`selah-pls-svc__controls`、`selah-pls-svc__cluster`、`selah-pls-svc__btn`、`selah-pls-svc__foot*`、`selah-pls-svc__title-block`、`selah-pls-svc__eyebrow`、`selah-pls-svc__title`、`selah-pls-svc__sub` | 手寫 | #107 |
+| ServiceChrome | 服事模式的控制列，不操作 4 秒後隱藏 | `selah-svc__chrome*`、`selah-svc__nav`、`selah-svc__foot`、`selah-svc__settings*`、`selah-pls-svc__chrome*`、`selah-pls-svc__controls`、`selah-pls-svc__cluster`、`selah-pls-svc__btn`、`selah-pls-svc__foot*`、`selah-pls-svc__title-block`、`selah-pls-svc__eyebrow`、`selah-pls-svc__title`、`selah-pls-svc__sub` | 手寫 | #107 |
 | ServiceProgress | 服事模式中目前的位置與總數 | `selah-svc__progress*`、`selah-pls-svc__progress*`、`selah-pls-svc__counter` | starter（ProgressBar） | #107 |
 | LyricSection | 歌詞的一個段落：標籤與文字 | `selah-lyric-sec*`、`selah-chord-sec*`、`selah-svc__sec*`、`selah-pls-svc__sec*`、`selah-pls-svc__chord-row`、`selah-svc__chord-row`、`selah-vd__lyric-sec`、`selah-vd__lyric-label`、`selah-vd__lyric-line` | 手寫 | #107 |
 | ZoomToolbar | 樂譜閱讀器的縮放：符合寬度、符合頁面、滑桿與預設比例 | `selah-pdf-toolbar*` | 組合（Button、Slider、Menu） | #107 |
