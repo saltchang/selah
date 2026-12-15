@@ -1,16 +1,28 @@
 # 設計系統
 
-本文件定義 `@selah/ui`（`frontend/packages/ui`）的元件清單、design token 與 client 的 route。來源是 selah-design（selah 的介面設計，不在本 repo）的原型。本 repo 不複製原型的檔案與資料。
+本文件定義 selah 的設計系統：元件清單、design token 與 client 的 route。來源是 selah-design（selah 的介面設計，不在本 repo）的原型。本 repo 不複製原型的檔案與資料。
+
+設計系統以「之後能抽出成獨立的 library，給 selah 以外的產品使用」為前提，分成三個套件：
+
+| 套件 | 位置 | 內容 | 可匯入 |
+| --- | --- | --- | --- |
+| `@selah/tokens` | `frontend/packages/tokens` | Design token 的 DTCG JSON、由它產生的 CSS，以及字型檔 | 無 |
+| `@selah/ui` | `frontend/packages/ui` | 不屬於 selah 的 domain 的元件 | React、React Aria Components、tailwind-variants、`lucide-react`、`@selah/tokens` |
+| `@selah/ui-domain` | `frontend/packages/ui-domain` | 只對 selah 有意義的元件，如服事模式與曲庫 | `@selah/ui`、`@selah/tokens`、前端的 `domain`，以及 `@selah/ui` 可匯入的套件 |
+
+抽出設計系統時，`@selah/tokens` 與 `@selah/ui` 移到新的 repo 並發布，`@selah/ui-domain` 留在 selah。
 
 ## 規則
 
 1. 畫面只用元件清單中的元件。分層的規則見[前端分層](architecture.md#前端分層)。
 2. 一種互動模式只有一個元件。外觀的差異以元件的 variant 表示。
-3. 只有一個畫面使用的組合留在該畫面的程式碼，不進 `@selah/ui`。[原型樣式的對照](#原型樣式的對照)標出這些組合屬於哪一個畫面。
+3. 只有一個畫面使用的組合留在該畫面的程式碼，不進 `@selah/ui` 或 `@selah/ui-domain`。[原型樣式的對照](#原型樣式的對照)標出這些組合屬於哪一個畫面。
 4. 需要元件清單沒有的元件時，同一個 PR 把它加進元件清單、加上 story，並改本文件。
 5. 元件的顏色、字級、間距、圓角、陰影與動態效果只用 [design token](#design-token)。
 6. 每個互動元件的觸控目標至少 44 × 44 CSS pixel。外觀小於 44 px 的元件以透明的點擊範圍補足。
-7. 元件不含資料存取與 route。
+7. 元件不含資料存取與 route。`@selah/ui` 的連結經 React Aria Components 的 `RouterProvider` 導覽，不匯入 TanStack Router。
+8. `@selah/ui` 與 `@selah/ui-domain` 的元件不含要翻譯的文字：標籤與訊息由使用它的畫面以 props 傳入。React Aria Components 內建的螢幕報讀文字依 `I18nProvider` 的語系顯示。
+9. 每個套件在自己的 `package.json` 宣告它匯入的套件，並只以 `exports` 讓其他套件匯入。套件不以相對路徑匯入套件外的檔案。
 
 ## 元件清單
 
@@ -21,6 +33,8 @@
 - **組合**：以本清單的其他元件組成。
 
 「取代的原型樣式」欄寫原型的 CSS class 前綴，`*` 表示該前綴的所有 element。
+
+Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `@selah/ui-domain`，其餘的元件放在 `@selah/ui`。
 
 ### 骨架
 
@@ -172,7 +186,12 @@
 
 ## Design token
 
-Design token 是 Tailwind CSS 4 的 `@theme` 變數。深色主題以 `prefers-color-scheme: dark` 切換同一組變數的值。
+Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Tokens Community Group 的格式）。建置步驟從它產生 CSS 變數與 Tailwind CSS 4 的 `@theme`，對比檢查也讀它。Token 分兩層：
+
+- **Base token**：色階與尺寸的原始值，依色相與階層命名，如 `navy-900`。元件不直接使用 base token。
+- **Semantic token**：本節各表的 token，如 `ink` 與 `paper`。它以 DTCG 的 alias 指向 base token。淺色與深色主題各是一組 semantic token 對 base token 的對應。
+
+另一個產品使用設計系統時，換掉 base token 或 semantic token 的對應，元件不必修改。#101 依本節的值建立 base token。深色主題以 `prefers-color-scheme: dark` 切換 semantic token 的值。
 
 ### 顏色
 
@@ -234,7 +253,7 @@ Design token 是 Tailwind CSS 4 的 `@theme` 變數。深色主題以 `prefers-c
 
 規則：
 
-1. 對比檢查（#101）計算上表的每一組，包含疊加 `hover`、`pressed` 與 `selected` 之後的背景。新增一個顏色 token 時，同一個 PR 把它的每一組加進上表。
+1. 對比檢查（#101）讀 `@selah/tokens` 的 DTCG JSON，計算上表的每一組，包含疊加 `hover`、`pressed` 與 `selected` 之後的背景。要檢查的組合與要求寫在前景 token 的 `$extensions`。新增一個顏色 token 時，同一個 PR 把它的每一組加進 `$extensions` 與上表。
 2. `gold` 與 `ink-faint` 不用於文字。
 3. `line` 只用於裝飾。欄位、checkbox 等需要辨識邊界的元件用 `ink-faint` 的邊框。
 4. 狀態不只以顏色表示：選取的 chip 另有勾號或粗體，命中標示另有粗體，錯誤另有圖示與文字。
