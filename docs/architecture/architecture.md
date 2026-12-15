@@ -140,8 +140,8 @@ flowchart TB
 | `domain` | `frontend/packages/core` 的 `domain` 資料夾 | 只有自己 |
 | `application` | `frontend/packages/core` 的 `application` 資料夾 | `domain` |
 | `infrastructure` | 各 client 的 `infrastructure`、`frontend/packages/offline` | `domain`、`application`、`api-client`、瀏覽器與 Tauri API |
-| `ui` | 各 client 的 `ui` | `domain`、`application`、`ui-domain`、設計系統、React |
-| `ui-domain` | `frontend/packages/ui-domain` | `domain`、設計系統、React、React Aria Components |
+| `ui` | 各 client 的 `ui` | `domain`、`application`、`ui-domain`、設計系統、React，以及 React Aria Components 的 `RouterProvider` 與 `I18nProvider` |
+| `ui-domain` | `frontend/packages/ui-domain` | 見[設計系統](design-system.md)的套件表 |
 | 設計系統 | `frontend/packages/tokens`、`frontend/packages/ui` | 見[設計系統](design-system.md)的套件表；不匯入 selah 的其他套件 |
 | `api-client` | `frontend/packages/api-client` | 只有產生的程式碼與它的 runtime |
 | `i18n` | `frontend/packages/i18n` | 只有自己與 Lingui；`ui` 與進入點可匯入它 |
@@ -160,7 +160,7 @@ flowchart TB
    | 整個 client 共用的狀態（主題、語系、網路狀態、登入的成員） | React context |
    | 離線資料 | 離線儲存 |
 
-5. 畫面只用 `frontend/packages/ui` 與 `frontend/packages/ui-domain` 的元件；它們以 design token 包裝 React Aria Components。元件清單與 design token 見[設計系統](design-system.md)。
+5. 畫面只用[設計系統](design-system.md)的元件清單中的元件；它們以 design token 包裝 React Aria Components。
 
 ## 目錄結構
 
@@ -511,7 +511,7 @@ Phase 0 還沒有歌單，所以 #20 的切片存一件作品：成員按「存�
 
 機制：
 
-1. 互動元件來自 React Aria Components（經 `frontend/packages/ui` 與 `frontend/packages/ui-domain`）。
+1. 互動元件來自 React Aria Components（經[設計系統](design-system.md)的元件）。
 2. Design token 保證淺色與深色主題的對比：文字至少 4.5:1，圖示與邊框至少 3:1。
 3. 介面的 `lang` 是介面語系；歌詞的 `lang` 是版本的語言。
 4. 樂譜檔是掃描的影像，螢幕報讀讀不到內容；樂譜頁有連到純歌詞檢視的連結。

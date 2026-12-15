@@ -7,10 +7,10 @@
 | 套件 | 位置 | 內容 | 可匯入 |
 | --- | --- | --- | --- |
 | `@selah/tokens` | `frontend/packages/tokens` | Design token 的 DTCG JSON、由它產生的 CSS，以及字型檔 | 無 |
-| `@selah/ui` | `frontend/packages/ui` | 不屬於 selah 的 domain 的元件 | React、React Aria Components、tailwind-variants、`lucide-react`、`@selah/tokens` |
-| `@selah/ui-domain` | `frontend/packages/ui-domain` | 只對 selah 有意義的元件，如服事模式與曲庫 | `@selah/ui`、`@selah/tokens`、前端的 `domain`，以及 `@selah/ui` 可匯入的套件 |
+| `@selah/ui` | `frontend/packages/ui` | 不屬於 selah 的 domain 的元件 | `@selah/tokens` 與 npm 上的外部套件，如 React Aria Components 與 starter 用到的套件 |
+| `@selah/ui-domain` | `frontend/packages/ui-domain` | 只對 selah 有意義的元件，如服事模式與曲庫 | `@selah/ui`、`@selah/tokens`、前端的 `domain` 與 npm 上的外部套件 |
 
-抽出設計系統時，`@selah/tokens` 與 `@selah/ui` 移到新的 repo 並發布，`@selah/ui-domain` 留在 selah。
+`@selah/tokens` 與 `@selah/ui` 不匯入 selah 的其他套件。抽出設計系統時，這兩個套件移到新的 repo 並發布，`@selah/ui-domain` 留在 selah。
 
 ## 規則
 
@@ -90,7 +90,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | Breadcrumbs | 目前畫面在階層中的位置 | `selah-page__crumb`、`selah-adm__crumb*` | starter | #105 |
 | Highlight | 以金色細底線與粗體標出符合搜尋的文字 | `.selah-hit`、`Highlight`、`HighlightFragment`、`selah-result__hit` | 手寫 | #105 |
 | Avatar | 成員的頭像或名字的第一個字 | `selah-home__avatar*`、`selah-pls__card-avatar`、`selah-pld__avatar*`、`selah-am__avatar`、`selah-sd__comment-avatar`、`selah-results__person-avatar` | 手寫 | #105 |
-| Thumbnail | 依項目種類顯示的方形或圓形預留圖，如作品、專輯、人物與版本 | `SuggestPlaceholder`、`selah-suggest-ph`、`selah-results__album-cover`、`selah-alb__cover`、`selah-ana-prev__cover`、`selah-sd__version-thumb`、`selah-ans-prev__ver-thumb`、`selah-vd__appears-cover`、`selah-pls-svc__sb-thumb`、`VersionTypeIcon` | 手寫 | #105 |
+| Thumbnail | 方形或圓形的預留圖，圖示與色調由使用它的畫面以 props 傳入。selah 以它顯示作品、專輯、人物與版本 | `SuggestPlaceholder`、`selah-suggest-ph`、`selah-results__album-cover`、`selah-alb__cover`、`selah-ana-prev__cover`、`selah-sd__version-thumb`、`selah-ans-prev__ver-thumb`、`selah-vd__appears-cover`、`selah-pls-svc__sb-thumb`、`VersionTypeIcon` | 手寫 | #105 |
 | Separator | 分隔線。Variant：`line`、`ornament` | `.selah-rule`、`Ornament`、`selah-home__ornament`、`selah-ans-prev__divider`、`selah-ana-prev__divider`、`selah-pdf-toolbar__sep` | starter | #105 |
 | SectionHeading | 區塊的標題與 eyebrow 標籤 | `.selah-eyebrow`、各畫面的 `__eyebrow`、`selah-home__section-head`、`selah-results__section-head`、`selah-results__section-hint`、`selah-sd__section-h*`、`selah-vd__section-h*` | 手寫 | #105 |
 | Logo | selah 的標誌與字標 | `SelahMark`、`SelahWordmark` | 手寫 | #105 |
@@ -100,7 +100,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
-| AppShell | 每個畫面的外框：紙質背景、頂端列、離線的狀態列 | `.selah-paper`、`.selah`、`selah-home__topbar`、`selah-home__nav` | 手寫 | #106 |
+| AppShell | 每個畫面的外框：紙質背景、頂端列、離線的狀態列。頂端列的標誌由使用它的畫面以 props 傳入 | `.selah-paper`、`.selah`、`selah-home__topbar`、`selah-home__nav` | 手寫 | #106 |
 | PageBar | 畫面頂端的列：返回、Breadcrumbs 與操作 | `selah-page__bar`、`selah-alb__bar*`、`selah-pld__bar*`、`selah-pls__bar`、`selah-score-page__bar`、`selah-results__header*`、`selah-results__back`、`selah-search-overlay__bar`、`selah-search-overlay__back` | 手寫 | #106 |
 | DetailLayout | 作品、版本等一筆資料的版面：640 px 以上從列表開啟時在 side panel 顯示，直接開啟網址時以全頁顯示 | `selah-panel-*`、`selah-page`、`selah-page__container`、`selah-page__sheet` | 組合（Sheet、PageBar） | #106 |
 
@@ -119,7 +119,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
-| ManageLayout | 後台、編輯者管理曲庫與回報收件匣的版面。#108 的「後台版面」指它。1,200 px 以上顯示側邊的導覽，較窄時收進選單 | `selah-adm`、`selah-adm__rail*`、`selah-adm__main`、`selah-adm__topbar`、`selah-adm__utility`、`selah-adm__role*`、`selah-adm__env`、`selah-adm__content` | 手寫 | #108 |
+| ManageLayout | 管理用畫面的版面：1,200 px 以上顯示側邊的導覽，較窄時收進選單。導覽的項目由使用它的畫面傳入。selah 以它顯示後台、編輯者管理曲庫與回報收件匣，#108 的「後台版面」指它 | `selah-adm`、`selah-adm__rail*`、`selah-adm__main`、`selah-adm__topbar`、`selah-adm__utility`、`selah-adm__role*`、`selah-adm__env`、`selah-adm__content` | 手寫 | #108 |
 | DataTable | 可排序、可在儲存格之間以鍵盤移動的資料表；640 px 以下改以列表顯示 | `selah-am__table*`、`selah-am__actions-cell`、`selah-am__person*`、`selah-am__email`、`selah-am__lastactive`、`selah-adm-lib*` | starter（Table） | #108 |
 | CommentThread | 一串留言與輸入新留言的欄位 | `selah-sd__comment*`、`selah-ar-d__thread*`、`selah-ar-d__compose*` | 組合（Avatar、TextField、Button） | #108 |
 | ActivityList | 依時間排列的事件 | `selah-adm-activity*`、`selah-sd__timeline*`、`selah-adm-report*` | 手寫 | #108 |
@@ -128,7 +128,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 
 ## 原型樣式的對照
 
-[元件清單](#元件清單)列出對應到元件的原型樣式。下表列出其餘的樣式，每一組只屬於一個畫面，不進 `@selah/ui`。
+[元件清單](#元件清單)列出對應到元件的原型樣式。下表列出其餘的樣式，每一組只屬於一個畫面，不進 `@selah/ui` 或 `@selah/ui-domain`。
 
 | 原型樣式 | 畫面 |
 | --- | --- |
