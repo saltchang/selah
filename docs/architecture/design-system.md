@@ -41,12 +41,12 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
 | Button | 按鈕。Variant：`primary`、`secondary`、`ghost`、`danger`、`icon`、`floating`、`chip` | `.selah-btn`、`.selah-btn--primary`、`.selah-btn--ghost`、`.selah-btn--icon`、`.selah-btn--sm`、`.selah-btn--icon-only`、首頁的「歌單」浮動按鈕、`selah-fbar__chip*`、`selah-pdf-toolbar > button`、`selah-pld__format-pill` | starter | #101 |
+| Icon | 以 Lucide 的圖示顯示一個圖示，線寬 1.5 | 原型的 inline SVG 與 Unicode 符號圖示（如 `◇`、`✉`、`◉`、`▶`） | 手寫 | #101 |
 
 ### 動作與表單
 
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
-| Icon | 以 Lucide 的圖示顯示一個圖示，線寬 1.5 | 原型的 inline SVG 與 Unicode 符號圖示（如 `◇`、`✉`、`◉`、`▶`） | 手寫 | #101 |
 | Link | 文字連結。Variant：`inline`、`chip` | `selah-staff-pdf-foot a`、`selah-adm-card__link`、`selah-results__see-more`、`selah-version-page__crumb-link`、`selah-lyric-nav__chip`、`selah-pld__version-pill`、`selah-alb__version-pill` | starter | #103 |
 | ToggleButton | 開或關一個狀態，如收藏與服事模式的明暗 | `FavoriteButton`、`selah-pls-svc__chrome-toggle` | starter | #103 |
 | Form | 表單與欄位的標籤、說明、必填標示與錯誤訊息 | `selah-ans__form`、`selah-ans__field`、`selah-ans__label`、`selah-ans__hint`、`selah-ans__req`、`selah-ans__optional`、`selah-ans__row`、`selah-ans__grid`、`selah-ans__quad`、`selah-am-invite__field`、`selah-am-invite__hint`、`selah-ar-confirm__label` | starter（Form 與 Field） | #103 |
