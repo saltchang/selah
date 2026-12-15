@@ -152,7 +152,7 @@ flowchart TB
    | 整個 client 共用的狀態（主題、語系、網路狀態、登入的成員） | React context |
    | 離線資料 | 離線儲存 |
 
-5. 畫面只用 `frontend/packages/ui` 的元件；它以 selah-design 的 design token 包裝 React Aria Components。
+5. 畫面只用 `frontend/packages/ui` 的元件；它以 design token 包裝 React Aria Components。元件清單與 design token 見[設計系統](design-system.md)。
 
 ## 目錄結構
 

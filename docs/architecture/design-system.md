@@ -1,0 +1,362 @@
+# 設計系統
+
+本文件定義 `@selah/ui`（`frontend/packages/ui`）的元件清單、design token 與 client 的 route。來源是 selah-design（selah 的介面設計，不在本 repo）的原型。本 repo 不複製原型的檔案與資料。
+
+## 規則
+
+1. 畫面只用元件清單中的元件。分層的規則見[前端分層](architecture.md#前端分層)。
+2. 一種互動模式只有一個元件。外觀的差異以元件的 variant 表示。
+3. 只有一個畫面使用的組合留在該畫面的程式碼，不進 `@selah/ui`。[原型樣式的對照](#原型樣式的對照)標出這些組合屬於哪一個畫面。
+4. 需要元件清單沒有的元件時，同一個 PR 把它加進元件清單、加上 story，並改本文件。
+5. 元件的顏色、字級、間距、圓角、陰影與動態效果只用 [design token](#design-token)。
+6. 每個互動元件的觸控目標至少 44 × 44 CSS pixel。外觀小於 44 px 的元件以透明的點擊範圍補足。
+7. 元件不含資料存取與 route。
+
+## 元件清單
+
+「起點」欄的值：
+
+- **starter**：從 React Aria 官方的 Tailwind starter（`adobe/react-spectrum` 的 `starters/tailwind`，Apache-2.0）複製同名的元件，再改用 selah 的 design token。
+- **手寫**：starter 沒有對應的元件。以 React Aria Components 或 React Aria 的 hook 寫成。
+- **組合**：以本清單的其他元件組成。
+
+「取代的原型樣式」欄寫原型的 CSS class 前綴，`*` 表示該前綴的所有 element。
+
+### 骨架
+
+| 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
+| --- | --- | --- | --- | --- |
+| Button | 按鈕。Variant：`primary`、`secondary`、`ghost`、`danger`、`icon`、`floating`、`chip` | `.selah-btn`、`.selah-btn--primary`、`.selah-btn--ghost`、`.selah-btn--icon`、`.selah-btn--sm`、`.selah-btn--icon-only`、首頁的「歌單」浮動按鈕、`selah-fbar__chip*`、`selah-pdf-toolbar > button` | starter | #101 |
+
+### 動作與表單
+
+| 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
+| --- | --- | --- | --- | --- |
+| Icon | 以 Lucide 的圖示顯示一個圖示，線寬 1.5 | 原型的 inline SVG 與 Unicode 符號圖示（如 `◇`、`✉`、`◉`、`▶`） | 手寫 | #103 |
+| Link | 文字連結。Variant：`inline`、`chip` | `selah-staff-pdf-foot a`、`selah-adm-card__link`、`selah-results__see-more`、`selah-version-page__crumb-link`、`selah-lyric-nav__chip` | starter | #103 |
+| ToggleButton | 開或關一個狀態，如收藏與服事模式的明暗 | `FavoriteButton`、`selah-pls-svc__chrome-toggle` | starter | #103 |
+| Form | 表單與欄位的標籤、說明、必填標示與錯誤訊息 | `selah-ans__form`、`selah-ans__field`、`selah-ans__label`、`selah-ans__hint`、`selah-ans__req`、`selah-ans__optional`、`selah-ans__row`、`selah-ans__grid`、`selah-ans__quad`、`selah-am-invite__field`、`selah-am-invite__hint`、`selah-ar-confirm__label` | starter（Form 與 Field） | #103 |
+| TextField | 單行與多行的文字欄位 | `selah-sd__edit-input`、`selah-sd__hero-title-input`、`selah-sd__hero-sub-input`、`selah-vd__edit-input`、`selah-vd__lyric-edit-body`、`selah-vd__res-edit-url`、`selah-alb__edit-input`、`selah-ans__input`、`selah-plc__input`、`selah-am-invite__field input`、`selah-ar-confirm__input`、`selah-ar-d__compose-input`、`selah-sd__comment-compose-input` | starter | #103 |
+| SearchField | 篩選目前列表的搜尋欄位 | `selah-am__search-input`、`selah-ar__search*`、`selah-libp__search`、`selah-libp__input`、`selah-libp__clear` | starter | #103 |
+| ComboBox | 輸入時列出建議並選取一項。Variant：`default`、`hero`（搜尋的大型輸入框） | `selah-search-pill*`、`selah-pill-wrap`、`selah-pill-kbd`、`selah-search-dropdown*`、`selah-suggest-list`、`selah-suggest-row*` | starter | #103 |
+| Select | 從固定的選項選一項 | `selah-vd__edit-select`、`selah-ans__select`、`selah-am__role-select` | starter | #103 |
+| RadioGroup | 從少數選項選一項。Variant：`list`、`segmented` | `selah-ans__seg*`、`selah-vd__report-kind*`、`selah-svc__settings-grp`、`selah-pls__tab*` 以外的分段按鈕 | starter | #103 |
+| CheckboxGroup | 從一組選項選多項 | `selah-fbar__opt*`、`selah-am-invite` 的服事角色 | starter（Checkbox 與 CheckboxGroup） | #103 |
+| NumberField | 輸入一個數字，如編號、BPM 與年份 | `selah-ans__input` 的數字欄位、`selah-vd__edit-input` 的 BPM 欄位 | starter | #103 |
+| Slider | 以拖曳選一個值或範圍，如 BPM 範圍與樂譜的縮放 | `selah-fbar__bpm*`、`selah-pdf-toolbar__slider` | starter | #103 |
+| TagField | 加入與移除一組標籤，如作品的主題 | `selah-sd__themes`、`selah-sd__theme*`、`selah-ans__themes`、`selah-ans__theme*` | starter（TokenField） | #103 |
+| DropZone | 以拖放或選檔加入檔案，並列出與移除選到的檔案。Variant：`block`、`inline` | `selah-drop*`、`selah-drop--inline`、`selah-ans__drop*`、`selah-ans__file*` | starter | #103 |
+| EditBar | 編輯態固定在底部的列：狀態、取消與完成 | `selah-edit-bar*`、`selah-ans__bar*` | 手寫 | #103 |
+
+### 浮層與回饋
+
+| 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
+| --- | --- | --- | --- | --- |
+| Dialog | 置中的 modal dialog，如邀請成員與從曲庫挑選 | `selah-am-invite__card`、`selah-am-invite__title`、`selah-am-invite__actions`、`selah-libp`（768 px 以上） | starter（Dialog 與 Modal） | #104 |
+| AlertDialog | 確認一個操作。Variant：`default`、`danger` | `AdminConfirmDialog`、`SelahConfirm`、`selah-ar-confirm*` | starter | #104 |
+| Sheet | 從畫面邊緣滑入的面板。Position：`bottom`、`right` | `selah-vd__sheet*`、`selah-plc__sheet*`、`selah-plc__backdrop`、`selah-plc__grip`、`selah-fbar__sheet*`、`selah-fbar__scrim`、`selah-alb__picker*`、`selah-libp__scrim`、`selah-libp__handle`、`selah-home__user-root`、`selah-home__user-backdrop`、`selah-home__user-drawer*` | starter | #104 |
+| Popover | 依附在觸發元件旁的浮層 | `selah-fbar__pop*` | starter | #104 |
+| Menu | 一組操作的選單 | `selah-am__menu*`、`selah-vd__open-popover*`、`selah-pdf-toolbar__preset*`、`selah-home__user-drawer-item` 的選單項目 | starter | #104 |
+| Toast | 不移動 focus 的短暫通知 | `selah-adm__flash*`、`selah-vd__share-copy` 的「已複製」、`selah-alb` 的 `role="status"` 訊息 | starter | #104 |
+| Banner | 畫面頂端或區塊內的持續提示。Tone：`info`、`warning`、`danger` | `selah-sd__editing-banner`、`selah-vd__editing-banner`、`selah-alb__editing-banner`、`selah-sd__interpret-caution*`、離線的狀態列 | 手寫 | #104 |
+| StateView | 區塊的載入中、空、錯誤與完成的狀態 | `selah-search-empty*`、`selah-ar__empty*`、`selah-pls__empty*`、`selah-am__empty`、`selah-am__invites-empty`、`selah-sd__empty`、`selah-ana__empty`、`selah-ana-prev__empty`、`selah-ans-done*`、`selah-vd__report-done*` | 手寫 | #104 |
+
+原型沒有載入中與錯誤的樣式。StateView 加上它們，因為 #110 到 #127 的每個畫面都要顯示載入中、錯誤與空狀態。
+
+### 導覽與資料顯示
+
+| 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
+| --- | --- | --- | --- | --- |
+| Tabs | 切換同一區塊的內容。Variant：`underline`、`segmented` | `selah-sd__tabs`、`selah-sd__tab`、`selah-pls__tabs`、`selah-pls__tab*`、`selah-ar__tabs`、`selah-ar__tab*`、`selah-score-page__formats`、`selah-score-page__format` | starter | #105 |
+| ChipGroup | 以 chip 選一項或多項，如篩選條件 | `.selah-chip`、`.selah-chip--active`、`.selah-chip--ghost`、`selah-home__quick-filters*`、`selah-results__filters`、`selah-results__filter*` | starter（TagGroup） | #105 |
+| Pill | 顯示一個值的小型標籤，可點擊或選取。Tone：`neutral`、`gold` | `selah-pld__version-pill`、`selah-alb__version-pill`、`selah-pld__format-pill`、`selah-result__version*` | 手寫 | #105 |
+| Badge | 不可互動的計數或狀態標籤。Tone：`neutral`、`gold`、`success`、`danger` | `selah-ar__row-pill`、`selah-ar-d__status-pill`、`selah-adm__rail-badge`、`selah-pls__tab-count`、`selah-ar__tab-n`、`selah-result__hit-tag`、`selah-sd__interpret-chip`、`selah-fbar__chip-badge`、`selah-results__filter-count`、`selah-am__skill*`、`selah-am__person-tag`、`selah-ans-prev__theme*` | 手寫 | #105 |
+| Card | 白色卡片的容器。Variant：`static`、`pressable` | `.selah-card`、`selah-adm-card*`、`selah-ans__card*`、`selah-pls__card` 的外框、`selah-result` 的外框 | 手寫 | #105 |
+| GridList | 可選取、可捲動的列表，以 virtualization 顯示大量的列 | `.selah-row`、`selah-home__songrow*`、`selah-home__recent-row`、`selah-sd__version*`、`selah-sd__related-*`、`selah-vd__appears-*`、`selah-alb__row*`、`selah-ana__row*`、`selah-libp__list`、`selah-libp__songrow*`、`selah-libp__verrow`、`selah-ar__list*`、`selah-ar__row*` | starter | #105 |
+| Disclosure | 展開與收合一個區塊，如依語言分組的版本 | `selah-result__lang-row`、`selah-libp__song-head`、`selah-libp__caret`、`selah-libp__versions`、`selah-sd__lang-row` | starter（Disclosure 與 DisclosureGroup） | #105 |
+| Breadcrumbs | 目前畫面在階層中的位置 | `selah-page__crumb`、`selah-adm__crumb*` | starter | #105 |
+| Highlight | 以金色細底線與粗體標出符合搜尋的文字 | `.selah-hit`、`Highlight`、`HighlightFragment`、`selah-result__hit` | 手寫 | #105 |
+| Avatar | 成員的頭像或名字的第一個字 | `selah-home__avatar*`、`selah-pls__card-avatar`、`selah-pld__avatar*`、`selah-am__avatar`、`selah-sd__comment-avatar`、`selah-results__person-avatar` | 手寫 | #105 |
+| Thumbnail | 依項目種類顯示的方形或圓形預留圖，如作品、專輯、人物與版本 | `SuggestPlaceholder`、`selah-suggest-ph`、`selah-results__album-cover`、`selah-alb__cover`、`selah-ana-prev__cover`、`selah-sd__version-thumb`、`selah-ans-prev__ver-thumb`、`selah-vd__appears-cover`、`selah-pls-svc__sb-thumb`、`VersionTypeIcon` | 手寫 | #105 |
+| Separator | 分隔線。Variant：`line`、`ornament` | `.selah-rule`、`Ornament`、`selah-home__ornament`、`selah-ans-prev__divider`、`selah-ana-prev__divider`、`selah-pdf-toolbar__sep` | starter | #105 |
+| SectionHeading | 區塊的標題與 eyebrow 標籤 | `.selah-eyebrow`、各畫面的 `__eyebrow`、`selah-home__section-head`、`selah-results__section-head`、`selah-results__section-hint`、`selah-sd__section-h*`、`selah-vd__section-h*` | 手寫 | #105 |
+| Logo | selah 的標誌與字標 | `SelahMark`、`SelahWordmark` | 手寫 | #105 |
+| Kbd | 鍵盤按鍵的提示 | `selah-pill-kbd`、`selah-search-dropdown__hint` | 手寫 | #105 |
+
+### 版面
+
+| 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
+| --- | --- | --- | --- | --- |
+| AppShell | 每個畫面的外框：紙質背景、頂端列、離線的狀態列 | `.selah-paper`、`.selah`、`selah-home__topbar`、`selah-home__nav` | 手寫 | #106 |
+| PageBar | 畫面頂端的列：返回、Breadcrumbs 與操作 | `selah-page__bar`、`selah-alb__bar*`、`selah-pld__bar*`、`selah-pls__bar`、`selah-score-page__bar`、`selah-results__header*`、`selah-results__back`、`selah-search-overlay__bar`、`selah-search-overlay__back` | 手寫 | #106 |
+| DetailLayout | 作品、版本等一筆資料的版面：640 px 以上從列表開啟時在 side panel 顯示，直接開啟網址時以全頁顯示 | `selah-panel-*`、`selah-page`、`selah-page__container`、`selah-page__sheet` | 組合（Sheet、PageBar） | #106 |
+
+### 歌單與服事模式
+
+| 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
+| --- | --- | --- | --- | --- |
+| SortableList | 以拖曳或鍵盤調整順序的列表 | `DragList`、`selah-pld__list`、`selah-pld__row*`、`selah-pld__handle`、`selah-pld__num`、`selah-alb__row-edit-tools`、`selah-alb__row-icon-btn`、`selah-ana__tools` | 組合（GridList 加 React Aria 的拖放） | #107 |
+| SwipePager | 以左右滑動或方向鍵切換項目 | `selah-pls-svc__viewport`、`selah-pls-svc__track`、`selah-pls-svc__slide`、`selah-pls-svc__nav-arrow` | 手寫 | #107 |
+| ServiceChrome | 服事模式的控制列，不操作幾秒後隱藏 | `selah-svc__chrome*`、`selah-svc__nav`、`selah-svc__foot`、`selah-svc__settings*`、`selah-pls-svc__chrome*`、`selah-pls-svc__controls`、`selah-pls-svc__cluster`、`selah-pls-svc__btn`、`selah-pls-svc__foot*`、`selah-pls-svc__title-block`、`selah-pls-svc__eyebrow`、`selah-pls-svc__title`、`selah-pls-svc__sub` | 手寫 | #107 |
+| ServiceProgress | 服事模式中目前的位置與總數 | `selah-svc__progress*`、`selah-pls-svc__progress*`、`selah-pls-svc__counter` | starter（ProgressBar） | #107 |
+| LyricSection | 歌詞的一個段落：標籤與文字 | `selah-lyric-sec*`、`selah-chord-sec*`、`selah-svc__sec*`、`selah-pls-svc__sec*`、`selah-pls-svc__chord-row`、`selah-svc__chord-row`、`selah-vd__lyric-sec`、`selah-vd__lyric-label`、`selah-vd__lyric-line` | 手寫 | #107 |
+| ZoomToolbar | 樂譜閱讀器的縮放：符合寬度、符合頁面、滑桿與預設比例 | `selah-pdf-toolbar*` | 組合（Button、Slider、Menu） | #107 |
+
+### 管理與回饋
+
+| 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
+| --- | --- | --- | --- | --- |
+| ManageLayout | 後台與編輯者管理曲庫的版面：1,200 px 以上顯示側邊的導覽，較窄時收進選單 | `selah-adm`、`selah-adm__rail*`、`selah-adm__main`、`selah-adm__topbar`、`selah-adm__utility`、`selah-adm__role*`、`selah-adm__env`、`selah-adm__content` | 手寫 | #108 |
+| DataTable | 可排序、可在儲存格之間以鍵盤移動的資料表；640 px 以下改以列表顯示 | `selah-am__table*`、`selah-am__actions-cell`、`selah-am__person*`、`selah-am__email`、`selah-am__lastactive`、`selah-adm-lib*` | starter（Table） | #108 |
+| CommentThread | 一串留言與輸入新留言的欄位 | `selah-sd__comment*`、`selah-ar-d__thread*`、`selah-ar-d__compose*` | 組合（Avatar、TextField、Button） | #108 |
+| ActivityList | 依時間排列的事件 | `selah-adm-activity*`、`selah-sd__timeline*`、`selah-adm-report*` | 手寫 | #108 |
+| StatCard | 一個指標的數字、標籤與變化 | `selah-adm-stat*`、`selah-am__dist*`、`selah-am__count` | 組合（Card） | #108 |
+| LibraryPicker | 從曲庫搜尋並挑選作品或版本 | `LibraryPicker`、`selah-libp`（`selah-libp__head`、`selah-libp__title`、`selah-libp__sub`、`selah-libp__close`、`selah-libp__foot`、`selah-libp__count`、`selah-libp__empty`、`selah-libp__lang*`、`selah-libp__ver*`）、`AnaPickerOverlay` | 組合（Dialog、Sheet、SearchField、GridList、Disclosure） | #108 |
+
+ManageLayout 也給編輯者的新增作品使用。#108 的「後台版面」指這個元件。
+
+## 原型樣式的對照
+
+[元件清單](#元件清單)列出對應到元件的原型樣式。下表列出其餘的樣式，每一組只屬於一個畫面，不進 `@selah/ui`。
+
+| 原型樣式 | 畫面 |
+| --- | --- |
+| `selah-home__hero`、`selah-home__verse*`、`selah-home__search*`、`selah-home__featured*`、`selah-home__playlist*`、`selah-home__recent-list`、`selah-home__recent-tile`、`selah-home__recent-title`、`selah-home__recent-sub`、`selah-home__recent-when`、`selah-home__sections`、`selah-home__footer-quote`、`selah-home__user-drawer-head`、`selah-home__user-drawer-rule`、`selah-home__avatars` 的排列 | 首頁 |
+| `selah-search-overlay`、`selah-search-overlay__body`、`selah-search-empty__theme-grid` | 搜尋（640 px 以下的全螢幕輸入） |
+| `selah-results`、`selah-results__body`、`selah-results__count`、`selah-results__pill-slot`、`selah-results__header-inner`、`selah-results__header-spacer`、`selah-results__section`、`selah-results__songs`、`selah-results__album*`、`selah-results__people-grid`、`selah-results__person*`、`selah-results__theme*`、`selah-results__lyric*`、`selah-results__scripture*`、`selah-results__playlist*`、`selah-result`、`selah-result__head`、`selah-result__title*`、`selah-result__titles`、`selah-result__subtitle`、`selah-result__meta`、`selah-result__themes`、`selah-result__actions`、`selah-result__cta-row`、`selah-result__versions`、`selah-fav*` | 搜尋的結果 |
+| `selah-fbar`、`selah-fbar__rail`、`selah-fbar__chips`、`selah-fbar__eyebrow`、`selah-fbar__reset`、`selah-fbar__active*` | 搜尋的進階篩選 |
+| `selah-sd`、`selah-sd__hero*`、`selah-sd__bg-*`、`selah-sd__verse*`、`selah-sd__interpret`、`selah-sd__interpret-row`、`selah-sd__interpret-label`、`selah-sd__interpret-chips`、`selah-sd__interpret-mood`、`selah-sd__interpret-tips`、`selah-sd__note-*`、`selah-sd__lang-name`、`selah-sd__lang-count`、`selah-sd__edit-entry`、`selah-sd__edit-add`、`selah-sd__edit-x`、`selah-sd__section` | 作品詳情 |
+| `selah-vd`、`selah-vd__hero*`、`selah-vd__keypill`、`selah-vd__actions`、`selah-vd__appears`、`selah-vd__copyright`、`selah-vd__res-*`、`selah-vd__share-*`、`selah-vd__report-note`、`selah-vd__lyric-edit`、`selah-vd__lyric-edit-head`、`selah-vd__edit-entry`、`selah-vd__edit-add`、`selah-vd__edit-x`、`selah-vd__section` | 版本詳情 |
+| `selah-score-page`、`selah-score-page__sheet*`、`selah-score-page__title*`、`selah-score-page__eyebrow`、`selah-score-page__controls`、`selah-score-page__footer`、`selah-score-page__page`、`selah-score-page__transpose`、`selah-score-page__t-*`、`selah-staff-pdf*`、`selah-pdf-viewer*`、`selah-lyric-nav` | 樂譜頁 |
+| `selah-svc`、`selah-svc__stage`、`selah-svc__staff-wrap`、`selah-svc__title-block`、`selah-svc__title`、`selah-svc__eyebrow`、`selah-svc__chrome-meta` | 單一版本的服事模式 |
+| `selah-pls-svc`、`selah-pls-svc__stage`、`selah-pls-svc__staff-wrap`、`selah-pls-svc__text-scroll`、`selah-pls-svc__sidebar`、`selah-pls-svc__sb-*` | 歌單的服事模式 |
+| `selah-pls`、`selah-pls__container`、`selah-pls__grid`、`selah-pls__card-*`、`selah-pls__fab` | 歌單列表 |
+| `selah-pld`、`selah-pld__container`、`selah-pld__hero*`、`selah-pld__settings*`、`selah-pld__songs*`、`selah-pld__add-row`、`selah-pld__detail-row`、`selah-pld__title`、`selah-pld__sub` | 歌單詳情 |
+| `selah-plc`、`selah-plc__title`、`selah-plc__eyebrow`、`selah-plc__label`、`selah-plc__hint`、`selah-plc__actions` | 建立歌單 |
+| `selah-alb`、`selah-alb__container`、`selah-alb__hero*`、`selah-alb__title`、`selah-alb__sub`、`selah-alb__artist`、`selah-alb__meta*`、`selah-alb__eyebrow`、`selah-alb__num`、`selah-alb__list`、`selah-alb__tracks*`、`selah-alb__add-track`、`selah-alb__detail-row`、`selah-alb__row-missing` | 專輯詳情 |
+| `selah-adm-dash*`、`selah-adm-shortcut*`、`selah-adm-shortcuts`、`selah-adm-reports`、`selah-adm-eyebrow` | 後台的 dashboard |
+| `selah-ans`、`selah-ans__head`、`selah-ans__title`、`selah-ans__sub`、`selah-ans__preview*`、`selah-ans-prev*`、`selah-ans-eyebrow-faint` | 新增作品 |
+| `selah-ana`、`selah-ana__add`、`selah-ana__icon`、`selah-ana__list`、`selah-ana__num`、`selah-ana-prev*` | 新增專輯 |
+| `selah-ar`、`selah-ar__head*`、`selah-ar__title`、`selah-ar__sub`、`selah-ar__split`、`selah-ar__detail`、`selah-ar__filters`、`selah-ar__chips`、`selah-ar__kind`、`selah-ar__when`、`selah-ar-d`、`selah-ar-d__head*`、`selah-ar-d__body`、`selah-ar-d__target`、`selah-ar-d__by`、`selah-ar-d__when`、`selah-ar-d__actions*`、`selah-ar-confirm__seal`、`selah-ar-confirm__danger` | 回報收件匣 |
+| `selah-am`、`selah-am__head`、`selah-am__title`、`selah-am__sub`、`selah-am__filters`、`selah-am__legend*`、`selah-am__invite*`、`selah-am__invites*`、`selah-am__table-wrap` | 成員頁 |
+
+## 外觀相近的樣式
+
+原型中下列各組的樣式處理同一種互動，外觀卻不同。每一組只保留一個，元件依保留的樣式建立。
+
+| 樣式的組 | 原型中的差異 | 保留 |
+| --- | --- | --- |
+| 按鈕的高度 | `.selah-btn` 44 px；`.selah-btn--sm` 與 `.selah-chip` 36 px；`selah-pdf-toolbar` 的按鈕 32 px | 44 px。小於 44 px 的外觀以透明的點擊範圍補足 |
+| Bottom sheet | 背景是 `paper` 或 `card`；上方圓角 16 或 18 px；768 px 以上變成圓角 12、14 或 16 px 的 dialog | `selah-vd__sheet`：`paper` 背景、上方圓角 16 px、有拖曳把手；768 px 以上改以 Dialog 顯示 |
+| 置中的 dialog | `selah-ar-confirm__card` 與 `selah-am-invite__card` 圓角 14 px；`selah-plc__sheet` 圓角 12 px；`selah-libp` 圓角 14 px | `selah-ar-confirm__card`：`card` 背景、圓角 14 px |
+| 文字欄位 | `selah-sd__edit-input` 等是 `card` 背景、高 38 px；`selah-ans__input` 是 `paper` 背景、高 40 px | `selah-sd__edit-input` 的外觀，高 44 px |
+| 列表的搜尋欄位 | `selah-am__search-input` 與 `selah-ar__search-input` 是高 38 px 的膠囊；`selah-libp__input` 沒有邊框 | `selah-am__search-input` 的外觀，高 44 px |
+| 分段的選項與分頁 | `selah-pls__tab` 圓角 6 px、高 40 px；`selah-ar__tab` 圓角 999 px、高 32 px；`selah-score-page__format` 圓角 4 px、高 38 px；`selah-ans__seg` 有 `paper` 底的軌道 | `selah-ans__seg`：軌道圓角 8 px，選項圓角 6 px，高 44 px |
+| 選單 | `selah-am__menu-pop` 是 `card` 背景、圓角 8 px；`selah-vd__open-popover` 是 `paper` 背景、圓角 6 px；`selah-pdf-toolbar__preset-menu` 是半透明背景 | `selah-am__menu-pop` |
+| 編輯態的底部列 | `selah-edit-bar` 是 `paper` 背景加陰影；`selah-ans__bar` 是半透明背景加 blur | `selah-edit-bar` |
+| 檔案拖放區 | `selah-drop` 與 `selah-ans__drop` | `selah-drop` |
+| 畫面頂端的列 | `selah-page__bar`、`selah-alb__bar`、`selah-pld__bar`、`selah-pls__bar`、`selah-score-page__bar`、`selah-results__header` 與 `selah-search-overlay__bar` 的高度與間距各不同 | `selah-page__bar` |
+| 服事模式 | `selah-svc`（單一版本）與 `selah-pls-svc`（歌單）的控制列、進度與段落各有一套 | `selah-pls-svc` |
+| 版本的 pill | `selah-pld__version-pill` 與 `selah-alb__version-pill` | 兩者相同，合併成 Pill 的 `neutral` |
+| 狀態與計數的標籤 | `selah-ar__row-pill`、`selah-ar-d__status-pill`、`selah-adm__rail-badge` 與分頁的計數的字級是 10 到 12 px，內距各不同 | Badge：字級 `fs-3xs`（12 px），圓角 999 px |
+| 留言串 | `selah-sd__comment`（作品的評論）與 `selah-ar-d__thread`（問題回報的內部備註） | `selah-sd__comment` |
+| 依時間排列的事件 | `selah-sd__timeline`（有直線與圓點）與 `selah-adm-activity`（列表） | `selah-adm-activity` |
+| 空狀態 | `selah-ar__empty` 有圖示、標題與說明；`selah-sd__empty` 等只有一行文字 | `selah-ar__empty` |
+| Focus 的外框 | `:focus-visible` 是 2 px 的 `ember` 外框；編輯欄位的 focus 是金色細邊加 14% 金色光暈 | 2 px 的 `focus` 外框，與元件距離 2 px |
+| 資源的圖示 | `selah-vd__res-icon` 以紅、綠、橘、紫等顏色區分資源的種類 | 以 Icon 區分種類，顏色只用 `ink-mute` |
+| 只在 hover 顯示的提示 | `selah-pdf-viewer__hint` 只在滑鼠移上時顯示 | 不保留。觸控裝置看不到它 |
+
+## Design token
+
+Design token 是 Tailwind CSS 4 的 `@theme` 變數。深色主題以 `prefers-color-scheme: dark` 切換同一組變數的值。
+
+### 顏色
+
+| Token | 用途 | 淺色 | 深色 |
+| --- | --- | --- | --- |
+| `paper` | 畫面的背景 | `#fbf9f3` | `#161821` |
+| `paper-soft` | 內嵌區塊、分段選項的軌道 | `#f3ede5` | `#1c1f2a` |
+| `card` | 卡片、dialog、選單與欄位的背景 | `#ffffff` | `#222532` |
+| `line` | 卡片的邊與分隔線。只做裝飾，不是辨識元件的唯一依據 | `#e5dfd5` | `#2f3344` |
+| `ink` | 主要的文字 | `#1a2c5b` | `#ece5d3` |
+| `ink-soft` | 次要的標題文字 | `#2c3e72` | `#d6cfbd` |
+| `ink-mute` | 說明、時間等次要文字與 placeholder | `#5e6582` | `#a7a8b2` |
+| `ink-faint` | 圖示與欄位的邊框 | `#7c8298` | `#7f8191` |
+| `primary` | `primary` 按鈕與選取的 chip 的背景 | `#1a2c5b` | `#d8b96a` |
+| `on-primary` | `primary` 背景上的文字與圖示 | `#fbf9f3` | `#161821` |
+| `primary-hover` | 滑鼠移到 `primary` 按鈕上的背景 | `#2c3e72` | `#e3c983` |
+| `gold` | 金色的裝飾、圖示與 `gold` 的 Pill | `#9a7e3e` | `#d8b96a` |
+| `gold-text` | 金色的文字，如經文出處 | `#80672b` | `#d8b96a` |
+| `danger` | 刪除等危險操作與錯誤訊息的文字與圖示 | `#a94b27` | `#e88c64` |
+| `success` | 完成狀態的文字與圖示 | `#3d7347` | `#86c294` |
+| `focus` | Focus 的外框 | `#a94b27` | `#e88c64` |
+| `hit` | 命中標示的底線 | `rgb(167 137 71 / 0.35)` | `rgb(216 185 106 / 0.5)` |
+| `hover` | 滑鼠移到列、chip 與按鈕上時疊加的顏色 | `rgb(26 44 91 / 0.04)` | `rgb(236 229 211 / 0.06)` |
+| `pressed` | 按下時疊加的顏色 | `rgb(26 44 91 / 0.08)` | `rgb(236 229 211 / 0.12)` |
+| `selected` | 選取的列與項目疊加的顏色 | `rgb(167 137 71 / 0.14)` | `rgb(216 185 106 / 0.16)` |
+| `scrim` | Dialog 與 sheet 背後的遮罩 | `rgb(26 44 91 / 0.28)` | `rgb(0 0 0 / 0.6)` |
+
+淺色的值沿用原型的 `brand.css`，下列 token 除外。它們改值是為了符合對比的要求：
+
+| Token | 原型的值 | 原型的對比 | 本設計的值 |
+| --- | --- | --- | --- |
+| `ink-faint` | `#8b91a6`（`--ink-faint`） | 在 `paper` 上 2.98:1 | `#7c8298` |
+| `gold`、`gold-text` | `#a78947`（`--gold`） | 文字在 `paper` 上 3.16:1 | `#9a7e3e`；文字用 `#80672b` |
+| `danger`、`focus` | `#b8542e`（`--ember`） | 在 `paper-soft` 上 4.15:1 | `#a94b27` |
+
+深色的值以原型服事模式的暗色主題（`#161821`、`#ece5d3`、`#8a8b94`、`#d8b96a`）為基礎。原型的其他畫面沒有深色的值。
+
+### 對比
+
+文字至少 4.5:1，圖示與欄位的邊框至少 3:1（[a11y](architecture.md#a11y) 的機制 2）。下表的每一組都符合，值是「淺色 / 深色」：
+
+| 前景 | 在 `paper` 上 | 在 `paper-soft` 上 | 在 `card` 上 | 要求 |
+| --- | --- | --- | --- | --- |
+| `ink` | 12.83 / 14.08 | 11.61 / 13.07 | 13.50 / 12.12 | 4.5 |
+| `ink-soft` | 9.78 / 11.39 | 8.85 / 10.57 | 10.30 / 9.81 | 4.5 |
+| `ink-mute` | 5.45 / 7.49 | 4.93 / 6.95 | 5.74 / 6.45 | 4.5 |
+| `gold-text` | 5.12 / 9.33 | 4.64 / 8.65 | 5.39 / 8.03 | 4.5 |
+| `danger` | 5.36 / 7.05 | 4.85 / 6.54 | 5.64 / 6.07 | 4.5 |
+| `success` | 5.33 / 8.56 | 4.83 / 7.94 | 5.61 / 7.37 | 4.5 |
+| `ink-faint` | 3.62 / 4.59 | 3.28 / 4.26 | 3.82 / 3.95 | 3 |
+| `gold` | 3.67 / 9.33 | 3.33 / 8.65 | 3.87 / 8.03 | 3 |
+| `focus` | 5.36 / 7.05 | 4.85 / 6.54 | 5.64 / 6.07 | 3 |
+| `primary`（按鈕的邊界） | 12.83 / 9.33 | — | 13.50 / 8.03 | 3 |
+
+`on-primary` 在 `primary` 上是 12.83 / 9.33。`hover`、`pressed` 與 `selected` 疊在 `paper` 或 `card` 上時，`ink` 至少 8.61:1，`ink-mute` 至少 4.58:1。
+
+規則：
+
+1. 對比檢查（#101）計算上表的每一組。新增一個顏色 token 時，同一個 PR 把它的每一組加進上表。
+2. `gold` 與 `ink-faint` 不用於文字。
+3. `line` 只用於裝飾。欄位、checkbox 等需要辨識邊界的元件用 `ink-faint` 的邊框。
+4. 狀態不只以顏色表示：選取的 chip 與 Pill 另有勾號或粗體，命中標示另有粗體，錯誤另有圖示與文字。
+
+### 字型
+
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `font-sans` | `"Inter Variable", "Noto Sans TC Variable", system-ui, sans-serif` | 介面與歌詞 |
+| `font-mono` | `"JetBrains Mono Variable", ui-monospace, monospace` | 調、拍號、BPM、編號與縮放比例 |
+
+字型的來源見[決定總表](decisions.md#前端)的「字型」。
+
+### 字級
+
+| Token | 640 px 以下 | 768 px 以上 | 1,200 px 以上 | 用途 |
+| --- | --- | --- | --- | --- |
+| `fs-3xs` | 12 px | 12 px | 12 px | Eyebrow、時間、Badge、Kbd |
+| `fs-2xs` | 13 px | 13 px | 13 px | 細字、chip |
+| `fs-xs` | 14 px | 14 px | 14 px | 次要文字、按鈕 |
+| `fs-sm` | 15 px | 15 px | 15 px | 分頁、列表的次要文字 |
+| `fs-md` | 16 px | 17 px | 17 px | 內文 |
+| `fs-lg` | 18 px | 19 px | 19 px | 小標題 |
+| `fs-xl` | 20 px | 22 px | 22 px | 區塊標題 |
+| `fs-2xl` | 24 px | 28 px | 28 px | 畫面標題 |
+| `fs-3xl` | 28 px | 34 px | 34 px | 作品與版本的標題 |
+| `fs-display` | 32 px | 40 px | 44 px | 首頁的經文 |
+
+內文的行高是 1.55。字級沒有小於 12 px 的值；原型中 10 px 與 11 px 的文字改用 `fs-3xs`。
+
+### 間距、尺寸與斷點
+
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `spacing` | 4 px（Tailwind 的基本單位） | 內距、間距 |
+| `hit-min` | 44 px | 觸控目標的最小邊長 |
+| `shell-pad` | 360 px 以下 14 px；640 px 以下 20 px；768 px 以上 36 px；1,200 px 以上 56 px | 畫面左右的留白 |
+| `breakpoint-sm` | 640 px | 手機與平板的分界；DetailLayout 從這個寬度起使用 side panel |
+| `breakpoint-md` | 768 px | 平板，主要的使用情境 |
+| `breakpoint-xl` | 1,200 px | 桌面；ManageLayout 從這個寬度起顯示側邊的導覽 |
+
+Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
+
+### 圓角與陰影
+
+| Token | 淺色 | 深色 | 用途 |
+| --- | --- | --- | --- |
+| `radius-sm` | 6 px | 6 px | 卡片、欄位、分段選項 |
+| `radius-md` | 8 px | 8 px | 選單、分段選項的軌道 |
+| `radius-lg` | 14 px | 14 px | Dialog |
+| `radius-xl` | 16 px | 16 px | Sheet 的上方 |
+| `radius-full` | 999 px | 999 px | 按鈕、chip、Pill、Badge、搜尋欄位 |
+| `shadow-card` | `0 1px 0 rgb(26 44 91 / 0.03)` | 無 | 卡片 |
+| `shadow-popover` | `0 8px 24px rgb(26 44 91 / 0.15)` | `0 8px 24px rgb(0 0 0 / 0.5)` | 選單、popover |
+| `shadow-sheet` | `0 -12px 32px rgb(26 44 91 / 0.14)` | `0 -12px 32px rgb(0 0 0 / 0.5)` | Sheet、side panel、EditBar |
+| `shadow-dialog` | `0 20px 60px rgb(26 44 91 / 0.24)` | `0 20px 60px rgb(0 0 0 / 0.6)` | Dialog |
+
+### 動態效果
+
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `duration-fast` | 150 ms | Hover、按下、顏色的變化 |
+| `duration-base` | 280 ms | Sheet、side panel 與浮層的開關 |
+| `ease-out` | `cubic-bezier(0.2, 0.7, 0.3, 1)` | 進場 |
+| `scale-pressed` | 0.97 | 按下時元件縮小的比例 |
+
+裝置要求減少動態效果時，每個 duration 是 0 ms，元件不縮放。
+
+## Route
+
+成員以網址開啟每個畫面。Route 的路徑參數與 search 參數依[決定總表](decisions.md#前端)的「路由」以 schema 驗證；不符合 schema 的 search 參數改用預設值。
+
+「權限角色」欄寫能開啟畫面的權限角色；權限的規則見[角色與權限](security.md#角色與權限)。「所有成員」指四種權限角色。
+
+| 網址 | 畫面 | 權限角色 | Phase |
+| --- | --- | --- | --- |
+| `/` | 沒有登入時是登入頁；登入後是首頁。#121 之前，登入後顯示 Phase 0 的作品列表 | 所有人；首頁限所有成員 | Phase 0（登入頁）、Phase 1（首頁，#121） |
+| `/setup-password#token=` | 設定密碼 | 持有設定連結的人 | Phase 0 |
+| `/sign-in-link#token=` | 以登入連結登入 | 持有登入連結的人 | Phase 0 |
+| `/sign-in-failed` | 第三方登入失敗 | 所有人 | Phase 0 |
+| `/app-sign-in#…` | 允許 App 登入 | 所有人；允許限所有成員 | Phase 0 |
+| `/invitation#token=` | 接受邀請 | 持有邀請連結的人 | Phase 1（#122） |
+| `/search?q=&type=&key=&bpm=&meter=&lang=&theme=&score=` | 搜尋的結果與進階篩選 | 所有成員 | Phase 1（#112、#120） |
+| `/works/new` | 新增作品，使用 ManageLayout | `administrator`、`editor` | Phase 1（#116） |
+| `/works/:workId` | 作品詳情，使用 DetailLayout | 所有成員 | Phase 1（#110） |
+| `/versions/:versionId` | 版本詳情，使用 DetailLayout | 所有成員 | Phase 1（#111） |
+| `/versions/:versionId/lyrics` | 純歌詞檢視 | 所有成員 | Phase 1（#113） |
+| `/versions/:versionId/score?type=` | 樂譜頁 | 所有成員 | Phase 1（#117） |
+| `/versions/:versionId/service?type=` | 單一版本的服事模式 | 所有成員 | Phase 1（#118） |
+| `/settings` | 個人設定 | 所有成員 | Phase 1（#123） |
+| `/admin/members` | 後台的成員頁 | `administrator` | Phase 1（#122） |
+| `/admin` | 後台的 dashboard | `administrator` | Phase 2 以後 |
+| `/admin/settings` | 教會設定 | `administrator` | Phase 2 以後 |
+| `/admin/activity` | 活動紀錄 | `administrator` | Phase 2 以後 |
+| `/reports` | 回報收件匣，使用 ManageLayout | `administrator`、`editor` | Phase 2 以後 |
+| `/playlists?tab=` | 歌單列表：我的、共享給我、教會公開 | 所有成員 | Phase 2 以後 |
+| `/playlists/:playlistId` | 歌單詳情 | 依[可見範圍](security.md#角色與權限) | Phase 2 以後 |
+| `/playlists/:playlistId/service?item=` | 歌單的服事模式 | 依可見範圍 | Phase 2 以後 |
+| `/albums/new` | 新增專輯，使用 ManageLayout | `administrator`、`editor` | Phase 2 以後 |
+| `/albums/:albumId` | 專輯詳情 | 所有成員 | Phase 2 以後 |
+| 其他網址 | 找不到頁面，有回首頁的連結 | 所有人 | Phase 1（#106） |
+
+規則：
+
+1. 成員開啟沒有權限的畫面時，client 顯示找不到頁面，與 API 對不能讀的資源回 `404` 一致。
+2. 沒有登入的人開啟需要登入的網址時，client 顯示登入頁，登入後回到原來的網址。
+3. 640 px 以上的寬度從列表開啟作品或版本時，DetailLayout 在 side panel 顯示它，網址改成該作品或版本的網址。直接開啟同一個網址時，DetailLayout 以全頁顯示它。
+4. 搜尋的輸入框（640 px 以下的全螢幕輸入）、sheet、dialog 與編輯態沒有自己的網址。
+5. 服事模式的位置與樂譜的譜種寫在 search 參數，所以重新開啟連結時回到同一個位置。
+6. MFA 的驗證與重新驗證是登入頁與 dialog 的步驟，沒有自己的網址。
+
+## 原型有而 domain model 沒有的功能
+
+[Domain model](README.md#domain-model) 沒有下列原型的功能。「決定」欄是需求方對每一項的決定。
+
+| 功能 | 原型的位置 | 決定 |
+| --- | --- | --- |
+| 首頁的經文 | 首頁的 hero | Client 打包一份和合本（公版）的經文清單，依日期輪替，不進 domain model |
+| 收藏（愛心） | 搜尋的結果 | 不做。成員以歌單收集常用的版本 |
+| 以文字儲存的和弦與移調 | 樂譜頁的和弦譜、服事模式的「移調」 | 不做。和弦譜是樂譜檔（[譜種](README.md#術語表) `chord`） |
+| 作品的韻律（如 `8.6.8.6 (CM)`）與首次出版 | 作品詳情的編輯態 | 不做。需要時寫在作品的背景說明 |
+| 作品的版本歷程 | 作品詳情的「概覽」 | 由活動紀錄產生，以 ActivityList 顯示，與活動紀錄的畫面同一個 Phase |
+| 結構化的詮釋與服事建議（適合的場合、氣氛、帶領建議、注意事項） | 作品詳情 | 不做。作品的詮釋說明是一段文字 |
+| 筆記的「上次帶領」與「使用次數」 | 作品詳情的「筆記」 | 有歌單之後由歌單的服事日期計算，不另外儲存 |
+| 版本的風格（聖詩、流行、翻唱、古典、純歌詞） | `VersionTypeIcon` | 不做。Thumbnail 依[版本類型](README.md#術語表)顯示 |
+| 歌單項目的備註 | 歌單詳情 | 做歌單時把備註加進歌單項目 |
+| 歌單的主題 | 歌單列表 | 不做 |
+| 歌單的共享連結 | 歌單詳情的共編佔位 | 不做。歌單只以歌單共享給成員 |
+| 專輯封面 | 專輯詳情 | 不做。以 Thumbnail 的唱片預留圖顯示 |
+| 成員的最後活動時間 | 成員頁 | 不在 Phase 1 |
+| 後台 dashboard 的指標與週變化 | 後台的 dashboard | 由活動紀錄計算，與 dashboard 同一個 Phase |
+| 服事模式的高對比主題 | 單一版本的服事模式 | 不做。服事模式提供淺色與深色；作業系統的高對比模式（`forced-colors`）由 React Aria Components 處理 |
