@@ -49,7 +49,7 @@ const button = tv({
       icon: "size-hit-min text-ink hover:bg-hover pressed:bg-pressed",
       floating:
         "h-hit-min bg-primary px-6 text-fs-xs text-on-primary shadow-popover hover:bg-primary-hover",
-      chip: "h-9 border-ink-faint px-3 text-fs-2xs text-ink-soft before:absolute before:-inset-y-1 before:inset-x-0 hover:bg-hover pressed:bg-pressed",
+      chip: "h-9 border-ink-faint px-3 text-fs-2xs text-ink-soft before:absolute before:-inset-y-1.25 before:-inset-x-px hover:bg-hover pressed:bg-pressed",
     },
   },
   defaultVariants: { variant: "primary" },

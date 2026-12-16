@@ -1,0 +1,75 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent } from "storybook/test";
+import { expectFocusTarget } from "./storyChecks";
+import { Tab, TabList, TabPanel, Tabs } from "./Tabs";
+
+const meta = {
+  component: Tabs,
+  args: {
+    variant: "underline",
+    children: [
+      <TabList key="list" aria-label="Work">
+        <Tab id="versions">Versions</Tab>
+        <Tab id="lyrics">Lyrics</Tab>
+        <Tab id="scores">Scores</Tab>
+      </TabList>,
+      <TabPanel key="versions" id="versions">
+        Three versions.
+      </TabPanel>,
+      <TabPanel key="lyrics" id="lyrics">
+        Lyrics in two languages.
+      </TabPanel>,
+      <TabPanel key="scores" id="scores">
+        Two scores.
+      </TabPanel>,
+    ],
+  },
+} satisfies Meta<typeof Tabs>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const dark = { globals: { theme: "dark" } } as const;
+
+export const Underline: Story = {};
+export const UnderlineDark: Story = { ...Underline, ...dark };
+
+export const Segmented: Story = { args: { variant: "segmented" } };
+export const SegmentedDark: Story = { ...Segmented, ...dark };
+
+export const Hovered: Story = {
+  args: { variant: "segmented" },
+  play: async () => {
+    await userEvent.hover(screen.getByRole("tab", { name: "Lyrics" }));
+  },
+};
+
+export const Pressed: Story = {
+  args: { variant: "segmented" },
+  play: async () => {
+    await userEvent.pointer({
+      keys: "[MouseLeft>]",
+      target: screen.getByRole("tab", { name: "Lyrics" }),
+    });
+  },
+};
+
+export const Disabled: Story = { args: { disabledKeys: ["scores"] } };
+
+export const Keyboard: Story = {
+  args: { variant: "segmented" },
+  play: async () => {
+    await userEvent.tab();
+    const versions = screen.getByRole("tab", { name: "Versions" });
+    await expect(versions).toHaveFocus();
+    await expectFocusTarget();
+    await userEvent.keyboard("{ArrowRight}");
+    const lyrics = screen.getByRole("tab", { name: "Lyrics" });
+    await expect(lyrics).toHaveFocus();
+    await expectFocusTarget();
+    await expect(lyrics).toHaveAttribute("aria-selected", "true");
+    await expect(screen.getByRole("tabpanel")).toHaveTextContent(
+      "Lyrics in two languages.",
+    );
+  },
+};

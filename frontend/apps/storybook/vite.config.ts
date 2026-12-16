@@ -27,6 +27,9 @@ export default defineConfig({
             configDir: new URL(".storybook", import.meta.url).pathname,
           }),
         ],
+        // Vitest sets NODE_ENV to test, and React Stately then renders every row of a Virtualizer. VIRT_ON keeps
+        // the virtualization that the built Storybook and the client have.
+        define: { "process.env.VIRT_ON": JSON.stringify("1") },
         test: {
           name: "storybook",
           // One story file at a time in one Chromium, so a run fits in 2 cores and 1.5 GB.

@@ -1,0 +1,84 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent } from "storybook/test";
+import { Chip, ChipGroup, type ChipGroupProps } from "./ChipGroup";
+import { expectFocusTarget } from "./storyChecks";
+
+const meta = {
+  component: ChipGroup,
+  args: {
+    "aria-label": "Language",
+    selectionMode: "single",
+    defaultSelectedKeys: ["zh"],
+    children: [
+      <Chip key="zh" id="zh">
+        Chinese
+      </Chip>,
+      <Chip key="en" id="en">
+        English
+      </Chip>,
+      <Chip key="ja" id="ja">
+        Japanese
+      </Chip>,
+      <Chip key="ko" id="ko">
+        Korean
+      </Chip>,
+    ],
+  },
+  // The padding keeps the transparent hit area of the chips inside the viewport.
+  render: (args: Readonly<ChipGroupProps>) => (
+    <div className="p-2">
+      <ChipGroup {...args} />
+    </div>
+  ),
+} satisfies Meta<typeof ChipGroup>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const dark = { globals: { theme: "dark" } } as const;
+
+export const Single: Story = {};
+export const SingleDark: Story = { ...Single, ...dark };
+
+export const Multiple: Story = {
+  args: { selectionMode: "multiple", defaultSelectedKeys: ["zh", "en"] },
+};
+export const MultipleDark: Story = { ...Multiple, ...dark };
+
+export const Hovered: Story = {
+  play: async () => {
+    await userEvent.hover(screen.getByRole("row", { name: "English" }));
+  },
+};
+
+export const Pressed: Story = {
+  play: async () => {
+    await userEvent.pointer({
+      keys: "[MouseLeft>]",
+      target: screen.getByRole("row", { name: "English" }),
+    });
+  },
+};
+
+export const Disabled: Story = { args: { disabledKeys: ["ko"] } };
+
+export const Keyboard: Story = {
+  play: async () => {
+    await userEvent.tab();
+    const chinese = screen.getByRole("row", { name: "Chinese" });
+    await expect(chinese).toHaveFocus();
+    await expectFocusTarget();
+    await userEvent.keyboard("{ArrowRight}");
+    const english = screen.getByRole("row", { name: "English" });
+    await expect(english).toHaveFocus();
+    await expectFocusTarget();
+    await userEvent.keyboard(" ");
+    await expect(english).toHaveAttribute("aria-selected", "true");
+    // The selected chip has a check icon and bold text, so its state does not depend on color alone.
+    await expect(english.querySelector("svg")).not.toBeNull();
+    await expect(
+      Number(getComputedStyle(english).fontWeight),
+    ).toBeGreaterThanOrEqual(600);
+    await expect(chinese).toHaveAttribute("aria-selected", "false");
+  },
+};

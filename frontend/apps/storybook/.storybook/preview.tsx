@@ -1,4 +1,5 @@
 import type { Preview } from "@storybook/react-vite";
+import { LocaleProvider } from "@selah/ui/LocaleProvider";
 import type { ReactNode } from "react";
 import "./preview.css";
 
@@ -23,8 +24,22 @@ const withTheme = (
   return Story();
 };
 
+// The locale toolbar sets the locale of React Aria Components' own text, as the client's locale setting will.
+const withLocale = (
+  Story: () => ReactNode,
+  { globals }: Readonly<{ globals: Readonly<Record<string, unknown>> }>,
+) => (
+  <LocaleProvider
+    locale={
+      typeof globals["locale"] === "string" ? globals["locale"] : "zh-Hant-TW"
+    }
+  >
+    <Story />
+  </LocaleProvider>
+);
+
 export default {
-  decorators: [withTheme],
+  decorators: [withTheme, withLocale],
   globalTypes: {
     theme: {
       description: "Color theme",
@@ -38,8 +53,20 @@ export default {
         dynamicTitle: true,
       },
     },
+    locale: {
+      description: "Locale",
+      toolbar: {
+        title: "Locale",
+        icon: "globe",
+        items: [
+          { value: "zh-Hant-TW", title: "正體中文" },
+          { value: "en", title: "English" },
+        ],
+        dynamicTitle: true,
+      },
+    },
   },
-  initialGlobals: { theme: "light" },
+  initialGlobals: { theme: "light", locale: "zh-Hant-TW" },
   parameters: {
     a11y: {
       test: "error",
