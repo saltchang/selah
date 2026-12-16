@@ -28,7 +28,7 @@
       }
     },
     "ink-soft": {
-      "$value": "{palette.navy.800}",
+      "$value": "{palette.navy.900}",
       "$extensions": {
         "org.selah.contrast": {
           "min": 4.5,
