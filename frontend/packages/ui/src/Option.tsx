@@ -20,6 +20,8 @@ export type OptionProps = Readonly<{
   /** The text of the option. */
   children: string;
   isDisabled?: boolean;
+  /** The language of the text when it differs from the page's, such as a language's own name. */
+  lang?: string;
 }>;
 
 const option = tv({
@@ -35,7 +37,7 @@ const option = tv({
 });
 
 /** An option of a ComboBox or a Select. */
-export function Option({ children, ...props }: Readonly<OptionProps>) {
+export function Option({ children, lang, ...props }: Readonly<OptionProps>) {
   return (
     <ListBoxItem
       {...props}
@@ -46,7 +48,9 @@ export function Option({ children, ...props }: Readonly<OptionProps>) {
     >
       {({ isSelected }: Readonly<ListBoxItemRenderProps>) => (
         <>
-          <span className="flex-1 truncate">{children}</span>
+          <span lang={lang} className="flex-1 truncate">
+            {children}
+          </span>
           {isSelected ? <Icon icon={Check} /> : null}
         </>
       )}

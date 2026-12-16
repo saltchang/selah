@@ -252,6 +252,10 @@ msgid "library.musicWorks.versions"
 msgstr "{count, plural, one {# version} other {# versions}}"
 
 #. js-lingui-explicit-id
+msgid "library.scoreFiles.choose"
+msgstr "Choose a PDF file"
+
+#. js-lingui-explicit-id
 msgid "library.scoreFiles.file"
 msgstr "PDF file"
 
@@ -278,6 +282,10 @@ msgstr "Read {type}"
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.reading"
 msgstr "Opening the score file…"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.remove"
+msgstr "Remove {name}"
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.scoreType"

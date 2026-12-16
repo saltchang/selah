@@ -22,7 +22,7 @@ import {
 import { RouterProvider as DesignSystemRouter } from "react-aria-components";
 import * as v from "valibot";
 import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
-import { MusicWorkList, type LibraryActions } from "./MusicWorkList";
+import type { LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { Shell } from "./Shell";
 import {
@@ -134,6 +134,10 @@ function RestoreScrollOnOpen() {
   return null;
 }
 
+// A link to the API, such as the Google sign-in, or to another scheme, such as the App's deep link, leaves the client.
+const leavesClient = (to: string): boolean =>
+  to.startsWith("/api/") || /^[a-z][a-z\d+.-]*:/iu.test(to);
+
 function Root() {
   const { signOut, guest } = rootRoute.useRouteContext();
   const router = useRouter();
@@ -150,8 +154,13 @@ function Root() {
   return (
     <SessionContext value={session}>
       <DesignSystemRouter
-        navigate={(to) => void router.navigate({ to })}
-        useHref={(to) => router.buildLocation({ to }).href}
+        navigate={(to) => {
+          if (leavesClient(to)) window.location.assign(to);
+          else void router.navigate({ to });
+        }}
+        useHref={(to) =>
+          leavesClient(to) ? to : router.buildLocation({ to }).href
+        }
       >
         <Shell
           onUnauthenticated={() => session.showSignIn(null)}
@@ -175,8 +184,9 @@ function Root() {
   );
 }
 
-// The not-found page loads on its own, so the first page does not load @selah/ui's Link.
+// A visitor's first page is the sign-in screen, so the pages it does not show load on their own.
 const NotFound = lazy(() => import("./NotFound"));
+const MusicWorkList = lazy(() => import("./MusicWorkList"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
   component: Root,

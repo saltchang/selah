@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
+import { attach, choose } from "./fields";
 
 const scorePdf = new URL("scores/jbig2-jpx.pdf", import.meta.url).pathname;
 
@@ -17,8 +18,8 @@ const createWorkWithScore = async (page: Page, title: string) => {
   const created = page.getByRole("region", { name: "在這個頁面新增的作品" });
   await created.getByRole("button", { name: `「${title}」的樂譜` }).click();
   const form = created.getByRole("form", { name: "上傳 PDF 樂譜檔" });
-  await form.getByLabel("譜種").selectOption({ label: "五線譜" });
-  await form.getByLabel("PDF 檔").setInputFiles(scorePdf);
+  await choose(page, form, "譜種", "五線譜");
+  await attach(page, form, scorePdf);
   await form.getByRole("button", { name: "上傳" }).click();
   await expect(form.getByRole("status")).toHaveText("已上傳五線譜。");
   return created;

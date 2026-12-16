@@ -14,7 +14,7 @@
 
 ## 規則
 
-1. 畫面只用元件清單中的元件。分層的規則見[前端分層](architecture.md#前端分層)。
+1. 畫面只用元件清單中的元件。分層的規則見[前端分層](architecture.md#前端分層)。Client 的 `ui` 寫原生的 `button`、`input`、`select` 或 `dialog`，或寫 Tailwind 的 arbitrary value 時，`pnpm lint` 失敗。Client 的 `ui` 也不寫 CSS 檔或 `style` prop。
 2. 一種互動模式只有一個元件。外觀的差異以元件的 variant 表示。
 3. 只有一個畫面使用的組合留在該畫面的程式碼，不進 `@selah/ui` 或 `@selah/ui-domain`。[原型樣式的對照](#原型樣式的對照)標出這些組合屬於哪一個畫面。
 4. 需要元件清單沒有的元件時，同一個 PR 把它加進元件清單、加上 story，並改本文件。

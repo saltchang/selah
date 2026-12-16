@@ -35,6 +35,7 @@ import { forgettingRevokedSession } from "./infrastructure/problem";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
 import { setupTokenOf, signInLinkTokenOf } from "./infrastructure/setupLink";
 import { App } from "./ui/App";
+import "./styles.css";
 
 await activate(pickLocale(navigator.languages));
 

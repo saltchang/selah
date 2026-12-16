@@ -1,9 +1,11 @@
 import { lingui } from "@lingui/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [
+    tailwindcss(),
     react(),
     lingui({
       configPath: "../../packages/i18n/lingui.config.ts",

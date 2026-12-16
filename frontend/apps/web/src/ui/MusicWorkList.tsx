@@ -5,9 +5,13 @@ import type {
 } from "@selah/core/application/library";
 import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
+import { Button } from "@selah/ui/Button";
+import { SectionHeading } from "@selah/ui/SectionHeading";
+import { StateView } from "@selah/ui/StateView";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { errors, LoadError } from "./errors";
+import { listStyle } from "./layout";
 import {
   CreateMusicWorkForm,
   MusicWorkItem,
@@ -15,6 +19,7 @@ import {
   type UpdateMusicWork,
 } from "./MusicWork";
 import { SavedMusicWorks, type OfflineActions } from "./Offline";
+import { PageTitle } from "./PageTitle";
 import type { ScoreFileActions } from "./ScoreFiles";
 
 export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
@@ -69,9 +74,9 @@ function CreatedWorks({
   const { _ } = useLingui();
   if (works.length === 0) return null;
   return (
-    <section aria-labelledby="created-music-works">
-      <h2 id="created-music-works">{_(messages.created)}</h2>
-      <ul>{works.map(item)}</ul>
+    <section aria-label={_(messages.created)} className="flex flex-col gap-3">
+      <SectionHeading title={_(messages.created)} />
+      <ul className={listStyle}>{works.map(item)}</ul>
     </section>
   );
 }
@@ -84,11 +89,26 @@ function Works({
   readonly item: Item;
 }) {
   const { _ } = useLingui();
-  if (works.length === 0) return <p>{_(messages.empty)}</p>;
-  return <ul>{works.map(item)}</ul>;
+  if (works.length === 0)
+    return <StateView state="empty" title={_(messages.empty)} />;
+  return <ul className={listStyle}>{works.map(item)}</ul>;
 }
 
-export function MusicWorkList({
+function LoadMore({
+  label,
+  isPending,
+  onPress,
+}: Readonly<{ label: string; isPending: boolean; onPress: () => void }>) {
+  return (
+    <div>
+      <Button variant="secondary" isDisabled={isPending} onPress={onPress}>
+        {label}
+      </Button>
+    </div>
+  );
+}
+
+export default function MusicWorkList({
   library,
 }: {
   readonly library: LibraryActions;
@@ -137,7 +157,7 @@ export function MusicWorkList({
 
   return (
     <>
-      <h1>{_(messages.title)}</h1>
+      <PageTitle>{_(messages.title)}</PageTitle>
       <SavedMusicWorks offline={library.offline} />
       <CreateMusicWorkForm
         create={library.create}
@@ -147,21 +167,21 @@ export function MusicWorkList({
         }}
       />
       <CreatedWorks works={created} item={item} />
-      {query.isLoading && <p>{_(messages.loading)}</p>}
+      {query.isLoading && (
+        <StateView state="loading" title={_(messages.loading)} />
+      )}
       {query.error instanceof LoadError && (
-        <p role="alert">{_(errors[query.error.appError.kind])}</p>
+        <StateView state="error" title={_(errors[query.error.appError.kind])} />
       )}
       {works && <Works works={works} item={item} />}
       {canLoadMore && (
-        <button
-          type="button"
-          disabled={query.isFetching}
-          onClick={() =>
+        <LoadMore
+          label={_(canRetry ? messages.retry : messages.loadMore)}
+          isPending={query.isFetching}
+          onPress={() =>
             void (canRetry ? query.refetch() : query.fetchNextPage())
           }
-        >
-          {_(canRetry ? messages.retry : messages.loadMore)}
-        </button>
+        />
       )}
     </>
   );

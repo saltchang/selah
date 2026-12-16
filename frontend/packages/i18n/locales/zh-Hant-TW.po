@@ -252,6 +252,10 @@ msgid "library.musicWorks.versions"
 msgstr "{count} 個版本"
 
 #. js-lingui-explicit-id
+msgid "library.scoreFiles.choose"
+msgstr "選擇 PDF 檔"
+
+#. js-lingui-explicit-id
 msgid "library.scoreFiles.file"
 msgstr "PDF 檔"
 
@@ -278,6 +282,10 @@ msgstr "閱讀{type}"
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.reading"
 msgstr "正在開啟樂譜檔…"
+
+#. js-lingui-explicit-id
+msgid "library.scoreFiles.remove"
+msgstr "移除 {name}"
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.scoreType"

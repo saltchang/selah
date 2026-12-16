@@ -25,6 +25,7 @@ import { forgettingRevokedSession } from "web/infrastructure/problem";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
 import { appConnection, appFetch, appSignOut } from "./infrastructure/tauri";
 import { App } from "./ui/App";
+import "./styles.css";
 
 await activate(pickLocale(navigator.languages));
 

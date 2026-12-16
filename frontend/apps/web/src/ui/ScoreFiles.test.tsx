@@ -91,13 +91,21 @@ const openScores = async () =>
     await screen.findByRole("button", { name: "「Grace」的樂譜" }),
   );
 
-const upload = (name: string, bytes = "%PDF-1.7", type = "lead") => {
+const scoreTypeNames: Record<string, string> = {
+  staff: "五線譜",
+  lead: "主領譜",
+};
+
+const upload = async (name: string, bytes = "%PDF-1.7", type = "lead") => {
   const form = screen.getByRole("form", { name: "上傳 PDF 樂譜檔" });
-  fireEvent.change(within(form).getByLabelText("譜種"), {
-    target: { value: type },
-  });
-  fireEvent.change(within(form).getByLabelText("PDF 檔"), {
-    target: { files: [new File([bytes], name)] },
+  fireEvent.click(within(form).getByRole("button", { name: /譜種/ }));
+  fireEvent.click(
+    await screen.findByRole("option", { name: scoreTypeNames[type] }),
+  );
+  const file = form.querySelector<HTMLInputElement>('input[type="file"]');
+  if (file === null) throw new Error("no file input");
+  fireEvent.change(file, {
+    target: { files: [new File([bytes], name, { type: "application/pdf" })] },
   });
   fireEvent.submit(form);
 };
@@ -156,7 +164,7 @@ test("uploads a PDF file and lists it with the version", async () => {
   await openScores();
   await screen.findByText("還沒有樂譜檔。");
 
-  upload("score.pdf");
+  await upload("score.pdf");
 
   expect((await screen.findByRole("status")).textContent).toBe(
     "已上傳主領譜。",
@@ -176,7 +184,7 @@ test.each<[AppErrorKind, string]>([
   await openScores();
   await screen.findByRole("form", { name: "上傳 PDF 樂譜檔" });
 
-  upload("score.pdf");
+  await upload("score.pdf");
 
   expect((await screen.findByRole("alert")).textContent).toBe(message);
 });
@@ -192,7 +200,7 @@ test("asks for a file before it uploads an empty one", async () => {
   await openScores();
   await screen.findByRole("form", { name: "上傳 PDF 樂譜檔" });
 
-  upload("empty.pdf", "");
+  await upload("empty.pdf", "");
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "請選擇不超過 50 MB 的 PDF 檔。",

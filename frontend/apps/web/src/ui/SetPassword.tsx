@@ -1,9 +1,14 @@
 import { useLingui } from "@lingui/react";
 import type { setPassword } from "@selah/core/application/identity";
 import type { AppErrorKind } from "@selah/core/application/result";
+import { Banner } from "@selah/ui/Banner";
+import { Button } from "@selah/ui/Button";
+import { Form } from "@selah/ui/Form";
+import { TextField } from "@selah/ui/TextField";
 import { useActionState } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
+import { PageTitle } from "./PageTitle";
 
 export type SetPasswordAction = ReturnType<typeof setPassword>;
 
@@ -57,26 +62,24 @@ export function SetPassword({
   );
 
   return (
-    <form action={submit}>
-      <h1>{_(messages.title)}</h1>
-      {failure && <p role="alert">{_(failures[failure])}</p>}
-      <p>
-        <label htmlFor="new-password">{_(messages.password)}</label>{" "}
-        <input
-          id="new-password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          minLength={12}
-          maxLength={128}
-          aria-describedby="new-password-rule"
-          required
-        />
-      </p>
-      <p id="new-password-rule">{_(messages.rule)}</p>
-      <button type="submit" disabled={pending}>
-        {_(messages.submit)}
-      </button>
-    </form>
+    <Form action={submit}>
+      <PageTitle>{_(messages.title)}</PageTitle>
+      {failure && <Banner tone="danger">{_(failures[failure])}</Banner>}
+      <TextField
+        label={_(messages.password)}
+        description={_(messages.rule)}
+        name="password"
+        type="password"
+        autoComplete="new-password"
+        minLength={12}
+        maxLength={128}
+        isRequired
+      />
+      <div>
+        <Button type="submit" isDisabled={pending}>
+          {_(messages.submit)}
+        </Button>
+      </div>
+    </Form>
   );
 }

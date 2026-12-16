@@ -1,7 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { attach, choose } from "./fields";
 
 // One page drawn by e2e/scores/make-score-pdf.py: a JBIG2 staff on top and a JPEG 2000 color gradient below.
+
 const scorePdf = new URL("scores/jbig2-jpx.pdf", import.meta.url).pathname;
 
 interface Painted {
@@ -71,8 +73,8 @@ test("uploads a PDF score file and shows its JBIG2 and JPEG 2000 images under th
     if (pathname.startsWith("/pdfjs/")) decoders.push(pathname);
   });
   const { created, form } = await openScores(page, `E2E score ${Date.now()}`);
-  await form.getByLabel("譜種").selectOption({ label: "五線譜" });
-  await form.getByLabel("PDF 檔").setInputFiles(scorePdf);
+  await choose(page, form, "譜種", "五線譜");
+  await attach(page, form, scorePdf);
   await form.getByRole("button", { name: "上傳" }).click();
   await expect(form.getByRole("status")).toHaveText("已上傳五線譜。");
   await created.getByRole("button", { name: "閱讀五線譜" }).click();
@@ -105,10 +107,10 @@ test("rejects a score file that is not a PDF", async ({
     page,
     `E2E not a score ${Date.now()}`,
   );
-  await form.getByLabel("PDF 檔").setInputFiles({
+  await attach(page, form, {
     name: "score.pdf",
     mimeType: "application/pdf",
-    buffer: Buffer.from("not a PDF"),
+    text: "not a PDF",
   });
   await form.getByRole("button", { name: "上傳" }).click();
 

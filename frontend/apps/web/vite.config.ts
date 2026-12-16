@@ -1,4 +1,6 @@
 import { lingui } from "@lingui/vite-plugin";
+import optimizeLocales from "@react-aria/optimize-locales-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -64,6 +66,9 @@ const appShell = (): Plugin => ({
 
 export default defineConfig({
   plugins: [
+    // React Aria Components carries its strings, such as "Close" and "Selected", in every language; keep only those of selah's locales.
+    optimizeLocales.vite({ locales: ["en-US", "zh-TW"] }),
+    tailwindcss(),
     react(),
     lingui({
       configPath: "../../packages/i18n/lingui.config.ts",

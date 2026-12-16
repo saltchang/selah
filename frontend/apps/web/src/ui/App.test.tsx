@@ -128,8 +128,19 @@ const show = async (
   return view;
 };
 
+// The text of a work in the list: its title and the number of its versions, which are in separate elements.
+const workText =
+  (text: string) =>
+  (
+    _content: string,
+    element: Readonly<{ tagName: string; textContent: string | null }> | null,
+  ) =>
+    element?.tagName === "P" && element.textContent === text;
+
 const fill = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), {
+    target: { value },
+  });
 
 beforeEach(() => activate("zh-Hant-TW"));
 afterEach(cleanup);
@@ -137,12 +148,12 @@ afterEach(cleanup);
 test("shows the first page and loads the next page", async () => {
   await show(listing(pages));
 
-  expect(await screen.findByText("Work 2 · 2 個版本")).toBeDefined();
+  expect(await screen.findByText(workText("Work 2 · 2 個版本"))).toBeDefined();
   expect(screen.queryByText(/Work 3/)).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "載入更多" }));
 
-  expect(await screen.findByText("Work 3 · 3 個版本")).toBeDefined();
+  expect(await screen.findByText(workText("Work 3 · 3 個版本"))).toBeDefined();
   expect(screen.queryByRole("button", { name: "載入更多" })).toBeNull();
 });
 
@@ -150,14 +161,13 @@ test("switches the page to English without reloading", async () => {
   await show(listing(pages));
   expect(screen.getByRole("heading", { level: 1, name: "作品" })).toBeDefined();
 
-  fireEvent.change(screen.getByRole("combobox", { name: "語言" }), {
-    target: { value: "en" },
-  });
+  fireEvent.click(screen.getByRole("button", { name: /語言/ }));
+  fireEvent.click(await screen.findByRole("option", { name: "English" }));
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Music works" }),
   ).toBeDefined();
-  expect(await screen.findByText("Work 1 · 1 version")).toBeDefined();
+  expect(await screen.findByText(workText("Work 1 · 1 version"))).toBeDefined();
   expect(document.documentElement.lang).toBe("en");
 });
 
@@ -183,7 +193,7 @@ test("shows a translated error and retries the first page", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "再試一次" }));
 
-  expect(await screen.findByText("Work 1 · 1 個版本")).toBeDefined();
+  expect(await screen.findByText(workText("Work 1 · 1 個版本"))).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -205,7 +215,7 @@ test("shows the sign-in page to a visitor, and the list after sign-in", async ()
   fill("密碼", "correct horse battery");
   fireEvent.click(screen.getByRole("button", { name: "登入" }));
 
-  expect(await screen.findByText("Work 1 · 1 個版本")).toBeDefined();
+  expect(await screen.findByText(workText("Work 1 · 1 個版本"))).toBeDefined();
   expect(signIns).toEqual([["admin@selah.test", "correct horse battery"]]);
 });
 
@@ -221,7 +231,7 @@ test.each<[AppErrorKind, string]>([
   fireEvent.click(screen.getByRole("button", { name: "登入" }));
 
   expect((await screen.findByRole("alert")).textContent).toBe(why);
-  expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe(
+  expect(screen.getByLabelText<HTMLInputElement>(/^Email/).value).toBe(
     "admin@selah.test",
   );
 });
@@ -280,7 +290,7 @@ test("says that a used or expired setup link cannot set a password", async () =>
   expect((await screen.findByRole("alert")).textContent).toBe(
     "這個設定連結已使用過，或已超過 30 分鐘。請向維運者索取新的連結。",
   );
-  expect(screen.getByLabelText("新密碼")).toBeDefined();
+  expect(screen.getByLabelText(/^新密碼/)).toBeDefined();
 });
 
 test.each<[string, IdentityActions["signOut"]]>([
@@ -289,7 +299,7 @@ test.each<[string, IdentityActions["signOut"]]>([
   ["treats a revoked session as signed out", failing("sessionRevoked")],
 ])("%s and shows the sign-in page", async (_name, signOut) => {
   await show(listing(pages), { signOut });
-  await screen.findByText("Work 1 · 1 個版本");
+  await screen.findByText(workText("Work 1 · 1 個版本"));
 
   fireEvent.click(screen.getByRole("button", { name: "登出" }));
 
@@ -301,14 +311,14 @@ test.each<[string, IdentityActions["signOut"]]>([
 
 test("stays signed in and says why when sign-out fails", async () => {
   await show(listing(pages), { signOut: failing("unavailable") });
-  await screen.findByText("Work 1 · 1 個版本");
+  await screen.findByText(workText("Work 1 · 1 個版本"));
 
   fireEvent.click(screen.getByRole("button", { name: "登出" }));
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "無法連上 selah。請檢查網路連線後再試一次。",
   );
-  expect(screen.getByText("Work 1 · 1 個版本")).toBeDefined();
+  expect(screen.getByText(workText("Work 1 · 1 個版本"))).toBeDefined();
 });
 
 const appLink = "selah://app-sign-in?code=c1&state=s1";
@@ -479,7 +489,7 @@ test("says that a sign-in with Google failed at the home URL, and keeps the pass
     "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用其他方式登入。",
   );
   expect(window.location.pathname).toBe("/");
-  expect(screen.getByLabelText("密碼")).toBeDefined();
+  expect(screen.getByLabelText(/^密碼/)).toBeDefined();
   expect(
     await screen.findByRole("link", { name: "以 Google 登入" }),
   ).toBeDefined();
@@ -549,7 +559,7 @@ test("signs in with a sign-in link when the member presses the button", async ()
   expect(tokens).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: "登入" }));
 
-  expect(await screen.findByText("Work 1 · 1 個版本")).toBeDefined();
+  expect(await screen.findByText(workText("Work 1 · 1 個版本"))).toBeDefined();
   expect(tokens).toEqual(["t1"]);
 });
 
@@ -565,7 +575,7 @@ test("shows the sign-in page and says why when a sign-in link is unusable", asyn
   expect((await screen.findByRole("alert")).textContent).toBe(
     "這個登入連結已使用過、已超過 10 分鐘、不是這個瀏覽器最新要求的連結，或屬於另一個瀏覽器。請在開啟連結的瀏覽器重新要求連結。",
   );
-  expect(screen.getByLabelText("Email")).toBeDefined();
+  expect(screen.getByLabelText(/^Email/)).toBeDefined();
 });
 
 test("stays on the sign-in link page and says why when the server cannot be reached", async () => {
@@ -590,7 +600,7 @@ const edit = async (title: string, typed: string) => {
     await screen.findByRole("button", { name: `修改「${title}」` }),
   );
   const form = screen.getByRole("form", { name: `修改「${title}」` });
-  fireEvent.change(within(form).getByLabelText("標題"), {
+  fireEvent.change(within(form).getByLabelText(/^標題/), {
     target: { value: typed },
   });
 };
@@ -611,7 +621,7 @@ test("creates a work and keeps it in sight", async () => {
       },
     },
   );
-  await screen.findByText("Work 1 · 1 個版本");
+  await screen.findByText(workText("Work 1 · 1 個版本"));
 
   fill("標題", "New work");
   fireEvent.click(screen.getByRole("button", { name: "新增" }));
@@ -622,7 +632,7 @@ test("creates a work and keeps it in sight", async () => {
   expect(
     within(
       screen.getByRole("region", { name: "在這個頁面新增的作品" }),
-    ).getByText("New work · 1 個版本"),
+    ).getByText(workText("New work · 1 個版本")),
   ).toBeDefined();
   await waitFor(() => expect(lists).toHaveLength(0));
   expect(keys).toHaveLength(1);
@@ -639,14 +649,14 @@ test("keeps the created title in the message after a rename", async () => {
       update: () => Promise.resolve({ ok: true, value: renamed }),
     },
   );
-  await screen.findByText("Work 1 · 1 個版本");
+  await screen.findByText(workText("Work 1 · 1 個版本"));
   fill("標題", "New work");
   fireEvent.click(screen.getByRole("button", { name: "新增" }));
 
   await edit("New work", "Grace");
   fireEvent.click(screen.getByRole("button", { name: "儲存" }));
 
-  expect(await screen.findByText("Grace · 1 個版本")).toBeDefined();
+  expect(await screen.findByText(workText("Grace · 1 個版本"))).toBeDefined();
   expect(screen.getByRole("status").textContent).toBe("已新增「New work」。");
 });
 
@@ -667,14 +677,14 @@ test("sends the same idempotency key again after a failed create", async () => {
       },
     },
   );
-  await screen.findByText("Work 1 · 1 個版本");
+  await screen.findByText(workText("Work 1 · 1 個版本"));
 
   fill("標題", "New work");
   fireEvent.click(screen.getByRole("button", { name: "新增" }));
   expect((await screen.findByRole("alert")).textContent).toBe(
     "無法連上 selah。請檢查網路連線後再試一次。",
   );
-  expect(screen.getByLabelText<HTMLInputElement>("標題").value).toBe(
+  expect(screen.getByLabelText<HTMLInputElement>(/^標題/).value).toBe(
     "New work",
   );
   fireEvent.click(screen.getByRole("button", { name: "新增" }));
@@ -709,7 +719,7 @@ test("changes the title of a work and shows the list again", async () => {
   await edit("Work 1", "Grace");
   fireEvent.click(screen.getByRole("button", { name: "儲存" }));
 
-  expect(await screen.findByText("Grace · 1 個版本")).toBeDefined();
+  expect(await screen.findByText(workText("Grace · 1 個版本"))).toBeDefined();
   expect(screen.queryByRole("button", { name: "儲存" })).toBeNull();
   expect(updates).toEqual([[work(1), "Grace"]]);
 });
@@ -735,7 +745,7 @@ test("reloads the list when someone else changed the work first", async () => {
   expect(
     within(
       screen.getByRole("form", { name: "修改「Work 1」" }),
-    ).getByLabelText<HTMLInputElement>("標題").value,
+    ).getByLabelText<HTMLInputElement>(/^標題/).value,
   ).toBe("Grace");
 });
 
@@ -764,7 +774,7 @@ test("reads back a created work that someone else changed first (#15)", async ()
       },
     },
   );
-  await screen.findByText("Work 1 · 1 個版本");
+  await screen.findByText(workText("Work 1 · 1 個版本"));
   fill("標題", "New work");
   fireEvent.click(screen.getByRole("button", { name: "新增" }));
 
@@ -774,13 +784,13 @@ test("reads back a created work that someone else changed first (#15)", async ()
     name: "在這個頁面新增的作品",
   });
   expect(
-    await within(createdWorks).findByText("Theirs · 1 個版本"),
+    await within(createdWorks).findByText(workText("Theirs · 1 個版本")),
   ).toBeDefined();
   await within(createdWorks).findByRole("alert");
   fireEvent.click(screen.getByRole("button", { name: "儲存" }));
 
   expect(
-    await within(createdWorks).findByText("Mine · 1 個版本"),
+    await within(createdWorks).findByText(workText("Mine · 1 個版本")),
   ).toBeDefined();
   expect(revisions).toEqual([1, 2]);
 });
@@ -800,7 +810,7 @@ test("says why it could not read back a work that someone else changed first", a
       update: failing("conflict"),
     },
   );
-  await screen.findByText("Work 1 · 1 個版本");
+  await screen.findByText(workText("Work 1 · 1 個版本"));
   fill("標題", "New work");
   fireEvent.click(screen.getByRole("button", { name: "新增" }));
 
@@ -960,7 +970,7 @@ test("shows a page with a link home at a URL that has no screen", async () => {
 test("keeps the focus where it is when the client opens", async () => {
   await show(listing(pages));
 
-  await screen.findByText("Work 1 · 1 個版本");
+  await screen.findByText(workText("Work 1 · 1 個版本"));
   expect(document.activeElement).toBe(document.body);
 });
 

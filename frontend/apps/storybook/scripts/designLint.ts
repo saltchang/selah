@@ -1,6 +1,7 @@
 // Checks that the design system uses design tokens only (docs/architecture/design-system.md, rule 5):
-// - a Tailwind class in @selah/ui or @selah/ui-domain must compile from a semantic token, without an arbitrary value;
-// - a component in those packages must not set a style prop or have a CSS file;
+// - a Tailwind class in @selah/ui, @selah/ui-domain or a client's ui layer must compile from a semantic token, without an
+//   arbitrary value;
+// - a component in those folders must not set a style prop or have a CSS file;
 // - a CSS file must not set a custom property of a token, or a new one in a namespace that the tokens own, because
 //   their only source is @selah/tokens/tokens/*.json.
 import { __unstable__loadDesignSystem } from "@tailwindcss/node";
@@ -27,6 +28,7 @@ const ROOT = new URL("../../../../", import.meta.url).pathname;
 const CLASS_SOURCES = [
   "frontend/packages/ui/src",
   "frontend/packages/ui-domain/src",
+  "frontend/apps/*/src/ui",
 ];
 
 const readExport = (specifier: string): string =>

@@ -8,10 +8,16 @@ import type {
   signInMethods,
 } from "@selah/core/application/identity";
 import type { AppErrorKind } from "@selah/core/application/result";
+import { Banner } from "@selah/ui/Banner";
+import { Button } from "@selah/ui/Button";
+import { Form } from "@selah/ui/Form";
+import { Link } from "@selah/ui/Link";
+import { TextField } from "@selah/ui/TextField";
 import { useQuery } from "@tanstack/react-query";
 import { useActionState } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
+import { PageTitle } from "./PageTitle";
 
 export type SignInAction = ReturnType<typeof signIn>;
 export type ListSignInProviders = ReturnType<typeof listSignInProviders>;
@@ -149,8 +155,8 @@ function NoticeLine({ notice }: { readonly notice: SignInNotice }) {
   const { _ } = useLingui();
   if (notice === null) return null;
   if (notice === "passwordSet")
-    return <output>{_(messages.passwordSet)}</output>;
-  return <p role="alert">{_(messages[notice])}</p>;
+    return <Banner>{_(messages.passwordSet)}</Banner>;
+  return <Banner tone="danger">{_(messages[notice])}</Banner>;
 }
 
 export function SignIn({
@@ -173,56 +179,53 @@ export function SignIn({
   const attempted = attempt !== noAttempt;
 
   return (
-    <form
+    <Form
       action={(form: Readonly<FormData>) => send({ method: "password", form })}
     >
-      <h1>{_(messages.title)}</h1>
+      <PageTitle>{_(messages.title)}</PageTitle>
       {!attempted && <NoticeLine notice={notice} />}
-      {attempt.linkSent && <output>{_(messages.linkSent)}</output>}
-      {attempt.failure && <p role="alert">{_(attempt.failure)}</p>}
-      <p>
-        <label htmlFor="email">{_(messages.email)}</label>{" "}
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          spellCheck={false}
-          defaultValue={attempt.email}
-          required
-        />
-      </p>
-      <p>
-        <label htmlFor="current-password">{_(messages.password)}</label>{" "}
-        <input
-          id="current-password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-        />
-      </p>
-      <button type="submit" disabled={pending}>
-        {_(messages.submit)}
-      </button>
-      {offersSignInLink && (
-        // formNoValidate: the password field is required only for a password sign-in.
-        <button
-          type="submit"
-          formAction={(form: Readonly<FormData>) =>
-            send({ method: "link", form })
-          }
-          formNoValidate
-          disabled={pending}
-        >
-          {_(messages.requestLink)}
-        </button>
-      )}
+      {attempt.linkSent && <Banner>{_(messages.linkSent)}</Banner>}
+      {attempt.failure && <Banner tone="danger">{_(attempt.failure)}</Banner>}
+      <TextField
+        label={_(messages.email)}
+        name="email"
+        type="email"
+        autoComplete="username"
+        spellCheck="false"
+        defaultValue={attempt.email}
+        isRequired
+      />
+      <TextField
+        label={_(messages.password)}
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        isRequired
+      />
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" isDisabled={pending}>
+          {_(messages.submit)}
+        </Button>
+        {offersSignInLink && (
+          // formNoValidate: the password field is required only for a password sign-in.
+          <Button
+            variant="secondary"
+            type="submit"
+            formAction={(form: Readonly<FormData>) =>
+              send({ method: "link", form })
+            }
+            formNoValidate
+            isDisabled={pending}
+          >
+            {_(messages.requestLink)}
+          </Button>
+        )}
+      </div>
       {providers.includes("google") && (
-        <p>
-          <a href={googleUrl(actions.appSignIn)}>{_(messages.google)}</a>
+        <p className="font-sans text-fs-md">
+          <Link href={googleUrl(actions.appSignIn)}>{_(messages.google)}</Link>
         </p>
       )}
-    </form>
+    </Form>
   );
 }
