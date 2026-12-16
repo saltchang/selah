@@ -2,6 +2,7 @@
 // example (TagFieldValue.ts) of React Aria's TokenField documentation.
 // Changed: design tokens only, a 44 px field, and a value of plain strings; no className or style.
 import {
+  Text,
   Token,
   TokenField,
   type TokenFieldProps,
@@ -10,7 +11,7 @@ import {
   type TokenInputRenderProps,
 } from "react-aria-components";
 import type { TokenFieldSegment } from "react-aria-components/TokenField";
-import { Description, Label, fieldStyles } from "./Field";
+import { ErrorText, Label, fieldStyles } from "./Field";
 
 // A comma (also the Chinese ， and 、) or a new line ends a tag. A space does not, so a tag can have several words.
 const SEPARATOR = /[,，、\n]/u;
@@ -53,14 +54,18 @@ export type TagFieldProps = Omit<
     defaultTags?: readonly string[];
     /** Called with every tag after each change. */
     onChange?: (tags: readonly string[]) => void;
+    /** The error message. TokenField has no validation, so the screen that checks the tags sets it. */
+    errorMessage?: string;
   }>;
 
-const input = (renderProps: Readonly<TokenInputRenderProps>) =>
-  fieldStyles({
-    ...renderProps,
-    isFocusVisible: renderProps.isFocused,
-    class: "flex min-h-hit-min w-full flex-wrap items-center gap-1 px-3 py-2",
-  });
+const input =
+  (isInvalid: boolean) => (renderProps: Readonly<TokenInputRenderProps>) =>
+    fieldStyles({
+      ...renderProps,
+      isInvalid,
+      isFocusVisible: renderProps.isFocused,
+      class: "flex min-h-hit-min w-full flex-wrap items-center gap-1 px-3 py-2",
+    });
 
 // Enter, a comma or a new line turns the text before it into a tag. Backspace after a tag removes it.
 export function TagField({
@@ -68,6 +73,7 @@ export function TagField({
   description,
   defaultTags = [],
   onChange,
+  errorMessage,
   ...props
 }: Readonly<TagFieldProps>) {
   return (
@@ -81,15 +87,25 @@ export function TagField({
       className="flex flex-col gap-1 font-sans"
     >
       <Label>{label}</Label>
-      <TokenInput className={input}>
+      <TokenInput className={input(errorMessage !== undefined)}>
         {(segment: Readonly<TokenFieldSegment>) => (
           <Token className="inline-flex h-7 items-center rounded-full border border-ink-faint bg-paper-soft px-2 text-fs-2xs text-ink-soft selected:bg-selected selected:font-semibold">
             {segment.text}
           </Token>
         )}
       </TokenInput>
-      {description === undefined ? null : (
-        <Description>{description}</Description>
+      {/* TokenField has one description slot, so the error message shares it and a screen reader reads both. */}
+      {description === undefined && errorMessage === undefined ? null : (
+        <Text slot="description" className="flex flex-col gap-1">
+          {description === undefined ? null : (
+            <span className="font-sans text-fs-2xs text-ink-mute">
+              {description}
+            </span>
+          )}
+          {errorMessage === undefined ? null : (
+            <ErrorText>{errorMessage}</ErrorText>
+          )}
+        </Text>
       )}
     </TokenField>
   );

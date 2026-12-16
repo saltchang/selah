@@ -41,6 +41,15 @@ export const Pressed: Story = {
 
 export const Disabled: Story = { args: { isDisabled: true } };
 
+export const Invalid: Story = {
+  args: { defaultTags: [], errorMessage: "至少加入一個主題" },
+  play: () =>
+    expect(screen.getByRole("textbox")).toHaveAccessibleDescription(
+      "以逗號或 Enter 分隔 至少加入一個主題",
+    ),
+};
+export const InvalidDark: Story = { ...Invalid, ...dark };
+
 export const Keyboard: Story = {
   play: async () => {
     const input = () => screen.getByRole("textbox");

@@ -39,11 +39,12 @@ Scenario：
   - Form 的 `SubmitWithErrors` 送出有錯誤的表單，每個欄位顯示自己的錯誤訊息，focus 移到第一個有錯誤的欄位，該欄位的說明包含錯誤訊息。
   - TextField 與 ComboBox 的 `EnterWhileComposing` 在組字時按 Enter，表單沒有送出，ComboBox 沒有選取項目。
   - DropZone 的 `Drop` 與 `Keyboard` 各以拖放與鍵盤選一個檔案，列表顯示該檔案，按移除後列表清空。
+  - 每個表單欄位的 `Invalid` story 顯示錯誤訊息，螢幕報讀把錯誤訊息當作欄位的說明讀出。
 
   以 `pnpm build` 建置後開啟 `storybook-static/index.html`，在工具列把語系切到 `English`，SearchField 的清除按鈕與 NumberField 的加減按鈕的名稱是英文；切回 `正體中文` 時是正體中文。
 
 - **分層檢查**：在 `frontend/packages/ui/src/Icon.tsx` 匯入 `@tanstack/react-router`、`@lingui/core` 或 `@selah/ui-domain`，或在 `frontend/apps/web/src/ui` 從 `react-aria-components` 匯入 `Button`，再執行 `pnpm lint:layers`。它失敗，並寫出違反的規則與檔案。
-- **受影響的 story**：在 `frontend/apps/storybook` 執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm stories`。修改 `Button.tsx` 後，它只執行 `Button.stories.tsx`，並在 30 秒內結束。修改 `semantic.json` 後，它執行全部的 story，並在 2 分鐘內結束。一個 story 有 WCAG 2.2 AA 的違規時，它失敗並寫出該 story。
+- **受影響的 story**：在 `frontend/apps/storybook` 執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm stories`。修改 `Slider.tsx` 後，它只執行 `Slider.stories.tsx`，並在 30 秒內結束。修改 `Button.tsx` 後，它也執行匯入 Button 的元件的 story 檔。修改 `semantic.json` 後，它執行全部的 story，並在 2 分鐘內結束。一個 story 有 WCAG 2.2 AA 的違規時，它失敗並寫出該 story。
 
 ## Gotchas
 
@@ -52,4 +53,4 @@ Scenario：
 - 沒有 Docker 的機器不能執行「Storybook 的 image」。這時以 PR 的 `image` job 的「Run the Storybook image」步驟為證據，它讀取同樣的三個頁面，但不以瀏覽器開啟。
 - 機器同時執行其他重的工作時，「受影響的 story」會超過時間上限，原因與設計系統無關。
 - 「動作與表單」的 play 測試以程式送出鍵盤與拖放的事件。它們通過時，真的拖放與系統的檔案選擇視窗仍可能壞掉；DropZone 的 `Keyboard` 以測試代替檔案選擇視窗選取檔案。
-- React Aria Components 沒有 `zh-Hant-TW` 的文字。`LocaleProvider` 把它換成 `zh-TW`；少了這一步時，正體中文的語系顯示簡體中文。
+- 正體中文的語系顯示簡體中文時，原因在 `LocaleProvider` 對 `zh-Hant-TW` 的處理。

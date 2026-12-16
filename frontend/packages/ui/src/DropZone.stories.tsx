@@ -80,6 +80,15 @@ export const Pressed: Story = {
 
 export const Disabled: Story = { args: { files: [pdf], isDisabled: true } };
 
+export const Invalid: Story = {
+  args: { errorMessage: "選一個 PDF 檔" },
+  play: () =>
+    expect(
+      screen.getByRole("button", { name: "選擇檔案" }),
+    ).toHaveAccessibleDescription("選一個 PDF 檔"),
+};
+export const InvalidDark: Story = { ...Invalid, ...dark };
+
 // React Aria skips a dropped item without a file system entry, which only a real drag has, so the story gives each
 // item the entry of a file.
 export const Drop: Story = {

@@ -55,11 +55,27 @@ export function Description({ children }: Readonly<{ children: string }>) {
   );
 }
 
+const errorText =
+  "flex items-start gap-1 font-sans text-fs-xs text-danger forced-colors:text-[Mark]";
+
+/** An error message for a field without React Aria's validation, such as TagField and DropZone. */
+export function ErrorText({
+  id,
+  children,
+}: Readonly<{ id?: string; children: string }>) {
+  return (
+    <span id={id} className={errorText}>
+      <Icon icon={CircleAlert} />
+      {children}
+    </span>
+  );
+}
+
 export function FieldError({
   children,
 }: Readonly<{ children: FieldText["errorMessage"] }>) {
   return (
-    <AriaFieldError className="flex items-start gap-1 font-sans text-fs-xs text-danger forced-colors:text-[Mark]">
+    <AriaFieldError className={errorText}>
       {(validation: Validation) => (
         <>
           <Icon icon={CircleAlert} />

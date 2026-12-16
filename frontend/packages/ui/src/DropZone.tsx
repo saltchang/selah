@@ -9,8 +9,10 @@ import {
   type FileDropItem,
   Text,
 } from "react-aria-components";
+import { useId } from "react";
 import { tv } from "tailwind-variants";
 import { Button } from "./Button";
+import { ErrorText } from "./Field";
 import { Icon } from "./Icon";
 
 export type DropZoneProps = Readonly<{
@@ -36,6 +38,8 @@ export type DropZoneProps = Readonly<{
   variant?: "block" | "inline";
   /** Disables dropping, choosing and removing files. */
   isDisabled?: boolean;
+  /** The error message, such as when a form needs a file and none is chosen. */
+  errorMessage?: string;
 }>;
 
 const zone = tv({
@@ -46,6 +50,7 @@ const zone = tv({
       inline: "min-h-hit-min flex-row justify-between py-1 ps-4 pe-1",
     },
     isFocusVisible: { true: "outline-2", false: "outline-0" },
+    isInvalid: { true: "border-danger forced-colors:border-[Mark]" },
     isDropTarget: {
       true: "border-solid border-primary bg-selected forced-colors:border-[Highlight]",
     },
@@ -71,7 +76,10 @@ export function DropZone({
   allowsMultiple = false,
   variant = "block",
   isDisabled = false,
+  errorMessage,
 }: DropZoneProps) {
+  const errorId = useId();
+  const isInvalid = errorMessage !== undefined;
   const add = (added: readonly Readonly<File>[]) => {
     const accepted = added.filter(accepts(acceptedFileTypes));
     if (accepted.length === 0) return;
@@ -93,7 +101,7 @@ export function DropZone({
         onDrop={onDrop}
         isDisabled={isDisabled}
         className={(renderProps: Readonly<DropZoneRenderProps>) =>
-          zone({ ...renderProps, variant })
+          zone({ ...renderProps, variant, isInvalid })
         }
       >
         {variant === "block" ? <Icon icon={FileUp} /> : null}
@@ -107,31 +115,54 @@ export function DropZone({
             add(Array.from(list ?? []))
           }
         >
-          <Button variant="secondary" isDisabled={isDisabled}>
+          <Button
+            variant="secondary"
+            isDisabled={isDisabled}
+            aria-describedby={isInvalid ? errorId : undefined}
+          >
             {chooseLabel}
           </Button>
         </FileTrigger>
       </AriaDropZone>
-      {files.length === 0 ? null : (
-        <ul className="flex flex-col">
-          {files.map((file, index) => (
-            <li
-              key={`${file.name}-${file.lastModified}-${file.size}`}
-              className="flex min-h-hit-min items-center gap-2 border-b border-line ps-3 text-fs-xs text-ink"
-            >
-              <span className="flex-1 truncate">{file.name}</span>
-              <Button
-                variant="icon"
-                aria-label={removeLabel(file.name)}
-                isDisabled={isDisabled}
-                onPress={() => onFilesChange(files.toSpliced(index, 1))}
-              >
-                <Icon icon={X} />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {isInvalid ? <ErrorText id={errorId}>{errorMessage}</ErrorText> : null}
+      <ChosenFiles
+        files={files}
+        removeLabel={removeLabel}
+        isDisabled={isDisabled}
+        onFilesChange={onFilesChange}
+      />
     </div>
+  );
+}
+
+function ChosenFiles({
+  files,
+  removeLabel,
+  isDisabled,
+  onFilesChange,
+}: Pick<
+  DropZoneProps,
+  "files" | "removeLabel" | "isDisabled" | "onFilesChange"
+>) {
+  if (files.length === 0) return null;
+  return (
+    <ul className="flex flex-col">
+      {files.map((file, index) => (
+        <li
+          key={`${file.name}-${file.lastModified}-${file.size}`}
+          className="flex min-h-hit-min items-center gap-2 border-b border-line ps-3 text-fs-xs text-ink"
+        >
+          <span className="flex-1 truncate">{file.name}</span>
+          <Button
+            variant="icon"
+            aria-label={removeLabel(file.name)}
+            isDisabled={isDisabled}
+            onPress={() => onFilesChange(files.toSpliced(index, 1))}
+          >
+            <Icon icon={X} />
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }
