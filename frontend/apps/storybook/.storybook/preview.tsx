@@ -65,6 +65,19 @@ export default {
   },
   initialGlobals: { theme: "light", locale: "zh-Hant-TW" },
   parameters: {
+    // The widths just below and at the sm, md and xl breakpoint tokens, for the stories of a layout that changes there.
+    // scripts/story.ts opens a story at its viewport's size, as Vitest does.
+    viewport: {
+      options: Object.fromEntries(
+        [639, 767, 1199, 1200].map((width) => [
+          `w${width}`,
+          {
+            name: `${width} px`,
+            styles: { width: `${width}px`, height: "900px" },
+          },
+        ]),
+      ),
+    },
     a11y: {
       test: "error",
       options: {
