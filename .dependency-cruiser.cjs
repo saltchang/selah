@@ -47,6 +47,8 @@ module.exports = {
         "react-dom",
         "react-aria-components",
         "@tanstack/react-query",
+        "@tanstack/react-router",
+        "valibot",
         "@lingui/react",
       ),
     ]),

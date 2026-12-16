@@ -344,5 +344,17 @@ msgid "offline.title"
 msgstr "Saved to this device"
 
 #. js-lingui-explicit-id
+msgid "route.notFound.body"
+msgstr "This URL has no page, or you cannot open it."
+
+#. js-lingui-explicit-id
+msgid "route.notFound.home"
+msgstr "Go to the home page"
+
+#. js-lingui-explicit-id
+msgid "route.notFound.title"
+msgstr "Page not found"
+
+#. js-lingui-explicit-id
 msgid "settings.locale"
 msgstr "Language"
