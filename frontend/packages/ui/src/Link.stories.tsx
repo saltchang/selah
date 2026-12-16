@@ -1,0 +1,65 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, screen, userEvent } from "storybook/test";
+import { Link } from "./Link";
+import {
+  expectFocusRing,
+  expectTarget,
+  holdPress,
+  hover,
+  tabTo,
+} from "./storyChecks";
+
+const onPress = fn();
+
+const meta = {
+  component: Link,
+  args: { children: "第 2 版", onPress },
+} satisfies Meta<typeof Link>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const dark = { globals: { theme: "dark" } } as const;
+const chip = { args: { variant: "chip" } } as const;
+
+export const Inline: Story = { args: { children: "下載 PDF" } };
+export const InlineDark: Story = { ...Inline, ...dark };
+
+export const Chip: Story = chip;
+export const ChipDark: Story = { ...chip, ...dark };
+
+export const Hover: Story = {
+  ...chip,
+  play: () => hover(() => screen.getByRole("link")),
+};
+
+export const Pressed: Story = {
+  ...chip,
+  play: () => holdPress(() => screen.getByRole("link")),
+};
+
+export const Disabled: Story = { args: { ...chip.args, isDisabled: true } };
+
+export const Keyboard: Story = {
+  ...chip,
+  play: async () => {
+    const link = () => screen.getByRole("link");
+    await tabTo(link);
+    await expectFocusRing(link);
+    await expectTarget(link);
+    await userEvent.keyboard("{Enter}");
+    await expect(onPress).toHaveBeenCalledOnce();
+  },
+};
+
+// WCAG 2.5.8 exempts a link in a sentence from the target size, so the test checks only the focus ring.
+export const InlineKeyboard: Story = {
+  args: { children: "下載 PDF" },
+  play: async () => {
+    const link = () => screen.getByRole("link");
+    await tabTo(link);
+    await expectFocusRing(link);
+    await userEvent.keyboard("{Enter}");
+    await expect(onPress).toHaveBeenCalledOnce();
+  },
+};
