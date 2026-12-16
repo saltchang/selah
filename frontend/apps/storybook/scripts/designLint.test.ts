@@ -3,6 +3,7 @@ import {
   type DesignSystem,
   classProblems,
   cssProblems,
+  styleProblems,
   loadDesignSystem,
 } from "./designLint.ts";
 
@@ -67,7 +68,28 @@ describe("cssProblems", () => {
         content: ":root {\n  --color-ink: #000;\n}\n",
       }),
     ).toEqual([
-      "app.css:2: --color-ink is a design token; change it in @selah/tokens/tokens/*.json",
+      "app.css:2: --color-ink sets a design token; change @selah/tokens/tokens/*.json",
+    ]);
+  });
+
+  it("rejects a token set in a one-line rule", () => {
+    expect(
+      cssProblems({ file: "app.css", content: ":root { --color-ink: #000; }" }),
+    ).toEqual([
+      "app.css:1: --color-ink sets a design token; change @selah/tokens/tokens/*.json",
+    ]);
+  });
+
+  it("rejects a new property in a namespace that the design tokens own", () => {
+    expect(
+      cssProblems({
+        file: "app.css",
+        content:
+          "@theme {\n  --color-brand: #0000ff;\n  --text-huge: 13px;\n}\n",
+      }),
+    ).toEqual([
+      "app.css:2: --color-brand sets a design token; change @selah/tokens/tokens/*.json",
+      "app.css:3: --text-huge sets a design token; change @selah/tokens/tokens/*.json",
     ]);
   });
 
@@ -78,5 +100,18 @@ describe("cssProblems", () => {
         content: "body {\n  --gap: 4px;\n  color: var(--color-ink);\n}\n",
       }),
     ).toEqual([]);
+  });
+});
+
+describe("styleProblems", () => {
+  it("rejects a style prop, which bypasses the classes of design tokens", () => {
+    expect(
+      styleProblems({
+        file: "Icon.tsx",
+        content: 'const a = 1;\n<span style={{ color: "#0000ff" }} />\n',
+      }),
+    ).toEqual([
+      "Icon.tsx:2: a style prop sets values outside the design tokens; use the classes of design tokens",
+    ]);
   });
 });

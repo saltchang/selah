@@ -12,24 +12,22 @@ import { semanticTokens } from "./tokens.ts";
 
 const DIST = new URL("../dist/", import.meta.url).pathname;
 
-const css = semanticTokens;
-
 const valueOf = (tokens: readonly Token[], name: string): string =>
   tokens.find((token) => token.name === name)?.value ?? "";
 
-const light = await css();
+const light = await semanticTokens();
 const overrides: readonly Override[] = [
   {
     condition: `(width >= ${valueOf(light, "breakpoint-md")})`,
-    tokens: await css("md"),
+    tokens: await semanticTokens("md"),
   },
   {
     condition: `(width >= ${valueOf(light, "breakpoint-xl")})`,
-    tokens: await css("xl"),
+    tokens: await semanticTokens("xl"),
   },
   {
     condition: "(prefers-reduced-motion: reduce)",
-    tokens: await css("reduced-motion"),
+    tokens: await semanticTokens("reduced-motion"),
   },
 ];
 
@@ -73,6 +71,6 @@ writeFileSync(
 );
 writeFileSync(
   join(DIST, "tokens.css"),
-  HEADER + tokensCss(light, await css("dark"), overrides),
+  HEADER + tokensCss(light, await semanticTokens("dark"), overrides),
 );
 writeFileSync(join(DIST, "tailwind.css"), HEADER + tailwindCss(light));

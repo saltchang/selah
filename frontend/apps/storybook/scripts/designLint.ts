@@ -1,6 +1,8 @@
 // Checks that the design system uses design tokens only (docs/architecture/design-system.md, rule 5):
 // - a Tailwind class in @selah/ui or @selah/ui-domain must compile from a semantic token, without an arbitrary value;
-// - a CSS file must not set the custom property of a token, whose only source is @selah/tokens/tokens/*.json.
+// - a component in those packages must not set a style prop;
+// - a CSS file must not set a custom property of a token, or a new one in a namespace that the tokens own, because
+//   their only source is @selah/tokens/tokens/*.json.
 import { __unstable__loadDesignSystem } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import { execFileSync } from "node:child_process";
@@ -61,16 +63,23 @@ const BASE_TOKENS: ReadonlySet<string> = new Set(
   ),
 );
 
-// The custom property a CSS line sets, such as --color-ink in "  --color-ink: #000;".
-const setProperty = (line: string): string | undefined =>
-  /^\s*(--[\w-]+)\s*:/u.exec(line)?.[1];
+// The custom properties a CSS line sets, such as --color-ink in ":root { --color-ink: #000; }".
+const setProperties = (line: string): readonly string[] =>
+  line.match(/--[\w-]+(?=\s*:)/gu) ?? [];
 
 const TOKEN_PROPERTIES: ReadonlySet<string> = new Set(
-  readExport("@selah/tokens/tokens.css")
-    .split("\n")
-    .map(setProperty)
-    .filter((property) => property !== undefined),
+  readExport("@selah/tokens/tokens.css").split("\n").flatMap(setProperties),
 );
+
+// The Tailwind namespaces that the design tokens own, such as color in "--color-*: initial;".
+const TOKEN_NAMESPACES: readonly string[] =
+  readExport("@selah/tokens/tailwind.css").match(
+    /--[\w-]+-(?=\*:\s*initial)/gu,
+  ) ?? [];
+
+const isToken = (property: string): boolean =>
+  TOKEN_PROPERTIES.has(property) ||
+  TOKEN_NAMESPACES.some((namespace) => property.startsWith(namespace));
 
 const lineOf = (content: string, position: number): number =>
   content.slice(0, position).split("\n").length;
@@ -136,14 +145,25 @@ export const classProblems = (
     );
 
 export const cssProblems = ({ file, content }: Source): readonly string[] =>
-  content.split("\n").flatMap((line, index) => {
-    const property = setProperty(line);
-    return property !== undefined && TOKEN_PROPERTIES.has(property)
-      ? [
-          `${file}:${index + 1}: ${property} is a design token; change it in @selah/tokens/tokens/*.json`,
-        ]
-      : [];
-  });
+  content.split("\n").flatMap((line, index) =>
+    setProperties(line)
+      .filter(isToken)
+      .map(
+        (property) =>
+          `${file}:${index + 1}: ${property} sets a design token; change @selah/tokens/tokens/*.json`,
+      ),
+  );
+
+export const styleProblems = ({ file, content }: Source): readonly string[] =>
+  content
+    .split("\n")
+    .flatMap((line, index) =>
+      /\bstyle=\{/u.test(line)
+        ? [
+            `${file}:${index + 1}: a style prop sets values outside the design tokens; use the classes of design tokens`,
+          ]
+        : [],
+    );
 
 const files = (...patterns: readonly string[]): readonly string[] =>
   execFileSync(
@@ -171,7 +191,10 @@ if (import.meta.main) {
   const problems = [
     ...files(...CLASS_SOURCES.flatMap((dir) => [`${dir}/*.ts`, `${dir}/*.tsx`]))
       .map(source)
-      .flatMap((file) => classProblems(designSystem, file)),
+      .flatMap((file) => [
+        ...classProblems(designSystem, file),
+        ...styleProblems(file),
+      ]),
     ...files("frontend/*.css").map(source).flatMap(cssProblems),
   ];
   problems.forEach((problem) => console.error(problem));

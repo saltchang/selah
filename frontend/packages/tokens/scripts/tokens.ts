@@ -3,8 +3,7 @@ import StyleDictionary from "style-dictionary";
 const TOKENS = new URL("../tokens/", import.meta.url).pathname;
 
 // Each context file overrides the default value of some semantic tokens, at the same token paths.
-export const contexts = ["dark", "md", "xl", "reduced-motion"] as const;
-export type Context = (typeof contexts)[number];
+export type Context = "dark" | "md" | "xl" | "reduced-motion";
 
 const sources = (context?: Context): readonly string[] => [
   `${TOKENS}base.json`,
@@ -31,10 +30,8 @@ const toToken = (token: Resolved): Token => ({
   value: String(token.$value),
 });
 
-// Resolves the aliases and turns each semantic token's value into CSS, for the default values or one context.
-export const semanticTokens = async (
-  context?: Context,
-): Promise<readonly Token[]> => {
+// Resolves the aliases of the default values, or of one context's values.
+const resolvedTokens = async (context?: Context) => {
   const dictionary = new StyleDictionary({
     source: [...sources(context)],
     // A context file overrides tokens on purpose, which Style Dictionary reports as collisions.
@@ -42,18 +39,13 @@ export const semanticTokens = async (
     platforms: { css: { transformGroup: "css" } },
   });
   const { allTokens } = await dictionary.getPlatformTokens("css");
-  return allTokens.filter(isSemantic).map(toToken);
+  return allTokens.filter(isSemantic);
 };
 
-export const baseTokenNames = async (): Promise<readonly string[]> => {
-  const dictionary = new StyleDictionary({
-    source: [`${TOKENS}base.json`],
-    log: { verbosity: "silent" },
-    platforms: { css: { transformGroup: "css" } },
-  });
-  const { allTokens } = await dictionary.getPlatformTokens("css");
-  return allTokens.map((token: Resolved) => token.path.slice(1).join("-"));
-};
+// Each semantic token's value in CSS, for the default values or one context.
+export const semanticTokens = async (
+  context?: Context,
+): Promise<readonly Token[]> => (await resolvedTokens(context)).map(toToken);
 
 export type ContrastRule = Readonly<{
   foreground: string;
@@ -94,17 +86,10 @@ const contrastRule = (
   ];
 };
 
-const colors = async (context?: Context) => {
-  const dictionary = new StyleDictionary({
-    source: [...sources(context)],
-    log: { warnings: "disabled", verbosity: "silent" },
-    platforms: { css: { transformGroup: "css" } },
-  });
-  const { allTokens } = await dictionary.getPlatformTokens("css");
-  return allTokens.filter(
-    (token: Resolved) => isSemantic(token) && token.$type === "color",
+const colors = async (context?: Context) =>
+  (await resolvedTokens(context)).filter(
+    (token: Resolved) => token.$type === "color",
   );
-};
 
 const values = (tokens: readonly Resolved[]): Record<string, string> =>
   Object.fromEntries(
