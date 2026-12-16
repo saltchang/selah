@@ -21,18 +21,34 @@ import {
 } from "react";
 import { RouterProvider as DesignSystemRouter } from "react-aria-components";
 import * as v from "valibot";
-import type { IdentityActions } from "./App";
 import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
 import { MusicWorkList, type LibraryActions } from "./MusicWorkList";
-import { SetPassword } from "./SetPassword";
+import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { Shell } from "./Shell";
-import { SignIn, type SignInNotice } from "./SignIn";
-import { SignInWithLink } from "./SignInWithLink";
+import {
+  SignIn,
+  type ListSignInProviders,
+  type RequestSignInLinkAction,
+  type SignInAction,
+  type SignInMethodsAction,
+  type SignInNotice,
+} from "./SignIn";
+import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
 import { SignOut, type SignOutAction } from "./SignOut";
 
 export interface SignInScreenProps {
   readonly notice: SignInNotice;
   readonly onSignedIn: () => void;
+}
+
+export interface IdentityActions {
+  readonly setPassword: SetPasswordAction;
+  readonly signIn: SignInAction;
+  readonly signOut: SignOutAction;
+  readonly listSignInProviders: ListSignInProviders;
+  readonly signInMethods: SignInMethodsAction;
+  readonly requestSignInLink: RequestSignInLinkAction;
+  readonly signInWithLink: SignInWithLinkAction;
 }
 
 /** The pages that only the web client has, with what the link that opened the web client carried. */
@@ -43,7 +59,6 @@ export interface WebPages {
   readonly authorizeApp: AuthorizeAppAction;
 }
 
-/** What a client gives the shared routes. */
 export interface Client {
   readonly library: LibraryActions;
   readonly signOut: SignOutAction;
@@ -192,14 +207,6 @@ const homeRoute = createRoute({
   },
 });
 
-function GoHome() {
-  const navigate = useNavigate();
-  useEffect(() => {
-    void navigate({ to: "/", replace: true });
-  }, [navigate]);
-  return null;
-}
-
 const webOnly = (
   Page: (props: { readonly web: WebPages }) => ReactElement | null,
 ): (() => ReactElement | null) =>
@@ -207,6 +214,14 @@ const webOnly = (
     const { web } = rootRoute.useRouteContext();
     return web === null ? <NotFound /> : <Page web={web} />;
   };
+
+function GoHome() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    void navigate({ to: "/", replace: true });
+  }, [navigate]);
+  return null;
+}
 
 const appSignInFragment = v.object({
   code_challenge: v.pipe(v.string(), v.nonEmpty()),

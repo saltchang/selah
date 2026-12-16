@@ -11,7 +11,8 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { App, type IdentityActions } from "./App";
+import { App } from "./App";
+import type { IdentityActions } from "./routes";
 import type { AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions, ListMusicWorks } from "./MusicWorkList";
 
