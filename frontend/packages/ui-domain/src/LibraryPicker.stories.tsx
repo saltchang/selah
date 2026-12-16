@@ -143,7 +143,9 @@ export const EmptyDark: Story = {
 };
 
 const expand = async (name: string) =>
-  screen.findByRole("button", { name: new RegExp(name) });
+  screen.findByRole("button", {
+    name: (accessibleName: string) => accessibleName.includes(name),
+  });
 
 export const Hovered: Story = {
   ...viewport(1200),

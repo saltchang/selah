@@ -51,7 +51,7 @@ type Story = StoryObj<typeof meta>;
 
 const link = (name: string) =>
   within(screen.getByRole("navigation", { name: "Admin" })).getByRole("link", {
-    name: new RegExp(`^${name}`),
+    name: (accessibleName: string) => accessibleName.startsWith(name),
   });
 
 // At the xl breakpoint and wider, the navigation is a rail at the side.
