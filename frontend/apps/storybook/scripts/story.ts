@@ -22,6 +22,18 @@ const IGNORE_REAL_POINTER = `
     window.addEventListener(type, (event) => { if (event.isTrusted) event.stopImmediatePropagation(); }, true);
 `;
 
+// A transition, such as the one that moves the SelectionIndicator of Tabs, makes the edges of an element differ by one
+// color level between runs, even after it ends. The script turns transitions off before the story renders.
+const NO_TRANSITION = `
+  const noTransition = () => {
+    const style = document.createElement("style");
+    style.textContent = "*, ::before, ::after { transition: none !important; }";
+    document.documentElement.append(style);
+  };
+  if (document.documentElement) noTransition();
+  else new MutationObserver((_, observer) => { observer.disconnect(); noTransition(); }).observe(document, { childList: true });
+`;
+
 // Opens one story of storybook-static/ and waits until its play function and fonts are done, so a screenshot shows
 // the state the play function sets, such as hover or focus. React Aria Components renders an open overlay, such as a
 // dialog or a toast, outside #storybook-root, so a story with one is shown as the whole page.
@@ -29,10 +41,9 @@ export const openStory = async (
   page: Page,
   id: string,
 ): Promise<Locator | Page> => {
-  // The transition that moves the SelectionIndicator of Tabs makes its edges differ by one color level between runs.
-  // Tabs runs that transition only with motion-safe.
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript(IGNORE_REAL_POINTER + KEEP_PLAY_ERROR);
+  await page.addInitScript(
+    IGNORE_REAL_POINTER + KEEP_PLAY_ERROR + NO_TRANSITION,
+  );
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);
   await page.waitForFunction(
     'window.__STORYBOOK_PREVIEW__?.currentRender?.phase === "finished"',
