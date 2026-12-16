@@ -25,6 +25,9 @@ const IGNORE_REAL_POINTER = `
 // Opens one story of storybook-static/ and waits until its play function and fonts are done, so a screenshot shows
 // the state the play function sets, such as hover or focus.
 export const openStory = async (page: Page, id: string): Promise<Locator> => {
+  // The transition that moves the SelectionIndicator of Tabs makes its edges differ by one color level between runs.
+  // Tabs runs that transition only with motion-safe.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(IGNORE_REAL_POINTER + KEEP_PLAY_ERROR);
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);
   await page.waitForFunction(
