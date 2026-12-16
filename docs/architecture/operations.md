@@ -70,7 +70,7 @@ Dev 環境另外提供 `main` 的 Storybook，讓開發者不在本機建置就�
 | 項目 | 約定 |
 | --- | --- |
 | Image | CI 的 `publish-storybook` job 在 `main` 的每個 commit 發布 `ghcr.io/saltchang/selah-storybook:<commit>`，並把 `main` tag 移到這個 image；job summary 顯示它的 digest；image 的 label `org.opencontainers.image.revision` 是 commit |
-| 內容 | 只有 Storybook 的靜態檔與 nginx（`deploy/storybook.Dockerfile`），不含 API server 與資料，所以不需要 PostgreSQL 與設定 |
+| 內容 | 只有 Storybook 的靜態檔與 nginx（`deploy/storybook.Dockerfile`） |
 | Port | HTTP port `8080`；container 以非 root 的身分執行，root 檔案系統可以唯讀，但 `/tmp` 要可寫入 |
 | 發行版 | 不屬於發行版：發版不為它加上版本 tag、不簽署，也不附在 GitHub Release；教會的維運者不部署它 |
 | 可見度 | 新的 package 預設是 private。Repo owner 在 `publish-storybook` 第一次執行後，把 `selah-storybook` package 的可見度改為 public，部署端就不需要登入 |

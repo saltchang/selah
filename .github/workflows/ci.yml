@@ -776,7 +776,6 @@ jobs:
         with:
           context: .
           file: deploy/storybook.Dockerfile
-          # The last stage only copies files, so both platforms build on this runner without QEMU.
           platforms: linux/amd64,linux/arm64
           tags: ghcr.io/${{ github.repository }}-storybook:${{ github.sha }},ghcr.io/${{ github.repository }}-storybook:main
           labels: org.opencontainers.image.revision=${{ github.sha }}
