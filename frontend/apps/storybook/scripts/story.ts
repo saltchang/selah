@@ -31,7 +31,8 @@ export const openStory = async (
   await page.addInitScript(stillPage);
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);
   const root = page.locator("#storybook-root");
-  await root.locator("> *").first().waitFor({ timeout: 10_000 });
+  // React Aria Components puts a hidden <template> first in a component with a collection, such as Select.
+  await root.locator("> :not(template)").first().waitFor({ timeout: 10_000 });
   await page.waitForFunction(
     () => window.__STORYBOOK_PREVIEW__?.currentRender?.phase === "finished",
     undefined,
