@@ -8,7 +8,6 @@ import { ZoomToolbar, type ZoomToolbarProps } from "./ZoomToolbar";
 const onFitWidth = fn();
 const onFitPage = fn();
 
-// The story keeps the zoom in state, as the score reader would.
 function Zoomable(args: Readonly<ZoomToolbarProps>) {
   const [zoom, setZoom] = useState(args.zoom);
   return <ZoomToolbar {...args} zoom={zoom} onZoomChange={setZoom} />;

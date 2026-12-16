@@ -17,7 +17,6 @@ const songs: readonly SortableItem[] = [
   { id: "soul", textValue: "It Is Well with My Soul" },
 ];
 
-// The story keeps the order in state, as a screen would.
 function Reorderable(args: Readonly<SortableListProps<SortableItem>>) {
   const [items, setItems] = useState(args.items);
   return (

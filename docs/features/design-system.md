@@ -10,6 +10,7 @@
 - `ds.forms`：`@selah/ui` 的「動作與表單」元件（Link、ToggleButton、TextField、SearchField、NumberField、Select、ComboBox、CheckboxGroup、RadioGroup、Slider、TagField、DropZone、Form 與 EditBar）只用鍵盤就能操作，有看得見的 focus 外框與至少 44 × 44 CSS pixel 的觸控目標。
 - `ds.overlays`：Dialog、AlertDialog、Sheet、Popover、Menu、Toast、Banner 與 StateView 顯示 dialog、sheet、選單、提示與狀態。浮層以 Esc 關閉，關閉後 focus 回到開啟它的元件；Toast 出現時螢幕報讀讀出它，focus 不移動。
 - `ds.locale`：`@selah/ui` 的 `I18nProvider` 依語系顯示 React Aria Components 內建的文字，包括螢幕報讀的文字；`zh-Hant-TW` 顯示正體中文。
+- `ds.service`：「歌單與服事模式」的元件以拖曳或鍵盤調整 SortableList 的順序，並由螢幕報讀讀出項目的新位置；以滑動或方向鍵切換 SwipePager 的項目；ServiceChrome 在 4 秒不操作後隱藏控制列，按任何鍵或觸碰後再顯示。
 - `ds.gridlist`：GridList 只把看得見的列放進 DOM，5,000 列時 DOM 中的列不超過 100 個。
 - `ds.image`：`main` 的每個 commit 有一個只含 Storybook 靜態檔的 image `ghcr.io/saltchang/selah-storybook`，它在 port `8080` 提供與 `pnpm build` 相同的 Storybook。
 - `ds.stories`：`pnpm stories` 在 Chromium 執行受影響的 story 檔並檢查 WCAG 2.2 AA，`pnpm stories:all` 執行全部的 story。
@@ -52,6 +53,14 @@ Scenario：
   以 `pnpm build` 建置後開啟 `storybook-static/index.html`，在工具列把語系切到 `English`，SearchField 的清除按鈕與 NumberField 的加減按鈕的名稱是英文；切回 `正體中文` 時是正體中文。
 
 - **浮層與回饋**：在 `frontend/apps/storybook` 執行 `pnpm exec vitest run --project storybook ../../packages/ui/src`。Dialog、AlertDialog、Sheet、Popover、Menu 與 Toast 的 `Keyboard` story 只用鍵盤開啟與關閉浮層，Toast 的 `Locale English` 與 `Locale Chinese` story 斷言區域名稱是 `2 notifications.` 與 `2 個通知。`、關閉鈕的名稱是 `Close` 與 `關閉`。全部的測試通過。再以 `pnpm screenshot toast--locale-chinese` 取得截圖，Toast 顯示在畫面下方。
+- **歌單與服事模式**：在 `frontend/apps/storybook` 執行 `pnpm components`。它列出 SortableList、SwipePager、ZoomToolbar、ServiceChrome、ServiceProgress 與 LyricSection，與[設計系統](../architecture/design-system.md)元件清單的「歌單與服事模式」一組相同。再執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm exec vitest run --project storybook ../../packages/ui/src/SortableList.stories.tsx ../../packages/ui/src/SwipePager.stories.tsx ../../packages/ui/src/ZoomToolbar.stories.tsx ../../packages/ui-domain/src`。下列 play 測試都通過：
+  - SortableList 的 `Drag` 與 `Keyboard` 各把一列移到新位置，status 區域寫出 `Amazing Grace, 3 of 4` 與 `Amazing Grace, 2 of 4`。
+  - SwipePager 的 `Swipe` 與 `Keyboard` 各切換到第 2 頁，兩者選取同一個頁面標記 `2 of 3`。
+  - ServiceChrome 的 `ShowOnKey` 與 `ShowOnTap` 在控制列隱藏後按一個鍵或觸碰畫面，控制列的透明度回到 1。
+  - SortableList 的 `English` 與 `TraditionalChinese` 斷言拖曳 Button 的名稱以 `Drag` 與 `拖曳` 開頭。
+
+  以 `pnpm build` 建置後，以 Playwright 的 `reducedMotion: "reduce"` 開啟 ServiceChrome 的 `Default` story。控制列的 `transition-duration` 是 `0s`，SwipePager 的 `scroll-behavior` 是 `auto`。
+
 - **分層檢查**：在 `frontend/packages/ui/src/Icon.tsx` 匯入 `@tanstack/react-router`、`@lingui/core` 或 `@selah/ui-domain`，或在 `frontend/apps/web/src/ui` 從 `react-aria-components` 匯入 `Button`，再執行 `pnpm lint:layers`。它失敗，並寫出違反的規則與檔案。
 - **受影響的 story**：在 `frontend/apps/storybook` 執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm stories`。修改 `Slider.tsx` 後，它只執行 `Slider.stories.tsx`，並在 30 秒內結束。修改 `Button.tsx` 後，它也執行匯入 Button 的元件的 story 檔。修改 `semantic.json` 後，它執行全部的 story，並在 2 分鐘內結束。一個 story 有 WCAG 2.2 AA 的違規時，它失敗並寫出該 story。
 
@@ -63,4 +72,6 @@ Scenario：
 - GridList 在 Vitest 中需要 `VIRT_ON`。少了它，React Stately 在 test 中畫出每一列，5,000 列的 story 失敗，原因與 GridList 無關。
 - 機器同時執行其他重的工作時，「受影響的 story」會超過時間上限，原因與設計系統無關。
 - 「動作與表單」的 play 測試以程式送出鍵盤與拖放的事件。它們通過時，真的拖放與系統的檔案選擇視窗仍可能壞掉；DropZone 的 `Keyboard` 以測試代替檔案選擇視窗選取檔案。
+- ServiceChrome 的 `ShowOnKey` 與 `ShowOnTap` 先等 4 秒讓控制列隱藏。機器忙碌時，Vitest 的逾時讓它們失敗，原因與 ServiceChrome 無關。
+- SwipePager 的 `Swipe` 以 `scrollBy` 代替手指滑動。它通過時，真的觸控滑動仍可能壞掉，所以在觸控裝置或 Playwright 的觸控模擬確認一次。
 - React Aria Components 遇到 `zh-Hant-TW` 時顯示簡體中文。畫面或 story 直接使用 `react-aria-components` 的 `I18nProvider` 時，「浮層與回饋」的 `Locale Chinese` 失敗，因為關閉鈕的名稱是 `关闭`。

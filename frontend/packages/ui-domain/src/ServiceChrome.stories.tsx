@@ -110,7 +110,6 @@ type Story = StoryObj<typeof meta>;
 
 const leave = () => screen.getByRole("button", { name: "Leave service mode" });
 
-// The bar at the top, which holds the title.
 const topBar = (): HTMLElement => {
   const element = screen.getByRole("heading").parentElement?.parentElement;
   if (element == null) throw new Error("the top bar is missing");
@@ -131,7 +130,6 @@ export const Dark: Story = dark;
 export const Hovered: Story = { play: () => hover(leave) };
 export const Pressed: Story = { play: () => holdPress(leave) };
 
-// The previous Button is disabled on the first song.
 export const Disabled: Story = {
   play: async () => {
     await expect(

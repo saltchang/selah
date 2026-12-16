@@ -13,7 +13,6 @@ const songs: readonly Song[] = [
   { id: "faithful", title: "Great Is Thy Faithfulness" },
 ];
 
-// The story keeps the index in state, as a screen would, and shows it outside the pager.
 function Paged(args: Readonly<SwipePagerProps<Song>>) {
   const [index, setIndex] = useState(args.index);
   return (
