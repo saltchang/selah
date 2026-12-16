@@ -177,6 +177,7 @@ export const PageDark: Story = { ...Page, ...dark };
 export const PanelEditing: Story = {
   args: { ...open, ...editing },
 };
+export const PanelEditingDark: Story = { ...PanelEditing, ...dark };
 export const PageEditing: Story = {
   args: { presentation: "page", ...editing },
 };

@@ -94,9 +94,8 @@ export function DetailLayout(props: DetailLayoutProps) {
   const [pendingLeave, setPendingLeave] = useState<"cancel" | "close" | null>(
     null,
   );
-  const close = () => {
-    if (props.presentation === "panel") props.onOpenChange(false);
-  };
+  const panel = props.presentation === "panel" ? props : undefined;
+  const close = () => panel?.onOpenChange(false);
   const leave = (then: "cancel" | "close") => {
     if (edit?.hasChanges === true) {
       setPendingLeave(then);
@@ -111,32 +110,34 @@ export function DetailLayout(props: DetailLayoutProps) {
   };
 
   const closeButton =
-    props.presentation === "panel" ? (
+    panel === undefined ? null : (
       <Button
         variant="icon"
-        aria-label={props.closeLabel}
+        aria-label={panel.closeLabel}
         onPress={() => leave("close")}
       >
         <Icon icon={X} />
       </Button>
-    ) : null;
+    );
   const body = (
     <>
       <PageBar
         {...bar}
-        actions={[
-          edit === undefined ? (bar.actions ?? null) : null,
-          closeButton,
-        ].flat()}
+        actions={
+          <>
+            {edit === undefined ? bar.actions : null}
+            {closeButton}
+          </>
+        }
       />
-      {props.presentation === "panel" ? (
-        <div className="flex-1">{children}</div>
-      ) : (
+      {panel === undefined ? (
         <div className="mx-auto w-full max-w-230 flex-1 md:p-6">
           <div className="md:rounded-sm md:border md:border-line">
             {children}
           </div>
         </div>
+      ) : (
+        <div className="flex-1">{children}</div>
       )}
       {edit === undefined ? null : (
         <Editing
@@ -150,20 +151,20 @@ export function DetailLayout(props: DetailLayoutProps) {
     </>
   );
 
-  return props.presentation === "panel" ? (
+  return panel === undefined ? (
+    <div className="flex min-h-dvh flex-col bg-paper font-sans text-ink">
+      {body}
+    </div>
+  ) : (
     <Sheet
       title={title}
       position="panel"
-      isOpen={props.isOpen}
+      isOpen={panel.isOpen}
       onOpenChange={(isOpen) =>
-        isOpen ? props.onOpenChange(true) : leave("close")
+        isOpen ? panel.onOpenChange(true) : leave("close")
       }
     >
       {body}
     </Sheet>
-  ) : (
-    <div className="flex min-h-dvh flex-col bg-paper font-sans text-ink">
-      {body}
-    </div>
   );
 }
