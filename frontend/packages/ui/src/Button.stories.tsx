@@ -53,3 +53,5 @@ export const Chip: Story = { args: { variant: "chip", children: "PDF" } };
 export const ChipDark: Story = { ...Chip, ...dark };
 
 export const Disabled: Story = { args: { isDisabled: true } };
+
+export const Extra: Story = { args: { variant: "ghost", children: "Extra" } };
