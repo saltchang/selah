@@ -4,6 +4,7 @@ packages:
   - frontend/tools/*
 allowBuilds:
   "@swc/core": false
+  esbuild: false
   lefthook: false
 strictDepBuilds: true
 # Install only versions published at least 3 days ago, the delay docs/architecture/security.md sets for Renovate.

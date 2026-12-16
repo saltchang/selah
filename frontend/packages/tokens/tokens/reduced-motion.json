@@ -1,0 +1,9 @@
+{
+  "duration": {
+    "fast": { "$value": { "value": 0, "unit": "ms" } },
+    "base": { "$value": { "value": 0, "unit": "ms" } }
+  },
+  "scale": {
+    "pressed": { "$value": 1 }
+  }
+}

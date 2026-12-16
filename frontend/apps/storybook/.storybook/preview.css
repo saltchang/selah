@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "@selah/tokens/tailwind.css";
+@plugin "tailwindcss-react-aria-components";
+@source "../../../packages/ui/src";
+@source "../../../packages/ui-domain/src";
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}

@@ -1,0 +1,153 @@
+{
+  "color": {
+    "paper": {
+      "$value": "{palette.night.950}"
+    },
+    "paper-soft": {
+      "$value": "{palette.night.900}"
+    },
+    "card": {
+      "$value": "{palette.night.800}"
+    },
+    "line": {
+      "$value": "{palette.night.700}"
+    },
+    "ink": {
+      "$value": "{palette.parchment.100}"
+    },
+    "ink-soft": {
+      "$value": "{palette.parchment.200}"
+    },
+    "ink-mute": {
+      "$value": "{palette.slate.300}"
+    },
+    "ink-faint": {
+      "$value": "{palette.slate.400}"
+    },
+    "primary": {
+      "$value": "{palette.gold.400}"
+    },
+    "on-primary": {
+      "$value": "{palette.night.950}"
+    },
+    "primary-hover": {
+      "$value": "{palette.gold.300}"
+    },
+    "gold": {
+      "$value": "{palette.gold.400}"
+    },
+    "gold-text": {
+      "$value": "{palette.gold.400}"
+    },
+    "danger": {
+      "$value": "{palette.ember.300}"
+    },
+    "success": {
+      "$value": "{palette.green.300}"
+    },
+    "focus": {
+      "$value": "{palette.ember.300}"
+    },
+    "hit": {
+      "$value": "{palette.gold.400-a50}"
+    },
+    "hover": {
+      "$value": "{palette.parchment.100-a6}"
+    },
+    "pressed": {
+      "$value": "{palette.parchment.100-a12}"
+    },
+    "selected": {
+      "$value": "{palette.gold.400-a16}"
+    },
+    "scrim": {
+      "$value": "{palette.black-a60}"
+    }
+  },
+  "shadow": {
+    "card": {
+      "$value": {
+        "color": "{palette.transparent}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 1,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 0,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "popover": {
+      "$value": {
+        "color": "{palette.black-a50}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 8,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 24,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "sheet": {
+      "$value": {
+        "color": "{palette.black-a50}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": -12,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 32,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "dialog": {
+      "$value": {
+        "color": "{palette.black-a60}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 20,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 60,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}
