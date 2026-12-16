@@ -4,6 +4,7 @@
 import { chromium } from "@playwright/test";
 import { join } from "node:path";
 import { preview } from "vite";
+import { openStory } from "./story.ts";
 
 const STATIC_DIR = new URL("../storybook-static/", import.meta.url).pathname;
 
@@ -23,12 +24,8 @@ const server = await preview({
 const browser = await chromium.launch();
 try {
   const origin = new URL(server.resolvedUrls?.local[0] ?? "").origin;
-  const page = await browser.newPage();
-  await page.goto(`${origin}/iframe.html?id=${story}&viewMode=story`);
-  const root = page.locator("#storybook-root");
-  await root.locator("> *").first().waitFor({ timeout: 10_000 });
-  await page.evaluate(async () => document.fonts.ready);
-  await root.screenshot({ path: out });
+  const page = await browser.newPage({ baseURL: origin });
+  await (await openStory(page, story)).screenshot({ path: out });
   console.log(out);
   const resources: readonly Readonly<{ name: string }>[] = JSON.parse(
     await page.evaluate(() =>

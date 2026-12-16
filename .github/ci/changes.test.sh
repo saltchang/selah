@@ -45,14 +45,14 @@ check() {
   done
 }
 
-all_jobs=(quick backend frontend image security)
+all_jobs=(quick backend frontend ui image security)
 
 docs_only_push_runs_only_quick() {
   local first second
   first=$(commit backend/src/lib.rs)
   passed "$first" "${all_jobs[@]}"
   second=$(commit docs/guide.md)
-  check "quick=true secrets=true backend=false frontend=false image=false security=false perf=false" \
+  check "quick=true secrets=true backend=false frontend=false ui=false image=false security=false perf=false" \
     HEAD_SHA="$second" BEFORE_SHA="$first"
 }
 
@@ -61,13 +61,21 @@ frontend_push_skips_backend_after_backend_passed() {
   first=$(commit backend/src/main.rs)
   passed "$first" quick backend
   second=$(commit frontend/src/app.ts)
-  check "backend=false frontend=true" HEAD_SHA="$second" DRAFT=true
+  check "backend=false frontend=true ui=true" HEAD_SHA="$second" DRAFT=true
 }
 
 draft_skips_image_and_security() {
   local head
   head=$(commit backend/src/draft.rs)
-  check "backend=true frontend=false image=false security=false" HEAD_SHA="$head" DRAFT=true
+  check "backend=true frontend=false ui=false image=false security=false" HEAD_SHA="$head" DRAFT=true
+}
+
+ui_reruns_only_when_its_own_pass_is_older() {
+  local first second
+  first=$(commit frontend/packages/ui/src/Button.tsx)
+  passed "$first" quick frontend
+  second=$(commit backend/src/after_ui.rs)
+  check "frontend=false ui=true" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
 
 ready_runs_image_and_sast_without_scans() {
