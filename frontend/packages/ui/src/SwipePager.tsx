@@ -44,6 +44,70 @@ const marker = ({ isSelected, isFocusVisible }: Readonly<TabRenderProps>) =>
     className: `flex size-hit-min cursor-default items-center justify-center rounded-full after:h-2 after:rounded-full after:transition-all hover:after:bg-ink-faint disabled:opacity-50 ${isSelected ? "after:w-5 after:bg-gold forced-colors:after:bg-[Highlight]" : "after:w-2 after:bg-line forced-colors:after:bg-[ButtonText]"}`,
   });
 
+type Pager = Readonly<{
+  index: number;
+  count: number;
+  isDisabled: boolean;
+  pageLabel: (position: number, count: number) => string;
+  onIndexChange: (index: number) => void;
+}>;
+
+/** The track of the pages: it scrolls to `index`, and reports the page that a swipe or the arrow keys settle on. */
+const useTrack = ({
+  index,
+  count,
+  isDisabled,
+  pageLabel,
+  onIndexChange,
+}: Pager) => {
+  const track = useRef<HTMLDivElement>(null);
+  const [message, setMessage] = useState("");
+  // React Aria makes the pages that are not selected inert, so the page that had focus loses it when the index changes.
+  const refocus = useRef(false);
+
+  useEffect(() => {
+    const element = track.current;
+    if (element === null) return;
+    if (refocus.current) {
+      refocus.current = false;
+      element
+        .querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')
+        ?.focus({ preventScroll: true });
+    }
+    if (indexOf(element) === index) return;
+    element.scrollTo({ left: index * element.clientWidth });
+  }, [index]);
+
+  const settle = () => {
+    const element = track.current;
+    if (element === null) return;
+    const current = indexOf(element);
+    // overflow: hidden stops a swipe, but the arrow keys still scroll a focused page.
+    if (isDisabled) {
+      element.scrollTo({ left: index * element.clientWidth });
+      return;
+    }
+    setMessage(pageLabel(current + 1, count));
+    if (current === index) return;
+    refocus.current = element.contains(document.activeElement);
+    onIndexChange(current);
+  };
+
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const settleLater = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(settle, SETTLE_MS);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  return {
+    track,
+    message,
+    onScrollEnd: HAS_SCROLLEND ? settle : undefined,
+    onScroll: HAS_SCROLLEND ? undefined : settleLater,
+  };
+};
+
 /**
  * Shows one item at a time, with a row of page markers under it. The member swipes left or right, or moves along the
  * markers with the arrow keys, to show the next or previous item. The pages scroll natively and snap, so the browser
@@ -59,30 +123,14 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
   isDisabled = false,
   ...props
 }: SwipePagerProps<Item>) {
-  const track = useRef<HTMLDivElement>(null);
-  const [message, setMessage] = useState("");
   const count = items.length;
-
-  useEffect(() => {
-    const element = track.current;
-    if (element === null || indexOf(element) === index) return;
-    element.scrollTo({ left: index * element.clientWidth });
-  }, [index]);
-
-  const settle = () => {
-    const element = track.current;
-    if (element === null) return;
-    const current = indexOf(element);
-    setMessage(pageLabel(current + 1, count));
-    if (current !== index) onIndexChange(current);
-  };
-
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const settleLater = () => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(settle, SETTLE_MS);
-  };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const { track, message, onScrollEnd, onScroll } = useTrack({
+    index,
+    count,
+    isDisabled,
+    pageLabel,
+    onIndexChange,
+  });
 
   const select = (key: Readonly<Key> | null) => {
     const next = items.findIndex(({ id }) => id === key);
@@ -109,8 +157,8 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
       </TabList>
       <div
         ref={track}
-        onScrollEnd={HAS_SCROLLEND ? settle : undefined}
-        onScroll={HAS_SCROLLEND ? undefined : settleLater}
+        onScrollEnd={onScrollEnd}
+        onScroll={onScroll}
         className={`flex min-h-0 flex-1 snap-x snap-mandatory overflow-y-hidden overscroll-x-contain motion-safe:scroll-smooth ${isDisabled ? "overflow-x-hidden" : "overflow-x-auto"}`}
       >
         {items.map((item) => (

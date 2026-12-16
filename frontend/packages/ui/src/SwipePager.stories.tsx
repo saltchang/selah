@@ -69,6 +69,10 @@ export const Disabled: Story = {
   play: async () => {
     await expect(marker("2 of 3")()).toHaveAttribute("aria-disabled", "true");
     await expect(getComputedStyle(track()).overflowX).toBe("hidden");
+    const element = track();
+    element.scrollBy({ left: element.clientWidth, behavior: "instant" });
+    await waitFor(async () => expect(element.scrollLeft).toBe(0));
+    await expect(screen.getByText("Index 0")).toBeInTheDocument();
   },
 };
 
@@ -90,6 +94,25 @@ export const Keyboard: Story = {
 
 // A swipe scrolls the pager natively and the browser snaps it to a page. The story scrolls the pager by part of a
 // page, as a finger leaves it, and checks that it snaps to the next page and reports it as the arrow key does.
+// The arrow keys on a focused page scroll the pager natively, and focus moves to the new page. A script's key events
+// do not scroll, so the story scrolls the pager as the browser does.
+export const PageKeys: Story = {
+  play: async () => {
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect(screen.getByRole("tabpanel")).toHaveFocus();
+    const element = track();
+    element.scrollBy({ left: element.clientWidth, behavior: "instant" });
+    await expectOn(1, "2 of 3");
+    await waitFor(async () =>
+      expect(screen.getByRole("tabpanel")).toHaveFocus(),
+    );
+    await expect(screen.getByRole("tabpanel")).toHaveTextContent(
+      "Holy, Holy, Holy",
+    );
+  },
+};
+
 export const Swipe: Story = {
   play: async () => {
     const element = track();
