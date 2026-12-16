@@ -59,8 +59,6 @@ export const Keyboard: Story = {
   },
 };
 
-// The locale toolbar sets the language of the region's name and the close buttons' names, which React Aria Components
-// has built in.
 const expectBuiltInText = async (region: string, close: string) => {
   await expect(
     await screen.findByRole("region", { name: region }),
