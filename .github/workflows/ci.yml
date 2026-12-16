@@ -209,6 +209,8 @@ jobs:
           persist-credentials: false
           # Vitest and git diff compare with the base commit of the PR.
           fetch-depth: 0
+      # The container runs as root, and git refuses a repo that another user owns.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
       - name: Compare the stories that the PR affects with their baselines
         env:
