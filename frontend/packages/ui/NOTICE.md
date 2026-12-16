@@ -14,6 +14,7 @@
 | `src/CheckboxGroup.tsx` | `src/CheckboxGroup.tsx` 與 `src/Checkbox.tsx` |
 | `src/ChipGroup.tsx` | `src/TagGroup.tsx` |
 | `src/ComboBox.tsx` | `src/ComboBox.tsx` |
+| `src/DataTable.tsx` | `src/Table.tsx` |
 | `src/Dialog.tsx` | `src/Dialog.tsx`、`src/Modal.tsx` |
 | `src/Disclosure.tsx` | `src/Disclosure.tsx` |
 | `src/DropZone.tsx` | `src/DropZone.tsx` |

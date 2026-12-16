@@ -1,0 +1,197 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, screen, userEvent, within } from "storybook/test";
+import {
+  DataTable,
+  type DataTableColumn,
+  type DataTableProps,
+  type SortDescriptor,
+} from "./DataTable";
+import { dark, viewport } from "./play";
+import { expectFocusTarget } from "./storyChecks";
+
+type Member = Readonly<{
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  lastActive: string;
+}>;
+
+const members: readonly Member[] = [
+  {
+    id: "m1",
+    name: "Grace Lin",
+    email: "grace@example.org",
+    role: "Editor",
+    lastActive: "2026-12-14",
+  },
+  {
+    id: "m2",
+    name: "Aaron Wu",
+    email: "aaron@example.org",
+    role: "Admin",
+    lastActive: "2026-12-16",
+  },
+  {
+    id: "m3",
+    name: "Esther Chen",
+    email: "esther@example.org",
+    role: "Member",
+    lastActive: "2026-11-30",
+  },
+];
+
+const columns: readonly DataTableColumn<Member>[] = [
+  {
+    id: "name",
+    name: "Name",
+    isRowHeader: true,
+    allowsSorting: true,
+    cell: (row) => row.name,
+  },
+  { id: "email", name: "Email", cell: (row) => row.email },
+  { id: "role", name: "Role", allowsSorting: true, cell: (row) => row.role },
+  {
+    id: "lastActive",
+    name: "Last active",
+    allowsSorting: true,
+    align: "end",
+    cell: (row) => <time dateTime={row.lastActive}>{row.lastActive}</time>,
+  },
+];
+
+const collator = new Intl.Collator("en", {
+  numeric: true,
+  sensitivity: "base",
+});
+
+const sorted = (
+  rows: readonly Member[],
+  sort: Readonly<SortDescriptor>,
+): readonly Member[] => {
+  const key = sort.column as keyof Member;
+  const factor = sort.direction === "descending" ? -1 : 1;
+  return rows.toSorted((a, b) => factor * collator.compare(a[key], b[key]));
+};
+
+// The screen owns the rows and the sort, as a screen of the client does.
+function SortedTable(props: Readonly<DataTableProps<Member>>) {
+  const [sort, setSort] = useState<Readonly<SortDescriptor> | undefined>(
+    undefined,
+  );
+  return (
+    <DataTable
+      {...props}
+      rows={sort === undefined ? props.rows : sorted(props.rows, sort)}
+      {...(sort === undefined ? {} : { sortDescriptor: sort })}
+      onSortChange={setSort}
+    />
+  );
+}
+
+const meta = {
+  component: DataTable<Member>,
+  args: { "aria-label": "Members", columns, rows: members },
+  render: (args: Readonly<DataTableProps<Member>>) => (
+    <div className="p-1">
+      <SortedTable {...args} />
+    </div>
+  ),
+} satisfies Meta<typeof DataTable<Member>>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const header = (name: string) => screen.getByRole("columnheader", { name });
+
+export const Default: Story = {};
+export const Dark: Story = dark;
+
+export const Hovered: Story = {
+  play: async () => {
+    await userEvent.hover(header("Name"));
+  },
+};
+
+export const Pressed: Story = {
+  play: async () => {
+    await userEvent.pointer({ keys: "[MouseLeft>]", target: header("Name") });
+  },
+};
+
+export const Disabled: Story = { args: { disabledKeys: ["m2"] } };
+
+export const Empty: Story = {
+  args: {
+    rows: [],
+    empty: <p className="p-4 text-fs-sm text-ink-mute">No members match.</p>,
+  },
+};
+
+// Only the keyboard moves between the cells and sorts by a column.
+export const Keyboard: Story = {
+  play: async () => {
+    await userEvent.tab();
+    const first = screen.getByRole("row", { name: "Grace Lin" });
+    await expect(first).toHaveFocus();
+    await expectFocusTarget();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    await expect(
+      within(first).getByRole("gridcell", { name: /grace@example.org/ }),
+    ).toHaveFocus();
+    await expectFocusTarget();
+    await userEvent.keyboard("{ArrowDown}");
+    const next = screen.getByRole("row", { name: "Aaron Wu" });
+    await expect(
+      within(next).getByRole("gridcell", { name: /aaron@example.org/ }),
+    ).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowLeft}");
+    const name = header("Name");
+    await expect(name).toHaveFocus();
+    await expectFocusTarget();
+    await userEvent.keyboard("{Enter}");
+    // A screen reader reads the column's name and its sort.
+    await expect(name).toHaveAttribute("aria-sort", "ascending");
+    await expect(screen.getAllByRole("row")[1]).toHaveAccessibleName(
+      "Aaron Wu",
+    );
+    await userEvent.keyboard("{Enter}");
+    await expect(name).toHaveAttribute("aria-sort", "descending");
+    await expect(screen.getAllByRole("row")[1]).toHaveAccessibleName(
+      "Grace Lin",
+    );
+  },
+};
+
+// Below the sm breakpoint, each row is a card with the column names, and the page does not scroll horizontally.
+export const Narrow: Story = {
+  ...viewport(639),
+  play: async () => {
+    const row = await screen.findByRole("row", { name: "Grace Lin" });
+    await expect(getComputedStyle(row).display).toBe("flex");
+    await expect(within(row).getByText("Email")).toBeVisible();
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
+  },
+};
+export const NarrowDark: Story = {
+  ...Narrow,
+  globals: { ...Narrow.globals, ...dark.globals },
+};
+
+// React Aria Components describe a sortable column for screen readers in the locale of the Storybook toolbar.
+export const English: Story = {
+  globals: { locale: "en" },
+  play: async () => {
+    await expect(header("Name")).toHaveAccessibleDescription("sortable column");
+  },
+};
+
+export const TraditionalChinese: Story = {
+  globals: { locale: "zh-Hant-TW" },
+  play: async () => {
+    await expect(header("Name")).toHaveAccessibleDescription("可排序的欄");
+  },
+};

@@ -1,8 +1,22 @@
 import type { Locator, Page } from "@playwright/test";
 
+type Size = Readonly<{ width: number; height: number }>;
+type Styles = Readonly<{ width: string; height: string }>;
+
 declare global {
   interface Window {
-    __STORYBOOK_PREVIEW__?: { currentRender?: { phase?: string } };
+    __STORYBOOK_PREVIEW__?: {
+      currentRender?: {
+        phase?: string;
+        // .storybook/preview.tsx sets the viewport options of every story.
+        story?: {
+          storyGlobals: { viewport?: { value: string } };
+          parameters: {
+            viewport: { options: Record<string, { styles: Styles }> };
+          };
+        };
+      };
+    };
   }
 }
 
@@ -39,15 +53,27 @@ const stillPage = () => {
   document.addEventListener("DOMContentLoaded", hide);
 };
 
-// Opens one story of storybook-static/ and waits for its play function and fonts, so a screenshot shows the story in
-// the state its play function leaves. React Aria Components renders an open overlay, such as a dialog or a toast,
-// outside #storybook-root, so a story with one is shown as the whole page.
-export const openStory = async (
-  page: Page,
-  id: string,
-): Promise<Locator | Page> => {
-  await page.addInitScript(stillPage);
-  await page.addInitScript(KEEP_PLAY_ERROR);
+// The size of the viewport that the story's globals pick, such as `w639` in .storybook/preview.tsx.
+const stylesOf = async (page: Page): Promise<Styles | undefined> =>
+  page.evaluate(() => {
+    const story = window.__STORYBOOK_PREVIEW__?.currentRender?.story;
+    const value = story?.storyGlobals.viewport?.value;
+    return value === undefined
+      ? undefined
+      : story?.parameters.viewport.options[value]?.styles;
+  });
+
+const viewportOf = async (page: Page): Promise<Size | null> => {
+  const styles = await stylesOf(page);
+  return styles === undefined
+    ? null
+    : {
+        width: Number.parseInt(styles.width, 10),
+        height: Number.parseInt(styles.height, 10),
+      };
+};
+
+const render = async (page: Page, id: string): Promise<Locator> => {
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);
   const root = page.locator("#storybook-root");
   // React Aria Components puts a hidden <template> first in a component with a collection, such as Select.
@@ -57,6 +83,23 @@ export const openStory = async (
     undefined,
     { timeout: 10_000 },
   );
+  return root;
+};
+
+// Opens one story of storybook-static/ and waits for its play function and fonts, so a screenshot shows the story in
+// the state its play function leaves. React Aria Components renders an open overlay, such as a dialog or a toast,
+// outside #storybook-root, so a story with one is shown as the whole page.
+export const openStory = async (
+  page: Page,
+  id: string,
+): Promise<Locator | Page> => {
+  await page.addInitScript(stillPage);
+  await page.addInitScript(KEEP_PLAY_ERROR);
+  // A story renders once at the default size to read its viewport, and again at that viewport's size.
+  const first = await render(page, id);
+  const size = await viewportOf(page);
+  if (size !== null) await page.setViewportSize(size);
+  const root = size === null ? first : await render(page, id);
   const playError: unknown = await page.evaluate("window.__PLAY_ERROR__");
   if (typeof playError === "string")
     throw new Error(`the play function of ${id} failed: ${playError}`);
