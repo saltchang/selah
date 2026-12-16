@@ -10,6 +10,7 @@
 - `ds.forms`：`@selah/ui` 的「動作與表單」元件（Link、ToggleButton、TextField、SearchField、NumberField、Select、ComboBox、CheckboxGroup、RadioGroup、Slider、TagField、DropZone、Form 與 EditBar）只用鍵盤就能操作，有看得見的 focus 外框與至少 44 × 44 CSS pixel 的觸控目標。
 - `ds.overlays`：Dialog、AlertDialog、Sheet、Popover、Menu、Toast、Banner 與 StateView 顯示 dialog、sheet、選單、提示與狀態。浮層以 Esc 關閉，關閉後 focus 回到開啟它的元件；Toast 出現時螢幕報讀讀出它，focus 不移動。
 - `ds.locale`：`@selah/ui` 的 `I18nProvider` 依語系顯示 React Aria Components 內建的文字，包括螢幕報讀的文字；`zh-Hant-TW` 顯示正體中文。
+- `ds.layout`：「版面」的元件 AppShell、PageBar 與 DetailLayout 組成每個畫面的外框。AppShell 在離線時顯示狀態列。DetailLayout 以 side panel 或全頁顯示一筆資料；成員修改欄位後按取消或關閉 side panel 時，它先請成員確認才放棄修改。
 - `ds.manage`：「管理與回饋」的元件（ManageLayout、DataTable、CommentThread、ActivityList、StatCard 與 LibraryPicker）只用鍵盤就能操作。DataTable 在 639 px 以下以列表顯示，ManageLayout 在 1,200 px 以下把導覽收進選單，LibraryPicker 在 768 px 以下以 Sheet 顯示。
 - `ds.gridlist`：GridList 只把看得見的列放進 DOM，5,000 列時 DOM 中的列不超過 100 個。
 - `ds.image`：`main` 的每個 commit 有一個只含 Storybook 靜態檔的 image `ghcr.io/saltchang/selah-storybook`，它在 port `8080` 提供與 `pnpm build` 相同的 Storybook。
@@ -53,6 +54,13 @@ Scenario：
   以 `pnpm build` 建置後開啟 `storybook-static/index.html`，在工具列把語系切到 `English`，SearchField 的清除按鈕與 NumberField 的加減按鈕的名稱是英文；切回 `正體中文` 時是正體中文。
 
 - **浮層與回饋**：在 `frontend/apps/storybook` 執行 `pnpm exec vitest run --project storybook ../../packages/ui/src`。Dialog、AlertDialog、Sheet、Popover、Menu 與 Toast 的 `Keyboard` story 只用鍵盤開啟與關閉浮層，Toast 的 `Locale English` 與 `Locale Chinese` story 斷言區域名稱是 `2 notifications.` 與 `2 個通知。`、關閉鈕的名稱是 `Close` 與 `關閉`。全部的測試通過。再以 `pnpm screenshot toast--locale-chinese` 取得截圖，Toast 顯示在畫面下方。
+- **版面**：在 `frontend/apps/storybook` 執行 `pnpm components`。它列出 AppShell、PageBar 與 DetailLayout，與[設計系統](../architecture/design-system.md)元件清單的「版面」一組相同。再執行 `pnpm exec vitest run --project storybook ../../packages/ui/src/DetailLayout.stories.tsx ../../packages/ui/src/PageBar.stories.tsx`。下列 story 的 play 測試都通過：
+  - DetailLayout 的 `CancelAsksFirst` 與 `ClosePanelAsksFirst` 修改標題，再按 EditBar 的取消或關閉 side panel。畫面顯示「放棄修改？」；按「繼續編輯」後標題保留修改，按「放棄」後修改消失。
+  - DetailLayout 與 PageBar 的 `Keyboard` 只用鍵盤開啟 side panel、編輯並關閉它，並斷言觸控目標至少 44 × 44 CSS pixel。
+  - DetailLayout 的 `ReducedMotion` 在減少動態效果時開關 side panel，side panel 的位置在每個畫格都相同。
+
+  以 `pnpm screenshot` 取得 `detaillayout--panel` 與 `detaillayout--page` 的截圖，兩張顯示同一筆作品。`appshell--offline` 的截圖在頂端列上方顯示離線的狀態列。
+
 - **管理與回饋**：在 `frontend/apps/storybook` 執行 `pnpm components`。它列出 ManageLayout、DataTable、CommentThread、ActivityList、StatCard 與 LibraryPicker，與[設計系統](../architecture/design-system.md)元件清單的「管理與回饋」一組相同。再執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm exec vitest run --project storybook ../../packages/ui/src ../../packages/ui-domain/src`。下列 story 的 play 測試都通過：
   - DataTable 的 `Keyboard` 只用鍵盤在儲存格之間移動，並以 `Name` 欄排序；欄頭的 `aria-sort` 寫出排序方向，螢幕報讀讀出 `已依據「Name」欄遞增排序`。`English` 與 `TraditionalChinese` 斷言可排序的欄的說明是 `sortable column` 與 `可排序的欄`。
   - DataTable 的 `Narrow` 在 639 px 寬以列表顯示每一列與欄名，頁面沒有水平捲動。
@@ -74,4 +82,5 @@ Scenario：
 - 「管理與回饋」的 `Wide` 與 `Narrow` story 以 globals 的 viewport 設定寬度。Storybook 的畫面、Vitest 與 `pnpm screenshot` 都依這個寬度開啟 story；直接開啟 `iframe.html` 時，story 依瀏覽器視窗的寬度顯示，所以 `Narrow` 的 story 在寬的視窗中顯示寬版。
 - 機器同時執行其他重的工作時，「受影響的 story」會超過時間上限，原因與設計系統無關。
 - 「動作與表單」的 play 測試以程式送出鍵盤與拖放的事件。它們通過時，真的拖放與系統的檔案選擇視窗仍可能壞掉；DropZone 的 `Keyboard` 以測試代替檔案選擇視窗選取檔案。
+- DetailLayout 的 `ReducedMotion` 以替換 `window.matchMedia` 模擬減少動態效果，不改 Chromium 的設定。它通過時，以系統設定開啟減少動態效果的裝置仍可能播放動畫。
 - React Aria Components 遇到 `zh-Hant-TW` 時顯示簡體中文。畫面或 story 直接使用 `react-aria-components` 的 `I18nProvider` 時，「浮層與回饋」的 `Locale Chinese` 失敗，因為關閉鈕的名稱是 `关闭`。
