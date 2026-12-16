@@ -7,7 +7,6 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The fields of a parsed Tailwind class that the check reads.
 type Parsed = Readonly<{
   kind: string;
   value?: unknown;

@@ -10,7 +10,6 @@ import {
 import { tv } from "tailwind-variants";
 import { focusRing } from "./focusRing";
 
-// A variant sets the appearance, so the props take no className or style.
 export type ButtonProps = Omit<
   AriaButtonProps,
   "isPending" | "className" | "style" | "children"

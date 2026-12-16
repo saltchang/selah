@@ -14,7 +14,6 @@ const sources = (context?: Context): readonly string[] => [
 
 export type Token = Readonly<{ name: string; type: string; value: string }>;
 
-// The fields this package reads from a Style Dictionary token.
 type Resolved = Readonly<{
   name: string;
   filePath: string;
