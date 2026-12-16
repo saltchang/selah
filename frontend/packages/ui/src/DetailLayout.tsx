@@ -60,7 +60,6 @@ type EditingProps = Readonly<{
   onDiscard: () => void;
 }>;
 
-// EditBar, and the dialog that asks before the member discards changes.
 function Editing({
   edit,
   isAsking,
@@ -92,14 +91,15 @@ function Editing({
  */
 export function DetailLayout(props: DetailLayoutProps) {
   const { title, bar, children, edit } = props;
-  // What the member asked for when the discard dialog opened.
-  const [asking, setAsking] = useState<"cancel" | "close" | null>(null);
+  const [pendingLeave, setPendingLeave] = useState<"cancel" | "close" | null>(
+    null,
+  );
   const close = () => {
     if (props.presentation === "panel") props.onOpenChange(false);
   };
   const leave = (then: "cancel" | "close") => {
     if (edit?.hasChanges === true) {
-      setAsking(then);
+      setPendingLeave(then);
       return;
     }
     edit?.onDiscard();
@@ -107,7 +107,7 @@ export function DetailLayout(props: DetailLayoutProps) {
   };
   const discard = () => {
     edit?.onDiscard();
-    if (asking === "close") close();
+    if (pendingLeave === "close") close();
   };
 
   const closeButton =
@@ -141,9 +141,9 @@ export function DetailLayout(props: DetailLayoutProps) {
       {edit === undefined ? null : (
         <Editing
           edit={edit}
-          isAsking={asking !== null}
+          isAsking={pendingLeave !== null}
           onCancel={() => leave("cancel")}
-          onKeep={() => setAsking(null)}
+          onKeep={() => setPendingLeave(null)}
           onDiscard={discard}
         />
       )}
