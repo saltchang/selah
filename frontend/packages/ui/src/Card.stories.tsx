@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Card } from "./Card";
+import { Card, type CardProps } from "./Card";
 import { dark, expectFocusTarget } from "./play";
 import { expect, screen, userEvent } from "storybook/test";
 
@@ -40,6 +40,12 @@ export const Disabled: Story = { args: { ...pressable, isDisabled: true } };
 
 export const Keyboard: Story = {
   args: pressable,
+  // The padding keeps the focus outline, drawn outside the card, inside the screenshot.
+  render: (args: Readonly<CardProps>) => (
+    <div className="p-1">
+      <Card {...args} />
+    </div>
+  ),
   play: async () => {
     await userEvent.tab();
     const card = screen.getByRole("link", {

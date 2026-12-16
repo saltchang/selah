@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
-import { Breadcrumb, Breadcrumbs } from "./Breadcrumbs";
+import { Breadcrumb, Breadcrumbs, type BreadcrumbsProps } from "./Breadcrumbs";
 import { dark, expectFocusTarget } from "./play";
 
 const meta = {
@@ -44,6 +44,12 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Keyboard: Story = {
+  // The padding keeps the focus outline, drawn outside the link, inside the screenshot.
+  render: (args: Readonly<BreadcrumbsProps>) => (
+    <div className="p-1">
+      <Breadcrumbs {...args} />
+    </div>
+  ),
   play: async () => {
     const library = await screen.findByRole("link", { name: "Library" });
     await userEvent.tab();
