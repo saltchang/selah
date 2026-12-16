@@ -2,7 +2,7 @@
 // Changed: the positions of the design system's component list and a title, with design tokens only; no snap points,
 // swipe or stack animations, because they need CSS keyframes. React Aria Components slides the sheet in without
 // motion when the device reduces motion.
-import type { ReactElement } from "react";
+import type { Content } from "./content";
 import {
   Heading,
   Sheet as AriaSheet,
@@ -21,7 +21,7 @@ export type SheetProps = Pick<SheetOverlayProps, "isOpen" | "onOpenChange"> &
     /** The heading of the sheet, which is also its name for screen readers. */
     title: string;
     /** The content. A Button with `slot="close"` closes the sheet. */
-    children: Readonly<ReactElement> | readonly Readonly<ReactElement>[];
+    children: Content;
     /**
      * - `bottom`: slides up from the bottom edge, such as the picker of a playlist on a phone.
      * - `right`: slides in from the right edge, such as the drawer of the member's menu.

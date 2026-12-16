@@ -1,7 +1,7 @@
 // Based on starters/tailwind/src/Popover.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
 // Changed: design tokens only and no arrow; the popover holds a dialog, so focus moves into it and returns to the
 // trigger when it closes.
-import type { ReactElement } from "react";
+import type { Content } from "./content";
 import {
   Dialog,
   Popover as AriaPopover,
@@ -17,7 +17,7 @@ export type PopoverProps = Pick<
     /** The name screen readers read for the popover, such as the name of its trigger. */
     "aria-label": string;
     /** The content. A Button with `slot="close"` closes the popover. */
-    children: Readonly<ReactElement> | readonly Readonly<ReactElement>[];
+    children: Content;
   }>;
 
 /** An overlay next to the element that opens it. Open it with a DialogTrigger. */

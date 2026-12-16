@@ -2,7 +2,7 @@
 // (see NOTICE.md). Changed: design tokens only and items at least 44 px high; the menu holds its popover; no
 // sections or submenus.
 import { Check } from "lucide-react";
-import type { ReactElement } from "react";
+import type { Content } from "./content";
 import {
   Menu as AriaMenu,
   MenuItem as AriaMenuItem,
@@ -25,7 +25,7 @@ export type MenuProps = Pick<
     /** The name screen readers read for the menu, such as the label of its trigger. */
     "aria-label": string;
     /** The MenuItems and MenuSeparators. */
-    children: readonly Readonly<ReactElement>[];
+    children: Content;
     /** Runs with the `id` of the MenuItem the member picks. */
     onAction?: (id: string) => void;
     /**
