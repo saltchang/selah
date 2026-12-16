@@ -6,9 +6,9 @@
 
 | 套件 | 位置 | 內容 | 可匯入 |
 | --- | --- | --- | --- |
-| `@selah/tokens` | `frontend/packages/tokens` | Design token 的 DTCG JSON、由它產生的 CSS，以及字型檔 | 無 |
-| `@selah/ui` | `frontend/packages/ui` | 不屬於 selah 的 domain 的元件 | `@selah/tokens` 與 npm 上的外部套件，如 React Aria Components 與 starter 用到的套件 |
-| `@selah/ui-domain` | `frontend/packages/ui-domain` | 只對 selah 有意義的元件，如服事模式與曲庫 | `@selah/ui`、`@selah/tokens`、前端的 `domain` 與 npm 上的外部套件 |
+| `@selah/tokens` | `frontend/packages/tokens` | Design token 的 DTCG JSON、由它產生的 CSS，以及字型檔 | 無；產生 CSS 的程式只匯入 Node.js 與 Style Dictionary |
+| `@selah/ui` | `frontend/packages/ui` | 不屬於 selah 的 domain 的元件 | `@selah/tokens` 與 npm 上的外部套件，如 React Aria Components 與 starter 用到的套件；TanStack Router 與 Lingui 除外 |
+| `@selah/ui-domain` | `frontend/packages/ui-domain` | 只對 selah 有意義的元件，如服事模式與曲庫 | `@selah/ui`、`@selah/tokens`、前端的 `domain` 與 npm 上的外部套件；TanStack Router 與 Lingui 除外 |
 
 `@selah/tokens` 與 `@selah/ui` 不匯入 selah 的其他套件。抽出設計系統時，這兩個套件移到新的 repo 並發布，`@selah/ui-domain` 留在 selah。
 

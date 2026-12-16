@@ -11,6 +11,14 @@ This repo uses s10x. Each issue moves through build and ship. The AI stops only 
 - Commit 或開 PR：讀[Git 與 PR](docs/architecture/conventions/git.md)。依修改的效果選 Conventional Commits 的 type，不手動打 tag 或修改版本號。
 - Review PR：讀[review 檢查清單](docs/architecture/conventions/review.md)。每個 PR 經過 code review，特定類型的 PR 另經資安 review。
 
+## 設計系統
+
+AI 不啟動 Storybook 的 dev server（`storybook dev`）。在 `frontend/apps/storybook` 執行下列指令，每個指令結束時不留下 process：
+
+- 列出元件、它們的 story 與 props：`pnpm components`。它先執行 `storybook build`。
+- 執行受影響的 story：`pnpm stories`。它只執行與未 commit 的修改有關的 story 檔；修改 design token 或 Storybook 的設定時，它執行全部的 story。`pnpm stories:all` 執行全部的 story。
+- 取得一個 story 的截圖：`pnpm screenshot <story id> [輸出的檔案]`。它讀 `storybook-static`，所以先執行 `pnpm build` 或 `pnpm components`。Story ID 見 `pnpm components` 的輸出。
+
 ## s10x: build
 
 - 修改 UI、CSS 或 client 端的 JavaScript 之前，執行 `modern-web-guidance` skill，並依[設計系統](docs/architecture/design-system.md)使用元件與 design token。分工見[決定總表](docs/architecture/decisions.md#前端)的「modern-web-guidance 與 React Aria Components 的分工」。

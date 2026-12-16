@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "off" },
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react-aria-components",
+            "allowImportNames": ["RouterProvider", "I18nProvider"],
+            "message": "the client's ui uses the components of @selah/ui"
+          }
+        ]
+      }
+    ]
+  }
+}

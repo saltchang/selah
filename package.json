@@ -7,7 +7,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "oxlint --type-aware --deny-warnings frontend && oxlint --config .oxlintrc.native-elements.json frontend/apps/*/src/ui && pnpm --filter storybook lint:design",
-    "lint:layers": "depcruise --config .dependency-cruiser.cjs frontend",
+    "lint:layers": "depcruise --config .dependency-cruiser.cjs frontend && oxlint --config .oxlintrc.layers.json --deny-warnings frontend/apps/*/src/ui",
     "typecheck": "pnpm --recursive typecheck",
     "test": "pnpm --recursive test",
     "e2e": "pnpm --filter web e2e",

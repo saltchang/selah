@@ -5,6 +5,8 @@
   "scripts": {
     "tokens": "pnpm --filter @selah/tokens build",
     "build": "pnpm tokens && storybook build --quiet",
+    "components": "pnpm build && node scripts/components.ts",
+    "screenshot": "node scripts/screenshot.ts",
     "test": "pnpm tokens && vitest run --project unit",
     "lint:design": "pnpm tokens && node scripts/designLint.ts",
     "stories": "pnpm tokens && vitest run --project storybook --changed",
@@ -35,6 +37,7 @@
     "tailwindcss": "4.3.5",
     "tailwindcss-react-aria-components": "2.2.0",
     "typescript": "7.0.2",
+    "typescript6": "npm:typescript@6.0.3",
     "vite": "8.4.2",
     "vitest": "5.1.2"
   }

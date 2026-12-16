@@ -9,5 +9,6 @@ export default {
   ],
   addons: ["@storybook/addon-a11y", "@storybook/addon-vitest"],
   core: { disableTelemetry: true },
-  typescript: { reactDocgen: "react-docgen" },
+  // TypeScript 7.0 lacks the compiler API that docgen and the components manifest read props with.
+  typescript: { reactDocgen: "react-docgen", docgenSpecifier: "typescript6" },
 } satisfies StorybookConfig;

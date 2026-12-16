@@ -148,7 +148,7 @@ flowchart TB
 
 規則：
 
-1. CI 以 dependency-cruiser 檢查上表；表中沒列的匯入都不允許。
+1. CI 以 dependency-cruiser 檢查上表，以 oxlint 檢查 `ui` 從 React Aria Components 匯入的名稱；表中沒列的匯入都不允許。
 2. 只有 client 的進入點同時匯入 `infrastructure` 與 `ui`：它建立 adapter，交給 use case。
 3. 只有 `infrastructure` 的 adapter 呼叫 API。`ui` 透過 use case 取得資料，以 TanStack Query 快取 server 狀態。
 4. 狀態各有一個擁有者：
