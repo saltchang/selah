@@ -1,5 +1,6 @@
 import type { Preview } from "@storybook/react-vite";
 import type { ReactNode } from "react";
+import { I18nProvider } from "@selah/ui/I18nProvider";
 import "./preview.css";
 
 // The theme toolbar sets the color-scheme meta element, as a member's theme setting would. Story tests in Vitest
@@ -23,8 +24,19 @@ const withTheme = (
   return Story();
 };
 
+// The locale toolbar sets the language of the text that React Aria Components has built in, as a screen of the client
+// would.
+const withLocale = (
+  Story: () => ReactNode,
+  { globals }: Readonly<{ globals: Readonly<Record<string, unknown>> }>,
+) => (
+  <I18nProvider locale={String(globals["locale"])}>
+    <Story />
+  </I18nProvider>
+);
+
 export default {
-  decorators: [withTheme],
+  decorators: [withTheme, withLocale],
   globalTypes: {
     theme: {
       description: "Color theme",
@@ -38,8 +50,20 @@ export default {
         dynamicTitle: true,
       },
     },
+    locale: {
+      description: "Locale of the built-in text of React Aria Components",
+      toolbar: {
+        title: "Locale",
+        icon: "globe",
+        items: [
+          { value: "zh-Hant-TW", title: "正體中文" },
+          { value: "en", title: "English" },
+        ],
+        dynamicTitle: true,
+      },
+    },
   },
-  initialGlobals: { theme: "light" },
+  initialGlobals: { theme: "light", locale: "zh-Hant-TW" },
   parameters: {
     a11y: {
       test: "error",

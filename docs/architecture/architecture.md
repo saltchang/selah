@@ -140,7 +140,7 @@ flowchart TB
 | `domain` | `frontend/packages/core` 的 `domain` 資料夾 | 只有自己 |
 | `application` | `frontend/packages/core` 的 `application` 資料夾 | `domain` |
 | `infrastructure` | 各 client 的 `infrastructure`、`frontend/packages/offline` | `domain`、`application`、`api-client`、瀏覽器與 Tauri API |
-| `ui` | 各 client 的 `ui` | `domain`、`application`、`@selah/ui-domain`、`@selah/tokens`、`@selah/ui`、React，以及 React Aria Components 的 `RouterProvider` 與 `I18nProvider` |
+| `ui` | 各 client 的 `ui` | `domain`、`application`、`@selah/ui-domain`、`@selah/tokens`、`@selah/ui`、React、React Aria Components 的 `RouterProvider`，以及 `@selah/ui` 的 `I18nProvider` |
 | `@selah/ui-domain` | `frontend/packages/ui-domain` | 見[設計系統](design-system.md)的套件表 |
 | `@selah/tokens`、`@selah/ui` | `frontend/packages/tokens`、`frontend/packages/ui` | 見[設計系統](design-system.md)的套件表 |
 | `api-client` | `frontend/packages/api-client` | 只有產生的程式碼與它的 runtime |

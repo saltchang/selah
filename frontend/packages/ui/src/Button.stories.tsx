@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Plus, Search } from "lucide-react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+import { dark } from "./play";
 
 const meta = {
   component: Button,
@@ -10,8 +11,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Primary: Story = { args: { variant: "primary" } };
 export const PrimaryDark: Story = { ...Primary, ...dark };
