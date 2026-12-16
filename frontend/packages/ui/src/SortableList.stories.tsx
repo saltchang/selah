@@ -1,0 +1,163 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { GridListItem } from "./GridList";
+import { dark } from "./play";
+import {
+  SortableList,
+  type SortableItem,
+  type SortableListProps,
+} from "./SortableList";
+import { expectFocusRing, expectFocusTarget } from "./storyChecks";
+
+const songs: readonly SortableItem[] = [
+  { id: "grace", textValue: "Amazing Grace" },
+  { id: "holy", textValue: "Holy, Holy, Holy" },
+  { id: "faithful", textValue: "Great Is Thy Faithfulness" },
+  { id: "soul", textValue: "It Is Well with My Soul" },
+];
+
+// The story keeps the order in state, as a screen would.
+function Reorderable(args: Readonly<SortableListProps<SortableItem>>) {
+  const [items, setItems] = useState(args.items);
+  return (
+    <div className="h-80 max-w-md">
+      <SortableList {...args} items={items} onReorder={setItems} />
+    </div>
+  );
+}
+
+const meta = {
+  component: SortableList,
+  args: {
+    "aria-label": "Playlist",
+    items: songs,
+    onReorder: () => undefined,
+    movedMessage: (item, position, count) =>
+      `${item.textValue}, ${position} of ${count}`,
+    children: (item) => (
+      <GridListItem key={item.id} id={item.id}>
+        {item.textValue}
+      </GridListItem>
+    ),
+  },
+  render: (args) => <Reorderable {...args} />,
+} satisfies Meta<typeof SortableList<SortableItem>>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const row = (name: string) => screen.getByRole("row", { name });
+const expectOrder = async (...names: readonly string[]) =>
+  waitFor(async () =>
+    expect(screen.getAllByRole("row")).toEqual(names.map(row)),
+  );
+
+export const Default: Story = {};
+export const Dark: Story = dark;
+
+export const Hovered: Story = {
+  play: async () => {
+    await userEvent.hover(row("Amazing Grace"));
+  },
+};
+
+export const Pressed: Story = {
+  play: async () => {
+    await userEvent.pointer({
+      keys: "[MouseLeft>]",
+      target: row("Amazing Grace"),
+    });
+  },
+};
+
+export const Disabled: Story = { args: { disabledKeys: ["holy"] } };
+
+export const Keyboard: Story = {
+  play: async () => {
+    await userEvent.tab();
+    await expect(row("Amazing Grace")).toHaveFocus();
+    await expectFocusTarget();
+    await userEvent.keyboard("{ArrowRight}");
+    // React Aria Components lets the pointer drag the whole row, so the row, not the drag Button, takes the tap.
+    await expectFocusRing(() =>
+      screen.getByRole("button", { name: /Amazing Grace/u }),
+    );
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{Enter}");
+    await expectOrder(
+      "Holy, Holy, Holy",
+      "Amazing Grace",
+      "Great Is Thy Faithfulness",
+      "It Is Well with My Soul",
+    );
+    await expect(screen.getByRole("status")).toHaveTextContent(
+      "Amazing Grace, 2 of 4",
+    );
+  },
+};
+
+export const Drag: Story = {
+  play: async () => {
+    // Chrome ignores the effects that a script sets on a DataTransfer outside a real drag, and React Aria reads them.
+    const dataTransfer = Object.defineProperties(new DataTransfer(), {
+      effectAllowed: { value: "all", writable: true },
+      dropEffect: { value: "none", writable: true },
+    });
+    // Testing Library's fireEvent copies a DataTransfer without its data, so the story dispatches the browser's
+    // DragEvent. React updates the drop target between events, so the story waits a frame after each one.
+    const drag = async (
+      type: "dragstart" | "dragenter" | "dragover" | "drop" | "dragend",
+      name: string | undefined,
+      y: number,
+    ) => {
+      const target = name === undefined ? screen.getByRole("grid") : row(name);
+      target.dispatchEvent(
+        new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer,
+          clientX: target.getBoundingClientRect().left + 100,
+          clientY: y,
+        }),
+      );
+      await new Promise(requestAnimationFrame);
+    };
+    const below =
+      row("Great Is Thy Faithfulness").getBoundingClientRect().bottom - 4;
+    await drag("dragstart", "Amazing Grace", below);
+    // React Aria finds the drop target on a dragover at a new point, as the pointer moves in a real drag.
+    await drag("dragenter", undefined, below - 1);
+    await drag("dragover", undefined, below);
+    await drag("drop", undefined, below);
+    await drag("dragend", "Amazing Grace", below);
+    await expectOrder(
+      "Holy, Holy, Holy",
+      "Great Is Thy Faithfulness",
+      "Amazing Grace",
+      "It Is Well with My Soul",
+    );
+    await expect(screen.getByRole("status")).toHaveTextContent(
+      "Amazing Grace, 3 of 4",
+    );
+  },
+};
+
+export const English: Story = {
+  globals: { locale: "en" },
+  play: async () => {
+    await expect(
+      screen.getByRole("button", { name: /^Drag Amazing Grace/u }),
+    ).toBeInTheDocument();
+  },
+};
+
+export const TraditionalChinese: Story = {
+  globals: { locale: "zh-Hant-TW" },
+  play: async () => {
+    await expect(
+      screen.getByRole("button", { name: /^拖曳「Amazing Grace」/u }),
+    ).toBeInTheDocument();
+  },
+};
