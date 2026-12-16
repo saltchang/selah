@@ -68,7 +68,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | --- | --- | --- | --- | --- |
 | Dialog | 置中的 modal dialog，如邀請成員與從曲庫挑選 | `selah-am-invite__card`、`selah-am-invite__title`、`selah-am-invite__actions`、`selah-libp`（768 px 以上） | starter（Dialog 與 Modal） | #104 |
 | AlertDialog | 確認一個操作。Variant：`default`、`danger` | `AdminConfirmDialog`、`SelahConfirm`、`selah-ar-confirm*` | starter | #104 |
-| Sheet | 從畫面邊緣滑入的面板。Position：`bottom`、`right` | `selah-vd__sheet*`、`selah-plc__sheet*`、`selah-plc__backdrop`、`selah-plc__grip`、`selah-fbar__sheet*`、`selah-fbar__scrim`、`selah-alb__picker*`、`selah-libp__scrim`、`selah-libp__handle`、`selah-home__user-root`、`selah-home__user-backdrop`、`selah-home__user-drawer*` | starter | #104 |
+| Sheet | 從畫面邊緣滑入的面板。Position：`bottom`、`right`、`panel`（DetailLayout 的 side panel） | `selah-vd__sheet*`、`selah-plc__sheet*`、`selah-plc__backdrop`、`selah-plc__grip`、`selah-fbar__sheet*`、`selah-fbar__scrim`、`selah-alb__picker*`、`selah-libp__scrim`、`selah-libp__handle`、`selah-home__user-root`、`selah-home__user-backdrop`、`selah-home__user-drawer*` | starter | #104 |
 | Popover | 依附在觸發元件旁的浮層 | `selah-fbar__pop*` | starter | #104 |
 | Menu | 一組操作的選單 | `selah-am__menu*`、`selah-vd__open-popover*`、`selah-pdf-toolbar__preset*`、`selah-home__user-drawer-item` 的選單項目 | starter | #104 |
 | Toast | 不移動 focus 的短暫通知 | `selah-adm__flash*`、`selah-vd__share-copy` 的「已複製」、`selah-alb` 的 `role="status"` 訊息 | starter | #104 |
