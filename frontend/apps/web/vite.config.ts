@@ -79,7 +79,11 @@ export default defineConfig({
     pdfjsWasm(),
     appShell(),
   ],
-  build: { modulePreload: { polyfill: false } },
+  build: {
+    modulePreload: { polyfill: false },
+    // The CSP allows fonts only from selah's origin, so Vite does not inline small fonts as data: URLs.
+    assetsInlineLimit: 0,
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],

@@ -26,7 +26,11 @@ export default defineConfig({
   },
   // Tauri prints its own messages next to Vite's.
   clearScreen: false,
-  build: { modulePreload: { polyfill: false } },
+  build: {
+    modulePreload: { polyfill: false },
+    // The CSP allows fonts only from the App's origin, so Vite does not inline small fonts as data: URLs.
+    assetsInlineLimit: 0,
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],

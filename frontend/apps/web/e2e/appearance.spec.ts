@@ -75,7 +75,7 @@ const screens: readonly Screen[] = [
       await page.goto("/");
       const first = page.getByRole("main").getByRole("listitem").first();
       await first
-        .getByRole("button", { name: "編輯「Music work 0001」" })
+        .getByRole("button", { name: "修改「Music work 0001」" })
         .click();
       await first
         .getByRole("button", { name: "「Music work 0001」的樂譜" })
@@ -129,6 +129,5 @@ for (const screen of screens)
         expect(a11y.violations).toEqual([]);
         await page.screenshot({
           path: test.info().outputPath(`${screen.name}-${width}-${scheme}.png`),
-          fullPage: true,
         });
       });

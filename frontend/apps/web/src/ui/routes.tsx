@@ -85,22 +85,36 @@ const useSession = (): Session => {
   return session;
 };
 
+const focusHeading = (): boolean => {
+  const heading = document.querySelector<HTMLElement>("main h1");
+  if (heading === null) return false;
+  heading.tabIndex = -1;
+  heading.focus();
+  return true;
+};
+
 // Moves the focus to the new screen's heading after a navigation, so a screen reader reads where the member is.
 function FocusOnNavigation() {
   const router = useRouter();
   useEffect(() => {
     // The page the client opens with keeps the focus where it is.
     let shown = router.state.resolvedLocation?.href;
-    return router.subscribe("onResolved", () => {
+    // A screen that loads on its own shows its heading after the navigation resolves.
+    const waiting = new MutationObserver(() => {
+      if (focusHeading()) waiting.disconnect();
+    });
+    const unsubscribe = router.subscribe("onResolved", () => {
+      waiting.disconnect();
       const href = router.state.resolvedLocation?.href;
       const opened = shown === undefined || href === shown;
       shown = href;
-      if (opened) return;
-      const heading = document.querySelector<HTMLElement>("main h1");
-      if (heading === null) return;
-      heading.tabIndex = -1;
-      heading.focus();
+      if (opened || focusHeading()) return;
+      waiting.observe(document.body, { childList: true, subtree: true });
     });
+    return () => {
+      unsubscribe();
+      waiting.disconnect();
+    };
   }, [router]);
   return null;
 }
