@@ -28,7 +28,7 @@ export const Dark: Story = { globals: { theme: "dark" } };
 
 export const Hovered: Story = {
   play: async () => {
-    await userEvent.hover(screen.getByRole("link", { name: "Library" }));
+    await userEvent.hover(await screen.findByRole("link", { name: "Library" }));
   },
 };
 
@@ -36,7 +36,7 @@ export const Pressed: Story = {
   play: async () => {
     await userEvent.pointer({
       keys: "[MouseLeft>]",
-      target: screen.getByRole("link", { name: "Library" }),
+      target: await screen.findByRole("link", { name: "Library" }),
     });
   },
 };
@@ -45,8 +45,8 @@ export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Keyboard: Story = {
   play: async () => {
+    const library = await screen.findByRole("link", { name: "Library" });
     await userEvent.tab();
-    const library = screen.getByRole("link", { name: "Library" });
     await expect(library).toHaveFocus();
     await expectFocusTarget();
     await userEvent.tab();
@@ -64,13 +64,17 @@ export const Keyboard: Story = {
 export const English: Story = {
   globals: { locale: "en" },
   play: async () => {
-    await expect(screen.getByRole("list")).toHaveAccessibleName("Breadcrumbs");
+    await expect(await screen.findByRole("list")).toHaveAccessibleName(
+      "Breadcrumbs",
+    );
   },
 };
 
 export const TraditionalChinese: Story = {
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
-    await expect(screen.getByRole("list")).toHaveAccessibleName("導覽列");
+    await expect(await screen.findByRole("list")).toHaveAccessibleName(
+      "導覽列",
+    );
   },
 };

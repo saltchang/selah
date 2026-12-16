@@ -40,7 +40,7 @@ export const SegmentedDark: Story = { ...Segmented, ...dark };
 export const Hovered: Story = {
   args: { variant: "segmented" },
   play: async () => {
-    await userEvent.hover(screen.getByRole("tab", { name: "Lyrics" }));
+    await userEvent.hover(await screen.findByRole("tab", { name: "Lyrics" }));
   },
 };
 
@@ -49,7 +49,7 @@ export const Pressed: Story = {
   play: async () => {
     await userEvent.pointer({
       keys: "[MouseLeft>]",
-      target: screen.getByRole("tab", { name: "Lyrics" }),
+      target: await screen.findByRole("tab", { name: "Lyrics" }),
     });
   },
 };
@@ -59,8 +59,8 @@ export const Disabled: Story = { args: { disabledKeys: ["scores"] } };
 export const Keyboard: Story = {
   args: { variant: "segmented" },
   play: async () => {
+    const versions = await screen.findByRole("tab", { name: "Versions" });
     await userEvent.tab();
-    const versions = screen.getByRole("tab", { name: "Versions" });
     await expect(versions).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard("{ArrowRight}");
