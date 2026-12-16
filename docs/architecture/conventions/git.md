@@ -19,14 +19,14 @@ PR 合併前要通過六個 required check：`quick`、`backend`、`frontend`、
 | `backend` | 後端、`openapi/`，或 `.github/ci/changes.sh` 沒有列在任何清單的檔案有變更 | Rust 的 format、lint、分層、測試與 coverage |
 | `frontend` | 前端、`openapi/`，或 `.github/ci/changes.sh` 沒有列在任何清單的檔案有變更 | 前端的 lint、分層、型別、測試、翻譯與 API 契約 |
 | `ui` | 與 `frontend` 相同。它與 `frontend` 同時開始，draft PR 也執行 | 在 Playwright 的 container 建置 Storybook，對 PR 影響的 story 截圖，再與 `frontend/apps/storybook/visual/baselines/` 的基準圖逐像素比對。Vitest 的 module graph 決定 PR 影響哪些 story，與 `pnpm stories` 相同；PR 修改 design token、Storybook 的設定或視覺比對的程式時，它比對每個 story。Story 沒有基準圖、基準圖沒有 story，或截圖與基準圖不同時，它失敗，並上傳 artifact `ui-diff`（修改前、修改後與差異的圖）與 `ui-baselines`（修改後的圖） |
-| `image` | PR 不是 draft，而且有變更的檔案不全是 `docs/` 的檔案或只有 `quick` 與 `security` 讀取的檔案。只有 `quick` 與 `security` 讀取的檔案是 Markdown、`.github/` 與 `.claude/` 的檔案，以及 repo 根目錄中 Git、Prettier、s10x、lefthook、commitlint、release-please 與 cargo-deny 的設定檔。`docs/` 以外的其他檔案，包括沒有列在任何清單的檔案，都是 `image` 的輸入 | Image build、E2E、Lighthouse CI、參考部署的檢查，以及從 stable 版升級、備份與還原的演練；lockfile 或 `deploy/Dockerfile` 有變更時另外掃描 image 的弱點；App 的輸入（見 `android`）有變更時，等 `app` 結束後下載 App 與 tauri-driver，以 tauri-driver 執行登入的 E2E |
+| `image` | PR 不是 draft，而且有變更的檔案不全是 `docs/` 的檔案或只有 `quick` 與 `security` 讀取的檔案。只有 `quick` 與 `security` 讀取的檔案是 Markdown、`.github/` 與 `.claude/` 的檔案，以及 repo 根目錄中 Git、Prettier、s10x、lefthook、commitlint、release-please 與 cargo-deny 的設定檔。`docs/` 以外的其他檔案，包括沒有列在任何清單的檔案，都是 `image` 的輸入 | Image build、Storybook 的 image 的 build 與執行、E2E、Lighthouse CI、參考部署的檢查，以及從 stable 版升級、備份與還原的演練；lockfile 或 `deploy/Dockerfile` 有變更時另外掃描 image 的弱點；App 的輸入（見 `android`）有變更時，等 `app` 結束後下載 App 與 tauri-driver，以 tauri-driver 執行登入的 E2E |
 | `app` | 與 `image` 在 App 的步驟的時機相同：PR 不是 draft，而且 App 的輸入（見 `android`）有變更。它與 `image` 同時開始 | 建置 Linux 桌面版的 debug App，執行它的 Rust lint、format 檢查與測試，上傳 deb 的 artifact `selah-app-linux`，以及給 `image` 的 App 與 tauri-driver。它不是 required check，因為它失敗時 `image` 也失敗 |
 | `android` | PR 不是 draft，而且 App 的輸入有變更。App 的輸入是 Tauri App、web client 的程式碼、`frontend/packages/` 與 `openapi/` | 建置 Android 的 debug APK，在模擬器安裝並確認 App 顯示第一個畫面。它不是 required check |
 | `security` | PR 不是 draft，而且 Markdown 以外的檔案有變更 | SAST；lockfile 有變更時另外執行依賴的政策檢查與弱點掃描；`.github/` 有變更時另外執行 workflow 稽核與 Scorecard |
 
 規則：
 
-1. `main` 的 run 只建置並發布 image、更新 release PR 與發版（[發版](../operations.md#發版)），不重跑測試與掃描。
+1. `main` 的 run 只建置並發布 image 與 [Storybook 的 image](../operations.md#storybook-的-image)、更新 release PR 與發版（[發版](../operations.md#發版)），不重跑測試與掃描。
 2. Release PR 的 CI run 等維護者在發版時核准後才執行（[發版](../operations.md#發版)）。
 3. 每週的排程執行依賴的弱點掃描、`main` 的 image 弱點掃描、Scorecard、整個歷史的 secret 掃描與 mutation testing。k6 每天排程。PR 修改 k6 的輸入時，k6 與其他 job 一樣，在輸入與上一次成功時不同才執行。
 4. 快取只由 `main` 的 run 寫入，PR 的 run 只讀取，因為 PR 寫入的快取只有該 PR 讀得到。
