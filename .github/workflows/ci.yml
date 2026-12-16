@@ -31,6 +31,7 @@ jobs:
     outputs:
       backend: ${{ steps.changes.outputs.backend }}
       frontend: ${{ steps.changes.outputs.frontend }}
+      ui: ${{ steps.changes.outputs.ui }}
       image: ${{ steps.changes.outputs.image }}
       image_scan: ${{ steps.changes.outputs.image_scan }}
       image_scan_main: ${{ steps.changes.outputs.image_scan_main }}
@@ -191,6 +192,41 @@ jobs:
         env:
           BASE_REF: origin/${{ github.base_ref || 'main' }}
         run: openapi/breaking.sh "$BASE_REF"
+
+  # Compares the stories with their baselines in the Playwright container, the only place that writes baselines:
+  # docs/architecture/conventions/git.md#ci-的檢查
+  ui:
+    needs: quick
+    if: needs.quick.outputs.ui == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Vitest and git diff compare with the base commit of the PR.
+          fetch-depth: 0
+      # The container runs as root, and git refuses a repo that another user owns.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      - name: Compare the stories that the PR affects with their baselines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: pnpm --filter storybook visual
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: ui-diff
+          path: frontend/apps/storybook/test-results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: ui-baselines
+          path: frontend/apps/storybook/test-results/baselines
+          if-no-files-found: ignore
 
   # Runs beside image, which waits for it before the App's sign-in E2E. needs would run the two jobs one after the other.
   app:

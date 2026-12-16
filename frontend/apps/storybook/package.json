@@ -7,6 +7,7 @@
     "build": "pnpm tokens && storybook build --quiet",
     "components": "pnpm build && node scripts/components.ts",
     "screenshot": "node scripts/screenshot.ts",
+    "visual": "pnpm build && node scripts/visual.ts",
     "test": "pnpm tokens && vitest run --project unit",
     "lint:design": "pnpm tokens && node scripts/designLint.ts",
     "stories": "pnpm tokens && vitest run --project storybook --changed",

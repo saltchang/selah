@@ -19,8 +19,14 @@ AI 不啟動 Storybook 的 dev server（`storybook dev`）。在 `frontend/apps/
 - 執行受影響的 story：`pnpm stories`。它只執行與未 commit 的修改有關的 story 檔；修改 design token 或 Storybook 的設定時，它執行全部的 story。`pnpm stories:all` 執行全部的 story。
 - 取得一個 story 的截圖：`pnpm screenshot <story id> [輸出的檔案]`。它讀 `storybook-static`，所以先執行 `pnpm build` 或 `pnpm components`。Story ID 見 `pnpm components` 的輸出。
 
+視覺比對的基準圖在 `frontend/apps/storybook/visual/baselines/`，一個 story 一張，只由 CI 的 `ui` job 產生。AI 不提交本機的截圖。修改 story 的外觀、新增或刪除 story 時，依下列步驟更新基準圖：
+
+1. Push 修改。`ui` 失敗，並上傳 artifact `ui-diff` 與 `ui-baselines`。
+2. 以 `gh run download <run id> --name ui-diff` 下載修改前、修改後與差異的圖，確認差異只來自這次的修改。
+3. 在 repo 的根目錄執行 `gh run download <run id> --name ui-baselines --dir frontend/apps/storybook/visual/baselines`，再 commit 下載的圖。刪除 story 時，也刪除它的基準圖。
+
 ## s10x: build
 
 - 修改 UI、CSS 或 client 端的 JavaScript 之前，執行 `modern-web-guidance` skill，並依[設計系統](docs/architecture/design-system.md)使用元件與 design token。分工見[決定總表](docs/architecture/decisions.md#前端)的「modern-web-guidance 與 React Aria Components 的分工」。
 - 執行 `s10x:review` 之前，以 `gh pr ready` 把 PR 轉成 ready，讓 `image` 與 `security` 執行。
-- Gate 卡片列出 PR head 的五個 required check（`quick`、`backend`、`frontend`、`image` 與 `security`）各自的結果：通過、失敗或 skipped。規則見 [CI 的檢查](docs/architecture/conventions/git.md#ci-的檢查)。
+- Gate 卡片列出 PR head 的六個 required check（`quick`、`backend`、`frontend`、`ui`、`image` 與 `security`）各自的結果：通過、失敗或 skipped。規則見 [CI 的檢查](docs/architecture/conventions/git.md#ci-的檢查)。
