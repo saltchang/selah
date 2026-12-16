@@ -1,0 +1,134 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { appSignInRequest } from "./app";
+
+const widths = [360, 768, 1200] as const;
+const schemes = ["light", "dark"] as const;
+
+type Screen = Readonly<{
+  name: string;
+  visitor: boolean;
+  open: (page: Page) => Promise<void>;
+}>;
+
+const heading = (page: Page, name: string) =>
+  expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+
+const screens: readonly Screen[] = [
+  {
+    name: "sign-in",
+    visitor: true,
+    open: async (page) => {
+      await page.goto("/");
+      await heading(page, "登入");
+    },
+  },
+  {
+    name: "sign-in-link",
+    visitor: true,
+    open: async (page) => {
+      await page.goto("/sign-in-link#token=appearance");
+      await expect(page.getByRole("button")).not.toHaveCount(0);
+    },
+  },
+  {
+    name: "sign-in-failed",
+    visitor: true,
+    open: async (page) => {
+      await page.goto("/sign-in-failed");
+      await expect(page.getByRole("alert")).toBeVisible();
+    },
+  },
+  {
+    name: "set-password",
+    visitor: true,
+    open: async (page) => {
+      await page.goto("/setup-password#token=appearance");
+      await expect(page.getByLabel("新密碼")).toBeVisible();
+    },
+  },
+  {
+    name: "app-sign-in",
+    visitor: false,
+    open: async (page) => {
+      await page.goto(appSignInRequest("appearance").page);
+      await expect(
+        page.getByRole("button", { name: "允許 App 登入" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "music-works",
+    visitor: false,
+    open: async (page) => {
+      await page.goto("/");
+      await heading(page, "作品");
+      await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(
+        50,
+      );
+    },
+  },
+  {
+    name: "edit-and-scores",
+    visitor: false,
+    open: async (page) => {
+      await page.goto("/");
+      const first = page.getByRole("main").getByRole("listitem").first();
+      await first
+        .getByRole("button", { name: "編輯「Music work 0001」" })
+        .click();
+      await first
+        .getByRole("button", { name: "「Music work 0001」的樂譜" })
+        .click();
+      await expect(
+        first.getByRole("form", { name: "上傳 PDF 樂譜檔" }).first(),
+      ).toBeVisible();
+    },
+  },
+];
+
+const sameOrigin = (page: Page, url: string) =>
+  new URL(url).origin === new URL(page.url()).origin;
+
+for (const screen of screens)
+  for (const width of widths)
+    for (const scheme of schemes)
+      test(`shows ${screen.name} at ${width} px in the ${scheme} theme`, async ({
+        page,
+      }: {
+        readonly page: Page;
+      }) => {
+        if (screen.visitor)
+          await page.context().clearCookies({ name: "__Host-selah_session" });
+        await page.setViewportSize({ width, height: 800 });
+        await page.emulateMedia({ colorScheme: scheme });
+        const fonts: string[] = [];
+        page.on(
+          "request",
+          (request: Readonly<Pick<Request, "url" | "resourceType">>) => {
+            if (request.resourceType() === "font") fonts.push(request.url());
+          },
+        );
+
+        await screen.open(page);
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+        });
+
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
+          ),
+        ).toBe(true);
+        expect(fonts.filter((url) => !sameOrigin(page, url))).toEqual([]);
+        const a11y = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(a11y.violations).toEqual([]);
+        await page.screenshot({
+          path: test.info().outputPath(`${screen.name}-${width}-${scheme}.png`),
+          fullPage: true,
+        });
+      });

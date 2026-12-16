@@ -1,11 +1,14 @@
 # Web client
 
-使用者在瀏覽器開啟 selah 的網址，看到 web client 的頁面。selah 在每個回應加上 HTTP 安全標頭，頁面在 CSP 之下執行。
+使用者在瀏覽器開啟 selah 的網址，看到 web client 的頁面。每個畫面以設計系統的元件與 design token 顯示，深色主題跟隨 OS 的設定。selah 在每個回應加上 HTTP 安全標頭，頁面在 CSP 之下執行。
 
 ## Sub-features
 
 - `web-client.page`：`/` 回傳 web client。訪客看到[登入頁](identity.md)，登入的成員看到[作品列表](music-works.md)。
 - `web-client.spa-fallback`：不存在的路徑也回傳 web client 的 `index.html`，讓前端處理路由。
+- `web-client.layout`：每個畫面在 360、768 與 1,200 px 寬的視窗以 AppShell 顯示：頂端列有 Logo，登入的成員另有「登出」；頁尾有「語言」選單。畫面沒有水平捲動。
+- `web-client.dark-theme`：OS 設為深色時，每個畫面以深色主題顯示，axe 沒有回報對比的違規。
+- `web-client.fonts`：頁面只從 selah 的 origin 載入字型。Service worker 把字型存在 app shell，所以離線時字型仍然顯示。
 - `web-client.csp`：頁面在 `docs/architecture/security.md`「HTTP 安全標頭」表的 CSP 之下載入，console 沒有 CSP 違規的訊息。
 - `web-client.security-headers`：每個回應帶有「HTTP 安全標頭」表的每個標頭。
 - `web-client.cache`：`/assets/` 下的檔案可長期快取，HTML 每次重新驗證，錯誤回應不快取。
@@ -25,6 +28,8 @@ Preconditions:
 Scenario：
 
 - **開啟頁面且沒有 CSP 違規**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e`，再以 `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --load-storage frontend/apps/web/test-results/member-session.json --wait-for-selector "main li" --full-page http://127.0.0.1:18080/ "$EVIDENCE/web-client.png"` 截圖。E2E 通過，console 沒有 error 或 warning；截圖的 h1 是 `作品`。
+- **三種寬度與兩種主題的外觀**：執行 `pnpm e2e` 的 `e2e/appearance.spec.ts`。登入、以連結登入、第三方登入失敗、設定密碼、允許 App 登入、作品列表，以及展開編輯表單與樂譜的作品，各在 360、768 與 1,200 px 寬與淺色、深色主題下：沒有水平捲動，字型的請求都送到 selah 的 origin，axe 沒有回報違規。每個組合的截圖在 `frontend/apps/web/test-results/` 中測試的資料夾，例如 `sign-in-360-dark.png`。讀截圖：360 px 的頂端列不換行，按鈕與欄位不超出畫面。
+- **離線時字型仍然顯示**：執行 `pnpm e2e` 的 `e2e/offline.spec.ts`。「opens a saved work and its PDF score file offline」通過：斷網後 `Noto Sans TC Variable` 的狀態是 `loaded`。
 - **任何路徑都帶安全標頭**：對 `/`、`/health/live`、`/assets/` 下的一個檔案與 `/no-such-page` 各執行 `curl -sS -D - -o /dev/null <網址>`。每個回應都有 `content-security-policy`、`content-security-policy-report-only`、`strict-transport-security`、`x-content-type-options`、`referrer-policy`、`permissions-policy`、`cross-origin-opener-policy`、`cross-origin-resource-policy` 與 `x-frame-options`，值與「HTTP 安全標頭」表相同。
 - **前端路由回到 index.html**：執行 `curl -sS -D - http://127.0.0.1:18080/songs/1`。回應是 `200`，body 是 `index.html` 的內容，`cache-control` 是 `no-cache`。
 - **assets 可長期快取**：從 `index.html` 找出一個 `/assets/` 的檔案，執行 `curl -sS -D - -o /dev/null http://127.0.0.1:18080/assets/<檔名>`。`cache-control` 是 `public, max-age=31536000, immutable`。
@@ -34,3 +39,4 @@ Scenario：
 
 - `frontend/apps/web/dist/` 不存在或是舊的建置時，頁面是 404 或舊內容，scenario 失敗，原因不在 feature。
 - Playwright 的版本與已安裝的 Chromium 不符時，E2E 在開啟瀏覽器時就失敗。
+- axe 只檢查截圖當時顯示的內容。開啟的選單或對話框中的違規，只在 scenario 打開它們時才會回報。

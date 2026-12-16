@@ -82,6 +82,13 @@ test("opens a saved work and its PDF score file offline", async ({
   await saved.getByRole("button", { name: `「${title}」已存的樂譜` }).click();
   await saved.getByRole("button", { name: "閱讀五線譜" }).click();
   await expect(saved.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  // The service worker serves the fonts from the app shell, so the page keeps its look offline.
+  const loaded = await page.evaluate(async () =>
+    (await document.fonts.load('1em "Noto Sans TC Variable"', "作品")).map(
+      ({ status }: Readonly<Pick<FontFace, "status">>) => status,
+    ),
+  );
+  expect(loaded).toContain("loaded");
   await page.context().setOffline(false);
 });
 
