@@ -79,6 +79,7 @@ export function DropZone({
   errorMessage,
 }: DropZoneProps) {
   const errorId = useId();
+  const chooseId = useId();
   const isInvalid = errorMessage !== undefined;
   const add = (added: readonly Readonly<File>[]) => {
     const accepted = added.filter(accepts(acceptedFileTypes));
@@ -116,6 +117,7 @@ export function DropZone({
           }
         >
           <Button
+            id={chooseId}
             variant="secondary"
             isDisabled={isDisabled}
             aria-describedby={isInvalid ? errorId : undefined}
@@ -129,7 +131,11 @@ export function DropZone({
         files={files}
         removeLabel={removeLabel}
         isDisabled={isDisabled}
-        onFilesChange={onFilesChange}
+        onRemove={(index) => {
+          onFilesChange(files.toSpliced(index, 1));
+          // The removed file's button leaves the page, so focus goes to the button that adds a file.
+          document.getElementById(chooseId)?.focus();
+        }}
       />
     </div>
   );
@@ -139,11 +145,9 @@ function ChosenFiles({
   files,
   removeLabel,
   isDisabled,
-  onFilesChange,
-}: Pick<
-  DropZoneProps,
-  "files" | "removeLabel" | "isDisabled" | "onFilesChange"
->) {
+  onRemove,
+}: Pick<DropZoneProps, "files" | "removeLabel" | "isDisabled"> &
+  Readonly<{ onRemove: (index: number) => void }>) {
   if (files.length === 0) return null;
   return (
     <ul className="flex flex-col">
@@ -157,7 +161,7 @@ function ChosenFiles({
             variant="icon"
             aria-label={removeLabel(file.name)}
             isDisabled={isDisabled}
-            onPress={() => onFilesChange(files.toSpliced(index, 1))}
+            onPress={() => onRemove(index)}
           >
             <Icon icon={X} />
           </Button>

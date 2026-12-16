@@ -127,5 +127,6 @@ export const Keyboard: Story = {
     await expectTarget(remove);
     await userEvent.keyboard("{Enter}");
     await expect(screen.queryByText("奇異恩典-C.pdf")).toBeNull();
+    await expect(choose()).toHaveFocus();
   },
 };
