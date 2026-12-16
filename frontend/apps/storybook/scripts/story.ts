@@ -6,6 +6,25 @@ declare global {
   }
 }
 
+// With partial raster, Chromium draws the anti-aliased edge of a rounded outline one color step off in about half of
+// the runs, so a focused Link chip gave two screenshots for one commit.
+export const chromiumArgs: readonly string[] = ["--disable-partial-raster"];
+
+// Chromium keeps the mouse at the page's top-left corner. When Storybook hides its loading overlay after a play
+// function hovers an element, the overlay leaves the mouse and Chromium sends real pointer events that end the hover.
+// Without the overlay, the body stays under the mouse. Without transitions, a state shows its final colors at once;
+// Playwright's own stop of animations still leaves a color one step off now and then.
+const stillPage = () => {
+  const hide = () =>
+    document.head.append(
+      Object.assign(document.createElement("style"), {
+        textContent: `.sb-preparing-story, .sb-preparing-docs { display: none !important; }
+          *, ::before, ::after { transition: none !important; animation: none !important; }`,
+      }),
+    );
+  document.addEventListener("DOMContentLoaded", hide);
+};
+
 // Opens one story of storybook-static/ and waits for its play function and fonts, so a screenshot shows the story in
 // the state its play function leaves. React Aria Components renders an open overlay, such as a dialog or a toast,
 // outside #storybook-root, so a story with one is shown as the whole page.
@@ -13,9 +32,11 @@ export const openStory = async (
   page: Page,
   id: string,
 ): Promise<Locator | Page> => {
+  await page.addInitScript(stillPage);
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);
   const root = page.locator("#storybook-root");
-  await root.locator("> *").first().waitFor({ timeout: 10_000 });
+  // React Aria Components puts a hidden <template> first in a component with a collection, such as Select.
+  await root.locator("> :not(template)").first().waitFor({ timeout: 10_000 });
   await page.waitForFunction(
     () => window.__STORYBOOK_PREVIEW__?.currentRender?.phase === "finished",
     undefined,

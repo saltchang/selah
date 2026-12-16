@@ -1,0 +1,54 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Heart } from "lucide-react";
+import { expect, screen, userEvent } from "storybook/test";
+import { Icon } from "./Icon";
+import {
+  expectFocusRing,
+  expectTarget,
+  holdPress,
+  hover,
+  tabTo,
+} from "./storyChecks";
+import { ToggleButton } from "./ToggleButton";
+
+const meta = {
+  component: ToggleButton,
+  args: { "aria-label": "收藏", children: <Icon icon={Heart} /> },
+} satisfies Meta<typeof ToggleButton>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const dark = { globals: { theme: "dark" } } as const;
+
+export const Off: Story = {};
+export const OffDark: Story = { ...Off, ...dark };
+
+export const On: Story = { args: { defaultSelected: true } };
+export const OnDark: Story = { ...On, ...dark };
+
+export const WithText: Story = {
+  args: { "aria-label": undefined, children: "服事模式：暗" },
+};
+export const WithTextDark: Story = { ...WithText, ...dark };
+
+export const Hover: Story = {
+  play: () => hover(() => screen.getByRole("button")),
+};
+
+export const Pressed: Story = {
+  play: () => holdPress(() => screen.getByRole("button")),
+};
+
+export const Disabled: Story = { args: { isDisabled: true } };
+
+export const Keyboard: Story = {
+  play: async () => {
+    const button = () => screen.getByRole("button");
+    await tabTo(button);
+    await expectFocusRing(button);
+    await expectTarget(button);
+    await userEvent.keyboard(" ");
+    await expect(button()).toHaveAttribute("aria-pressed", "true");
+  },
+};
