@@ -1,25 +1,5 @@
 import { expect, test } from "vitest";
-import { appLinkFor, appSignInRequestOf } from "./appSignIn";
-
-test("reads the code challenge and the state from the fragment of an App sign-in link", () => {
-  expect(
-    appSignInRequestOf({
-      pathname: "/app-sign-in",
-      hash: "#code_challenge=abc&state=s1",
-    }),
-  ).toEqual({ codeChallenge: "abc", state: "s1" });
-});
-
-test.each([
-  { pathname: "/", hash: "#code_challenge=abc&state=s1" },
-  { pathname: "/app-sign-in", hash: "#state=s1" },
-  { pathname: "/app-sign-in", hash: "#code_challenge=abc" },
-])(
-  "finds no App sign-in request in $pathname$hash",
-  (location: Readonly<{ pathname: string; hash: string }>) => {
-    expect(appSignInRequestOf(location)).toBeNull();
-  },
-);
+import { appLinkFor } from "./appSignIn";
 
 test("puts the App authorization code and the state into the App's deep link", async () => {
   const challenges: string[] = [];

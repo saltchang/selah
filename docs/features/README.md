@@ -5,6 +5,7 @@
 ## 索引
 
 - [web-client.md](web-client.md)：開啟 web client 的頁面，以及每個回應帶的 HTTP 安全標頭。
+- [routes.md](routes.md)：client 的網址、找不到頁面、登入後回到原來的網址、search 參數的預設值、換頁後的 focus、上一頁的捲動位置與減少動態效果。
 - [health-and-metrics.md](health-and-metrics.md)：`/health/live`、`/health/ready` 與 metrics port。
 - [selah-serve.md](selah-serve.md)：`selah serve` 的設定、啟動時的 migration 檢查、log 與 graceful shutdown。
 - [selah-migrate.md](selah-migrate.md)：`selah migrate` 套用 migration，以及 app role 的權限。

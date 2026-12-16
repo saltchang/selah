@@ -344,5 +344,17 @@ msgid "offline.title"
 msgstr "已存到裝置"
 
 #. js-lingui-explicit-id
+msgid "route.notFound.body"
+msgstr "這個網址沒有頁面，或你不能開啟它。"
+
+#. js-lingui-explicit-id
+msgid "route.notFound.home"
+msgstr "回首頁"
+
+#. js-lingui-explicit-id
+msgid "route.notFound.title"
+msgstr "找不到頁面"
+
+#. js-lingui-explicit-id
 msgid "settings.locale"
 msgstr "語言"
