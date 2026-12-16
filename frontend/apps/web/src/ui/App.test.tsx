@@ -81,35 +81,51 @@ const appRequest: AppSignInRequest = {
   state: "s1",
 };
 
-const show = (
+interface Arrival {
+  readonly path?: string;
+  readonly setup?: string;
+  readonly signInLink?: string;
+  readonly signInFailed?: boolean;
+  readonly authorizeApp?: AuthorizeAppAction;
+  readonly appSignIn?: AppSignInRequest | null;
+}
+
+const appSignInPath = ({ codeChallenge, state }: AppSignInRequest) =>
+  `/app-sign-in#${new URLSearchParams({ code_challenge: codeChallenge, state }).toString()}`;
+
+const pathOf = (arrival: Arrival): string => {
+  if (arrival.path !== undefined) return arrival.path;
+  if (arrival.setup !== undefined) return "/setup-password";
+  if (arrival.signInLink !== undefined) return "/sign-in-link";
+  if (arrival.signInFailed === true) return "/sign-in-failed";
+  const app =
+    arrival.appSignIn === undefined
+      ? arrival.authorizeApp
+        ? appRequest
+        : null
+      : arrival.appSignIn;
+  return app === null ? "/" : appSignInPath(app);
+};
+
+const show = async (
   list: ListMusicWorks,
   identity: Partial<IdentityActions> = {},
-  arrival: Readonly<{
-    setup?: string;
-    signInLink?: string;
-    signInFailed?: boolean;
-    authorizeApp?: AuthorizeAppAction;
-    appSignIn?: AppSignInRequest | null;
-  }> = {},
+  arrival: Arrival = {},
   library: Partial<LibraryActions> = {},
-) =>
-  render(
+) => {
+  window.history.replaceState(null, "", pathOf(arrival));
+  const view = render(
     <App
       library={{ list, ...writes, ...library }}
       identity={{ ...signedIn, ...identity }}
       setupToken={arrival.setup ?? null}
       signInLinkToken={arrival.signInLink ?? null}
-      signInFailed={arrival.signInFailed ?? false}
-      appSignIn={
-        arrival.appSignIn === undefined
-          ? arrival.authorizeApp
-            ? appRequest
-            : null
-          : arrival.appSignIn
-      }
       authorizeApp={arrival.authorizeApp ?? failing("unexpected")}
     />,
   );
+  await screen.findByRole("heading", { level: 1 });
+  return view;
+};
 
 const fill = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -118,7 +134,7 @@ beforeEach(() => activate("zh-Hant-TW"));
 afterEach(cleanup);
 
 test("shows the first page and loads the next page", async () => {
-  show(listing(pages));
+  await show(listing(pages));
 
   expect(await screen.findByText("Work 2 · 2 個版本")).toBeDefined();
   expect(screen.queryByText(/Work 3/)).toBeNull();
@@ -130,7 +146,7 @@ test("shows the first page and loads the next page", async () => {
 });
 
 test("switches the page to English without reloading", async () => {
-  show(listing(pages));
+  await show(listing(pages));
   expect(screen.getByRole("heading", { level: 1, name: "作品" })).toBeDefined();
 
   fireEvent.change(screen.getByRole("combobox", { name: "語言" }), {
@@ -145,7 +161,7 @@ test("switches the page to English without reloading", async () => {
 });
 
 test("says when there are no music works", async () => {
-  show(
+  await show(
     listing({
       first: { ok: true, value: { items: [], nextCursor: null } },
     }),
@@ -159,7 +175,7 @@ test("shows a translated error and retries the first page", async () => {
     { ok: false, error: { kind: "unavailable", requestId: "r1" } },
     pages["first"]!,
   ];
-  show(() => Promise.resolve(results.shift()!));
+  await show(() => Promise.resolve(results.shift()!));
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "無法連上 selah。請檢查網路連線後再試一次。",
@@ -173,7 +189,7 @@ test("shows a translated error and retries the first page", async () => {
 test("shows the sign-in page to a visitor, and the list after sign-in", async () => {
   const lists = [unauthenticated, listing(pages)];
   const signIns: (readonly string[])[] = [];
-  show((cursor) => lists.shift()!(cursor), {
+  await show((cursor) => lists.shift()!(cursor), {
     signIn: (...credentials: readonly string[]) => {
       signIns.push(credentials);
       return done();
@@ -196,7 +212,7 @@ test.each<[AppErrorKind, string]>([
   ["unauthenticated", "Email 與密碼不相符。"],
   ["rateLimited", "嘗試太多次。請 15 分鐘後再試。"],
 ])("keeps the email and says why a %s sign-in failed", async (kind, why) => {
-  show(unauthenticated, { signIn: failing(kind) });
+  await show(unauthenticated, { signIn: failing(kind) });
   await screen.findByRole("heading", { level: 1, name: "登入" });
 
   fill("Email", "admin@selah.test");
@@ -211,7 +227,7 @@ test.each<[AppErrorKind, string]>([
 
 test("sets the password of a setup link, then asks the member to sign in", async () => {
   const sets: (readonly string[])[] = [];
-  show(
+  await show(
     unauthenticated,
     {
       setPassword: (...args: readonly string[]) => {
@@ -233,7 +249,7 @@ test("sets the password of a setup link, then asks the member to sign in", async
 });
 
 test("stops saying that the password is set once a sign-in fails", async () => {
-  show(
+  await show(
     unauthenticated,
     { signIn: failing("unauthenticated") },
     { setup: "t1" },
@@ -251,7 +267,11 @@ test("stops saying that the password is set once a sign-in fails", async () => {
 });
 
 test("says that a used or expired setup link cannot set a password", async () => {
-  show(unauthenticated, { setPassword: failing("notFound") }, { setup: "t1" });
+  await show(
+    unauthenticated,
+    { setPassword: failing("notFound") },
+    { setup: "t1" },
+  );
 
   fill("新密碼", "correct horse battery");
   fireEvent.click(screen.getByRole("button", { name: "設定密碼" }));
@@ -267,7 +287,7 @@ test.each<[string, IdentityActions["signOut"]]>([
   ["treats an ended session as signed out", failing("unauthenticated")],
   ["treats a revoked session as signed out", failing("sessionRevoked")],
 ])("%s and shows the sign-in page", async (_name, signOut) => {
-  show(listing(pages), { signOut });
+  await show(listing(pages), { signOut });
   await screen.findByText("Work 1 · 1 個版本");
 
   fireEvent.click(screen.getByRole("button", { name: "登出" }));
@@ -279,7 +299,7 @@ test.each<[string, IdentityActions["signOut"]]>([
 });
 
 test("stays signed in and says why when sign-out fails", async () => {
-  show(listing(pages), { signOut: failing("unavailable") });
+  await show(listing(pages), { signOut: failing("unavailable") });
   await screen.findByText("Work 1 · 1 個版本");
 
   fireEvent.click(screen.getByRole("button", { name: "登出" }));
@@ -300,7 +320,7 @@ const authorizing =
   };
 
 test("hands the App authorization code to the App through a link", async () => {
-  show(
+  await show(
     listing(pages),
     {},
     {
@@ -319,7 +339,7 @@ test("hands the App authorization code to the App through a link", async () => {
 });
 
 test("asks a visitor to sign in before it authorizes the App", async () => {
-  show(
+  await show(
     unauthenticated,
     {},
     {
@@ -340,10 +360,11 @@ test("asks a visitor to sign in before it authorizes the App", async () => {
   expect(
     await screen.findByRole("link", { name: "開啟 selah App" }),
   ).toBeDefined();
+  expect(window.location.pathname).toBe("/app-sign-in");
 });
 
 test("says why the App could not be authorized", async () => {
-  show(
+  await show(
     listing(pages),
     {},
     {
@@ -360,7 +381,7 @@ test("says why the App could not be authorized", async () => {
 });
 
 test("carries the App sign-in request through Google", async () => {
-  show(unauthenticated, withGoogle, {
+  await show(unauthenticated, withGoogle, {
     authorizeApp: authorizing({
       ok: false,
       error: { kind: "unauthenticated" },
@@ -377,7 +398,7 @@ test("carries the App sign-in request through Google", async () => {
 
 test("carries the App sign-in request through a sign-in link", async () => {
   const requests: unknown[] = [];
-  show(
+  await show(
     unauthenticated,
     {
       signInMethods: offers(true),
@@ -403,7 +424,7 @@ test("carries the App sign-in request through a sign-in link", async () => {
 
 test("asks the member to allow the App after a sign-in link that carried the App sign-in request", async () => {
   const requests: AppSignInRequest[] = [];
-  show(
+  await show(
     listing(pages),
     {
       signInWithLink: () =>
@@ -432,7 +453,7 @@ test("asks the member to allow the App after a sign-in link that carried the App
 });
 
 test("offers Google on the sign-in page only when the server configured it", async () => {
-  show(unauthenticated, withGoogle);
+  await show(unauthenticated, withGoogle);
 
   const google = await screen.findByRole("link", { name: "以 Google 登入" });
   expect(google.getAttribute("href")).toBe("/api/v1/sign-in/google");
@@ -442,7 +463,7 @@ test.each<[string, IdentityActions["listSignInProviders"]]>([
   ["no provider is configured", signedIn.listSignInProviders],
   ["the providers cannot be listed", failing("unavailable")],
 ])("offers only the password when %s", async (_name, listSignInProviders) => {
-  show(unauthenticated, { listSignInProviders });
+  await show(unauthenticated, { listSignInProviders });
   await screen.findByRole("heading", { level: 1, name: "登入" });
   await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -451,7 +472,7 @@ test.each<[string, IdentityActions["listSignInProviders"]]>([
 });
 
 test("says that a sign-in with Google failed, and keeps the password sign-in", async () => {
-  show(unauthenticated, withGoogle, { signInFailed: true });
+  await show(unauthenticated, withGoogle, { signInFailed: true });
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用其他方式登入。",
@@ -463,7 +484,7 @@ test("says that a sign-in with Google failed, and keeps the password sign-in", a
 });
 
 test("offers no sign-in link when the deployment has no SMTP", async () => {
-  show(unauthenticated);
+  await show(unauthenticated);
   await screen.findByRole("heading", { level: 1, name: "登入" });
 
   expect(screen.queryByRole("button", { name: "寄登入連結給我" })).toBeNull();
@@ -481,7 +502,7 @@ const requestLink = async () => {
 
 test("requests a sign-in link for the email", async () => {
   const requests: string[] = [];
-  show(unauthenticated, {
+  await show(unauthenticated, {
     signInMethods: offers(true),
     requestSignInLink: (email: string) => {
       requests.push(email);
@@ -500,7 +521,7 @@ test.each<[AppErrorKind, string]>([
   ["rateLimited", "這個 email 要求了太多次登入連結。請 1 小時後再試。"],
   ["invalid", "請輸入有效的 email。"],
 ])("says why a %s sign-in link request failed", async (kind, why) => {
-  show(unauthenticated, {
+  await show(unauthenticated, {
     signInMethods: offers(true),
     requestSignInLink: failing(kind),
   });
@@ -512,7 +533,7 @@ test.each<[AppErrorKind, string]>([
 
 test("signs in with a sign-in link when the member presses the button", async () => {
   const tokens: string[] = [];
-  show(
+  await show(
     listing(pages),
     {
       signInWithLink: (token: string) => {
@@ -531,7 +552,7 @@ test("signs in with a sign-in link when the member presses the button", async ()
 });
 
 test("shows the sign-in page and says why when a sign-in link is unusable", async () => {
-  show(
+  await show(
     unauthenticated,
     { signInWithLink: failing("notFound") },
     { signInLink: "t1" },
@@ -546,7 +567,7 @@ test("shows the sign-in page and says why when a sign-in link is unusable", asyn
 });
 
 test("stays on the sign-in link page and says why when the server cannot be reached", async () => {
-  show(
+  await show(
     unauthenticated,
     { signInWithLink: failing("unavailable") },
     { signInLink: "t1" },
@@ -577,7 +598,7 @@ const created = { id: "w9", title: "New work", versionCount: 1, revision: 1 };
 test("creates a work and keeps it in sight", async () => {
   const keys: string[] = [];
   const lists = [listing(pages), listing(pages)];
-  show(
+  await show(
     (cursor) => lists.shift()!(cursor),
     {},
     {},
@@ -607,7 +628,7 @@ test("creates a work and keeps it in sight", async () => {
 
 test("keeps the created title in the message after a rename", async () => {
   const renamed = { ...created, title: "Grace", revision: 2 };
-  show(
+  await show(
     listing(pages),
     {},
     {},
@@ -633,7 +654,7 @@ test("sends the same idempotency key again after a failed create", async () => {
     { ok: false as const, error: { kind: "unavailable" as const } },
     { ok: true as const, value: created },
   ];
-  show(
+  await show(
     listing(pages),
     {},
     {},
@@ -671,7 +692,7 @@ test("changes the title of a work and shows the list again", async () => {
     }),
   ];
   const updates: unknown[] = [];
-  show(
+  await show(
     (cursor) => lists.shift()!(cursor),
     {},
     {},
@@ -693,7 +714,7 @@ test("changes the title of a work and shows the list again", async () => {
 
 test("reloads the list when someone else changed the work first", async () => {
   const lists = [listing(pages), listing(pages)];
-  show(
+  await show(
     (cursor) => lists.shift()!(cursor),
     {},
     {},
@@ -719,7 +740,7 @@ test("reloads the list when someone else changed the work first", async () => {
 test("reads back a created work that someone else changed first (#15)", async () => {
   const theirs = { ...created, title: "Theirs", revision: 2 };
   const revisions: number[] = [];
-  show(
+  await show(
     listing(pages),
     {},
     {},
@@ -764,7 +785,7 @@ test("reads back a created work that someone else changed first (#15)", async ()
 
 test("says why it could not read back a work that someone else changed first", async () => {
   const reads: string[] = [];
-  show(
+  await show(
     listing(pages),
     {},
     {},
@@ -807,7 +828,7 @@ test.each<[AppErrorKind, string]>([
   ["forbidden", "你的權限角色不能做這件事。"],
   ["invalid", "請輸入 1 到 200 個字元的標題。"],
 ])("says why a %s change failed", async (kind, why) => {
-  show(listing(pages), {}, {}, { update: failing(kind) });
+  await show(listing(pages), {}, {}, { update: failing(kind) });
 
   await edit("Work 1", "Grace");
   fireEvent.click(screen.getByRole("button", { name: "儲存" }));
@@ -816,7 +837,7 @@ test.each<[AppErrorKind, string]>([
 });
 
 test("closes the edit form without a change", async () => {
-  show(listing(pages));
+  await show(listing(pages));
 
   fireEvent.click(
     await screen.findByRole("button", { name: "修改「Work 1」" }),
@@ -857,7 +878,7 @@ test("saves a work to the device and reads its score file from the device", asyn
       read: drawsPage,
     },
   };
-  show(listing(pages), {}, {}, { offline });
+  await show(listing(pages), {}, {}, { offline });
 
   fireEvent.click(
     await screen.findByRole("button", { name: "把「Work 1」存到裝置" }),
@@ -880,7 +901,7 @@ test("saves a work to the device and reads its score file from the device", asyn
 });
 
 test("says that a work is not available offline when saving fails", async () => {
-  show(
+  await show(
     listing(pages),
     {},
     {},
@@ -898,7 +919,7 @@ test("says that a work is not available offline when saving fails", async () => 
 });
 
 test("says why the device cannot list the saved works", async () => {
-  show(
+  await show(
     listing(pages),
     {},
     {},
@@ -911,9 +932,54 @@ test("says why the device cannot list the saved works", async () => {
 });
 
 test("shows the sign-in page when the server revoked the session", async () => {
-  show(failing("sessionRevoked"));
+  await show(failing("sessionRevoked"));
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "登入" }),
   ).toBeDefined();
+});
+
+test("shows a page with a link home at a URL that has no screen", async () => {
+  await show(listing(pages), {}, { path: "/no-such-page" });
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "找不到頁面" }),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("link", { name: "回首頁" }));
+
+  const heading = await screen.findByRole("heading", {
+    level: 1,
+    name: "作品",
+  });
+  expect(window.location.pathname).toBe("/");
+  expect(document.activeElement).toBe(heading);
+});
+
+test("keeps the focus where it is when the client opens", async () => {
+  await show(listing(pages));
+
+  await screen.findByText("Work 1 · 1 個版本");
+  expect(document.activeElement).toBe(document.body);
+});
+
+test.each([
+  ["/app-sign-in#state=s1", "an App sign-in link without a code challenge"],
+  ["/setup-password", "a setup page without a token"],
+  ["/sign-in-link", "a sign-in link page without a token"],
+])("shows the list at %s, %s", async (path) => {
+  await show(listing(pages), {}, { path });
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "作品" }),
+  ).toBeDefined();
+  expect(window.location.pathname).toBe("/");
+});
+
+test("opens the page of the setup link at its own URL", async () => {
+  await show(unauthenticated, {}, { setup: "t1" });
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "設定密碼" }),
+  ).toBeDefined();
+  expect(window.location.pathname).toBe("/setup-password");
 });

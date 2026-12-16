@@ -1,9 +1,10 @@
 import { useLingui } from "@lingui/react";
 import { useActionState, useEffect, useState } from "react";
-import { MusicWorkList, type LibraryActions } from "web/ui/MusicWorkList";
+import type { LibraryActions } from "web/ui/MusicWorkList";
 import { textOf } from "web/ui/form";
+import { Routes, type SignInScreenProps } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
-import { SignOut, type SignOutAction } from "web/ui/SignOut";
+import type { SignOutAction } from "web/ui/SignOut";
 
 /** What the App's screens need from its Rust process. */
 export interface AppConnection {
@@ -72,14 +73,13 @@ const messages = {
 type View =
   | "loading"
   | "server"
-  | { readonly signIn: "failed" | null }
-  | "musicWorks"
+  | { readonly guest: boolean }
   | "serverOutdated"
   | "appOutdated";
 
 const firstView = async (connection: AppConnection): Promise<View> => {
   if ((await connection.server()) === null) return "server";
-  return (await connection.signedIn()) ? "musicWorks" : { signIn: null };
+  return { guest: !(await connection.signedIn()) };
 };
 
 function ServerForm({
@@ -117,17 +117,28 @@ function ServerForm({
 }
 
 function SignInInBrowser({
-  signIn,
-  failed,
+  connection,
+  onSignedIn,
 }: {
-  readonly signIn: AppConnection["signIn"];
-  readonly failed: boolean;
+  readonly connection: AppConnection;
+  readonly onSignedIn: () => void;
 }) {
   const { _ } = useLingui();
+  const [failed, setFailed] = useState(false);
   const [browserFailed, submit, pending] = useActionState(
-    async () => !(await signIn()),
+    async () => !(await connection.signIn()),
     false,
   );
+
+  useEffect(() => {
+    const stops = [
+      connection.on("signed-in", onSignedIn),
+      connection.on("sign-in-failed", () => setFailed(true)),
+    ];
+    return () => {
+      for (const stop of stops) void stop.then((unlisten) => unlisten());
+    };
+  }, [connection, onSignedIn]);
 
   return (
     <section>
@@ -158,7 +169,7 @@ function Outdated({ side }: { readonly side: "server" | "app" }) {
   );
 }
 
-/** The Tauri App: the web client's screens behind the App's own server and sign-in screens. */
+/** The Tauri App: the App's own server screen, then the web client's routes with the App's sign-in screen. */
 export function App({
   library,
   connection,
@@ -169,12 +180,18 @@ export function App({
   readonly signOut: SignOutAction;
 }) {
   const [view, setView] = useState<View>("loading");
+  const [SignInScreen] = useState(
+    () =>
+      function AppSignIn({ onSignedIn }: SignInScreenProps) {
+        return (
+          <SignInInBrowser connection={connection} onSignedIn={onSignedIn} />
+        );
+      },
+  );
 
   useEffect(() => {
     void firstView(connection).then(setView);
     const stops = [
-      connection.on("signed-in", () => setView("musicWorks")),
-      connection.on("sign-in-failed", () => setView({ signIn: "failed" })),
       connection.on("server-outdated", () => setView("serverOutdated")),
       connection.on("app-outdated", () => setView("appOutdated")),
     ];
@@ -183,32 +200,27 @@ export function App({
     };
   }, [connection]);
 
+  if (typeof view === "object")
+    return (
+      <Routes
+        client={{
+          library,
+          signOut,
+          SignInScreen,
+          guest: view.guest,
+          web: null,
+        }}
+      />
+    );
   return (
-    <Shell
-      onUnauthenticated={() => setView({ signIn: null })}
-      actions={
-        view === "musicWorks" ? (
-          <SignOut
-            signOut={signOut}
-            onSignedOut={() => setView({ signIn: null })}
-          />
-        ) : null
-      }
-    >
+    <Shell onUnauthenticated={() => setView({ guest: true })} actions={null}>
       <>
         {view === "server" && (
           <ServerForm
             setServer={connection.setServer}
-            onSet={() => setView({ signIn: null })}
+            onSet={() => setView({ guest: true })}
           />
         )}
-        {typeof view === "object" && (
-          <SignInInBrowser
-            signIn={connection.signIn}
-            failed={view.signIn === "failed"}
-          />
-        )}
-        {view === "musicWorks" && <MusicWorkList library={library} />}
         {view === "serverOutdated" && <Outdated side="server" />}
         {view === "appOutdated" && <Outdated side="app" />}
       </>

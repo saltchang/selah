@@ -263,3 +263,12 @@ test("stays signed in and says why when the server cannot sign the member out", 
     screen.getByRole("heading", { level: 1, name: "Music works" }),
   ).toBeDefined();
 });
+
+test("shows the page not found at the URL of a page that only the web client has", async () => {
+  window.history.replaceState(null, "", "/setup-password");
+  const { connection } = connected({ signedIn: () => Promise.resolve(true) });
+  render(<App library={library} connection={connection} signOut={signOut} />);
+
+  expect(await heading("Page not found")).toBeDefined();
+  window.history.replaceState(null, "", "/");
+});
