@@ -6,7 +6,8 @@
     "./*": "./src/*.tsx"
   },
   "dependencies": {
-    "@selah/ui": "workspace:*"
+    "@selah/ui": "workspace:*",
+    "react-aria-components": "1.23.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

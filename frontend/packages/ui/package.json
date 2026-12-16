@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./content": "./src/content.ts",
+    "./play": "./src/play.ts",
+    "./storyChecks": "./src/storyChecks.ts",
     "./*": "./src/*.tsx"
   },
   "scripts": {
