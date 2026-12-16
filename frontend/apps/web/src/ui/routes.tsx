@@ -1,6 +1,4 @@
-import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
-import { Link } from "@selah/ui/Link";
 import {
   createRootRouteWithContext,
   createRoute,
@@ -14,6 +12,7 @@ import {
 } from "@tanstack/react-router";
 import {
   createContext,
+  lazy,
   use,
   useEffect,
   useState,
@@ -70,28 +69,17 @@ const useSession = (): Session => {
   return session;
 };
 
-const messages = {
-  notFoundTitle: /*i18n*/ {
-    id: "route.notFound.title",
-    message: "Page not found",
-  },
-  notFoundBody: /*i18n*/ {
-    id: "route.notFound.body",
-    message: "This URL has no page, or you cannot open it.",
-  },
-  home: /*i18n*/ { id: "route.notFound.home", message: "Go to the home page" },
-};
-
 // Moves the focus to the new screen's heading after a navigation, so a screen reader reads where the member is.
 function FocusOnNavigation() {
   const router = useRouter();
   useEffect(() => {
-    let opened = false;
+    // The page the client opens with keeps the focus where it is.
+    let shown = router.state.resolvedLocation?.href;
     return router.subscribe("onResolved", () => {
-      if (!opened) {
-        opened = true;
-        return;
-      }
+      const href = router.state.resolvedLocation?.href;
+      const opened = shown === undefined || href === shown;
+      shown = href;
+      if (opened) return;
       const heading = document.querySelector<HTMLElement>("main h1");
       if (heading === null) return;
       heading.tabIndex = -1;
@@ -141,18 +129,8 @@ function Root() {
   );
 }
 
-function NotFound() {
-  const { _ } = useLingui();
-  return (
-    <section>
-      <h1>{_(messages.notFoundTitle)}</h1>
-      <p>{_(messages.notFoundBody)}</p>
-      <p>
-        <Link href="/">{_(messages.home)}</Link>
-      </p>
-    </section>
-  );
-}
+// The not-found page loads on its own, so the first page does not load @selah/ui's Link.
+const NotFound = lazy(() => import("./NotFound"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
   component: Root,
