@@ -10,6 +10,7 @@
 - `ds.forms`：`@selah/ui` 的「動作與表單」元件（Link、ToggleButton、TextField、SearchField、NumberField、Select、ComboBox、CheckboxGroup、RadioGroup、Slider、TagField、DropZone、Form 與 EditBar）只用鍵盤就能操作，有看得見的 focus 外框與至少 44 × 44 CSS pixel 的觸控目標。
 - `ds.overlays`：Dialog、AlertDialog、Sheet、Popover、Menu、Toast、Banner 與 StateView 顯示 dialog、sheet、選單、提示與狀態。浮層以 Esc 關閉，關閉後 focus 回到開啟它的元件；Toast 出現時螢幕報讀讀出它，focus 不移動。
 - `ds.locale`：`@selah/ui` 的 `I18nProvider` 依語系顯示 React Aria Components 內建的文字，包括螢幕報讀的文字；`zh-Hant-TW` 顯示正體中文。
+- `ds.service`：「歌單與服事模式」的元件（SortableList、SwipePager、ZoomToolbar、ServiceChrome、ServiceProgress 與 LyricSection）顯示歌單與服事模式。SortableList 以拖曳或鍵盤調整順序，並由螢幕報讀讀出新的位置；SwipePager 以滑動或方向鍵切換項目；ServiceChrome 在 4 秒不操作後隱藏控制列。
 - `ds.layout`：「版面」的元件 AppShell、PageBar 與 DetailLayout 組成每個畫面的外框。AppShell 在離線時顯示狀態列。DetailLayout 以 side panel 或全頁顯示一筆資料；成員修改欄位後按取消或關閉 side panel 時，它先請成員確認才放棄修改。
 - `ds.manage`：「管理與回饋」的元件（ManageLayout、DataTable、CommentThread、ActivityList、StatCard 與 LibraryPicker）只用鍵盤就能操作。DataTable 在 639 px 以下以列表顯示，ManageLayout 在 1,200 px 以下把導覽收進選單，LibraryPicker 在 768 px 以下以 Sheet 顯示。
 - `ds.gridlist`：GridList 只把看得見的列放進 DOM，5,000 列時 DOM 中的列不超過 100 個。
@@ -61,6 +62,16 @@ Scenario：
 
   以 `pnpm screenshot` 取得 `detaillayout--panel` 與 `detaillayout--page` 的截圖，兩張顯示同一筆作品。`appshell--offline` 的截圖在頂端列上方顯示離線的狀態列。
 
+- **歌單與服事模式**：在 `frontend/apps/storybook` 執行 `pnpm components`。它列出 SortableList、SwipePager、ZoomToolbar、ServiceChrome、ServiceProgress 與 LyricSection，與[設計系統](../architecture/design-system.md)元件清單的「歌單與服事模式」一組相同。再執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm exec vitest run --project storybook ../../packages/ui/src/SortableList.stories.tsx ../../packages/ui/src/SwipePager.stories.tsx ../../packages/ui/src/ZoomToolbar.stories.tsx ../../packages/ui-domain/src`。下列 play 測試都通過：
+  - SortableList 的 `Drag` 與 `Keyboard` 各把一列移到新位置，status 區域寫出 `Amazing Grace, 3 of 4` 與 `Amazing Grace, 2 of 4`。
+  - SwipePager 的 `Swipe` 與 `Keyboard` 各切換到第 2 頁，兩者選取同一個頁面標記 `2 of 3`。
+  - SwipePager 的 `PageKeys` 在 focus 所在的頁面捲到下一頁，focus 移到新的頁面。`Disabled` 捲動後回到第 1 頁。
+  - ServiceChrome 的 `Keyboard` 以 Tab 移到 SwipePager 的頁面標記，底列沒有蓋住它的 focus 外框。
+  - ServiceChrome 的 `ShowOnKey` 與 `ShowOnTap` 在控制列隱藏後按一個鍵或觸碰畫面，控制列的透明度回到 1。
+  - SortableList 的 `English` 與 `TraditionalChinese` 斷言拖曳 Button 的名稱以 `Drag` 與 `拖曳` 開頭。
+
+  以 `pnpm build` 建置後，以 Playwright 的 `reducedMotion: "reduce"` 開啟 ServiceChrome 的 `Default` story。控制列的 `transition-duration` 是 `0s`，SwipePager 的 `scroll-behavior` 是 `auto`。
+
 - **管理與回饋**：在 `frontend/apps/storybook` 執行 `pnpm components`。它列出 ManageLayout、DataTable、CommentThread、ActivityList、StatCard 與 LibraryPicker，與[設計系統](../architecture/design-system.md)元件清單的「管理與回饋」一組相同。再執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm exec vitest run --project storybook ../../packages/ui/src ../../packages/ui-domain/src`。下列 story 的 play 測試都通過：
   - DataTable 的 `Keyboard` 只用鍵盤在儲存格之間移動，並以 `Name` 欄排序；欄頭的 `aria-sort` 寫出排序方向，螢幕報讀讀出 `已依據「Name」欄遞增排序`。`English` 與 `TraditionalChinese` 斷言可排序的欄的說明是 `sortable column` 與 `可排序的欄`。
   - DataTable 的 `Narrow` 在 639 px 寬以列表顯示每一列與欄名，頁面沒有水平捲動。
@@ -82,5 +93,7 @@ Scenario：
 - 「管理與回饋」的 `Wide` 與 `Narrow` story 以 globals 的 viewport 設定寬度。Storybook 的畫面、Vitest 與 `pnpm screenshot` 都依這個寬度開啟 story；直接開啟 `iframe.html` 時，story 依瀏覽器視窗的寬度顯示，所以 `Narrow` 的 story 在寬的視窗中顯示寬版。
 - 機器同時執行其他重的工作時，「受影響的 story」會超過時間上限，原因與設計系統無關。
 - 「動作與表單」的 play 測試以程式送出鍵盤與拖放的事件。它們通過時，真的拖放與系統的檔案選擇視窗仍可能壞掉；DropZone 的 `Keyboard` 以測試代替檔案選擇視窗選取檔案。
+- ServiceChrome 的 `ShowOnKey` 與 `ShowOnTap` 先等 4 秒讓控制列隱藏。機器忙碌時，Vitest 的逾時讓它們失敗，原因與 ServiceChrome 無關。
+- SwipePager 的 `Swipe` 以 `scrollBy` 代替手指滑動。它通過時，真的觸控滑動仍可能壞掉，所以在觸控裝置或 Playwright 的觸控模擬確認一次。
 - DetailLayout 的 `ReducedMotion` 以替換 `window.matchMedia` 模擬減少動態效果，不改 Chromium 的設定。它通過時，以系統設定開啟減少動態效果的裝置仍可能播放動畫。
 - React Aria Components 遇到 `zh-Hant-TW` 時顯示簡體中文。畫面或 story 直接使用 `react-aria-components` 的 `I18nProvider` 時，「浮層與回饋」的 `Locale Chinese` 失敗，因為關閉鈕的名稱是 `关闭`。

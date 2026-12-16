@@ -33,6 +33,18 @@ const thumbOf = (find: Find): Find => closest(find, ".group\\/thumb");
 export const Default: Story = {};
 export const DefaultDark: Story = { ...Default, ...dark };
 
+export const Compact: Story = {
+  args: {
+    variant: "compact",
+    defaultValue: 1.2,
+    minValue: 0.5,
+    maxValue: 5,
+    step: 0.05,
+    formatOptions: { style: "percent" },
+  },
+};
+export const CompactDark: Story = { ...Compact, ...dark };
+
 export const Hover: Story = {
   play: () => hover(thumbOf(() => screen.getByRole("slider"))),
 };
