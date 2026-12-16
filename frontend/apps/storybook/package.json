@@ -19,7 +19,6 @@
     "@selah/ui": "workspace:*",
     "@selah/ui-domain": "workspace:*",
     "react": "19.3.1",
-    "react-aria-components": "1.23.0",
     "react-dom": "19.3.1"
   },
   "devDependencies": {

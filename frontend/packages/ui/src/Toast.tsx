@@ -28,7 +28,7 @@ const queue = new AriaToastQueue<ToastContent>();
 
 /**
  * Shows a toast in the ToastRegion and returns a function that closes it. Without `timeout`, the toast stays until the
- * member closes it; a timeout is at least 5,000 ms.
+ * member closes it. Give a timeout of at least 5,000 ms, so the member has time to read the toast.
  */
 export const showToast = (
   content: ToastContent,

@@ -13,9 +13,21 @@ const showTwo = () => {
   return clearToasts;
 };
 
+// The trigger stays in the story's root, because React Aria Components renders the region outside it.
 const meta = {
   component: ToastRegion,
   beforeEach: showTwo,
+  render: () => (
+    <>
+      <Button
+        variant="secondary"
+        onPress={() => showToast({ title: "The link is copied." })}
+      >
+        Copy the link
+      </Button>
+      <ToastRegion />
+    </>
+  ),
 } satisfies Meta<typeof ToastRegion>;
 
 export default meta;
@@ -30,17 +42,6 @@ export const OpenDark: Story = { ...Open, ...dark };
 // beforeEach runs first, so the story closes its toasts.
 export const Keyboard: Story = {
   beforeEach: clearToasts,
-  render: () => (
-    <>
-      <Button
-        variant="secondary"
-        onPress={() => showToast({ title: "The link is copied." })}
-      >
-        Copy the link
-      </Button>
-      <ToastRegion />
-    </>
-  ),
   play: async () => {
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
