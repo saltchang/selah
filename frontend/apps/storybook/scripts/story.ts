@@ -1,11 +1,23 @@
 import type { Locator, Page } from "@playwright/test";
 
-// Opens one story of storybook-static/ and waits for its fonts, so a screenshot shows the story as it renders.
+// Chromium sends real pointer events when the page under its mouse changes. React Aria Components then end the hover
+// that a play function set, so the story does not see real pointer events.
+const IGNORE_REAL_POINTER = `
+  for (const type of ["pointerover", "pointerout", "pointerenter", "pointerleave", "pointermove", "mouseover",
+    "mouseout", "mousemove"])
+    window.addEventListener(type, (event) => { if (event.isTrusted) event.stopImmediatePropagation(); }, true);
+`;
+
+// Opens one story of storybook-static/ and waits until its play function and fonts are done, so a screenshot shows
+// the state the play function sets, such as hover or focus.
 export const openStory = async (page: Page, id: string): Promise<Locator> => {
+  await page.addInitScript(IGNORE_REAL_POINTER);
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);
-  const root = page.locator("#storybook-root");
-  // React Aria Components may render a hidden <template> as the first child, such as in Tabs and Breadcrumbs.
-  await root.locator("> :not(template)").first().waitFor({ timeout: 10_000 });
+  await page.waitForFunction(
+    'window.__STORYBOOK_PREVIEW__?.currentRender?.phase === "finished"',
+    undefined,
+    { timeout: 10_000 },
+  );
   await page.evaluate(async () => document.fonts.ready);
-  return root;
+  return page.locator("#storybook-root");
 };
