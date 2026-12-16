@@ -25,17 +25,30 @@ export type SheetProps = Pick<SheetOverlayProps, "isOpen" | "onOpenChange"> &
     /**
      * - `bottom`: slides up from the bottom edge, such as the picker of a playlist on a phone.
      * - `right`: slides in from the right edge, such as the drawer of the member's menu.
+     * - `panel`: the side panel of DetailLayout. It slides in from the right edge and fills the screen below 640 px.
+     *   Its title is only for screen readers, and the children lay out the whole panel without padding.
      * @default 'bottom'
      */
-    position?: "bottom" | "right";
+    position?: "bottom" | "right" | "panel";
   }>;
 
 const sheet = tv({
-  base: "bg-card font-sans text-ink shadow-sheet outline-0 forced-colors:border forced-colors:bg-[Canvas]",
+  slots: {
+    root: "font-sans text-ink shadow-sheet outline-0 forced-colors:border forced-colors:bg-[Canvas]",
+    content: "flex h-full flex-col overflow-auto overscroll-contain outline-0",
+    heading: "text-fs-xl font-semibold",
+  },
   variants: {
     position: {
-      bottom: "max-h-11/12 w-full rounded-t-xl",
-      right: "h-full w-full max-w-sm",
+      bottom: {
+        root: "max-h-11/12 w-full rounded-t-xl bg-card",
+        content: "gap-4 p-6",
+      },
+      right: { root: "h-full w-full max-w-sm bg-card", content: "gap-4 p-6" },
+      panel: {
+        root: "h-full w-full bg-paper sm:w-4/5 sm:max-w-140 xl:w-135",
+        heading: "sr-only",
+      },
     },
   },
 });
@@ -47,18 +60,23 @@ export function Sheet({
   position = "bottom",
   ...props
 }: Readonly<SheetProps>) {
+  const { root, content, heading } = sheet({ position });
   return (
-    <SheetOverlay {...props} position={position} className="fixed inset-0">
+    <SheetOverlay
+      {...props}
+      position={position === "panel" ? "right" : position}
+      className="fixed inset-0"
+    >
       <SheetBackdrop className="bg-scrim" />
-      <AriaSheet className={sheet({ position })}>
-        <SheetContent className="flex h-full flex-col gap-4 overflow-auto overscroll-contain p-6 outline-0">
+      <AriaSheet className={root()}>
+        <SheetContent className={content()}>
           {position === "bottom" ? (
             <div
               aria-hidden
               className="mx-auto -mt-3 h-1 w-10 shrink-0 rounded-full bg-line"
             />
           ) : null}
-          <Heading slot="title" className="text-fs-xl font-semibold">
+          <Heading slot="title" className={heading()}>
             {title}
           </Heading>
           {children}

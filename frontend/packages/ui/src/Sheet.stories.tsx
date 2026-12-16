@@ -35,6 +35,19 @@ export const BottomDark: Story = { ...Bottom, ...dark };
 export const Right: Story = { args: { isOpen: true, position: "right" } };
 export const RightDark: Story = { ...Right, ...dark };
 
+export const Panel: Story = {
+  args: {
+    isOpen: true,
+    position: "panel",
+    children: (
+      <p className="p-6 text-fs-sm text-ink-soft">
+        DetailLayout lays out the panel.
+      </p>
+    ),
+  },
+};
+export const PanelDark: Story = { ...Panel, ...dark };
+
 export const Keyboard: Story = {
   play: async () => {
     await userEvent.tab();
