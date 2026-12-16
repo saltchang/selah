@@ -21,7 +21,7 @@
 5. 元件的顏色、字級、間距、圓角、陰影與動態效果只用 [design token](#design-token)。元件以 design token 的 class 設定樣式，不寫 CSS 檔或 `style` prop，`pnpm lint` 檢查這一條。
 6. 每個互動元件的觸控目標至少 44 × 44 CSS pixel。外觀小於 44 px 的元件以透明的點擊範圍補足。
 7. 元件不含資料存取與 route。`@selah/ui` 的連結經 React Aria Components 的 `RouterProvider` 導覽，不匯入 TanStack Router。
-8. `@selah/ui` 與 `@selah/ui-domain` 的元件不含要翻譯的文字：標籤與訊息由使用它的畫面以 props 傳入。React Aria Components 內建的螢幕報讀文字依 `@selah/ui` 的 `I18nProvider` 的語系顯示。它把 `zh-Hant-TW` 這類帶 script 的正體中文語系轉成 `zh-TW`，因為 React Aria Components 遇到 `zh-Hant-TW` 時顯示簡體中文。
+8. `@selah/ui` 與 `@selah/ui-domain` 的元件不含要翻譯的文字：標籤與訊息由使用它的畫面以 props 傳入。React Aria Components 內建的螢幕報讀文字依 `@selah/ui` 的 `I18nProvider` 的語系顯示，畫面不直接使用 React Aria Components 的 `I18nProvider`。
 9. 每個套件在自己的 `package.json` 宣告它匯入的套件，並只以 `exports` 讓其他套件匯入。套件不以相對路徑匯入套件外的檔案。
 
 ## 元件清單

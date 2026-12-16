@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { Button } from "./Button";
 import { Dialog, DialogTrigger, type DialogProps } from "./Dialog";
-import { expectFocusedTarget, expectHidden } from "./play";
+import { dark, expectFocusedTarget, expectHidden } from "./play";
 
 const meta = {
   component: Dialog,
@@ -31,8 +31,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Open: Story = { args: { isOpen: true } };
 export const OpenDark: Story = { ...Open, ...dark };

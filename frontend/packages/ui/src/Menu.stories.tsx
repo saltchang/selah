@@ -10,7 +10,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "./Menu";
-import { expectFocusedTarget } from "./play";
+import { dark, expectFocusedTarget } from "./play";
 
 const onAction = fn();
 
@@ -45,8 +45,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Open: Story = { args: { isOpen: true } };
 export const OpenDark: Story = { ...Open, ...dark };

@@ -1,5 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 
+declare global {
+  interface Window {
+    __STORYBOOK_PREVIEW__?: { currentRender?: { phase?: string } };
+  }
+}
+
 // Opens one story of storybook-static/ and waits for its play function and fonts, so a screenshot shows the story in
 // the state its play function leaves. React Aria Components renders an open overlay, such as a dialog or a toast,
 // outside #storybook-root, so a story with one is shown as the whole page.
@@ -11,16 +17,7 @@ export const openStory = async (
   const root = page.locator("#storybook-root");
   await root.locator("> *").first().waitFor({ timeout: 10_000 });
   await page.waitForFunction(
-    () =>
-      Reflect.get(
-        Object(
-          Reflect.get(
-            Object(Reflect.get(window, "__STORYBOOK_PREVIEW__")),
-            "currentRender",
-          ),
-        ),
-        "phase",
-      ) === "finished",
+    () => window.__STORYBOOK_PREVIEW__?.currentRender?.phase === "finished",
     undefined,
     { timeout: 10_000 },
   );

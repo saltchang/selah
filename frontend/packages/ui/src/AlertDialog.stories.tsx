@@ -3,7 +3,7 @@ import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import { AlertDialog, type AlertDialogProps } from "./AlertDialog";
 import { Button } from "./Button";
 import { DialogTrigger } from "./Dialog";
-import { expectFocusedTarget } from "./play";
+import { dark, expectFocusedTarget } from "./play";
 
 const onAction = fn();
 
@@ -27,8 +27,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Default: Story = {
   args: {

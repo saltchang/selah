@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { Button } from "./Button";
-import { expectFocusedTarget } from "./play";
+import { dark, expectFocusedTarget } from "./play";
 import { clearToasts, showToast, ToastRegion } from "./Toast";
 
 const showTwo = () => {
@@ -32,8 +32,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Open: Story = {};
 export const OpenDark: Story = { ...Open, ...dark };

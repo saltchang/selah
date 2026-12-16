@@ -1,5 +1,8 @@
-// Checks that the play functions of interactive stories share: docs/architecture/design-system.md#規則
+// What the stories share: the dark theme and the checks of the play functions of interactive stories,
+// docs/architecture/design-system.md#規則
 import { expect, screen } from "storybook/test";
+
+export const dark = { globals: { theme: "dark" } } as const;
 
 // The element with this role and name has focus and shows an outline at least 2 px wide. Its layout box, which leaves
 // out the scale of an overlay's opening transition, is at least 44 × 44 CSS pixels, the hit-min token.

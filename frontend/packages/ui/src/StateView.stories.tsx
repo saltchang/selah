@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "./Button";
 import { StateView } from "./StateView";
+import { dark } from "./play";
 
 const meta = {
   component: StateView,
@@ -9,8 +10,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Loading: Story = {};
 export const LoadingDark: Story = { ...Loading, ...dark };
