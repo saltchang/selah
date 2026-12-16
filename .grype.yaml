@@ -4,3 +4,24 @@ ignore:
     package:
       name: golang.org/x/text
       location: "**/node_modules/.pnpm/@typescript+typescript-*/**"
+  # shortcut: lefthook 2.3.2 is built with go1.27.4 and golang.org/x/net 0.61.0; lefthook only runs git hooks on development machines and is not in the image. Remove these rules once lefthook releases a version built with go1.27.5 or later.
+  - vulnerability: GO-2026-7037
+    package:
+      name: stdlib
+      location: "**/node_modules/.pnpm/lefthook-*/**"
+  - vulnerability: GO-2026-7038
+    package:
+      name: stdlib
+      location: "**/node_modules/.pnpm/lefthook-*/**"
+  - vulnerability: GO-2026-7051
+    package:
+      name: stdlib
+      location: "**/node_modules/.pnpm/lefthook-*/**"
+  - vulnerability: GO-2026-7051
+    package:
+      name: golang.org/x/net
+      location: "**/node_modules/.pnpm/lefthook-*/**"
+  - vulnerability: GO-2026-7052
+    package:
+      name: stdlib
+      location: "**/node_modules/.pnpm/lefthook-*/**"
