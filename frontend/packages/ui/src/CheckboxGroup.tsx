@@ -58,7 +58,7 @@ const box = tv({
   variants: {
     isSelected: {
       false:
-        "border-ink-faint bg-card group-hover:border-ink-mute forced-colors:bg-[Field]",
+        "border-ink-faint bg-card group-hover:border-ink-mute group-pressed:border-ink-soft forced-colors:bg-[Field]",
       true: "border-primary bg-primary text-on-primary forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]",
     },
     isInvalid: { true: "border-danger forced-colors:border-[Mark]" },
