@@ -62,17 +62,18 @@ export const orphanedBaselines = (
 const fromRepo = (path: string): string =>
   relative(REPO_DIR, resolve(STORYBOOK_DIR, path));
 
-const readStories = (): readonly Story[] =>
-  Object.values(
-    JSON.parse(
-      readFileSync(join(STORYBOOK_DIR, "storybook-static/index.json"), "utf8"),
-    ).entries as Record<
-      string,
-      Readonly<{ id: string; type: string; importPath: string }>
-    >,
-  )
+const readStories = (): readonly Story[] => {
+  const index: Readonly<{
+    entries: Readonly<
+      Record<string, Readonly<{ id: string; type: string; importPath: string }>>
+    >;
+  }> = JSON.parse(
+    readFileSync(join(STORYBOOK_DIR, "storybook-static/index.json"), "utf8"),
+  );
+  return Object.values(index.entries)
     .filter(({ type }) => type === "story")
     .map(({ id, importPath }) => ({ id, file: fromRepo(importPath) }));
+};
 
 const affectedStoryFiles = (base: string): readonly string[] => {
   const out = join(STORYBOOK_DIR, "test-results/affected.json");
@@ -116,7 +117,6 @@ const collectScreenshots = (missing: readonly string[]): void => {
 };
 
 if (import.meta.main) {
-  mkdirSync(join(REPO_DIR, BASELINE_DIR), { recursive: true });
   const base = process.env["BASE_SHA"];
   const stories = readStories();
   const baselines = readdirSync(join(REPO_DIR, BASELINE_DIR))

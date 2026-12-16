@@ -11,10 +11,11 @@
 - `ds.ai`：`pnpm components` 列出元件、story 與 props，`pnpm screenshot` 取得一個 story 的截圖，兩者結束時不留下 process。
 - `ds.lint`：`pnpm lint` 擋下 design token 以外的 class 與值、base token、元件的 `style` prop 與 CSS 檔，以及在 JSON 以外設定的 token，並對 client 的 `ui` 中原生的互動元素顯示警告。
 - `ds.layers`：`pnpm lint:layers` 依[設計系統](../architecture/design-system.md)的分層表擋下跨層的匯入。
+- `ds.visual`：CI 的 required check `ui` 把 PR 影響的 story 與 `frontend/apps/storybook/visual/baselines/` 的基準圖比對，不同時失敗並提供修改前、修改後與差異的圖。
 
 ## How to get to it (user POV)
 
-在 `frontend/apps/storybook` 執行 `pnpm build`，再開啟 `storybook-static/index.html`。在 repo 的根目錄執行 `pnpm lint` 與 `pnpm lint:layers`。AI 使用的指令見 [`AGENTS.md`](../../AGENTS.md#設計系統)。
+在 `frontend/apps/storybook` 執行 `pnpm build`，再開啟 `storybook-static/index.html`。在 repo 的根目錄執行 `pnpm lint` 與 `pnpm lint:layers`。AI 使用的指令與更新基準圖的步驟見 [`AGENTS.md`](../../AGENTS.md#設計系統)。在 PR 的 Checks 開啟 `ui` 的 run，從它的 artifact 下載差異的圖。
 
 ## Driving it with verify-selah
 
@@ -23,6 +24,7 @@ Preconditions:
 - 已執行 `pnpm install`，並以 `pnpm exec playwright install chromium` 安裝 Chromium。
 - 這些 scenario 不需要 verify-selah 的 Launch。
 - 修改檔案的 scenario 在結束後以 `git checkout -- <檔案>` 還原。
+- 視覺比對的 scenario 從 `main` 開一個 branch 與 draft PR，結束後刪除 branch。
 
 Scenario：
 
@@ -33,9 +35,18 @@ Scenario：
 - **原生互動元素的警告**：在 `frontend/apps/web/src/ui` 的元件寫 `<button>`，再執行 `pnpm lint`。它顯示警告。
 - **分層檢查**：在 `frontend/packages/ui/src/Icon.tsx` 匯入 `@tanstack/react-router`、`@lingui/core` 或 `@selah/ui-domain`，或在 `frontend/apps/web/src/ui` 從 `react-aria-components` 匯入 `Button`，再執行 `pnpm lint:layers`。它失敗，並寫出違反的規則與檔案。
 - **受影響的 story**：在 `frontend/apps/storybook` 執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm stories`。修改 `Button.tsx` 後，它只執行 `Button.stories.tsx`，並在 30 秒內結束。修改 `semantic.json` 後，它執行全部的 story，並在 2 分鐘內結束。一個 story 有 WCAG 2.2 AA 的違規時，它失敗並寫出該 story。
+- **外觀改變時 `ui` 失敗**：把 `frontend/packages/ui/src/Button.tsx` 的一個 variant 改用另一個 color token，不更新基準圖，push 並開 draft PR。`ui` 在 2 分鐘內失敗，只比對 Button 的 story。Artifact `ui-diff` 有該 story 的 `-expected.png`、`-actual.png` 與 `-diff.png`，`ui-baselines` 有修改後的圖。
+- **更新基準圖後 `ui` 通過**：依 [`AGENTS.md`](../../AGENTS.md#設計系統) 下載 `ui-baselines`，commit 並 push。`ui` 通過，PR 的 Files changed 顯示每張基準圖修改前後的圖。
+- **新的 story 沒有基準圖**：在 `Button.stories.tsx` 新增一個 story，push。`ui` 失敗，log 有 `story without a baseline: <story id>`。
+- **全部的 story 與時間上限**：修改 `frontend/packages/tokens/tokens/semantic.json`，push。`ui` 比對全部的 story（log 有 `checking <N> of <N> stories`），並在 5 分鐘內結束。
+- **同一個 commit 的截圖相同**：在 `ui` 通過的 run 頁面以 Re-run jobs 重跑 `ui`。它再次通過，所以兩次的截圖與基準圖逐像素相同。
+- **沒有前端的修改**：開一個只修改 `docs/` 的 PR。`ui` 顯示 skipped，merge box 不因 `ui` 擋下合併。
 
 ## Gotchas
 
 - `pnpm stories` 只看沒有 commit 的修改。修改已 commit 時，它不執行任何 story 就通過，所以檢查已 commit 的修改要用 `pnpm stories:all`。
 - `pnpm screenshot` 讀 `storybook-static`。沒有重新執行 `pnpm build` 時，截圖顯示舊的元件，scenario 會在元件壞掉時通過。
 - 機器同時執行其他重的工作時，「受影響的 story」會超過時間上限，原因與設計系統無關。
+- `ui` 只在 CI 的 Playwright container 截圖。本機的截圖與基準圖的字型 rendering 不同，所以在本機執行 `pnpm visual` 失敗，原因與元件無關。
+- `ui` 的 run 先下載 Playwright 的 container image。GitHub 的 runner 下載慢時，時間上限的 scenario 失敗，原因與比對無關。
+- 「同一個 commit 的截圖相同」只在 `ui` 實際比對 story 時有意義。PR 沒有影響任何 story 時，log 是 `checking 0 of <N> stories`，重跑不比對任何圖。
