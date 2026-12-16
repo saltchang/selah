@@ -76,6 +76,7 @@ export const TraditionalChinese: Story = {
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
     await expect(screen.getByRole("button")).toHaveTextContent("選取項目");
+    await expect(document.documentElement.lang).toBe("zh-Hant-TW");
   },
 };
 

@@ -25,15 +25,19 @@ const withTheme = (
 };
 
 // The locale toolbar sets the language of the text that React Aria Components has built in, as a screen of the client
-// would.
+// would, and the page's lang, so a screen reader reads the text in that language.
 const withLocale = (
   Story: () => ReactNode,
   { globals }: Readonly<{ globals: Readonly<Record<string, unknown>> }>,
-) => (
-  <I18nProvider locale={String(globals["locale"])}>
-    <Story />
-  </I18nProvider>
-);
+) => {
+  const locale = String(globals["locale"]);
+  document.documentElement.lang = locale;
+  return (
+    <I18nProvider locale={locale}>
+      <Story />
+    </I18nProvider>
+  );
+};
 
 export default {
   decorators: [withTheme, withLocale],
