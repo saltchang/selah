@@ -44,7 +44,7 @@ export function GridList(props: Readonly<GridListProps>) {
     >
       <AriaGridList
         {...props}
-        className="relative h-full w-full overflow-auto rounded-sm border border-line bg-card font-sans empty:flex empty:items-center empty:justify-center"
+        className="relative h-full w-full overflow-auto rounded-sm border border-line bg-card font-sans"
       />
     </Virtualizer>
   );

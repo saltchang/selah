@@ -50,7 +50,7 @@ export function DisclosureHeader({
   level = 3,
 }: Readonly<DisclosureHeaderProps>) {
   return (
-    <Heading level={level} className="m-0">
+    <Heading level={level}>
       <Button slot="trigger" className={trigger}>
         <ChevronRight
           aria-hidden

@@ -80,7 +80,7 @@ const tab = tv({
   base: "relative isolate flex h-hit-min flex-none cursor-default items-center justify-center px-4 text-fs-sm font-medium text-ink-mute transition selected:text-ink hover:text-ink disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
   variants: {
     variant: {
-      underline: "-outline-offset-2",
+      underline: "-outline-offset-2 pressed:bg-pressed",
       segmented: "min-w-hit-min rounded-sm hover:bg-hover pressed:bg-pressed",
     },
   },
