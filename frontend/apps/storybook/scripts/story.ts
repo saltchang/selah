@@ -6,6 +6,20 @@ declare global {
   }
 }
 
+// Storybook reports an exception in a play function as an event and still renders the story, so the script keeps
+// the message for openStory to fail with.
+const KEEP_PLAY_ERROR = `
+  let channel;
+  Object.defineProperty(window, "__STORYBOOK_ADDONS_CHANNEL__", {
+    configurable: true,
+    get: () => channel,
+    set: (next) => {
+      channel = next;
+      next.on("playFunctionThrewException", (error) => { window.__PLAY_ERROR__ = String(error?.message ?? error); });
+    },
+  });
+`;
+
 // With partial raster, Chromium draws the anti-aliased edge of a rounded outline one color step off in about half of
 // the runs, so a focused Link chip gave two screenshots for one commit.
 export const chromiumArgs: readonly string[] = ["--disable-partial-raster"];
@@ -33,6 +47,7 @@ export const openStory = async (
   id: string,
 ): Promise<Locator | Page> => {
   await page.addInitScript(stillPage);
+  await page.addInitScript(KEEP_PLAY_ERROR);
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);
   const root = page.locator("#storybook-root");
   // React Aria Components puts a hidden <template> first in a component with a collection, such as Select.
@@ -42,6 +57,9 @@ export const openStory = async (
     undefined,
     { timeout: 10_000 },
   );
+  const playError: unknown = await page.evaluate("window.__PLAY_ERROR__");
+  if (typeof playError === "string")
+    throw new Error(`the play function of ${id} failed: ${playError}`);
   await page.evaluate(async () => document.fonts.ready);
   const overlays = await page
     .locator(

@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Plus, Search } from "lucide-react";
-import { Button } from "./Button";
+import { Button, type ButtonProps } from "./Button";
 import { Icon } from "./Icon";
 import { dark } from "./play";
+import { expectFocusTarget } from "./storyChecks";
+import { expect, screen, userEvent } from "storybook/test";
 
 const meta = {
   component: Button,
@@ -50,5 +52,22 @@ export const FloatingDark: Story = { ...Floating, ...dark };
 
 export const Chip: Story = { args: { variant: "chip", children: "PDF" } };
 export const ChipDark: Story = { ...Chip, ...dark };
+
+// A chip is 36 px high; its transparent area must make the hit target 44 px high, including the border. A one-letter
+// label, such as a key, keeps the chip narrowest.
+export const ChipKeyboard: Story = {
+  args: { variant: "chip", children: "G" },
+  render: (args: Readonly<ButtonProps>) => (
+    <div className="p-2">
+      <Button {...args} />
+    </div>
+  ),
+  play: async () => {
+    await userEvent.tab();
+    const chip = screen.getByRole("button", { name: "G" });
+    await expect(chip).toHaveFocus();
+    await expectFocusTarget();
+  },
+};
 
 export const Disabled: Story = { args: { isDisabled: true } };

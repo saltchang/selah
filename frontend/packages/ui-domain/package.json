@@ -7,5 +7,19 @@
   },
   "dependencies": {
     "@selah/ui": "workspace:*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@selah/tokens": "workspace:*",
+    "@storybook/react-vite": "11.0.5",
+    "@types/react": "19.3.3",
+    "react": "19.3.1",
+    "storybook": "11.0.5",
+    "typescript": "7.0.2"
   }
 }
