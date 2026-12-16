@@ -18,7 +18,7 @@
 - [offline.md](offline.md)：把作品與 PDF 樂譜檔存到裝置、斷網時開啟、儲存失敗的訊息、登出與撤銷時刪除離線儲存，包括 Android 的實機檢查表。
 - [releases.md](releases.md)：發行版的 image tag、平台、簽章與 attestation 的驗證、附上的 Compose 檔、release notes 的升級限制，以及 beta 與 stable 兩個 channel。它的 scenario 需要一個公開的發行版，不用 verify-selah 的 Launch。
 - [reference-deployment.md](reference-deployment.md)：以 `deploy/` 的 Docker Compose 檔啟動 selah 與 Caddy、migration 失敗時不啟動 selah，以及升級、備份與還原。它的 scenario 需要 Docker，不用 verify-selah 的 Launch。
-- [design-system.md](design-system.md)：設計系統的 design token、對比檢查、Storybook 與它的 image、story 的檢查、AI 用的指令、lint 與分層檢查。它的 scenario 不用 verify-selah 的 Launch。
+- [design-system.md](design-system.md)：設計系統的 design token、對比檢查、Storybook 與它的 image、「動作與表單」的元件、story 的檢查、AI 用的指令、lint 與分層檢查。它的 scenario 不用 verify-selah 的 Launch。
 - [visual-comparison.md](visual-comparison.md)：CI 的 `ui` 以基準圖比對 story 的外觀、失敗時提供的差異圖、沒有基準圖的 story，以及 `ui` 比對全部或 skipped 的時機。它的 scenario 需要 GitHub 的 PR，不用 verify-selah 的 Launch。
 
 ## 所有 scenario 需要的狀態

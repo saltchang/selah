@@ -14,7 +14,6 @@ const pdf = new File(["%PDF-1.7"], "奇異恩典-C.pdf", {
   type: "application/pdf",
 });
 
-// The story keeps the chosen files, as the screen that uses DropZone would.
 function DropZoneWithFiles({ files: chosen, ...props }: DropZoneProps) {
   const [files, setFiles] = useState(chosen);
   return <DropZone {...props} files={files} onFilesChange={setFiles} />;

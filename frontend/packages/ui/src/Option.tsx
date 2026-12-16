@@ -32,7 +32,7 @@ const option = tv({
   },
 });
 
-// An option of a ComboBox or a Select.
+/** An option of a ComboBox or a Select. */
 export function Option({ children, ...props }: Readonly<OptionProps>) {
   return (
     <ListBoxItem
@@ -52,7 +52,7 @@ export function Option({ children, ...props }: Readonly<OptionProps>) {
   );
 }
 
-// The options of a ComboBox or a Select: Option elements, or a function that returns an Option for each item.
+/** The options of a ComboBox or a Select: Option elements, or a function that returns an Option for each item. */
 export type Options<T extends object> = Readonly<{
   items?: readonly T[];
   children: Elements | ((item: Readonly<T>) => Readonly<ReactElement>);
