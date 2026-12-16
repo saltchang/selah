@@ -4,7 +4,7 @@
 import { chromium } from "@playwright/test";
 import { join } from "node:path";
 import { preview } from "vite";
-import { openStory } from "./story.ts";
+import { chromiumArgs, openStory } from "./story.ts";
 
 const STATIC_DIR = new URL("../storybook-static/", import.meta.url).pathname;
 
@@ -21,7 +21,7 @@ const server = await preview({
   build: { outDir: STATIC_DIR },
   preview: { host: "127.0.0.1", port: 0, open: false },
 });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: [...chromiumArgs] });
 try {
   const origin = new URL(server.resolvedUrls?.local[0] ?? "").origin;
   const page = await browser.newPage({ baseURL: origin });

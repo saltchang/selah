@@ -1,5 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 
+declare global {
+  interface Window {
+    __STORYBOOK_PREVIEW__?: { currentRender?: { phase?: string } };
+  }
+}
+
 // Storybook reports an exception in a play function as an event and still renders the story, so the script keeps
 // the message for openStory to fail with.
 const KEEP_PLAY_ERROR = `
@@ -14,39 +20,40 @@ const KEEP_PLAY_ERROR = `
   });
 `;
 
-// Chromium sends real pointer events when the page under its mouse changes. React Aria Components then end the hover
-// that a play function set, so the story does not see real pointer events.
-const IGNORE_REAL_POINTER = `
-  for (const type of ["pointerover", "pointerout", "pointerenter", "pointerleave", "pointermove", "mouseover",
-    "mouseout", "mousemove"])
-    window.addEventListener(type, (event) => { if (event.isTrusted) event.stopImmediatePropagation(); }, true);
-`;
+// With partial raster, Chromium draws the anti-aliased edge of a rounded outline one color step off in about half of
+// the runs, so a focused Link chip gave two screenshots for one commit.
+export const chromiumArgs: readonly string[] = ["--disable-partial-raster"];
 
-// A transition, such as the one that moves the SelectionIndicator of Tabs, makes the edges of an element differ by one
-// color level between runs, even after it ends. The script turns transitions off before the story renders.
-const NO_TRANSITION = `
-  const noTransition = () => {
-    const style = document.createElement("style");
-    style.textContent = "*, ::before, ::after { transition: none !important; }";
-    document.documentElement.append(style);
-  };
-  if (document.documentElement) noTransition();
-  else new MutationObserver((_, observer) => { observer.disconnect(); noTransition(); }).observe(document, { childList: true });
-`;
+// Chromium keeps the mouse at the page's top-left corner. When Storybook hides its loading overlay after a play
+// function hovers an element, the overlay leaves the mouse and Chromium sends real pointer events that end the hover.
+// Without the overlay, the body stays under the mouse. Without transitions, a state shows its final colors at once;
+// Playwright's own stop of animations still leaves a color one step off now and then.
+const stillPage = () => {
+  const hide = () =>
+    document.head.append(
+      Object.assign(document.createElement("style"), {
+        textContent: `.sb-preparing-story, .sb-preparing-docs { display: none !important; }
+          *, ::before, ::after { transition: none !important; animation: none !important; }`,
+      }),
+    );
+  document.addEventListener("DOMContentLoaded", hide);
+};
 
-// Opens one story of storybook-static/ and waits until its play function and fonts are done, so a screenshot shows
-// the state the play function sets, such as hover or focus. React Aria Components renders an open overlay, such as a
-// dialog or a toast, outside #storybook-root, so a story with one is shown as the whole page.
+// Opens one story of storybook-static/ and waits for its play function and fonts, so a screenshot shows the story in
+// the state its play function leaves. React Aria Components renders an open overlay, such as a dialog or a toast,
+// outside #storybook-root, so a story with one is shown as the whole page.
 export const openStory = async (
   page: Page,
   id: string,
 ): Promise<Locator | Page> => {
-  await page.addInitScript(
-    IGNORE_REAL_POINTER + KEEP_PLAY_ERROR + NO_TRANSITION,
-  );
+  await page.addInitScript(stillPage);
+  await page.addInitScript(KEEP_PLAY_ERROR);
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);
+  const root = page.locator("#storybook-root");
+  // React Aria Components puts a hidden <template> first in a component with a collection, such as Select.
+  await root.locator("> :not(template)").first().waitFor({ timeout: 10_000 });
   await page.waitForFunction(
-    'window.__STORYBOOK_PREVIEW__?.currentRender?.phase === "finished"',
+    () => window.__STORYBOOK_PREVIEW__?.currentRender?.phase === "finished",
     undefined,
     { timeout: 10_000 },
   );
@@ -59,5 +66,5 @@ export const openStory = async (
       ":is([role=dialog], [role=alertdialog], [role=menu], [role=region]):not(#storybook-root *)",
     )
     .count();
-  return overlays > 0 ? page : page.locator("#storybook-root");
+  return overlays > 0 ? page : root;
 };
