@@ -6,6 +6,10 @@ declare global {
   }
 }
 
+// With partial raster, Chromium draws the anti-aliased edge of a rounded outline one color step off in about half of
+// the runs, so a focused Link chip gave two screenshots for one commit.
+export const chromiumArgs: readonly string[] = ["--disable-partial-raster"];
+
 // Chromium keeps the mouse at the page's top-left corner. When Storybook hides its loading overlay after a play
 // function hovers an element, the overlay leaves the mouse and Chromium sends real pointer events that end the hover.
 // Without the overlay, the body stays under the mouse. Without transitions, a state shows its final colors at once;
