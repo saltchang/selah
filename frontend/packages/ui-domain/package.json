@@ -7,7 +7,8 @@
   },
   "dependencies": {
     "@selah/ui": "workspace:*",
-    "react-aria-components": "1.23.0"
+    "react-aria-components": "1.23.0",
+    "tailwind-variants": "4.1.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -19,6 +20,7 @@
     "@selah/tokens": "workspace:*",
     "@storybook/react-vite": "11.0.5",
     "@types/react": "19.3.3",
+    "lucide-react": "1.90.0",
     "react": "19.3.1",
     "storybook": "11.0.5",
     "typescript": "7.0.2"
