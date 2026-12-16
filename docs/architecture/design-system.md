@@ -57,7 +57,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | RadioGroup | 從少數選項選一項。Variant：`list`、`segmented` | `selah-ans__seg*`、`selah-vd__report-kind*`、`selah-svc__settings-grp`、`selah-pls__tab*` 以外的分段按鈕 | starter | #103 |
 | CheckboxGroup | 從一組選項選多項 | `selah-fbar__opt*`、`selah-am-invite` 的服事角色 | starter（Checkbox 與 CheckboxGroup） | #103 |
 | NumberField | 輸入一個數字，如編號、BPM 與年份 | `selah-ans__input` 的數字欄位、`selah-vd__edit-input` 的 BPM 欄位 | starter | #103 |
-| Slider | 以拖曳選一個值或範圍，如 BPM 範圍與樂譜的縮放 | `selah-fbar__bpm*`、`selah-pdf-toolbar__slider` | starter | #103 |
+| Slider | 以拖曳選一個值或範圍，如 BPM 範圍與樂譜的縮放。Variant：`default`、`compact`（放在工具列，標籤只給螢幕閱讀器） | `selah-fbar__bpm*`、`selah-pdf-toolbar__slider` | starter | #103 |
 | TagField | 加入與移除一組標籤，如作品的主題 | `selah-sd__themes`、`selah-sd__theme*`、`selah-ans__themes`、`selah-ans__theme*` | starter（TokenField） | #103 |
 | DropZone | 以拖放或選檔加入檔案，並列出與移除選到的檔案。Variant：`block`、`inline` | `selah-drop*`、`selah-drop--inline`、`selah-ans__drop*`、`selah-ans__file*` | starter | #103 |
 | EditBar | 編輯態固定在底部的列：狀態、取消與完成 | `selah-edit-bar*`、`selah-ans__bar*` | 手寫 | #103 |
@@ -109,8 +109,8 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
 | SortableList | 以拖曳或鍵盤調整順序的列表 | `DragList`、`selah-pld__list`、`selah-pld__row*`、`selah-pld__handle`、`selah-pld__num`、`selah-alb__row-edit-tools`、`selah-alb__row-icon-btn`、`selah-ana__tools` | 組合（GridList 加 React Aria 的拖放） | #107 |
-| SwipePager | 以左右滑動或方向鍵切換項目 | `selah-pls-svc__viewport`、`selah-pls-svc__track`、`selah-pls-svc__slide`、`selah-pls-svc__nav-arrow*` | 手寫 | #107 |
-| ServiceChrome | 服事模式的控制列，不操作 4 秒後隱藏 | `selah-svc__chrome*`、`selah-svc__nav`、`selah-svc__foot`、`selah-svc__settings*`、`selah-pls-svc__chrome*`、`selah-pls-svc__controls`、`selah-pls-svc__cluster`、`selah-pls-svc__btn`、`selah-pls-svc__foot*`、`selah-pls-svc__title-block`、`selah-pls-svc__eyebrow`、`selah-pls-svc__title`、`selah-pls-svc__sub` | 手寫 | #107 |
+| SwipePager | 以左右滑動，或在頁面標記上按方向鍵，切換項目 | `selah-pls-svc__viewport`、`selah-pls-svc__track`、`selah-pls-svc__slide` | 手寫 | #107 |
+| ServiceChrome | 服事模式的控制列，不操作 4 秒後隱藏 | `selah-svc__chrome*`、`selah-svc__nav`、`selah-svc__foot`、`selah-svc__settings*`、`selah-pls-svc__chrome*`、`selah-pls-svc__controls`、`selah-pls-svc__cluster`、`selah-pls-svc__btn`、`selah-pls-svc__nav-arrow*`、`selah-pls-svc__foot*`、`selah-pls-svc__title-block`、`selah-pls-svc__eyebrow`、`selah-pls-svc__title`、`selah-pls-svc__sub` | 手寫 | #107 |
 | ServiceProgress | 服事模式中目前的位置與總數 | `selah-svc__progress*`、`selah-pls-svc__progress*`、`selah-pls-svc__counter` | starter（ProgressBar） | #107 |
 | LyricSection | 歌詞的一個段落：標籤與文字 | `selah-lyric-sec*`、`selah-chord-sec*`、`selah-svc__sec*`、`selah-pls-svc__sec*`、`selah-pls-svc__chord-row`、`selah-svc__chord-row`、`selah-vd__lyric-sec`、`selah-vd__lyric-label`、`selah-vd__lyric-line` | 手寫 | #107 |
 | ZoomToolbar | 樂譜閱讀器的縮放：符合寬度、符合頁面、滑桿與預設比例 | `selah-pdf-toolbar*` | 組合（Button、Slider、Menu） | #107 |
