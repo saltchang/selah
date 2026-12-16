@@ -7,7 +7,7 @@
 - `tauri-app.server`：App 第一次啟動時顯示「連線到教會的 selah」表單，只接受 `https` 網址，以及這台裝置上的 server（`localhost`、`127.0.0.1` 或 `::1`）的 `http` 網址，並記住網址的 origin。
 - `tauri-app.sign-in`：成員按下「在瀏覽器登入」後，系統瀏覽器開啟 `<server>/app-sign-in#code_challenge=<challenge>&state=<state>`。成員登入並按下「允許 App 登入」後，瀏覽器以 `selah://app-sign-in?code=<code>&state=<state>` 開回 App，App 以 code 與 PKCE verifier 呼叫 `POST /api/v1/app-sessions` 換得 token。成員在瀏覽器改用 Google 或登入連結時，瀏覽器登入後直接顯示「允許 App 登入」。
 - `tauri-app.process-ended`：App 把等待 deep link 的登入存在安全儲存。成員使用瀏覽器時，Android 可能銷毀 App 的 Activity，或結束 App 的程序。之後 deep link 重建 Activity 或啟動新的程序，App 完成登入並顯示作品列表。一次登入只回應一個 deep link；登入開始 15 分鐘後，App 不再接受它的 deep link。
-- `tauri-app.music-works`：登入後 App 顯示作品列表，與 web client 的列表相同。App 以 bearer token 讀樂譜檔，所以樂譜閱讀器與[存到裝置](offline.md)都能使用。App 讀得到 server 接受的最大樂譜檔，50 MiB。
+- `tauri-app.music-works`：登入後 App 以設計系統的元件、design token 與自架字型顯示作品列表，外觀與 web client 的列表相同。App 以 bearer token 讀樂譜檔，所以樂譜閱讀器與[存到裝置](offline.md)都能使用。App 讀得到 server 接受的最大樂譜檔，50 MiB。
 - `tauri-app.sign-out`：成員按下「登出」後，server 結束 App 工作階段，App 刪除裝置上的 token 與離線儲存，並顯示登入畫面。舊的 token 之後得到 `401`。Server 無法連線時，App 保留 token，顯示原因，成員可以再登出一次。
 - `tauri-app.bearer`：API 只對 `app` 登入工作階段的 token 接受 bearer token。以 `web` 登入工作階段的 token 當作 bearer token 時，API 回 `401`。
 - `tauri-app.server-outdated`：成員按下「連線」時，App 送出 `POST /api/v1/app-sessions`。Server 回 `404` 時，server 沒有 App 登入，App 不記住網址並顯示「selah server 需要升級」。登入後，API 回應的 `Selah-Version` 比 App 支援的最舊發行版舊，或無法讀取時，App 也顯示同一個畫面。
