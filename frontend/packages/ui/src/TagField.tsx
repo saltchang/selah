@@ -62,8 +62,7 @@ const input = (renderProps: Readonly<TokenInputRenderProps>) =>
     class: "flex min-h-hit-min w-full flex-wrap items-center gap-1 px-3 py-2",
   });
 
-// Enter, a comma or a new line turns the text before it into a tag. Backspace after a tag selects it; a second
-// Backspace removes it.
+// Enter, a comma or a new line turns the text before it into a tag. Backspace after a tag removes it.
 export function TagField({
   label,
   description,

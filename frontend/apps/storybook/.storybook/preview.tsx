@@ -1,5 +1,6 @@
+import { LocaleProvider } from "@selah/ui/LocaleProvider";
 import type { Preview } from "@storybook/react-vite";
-import type { ReactNode } from "react";
+import type { ReactElement } from "react";
 import "./preview.css";
 
 // The theme toolbar sets the color-scheme meta element, as a member's theme setting would. Story tests in Vitest
@@ -15,16 +16,22 @@ const colorSchemeMeta = (): HTMLMetaElement => {
   return meta;
 };
 
-const withTheme = (
-  Story: () => ReactNode,
-  { globals }: Readonly<{ globals: Readonly<Record<string, unknown>> }>,
-) => {
+type Context = Readonly<{ globals: Readonly<Record<string, unknown>> }>;
+
+const withTheme = (Story: () => ReactElement, { globals }: Context) => {
   colorSchemeMeta().content = globals["theme"] === "dark" ? "dark" : "light";
   return Story();
 };
 
+// The locale toolbar sets the language of the text that React Aria Components builds in, as a member's locale would.
+const withLocale = (Story: () => ReactElement, { globals }: Context) => {
+  const locale = String(globals["locale"]);
+  document.documentElement.lang = locale;
+  return <LocaleProvider locale={locale}>{Story()}</LocaleProvider>;
+};
+
 export default {
-  decorators: [withTheme],
+  decorators: [withTheme, withLocale],
   globalTypes: {
     theme: {
       description: "Color theme",
@@ -38,8 +45,20 @@ export default {
         dynamicTitle: true,
       },
     },
+    locale: {
+      description: "Locale",
+      toolbar: {
+        title: "Locale",
+        icon: "globe",
+        items: [
+          { value: "zh-Hant-TW", title: "正體中文" },
+          { value: "en", title: "English" },
+        ],
+        dynamicTitle: true,
+      },
+    },
   },
-  initialGlobals: { theme: "light" },
+  initialGlobals: { theme: "light", locale: "zh-Hant-TW" },
   parameters: {
     a11y: {
       test: "error",

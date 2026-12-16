@@ -34,6 +34,8 @@ export type DropZoneProps = Readonly<{
    * @default 'block'
    */
   variant?: "block" | "inline";
+  /** Disables dropping, choosing and removing files. */
+  isDisabled?: boolean;
 }>;
 
 const zone = tv({
@@ -68,6 +70,7 @@ export function DropZone({
   acceptedFileTypes,
   allowsMultiple = false,
   variant = "block",
+  isDisabled = false,
 }: DropZoneProps) {
   const add = (added: readonly Readonly<File>[]) => {
     const accepted = added.filter(accepts(acceptedFileTypes));
@@ -88,6 +91,7 @@ export function DropZone({
     <div className="flex flex-col gap-2 font-sans">
       <AriaDropZone
         onDrop={onDrop}
+        isDisabled={isDisabled}
         className={(renderProps: Readonly<DropZoneRenderProps>) =>
           zone({ ...renderProps, variant })
         }
@@ -103,7 +107,9 @@ export function DropZone({
             add(Array.from(list ?? []))
           }
         >
-          <Button variant="secondary">{chooseLabel}</Button>
+          <Button variant="secondary" isDisabled={isDisabled}>
+            {chooseLabel}
+          </Button>
         </FileTrigger>
       </AriaDropZone>
       {files.length === 0 ? null : (
@@ -117,6 +123,7 @@ export function DropZone({
               <Button
                 variant="icon"
                 aria-label={removeLabel(file.name)}
+                isDisabled={isDisabled}
                 onPress={() => onFilesChange(files.toSpliced(index, 1))}
               >
                 <Icon icon={X} />

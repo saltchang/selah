@@ -1,6 +1,6 @@
 // Based on starters/tailwind/src/Slider.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
 // Changed: design tokens only, a monospace value, and a thumb with a 44 px hit target around a 20 px dot; one value
-// and horizontal only; no className or style.
+// and horizontal only; when disabled, only the track fades, so the label keeps its contrast; no className or style.
 import {
   Label,
   Slider as AriaSlider,
@@ -21,11 +21,11 @@ export function Slider({ label, ...props }: Readonly<SliderProps>) {
   return (
     <AriaSlider
       {...props}
-      className="grid w-64 max-w-full grid-cols-2 items-center gap-x-2 font-sans disabled:opacity-50"
+      className="grid w-64 max-w-full grid-cols-2 items-center gap-x-2 font-sans"
     >
       <Label className="text-fs-xs font-medium text-ink-soft">{label}</Label>
       <SliderOutput className="justify-self-end font-mono text-fs-xs text-ink-mute" />
-      <SliderTrack className="relative col-span-2 flex h-hit-min items-center">
+      <SliderTrack className="relative col-span-2 flex h-hit-min items-center disabled:opacity-50">
         <div className="h-1.5 w-full rounded-full bg-ink-faint forced-colors:bg-[ButtonBorder]">
           <SliderFill className="h-full rounded-full bg-primary forced-colors:bg-[Highlight]" />
         </div>

@@ -1,0 +1,71 @@
+// Checks that the stories' play functions share: keyboard focus, a visible focus ring and the touch target. Each
+// check takes a function that finds the element, because the lint asks for read-only parameters and a DOM element is
+// not one.
+import { expect, userEvent } from "storybook/test";
+
+export type Find = () => Element;
+
+const MAX_TABS = 20;
+const MIN_TARGET = 44;
+
+// React Aria puts the input of a checkbox, a radio or a slider thumb in a hidden span of its own.
+const VISIBLE_SPAN = "span:not(:has(input))";
+
+/** Finds the visible part of a checkbox, a radio or a slider thumb inside the element that `find` finds. */
+export const visiblePartOf =
+  (find: Find): Find =>
+  () =>
+    find().querySelector(VISIBLE_SPAN) ?? find();
+
+/** Finds the closest ancestor that matches the selector, such as the group of a field's input. */
+export const closest =
+  (find: Find, selector: string): Find =>
+  () =>
+    find().closest(selector) ?? find();
+
+/** Presses Tab until the element has focus, as a keyboard user reaches it. */
+export const tabTo = async (find: Find): Promise<void> => {
+  for (
+    let tab = 0;
+    tab < MAX_TABS && document.activeElement !== find();
+    tab += 1
+  ) {
+    await userEvent.tab();
+  }
+  await expect(document.activeElement).toBe(find());
+};
+
+/** The outline is at least 2 px wide, so the focus ring shows. */
+export const expectFocusRing = async (find: Find): Promise<void> => {
+  const style = getComputedStyle(find());
+  await expect(style.outlineStyle).not.toBe("none");
+  await expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+};
+
+// A transparent ::before with negative insets enlarges the target beyond the element's box.
+const outset = (value: string): number =>
+  -Math.min(0, Number.parseFloat(value) || 0);
+
+/** The area that takes a tap is at least 44 × 44 CSS pixels. */
+export const expectTarget = async (find: Find): Promise<void> => {
+  const element = find();
+  const box = element.getBoundingClientRect();
+  const before = getComputedStyle(element, "::before");
+  const enlarges = before.content !== "none" && before.position === "absolute";
+  const width =
+    box.width + (enlarges ? outset(before.left) + outset(before.right) : 0);
+  const height =
+    box.height + (enlarges ? outset(before.top) + outset(before.bottom) : 0);
+  await expect(width).toBeGreaterThanOrEqual(MIN_TARGET);
+  await expect(height).toBeGreaterThanOrEqual(MIN_TARGET);
+};
+
+/** Holds the primary mouse button down on the element, so the story shows its pressed state. */
+export const holdPress = async (find: Find): Promise<void> => {
+  await userEvent.pointer({ keys: "[MouseLeft>]", target: find() });
+};
+
+/** Moves the mouse over the element, so the story shows its hover state. */
+export const hover = async (find: Find): Promise<void> => {
+  await userEvent.hover(find());
+};
