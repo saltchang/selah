@@ -60,6 +60,37 @@ export const expectTarget = async (find: Find): Promise<void> => {
   await expect(height).toBeGreaterThanOrEqual(MIN_TARGET);
 };
 
+// A point 21 px from the center: at 22 px, Chromium counts the edge of a 44 px element as the next element.
+const HIT_OFFSET = MIN_TARGET / 2 - 1;
+
+const focused: Find = () => {
+  const element = document.activeElement;
+  if (element === null) throw new Error("no element has focus");
+  return element;
+};
+
+/**
+ * Checks the focused element: its focus ring shows, and the points 21 px from its center take a tap on it. Unlike
+ * expectTarget, the hit test also finds a target that a parent with overflow clips. Render the element at least 4 px
+ * from the edges of the viewport.
+ */
+export const expectFocusTarget = async (): Promise<void> => {
+  await expectFocusRing(focused);
+  const element = focused();
+  const { left, top, width, height } = element.getBoundingClientRect();
+  const [x, y] = [left + width / 2, top + height / 2];
+  const points = [
+    [x - HIT_OFFSET, y],
+    [x + HIT_OFFSET, y],
+    [x, y - HIT_OFFSET],
+    [x, y + HIT_OFFSET],
+  ] as const;
+  const missed = points.filter(
+    ([px, py]) => !element.contains(document.elementFromPoint(px, py)),
+  );
+  await expect(missed, "points outside the hit target").toEqual([]);
+};
+
 /** Holds the primary mouse button down on the element, so the story shows its pressed state. */
 export const holdPress = async (find: Find): Promise<void> => {
   await userEvent.pointer({ keys: "[MouseLeft>]", target: find() });
