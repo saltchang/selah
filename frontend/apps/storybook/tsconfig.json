@@ -14,5 +14,12 @@
     "resolveJsonModule": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", ".storybook", "scripts", "vite.config.ts"]
+  "include": [
+    "src",
+    ".storybook",
+    "scripts",
+    "visual",
+    "playwright.config.ts",
+    "vite.config.ts"
+  ]
 }

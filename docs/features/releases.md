@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `release.pr`：`feat` 或 `fix` 的 commit 合併進 `main` 後，release-please 開出或更新 release PR，內容有新的版本號與 `CHANGELOG.md`，維護者核准它的 CI run 後，五個 required check 都有結果。
+- `release.pr`：`feat` 或 `fix` 的 commit 合併進 `main` 後，release-please 開出或更新 release PR，內容有新的版本號與 `CHANGELOG.md`，維護者核准它的 CI run 後，六個 required check 都有結果。
 - `release.tag`：release PR 合併後，發行版的 image tag `X.Y.Z` 與 `beta` 指向該 commit 在 `main` 上建置的 image，digest 相同；GitHub Release 標為 Pre-release。
 - `release.beta`：維護者執行 `deploy-beta` workflow 並輸入版本號後，CI 建立一筆 `environment` 為 `beta`、指向該版本 digest 的 Deployment；beta 環境回報 Deployment status 後，`deploy` workflow 比對 digest 並執行 smoke。
 - `release.promote`：維護者執行 `promote` workflow 並輸入版本號後，`stable`、`X.Y` 與 `X` 指向該版本的 digest，GitHub Release 沒有 Pre-release 標記並設為 Latest，`verify-release.sh stable` 通過。

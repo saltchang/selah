@@ -26,7 +26,7 @@ output() { echo "$1=$2" | tee -a "$GITHUB_OUTPUT"; }
 
 if [ "$EVENT" = schedule ]; then
   for name in secrets security dependencies workflows image_scan_main; do output "$name" true; done
-  for name in quick backend frontend image image_scan app android perf; do output "$name" false; done
+  for name in quick backend frontend ui image image_scan app android perf; do output "$name" false; done
   exit 0
 fi
 
@@ -66,8 +66,10 @@ output secrets "$quick"
 
 backend=$(changed_since "$(last_pass backend)")
 frontend=$(changed_since "$(last_pass frontend)")
+ui=$(changed_since "$(last_pass ui)")
 output backend "$({ has "$backend" "$ci|$rust" || lacks_only "$backend" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
 output frontend "$({ has "$frontend" "$ci|$web" || lacks_only "$frontend" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
+output ui "$({ has "$ui" "$ci|$web" || lacks_only "$ui" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
 
 if [ "$DRAFT" = true ]; then
   for name in image image_scan app android security dependencies workflows; do output "$name" false; done
