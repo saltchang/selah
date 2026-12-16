@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { I18nProvider } from "@selah/ui/I18nProvider";
 import "./preview.css";
 
+type Context = Readonly<{ globals: Readonly<Record<string, unknown>> }>;
+
 // The theme toolbar sets the color-scheme meta element, as a member's theme setting would. Story tests in Vitest
 // do not load preview-head.html, so the decorator adds the element when it is missing.
 const colorSchemeMeta = (): HTMLMetaElement => {
@@ -16,20 +18,14 @@ const colorSchemeMeta = (): HTMLMetaElement => {
   return meta;
 };
 
-const withTheme = (
-  Story: () => ReactNode,
-  { globals }: Readonly<{ globals: Readonly<Record<string, unknown>> }>,
-) => {
+const withTheme = (Story: () => ReactNode, { globals }: Context) => {
   colorSchemeMeta().content = globals["theme"] === "dark" ? "dark" : "light";
   return Story();
 };
 
 // The locale toolbar sets the language of the text that React Aria Components has built in, as a screen of the client
 // would, and the page's lang, so a screen reader reads the text in that language.
-const withLocale = (
-  Story: () => ReactNode,
-  { globals }: Readonly<{ globals: Readonly<Record<string, unknown>> }>,
-) => {
+const withLocale = (Story: () => ReactNode, { globals }: Context) => {
   const locale = String(globals["locale"]);
   document.documentElement.lang = locale;
   return (
