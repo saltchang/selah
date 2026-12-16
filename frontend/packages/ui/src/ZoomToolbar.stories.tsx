@@ -2,7 +2,15 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import { dark } from "./play";
-import { expectFocusTarget, holdPress, hover } from "./storyChecks";
+import {
+  closest,
+  expectFocusRing,
+  expectFocusTarget,
+  expectTarget,
+  holdPress,
+  hover,
+  visiblePartOf,
+} from "./storyChecks";
 import { ZoomToolbar, type ZoomToolbarProps } from "./ZoomToolbar";
 
 const onFitWidth = fn();
@@ -57,6 +65,9 @@ export const Keyboard: Story = {
     await userEvent.tab();
     const slider = () => screen.getByRole("slider", { name: "Zoom" });
     await expect(slider()).toHaveFocus();
+    const thumb = closest(slider, ".group\\/thumb");
+    await expectFocusRing(visiblePartOf(thumb));
+    await expectTarget(thumb);
     await userEvent.keyboard("{ArrowRight}");
     await expect(slider()).toHaveAttribute("aria-valuetext", "125%");
     await userEvent.tab();

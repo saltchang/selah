@@ -52,14 +52,18 @@ const useIdle = (ms: number): boolean => {
   return idle;
 };
 
-// The padding of a bar fades the lyrics under it but lets taps through to them; only the bar's controls take taps.
 // The bars come before and after the content in the DOM, so the focus order follows the screen from top to bottom.
 // A hidden bar stays focusable and in the accessibility tree, so a keyboard or screen reader user never loses focus.
 const bar = (hidden: boolean): string =>
-  `absolute inset-x-0 z-10 flex px-4 transition-opacity duration-base pointer-events-none ${hidden ? "opacity-0" : "*:pointer-events-auto"}`;
+  `flex px-4 transition-opacity duration-base ${hidden ? "opacity-0 pointer-events-none" : ""}`;
+
+// The top bar's padding fades the lyrics under it but lets taps through to them; only the bar's controls take taps.
+const overlay = (hidden: boolean): string =>
+  `pointer-events-none absolute inset-x-0 top-0 z-10 ${hidden ? "" : "*:pointer-events-auto"}`;
 
 /**
- * The frame of service mode: a bar at the top with the title and a bar at the bottom over the lyrics or the score.
+ * The frame of service mode: a bar at the top with the title over the lyrics or the score, and a bar at the bottom
+ * under them, which keeps its space when hidden so that it never covers the content's own controls.
  * The bars hide after 4 seconds without a key press, a tap or a mouse move, and show again on the next one. Give the
  * container a height.
  */
@@ -74,9 +78,9 @@ export function ServiceChrome({
 }: ServiceChromeProps) {
   const hidden = useIdle(HIDE_AFTER_MS);
   return (
-    <div className="relative isolate size-full overflow-hidden bg-paper font-sans text-ink">
+    <div className="relative isolate flex size-full flex-col overflow-hidden bg-paper font-sans text-ink">
       <div
-        className={`${bar(hidden)} top-0 items-center gap-3 bg-linear-to-b from-paper from-40% to-transparent pt-4 pb-12`}
+        className={`${bar(hidden)} ${overlay(hidden)} items-center gap-3 bg-linear-to-b from-paper from-40% to-transparent pt-4 pb-12`}
       >
         {start}
         <div className="min-w-0 flex-1 text-center">
@@ -92,11 +96,9 @@ export function ServiceChrome({
         </div>
         {end}
       </div>
-      <div className="size-full">{children}</div>
+      <div className="min-h-0 flex-1">{children}</div>
       {footer === undefined ? null : (
-        <div
-          className={`${bar(hidden)} bottom-0 flex-col gap-2 bg-linear-to-t from-paper from-40% to-transparent pt-12 pb-4`}
-        >
+        <div className={`${bar(hidden)} flex-col gap-2 pt-2 pb-4`}>
           {footer}
         </div>
       )}

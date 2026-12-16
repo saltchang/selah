@@ -25,6 +25,8 @@ export type SwipePagerProps<Item extends Readonly<{ id: string }>> = Readonly<{
   pageLabel: (position: number, count: number) => string;
   /** Renders the content of an item's page. */
   children: (item: Item) => ReactNode;
+  /** Keeps the item on view: the markers take no press and the pages do not scroll. */
+  isDisabled?: boolean;
 }>;
 
 type Track = Readonly<{ scrollLeft: number; clientWidth: number }>;
@@ -39,7 +41,7 @@ const HAS_SCROLLEND = typeof window !== "undefined" && "onscrollend" in window;
 const marker = ({ isSelected, isFocusVisible }: Readonly<TabRenderProps>) =>
   focusRing({
     isFocusVisible,
-    className: `flex size-hit-min cursor-default items-center justify-center rounded-full after:h-2 after:rounded-full after:transition-all hover:after:bg-ink-faint ${isSelected ? "after:w-5 after:bg-gold forced-colors:after:bg-[Highlight]" : "after:w-2 after:bg-line forced-colors:after:bg-[ButtonText]"}`,
+    className: `flex size-hit-min cursor-default items-center justify-center rounded-full after:h-2 after:rounded-full after:transition-all hover:after:bg-ink-faint disabled:opacity-50 ${isSelected ? "after:w-5 after:bg-gold forced-colors:after:bg-[Highlight]" : "after:w-2 after:bg-line forced-colors:after:bg-[ButtonText]"}`,
   });
 
 /**
@@ -54,6 +56,7 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
   onIndexChange,
   pageLabel,
   children,
+  isDisabled = false,
   ...props
 }: SwipePagerProps<Item>) {
   const track = useRef<HTMLDivElement>(null);
@@ -90,6 +93,7 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
     <Tabs
       selectedKey={items[index]?.id}
       onSelectionChange={select}
+      isDisabled={isDisabled}
       className="flex size-full flex-col"
     >
       {/* The markers come first in the DOM, as React Aria needs their ids for the pages, and show under the pages. */}
@@ -107,7 +111,7 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
         ref={track}
         onScrollEnd={HAS_SCROLLEND ? settle : undefined}
         onScroll={HAS_SCROLLEND ? undefined : settleLater}
-        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain motion-safe:scroll-smooth"
+        className={`flex min-h-0 flex-1 snap-x snap-mandatory overflow-y-hidden overscroll-x-contain motion-safe:scroll-smooth ${isDisabled ? "overflow-x-hidden" : "overflow-x-auto"}`}
       >
         {items.map((item) => (
           <TabPanel

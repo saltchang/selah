@@ -47,7 +47,10 @@ export function ZoomToolbar({
 }: ZoomToolbarProps) {
   const { locale } = useLocale();
   const percent = new Intl.NumberFormat(locale, PERCENT);
-  const preset = presets.find((value) => value === zoom);
+  const available = presets.filter(
+    (value) => value >= minZoom && value <= maxZoom,
+  );
+  const preset = available.find((value) => value === zoom);
   return (
     <Group
       aria-label={label}
@@ -90,13 +93,11 @@ export function ZoomToolbar({
           defaultSelectedKeys={preset === undefined ? [] : [String(preset)]}
           onAction={(id) => onZoomChange(Number(id))}
         >
-          {presets
-            .filter((value) => value >= minZoom && value <= maxZoom)
-            .map((value) => (
-              <MenuItem key={value} id={String(value)}>
-                {percent.format(value)}
-              </MenuItem>
-            ))}
+          {available.map((value) => (
+            <MenuItem key={value} id={String(value)}>
+              {percent.format(value)}
+            </MenuItem>
+          ))}
         </Menu>
       </MenuTrigger>
     </Group>

@@ -64,6 +64,14 @@ export const Second: Story = { args: { index: 1 } };
 export const Hovered: Story = { play: () => hover(marker("2 of 3")) };
 export const Pressed: Story = { play: () => holdPress(marker("2 of 3")) };
 
+export const Disabled: Story = {
+  args: { isDisabled: true },
+  play: async () => {
+    await expect(marker("2 of 3")()).toHaveAttribute("aria-disabled", "true");
+    await expect(getComputedStyle(track()).overflowX).toBe("hidden");
+  },
+};
+
 export const Keyboard: Story = {
   play: async () => {
     await userEvent.tab();

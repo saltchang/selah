@@ -149,6 +149,7 @@ export const Keyboard: Story = {
     await expect(
       screen.getByRole("tab", { name: "Song 1 of 3" }),
     ).toHaveFocus();
+    await expectFocusTarget();
     await userEvent.tab();
     await expect(screen.getByRole("tabpanel")).toHaveFocus();
     await userEvent.tab();
