@@ -1,6 +1,6 @@
 // Checks that the design system uses design tokens only (docs/architecture/design-system.md, rule 5):
 // - a Tailwind class in @selah/ui or @selah/ui-domain must compile from a semantic token, without an arbitrary value;
-// - a component in those packages must not set a style prop;
+// - a component in those packages must not set a style prop or have a CSS file;
 // - a CSS file must not set a custom property of a token, or a new one in a namespace that the tokens own, because
 //   their only source is @selah/tokens/tokens/*.json.
 import { __unstable__loadDesignSystem } from "@tailwindcss/node";
@@ -12,6 +12,7 @@ import { join } from "node:path";
 type Parsed = Readonly<{
   kind: string;
   value?: unknown;
+  modifier?: unknown;
   variants: readonly object[];
 }>;
 
@@ -90,6 +91,7 @@ const valueOf = (candidate: Parsed): Readonly<Record<string, unknown>> =>
 
 const isArbitrary = (candidate: Parsed): boolean =>
   candidate.kind === "arbitrary" ||
+  Reflect.get(Object(candidate.modifier), "kind") === "arbitrary" ||
   (candidate.kind === "functional" && valueOf(candidate).kind === "arbitrary");
 
 // Forced colors mode needs CSS system colors, such as [Highlight], which no token holds.
@@ -158,12 +160,16 @@ export const styleProblems = ({ file, content }: Source): readonly string[] =>
   content
     .split("\n")
     .flatMap((line, index) =>
-      /\bstyle=\{/u.test(line)
+      /\bstyle\s*=\s*\{/u.test(line)
         ? [
             `${file}:${index + 1}: a style prop sets values outside the design tokens; use the classes of design tokens`,
           ]
         : [],
     );
+
+export const componentCssProblems = ({ file }: Source): readonly string[] => [
+  `${file}: a component sets its styles with the classes of design tokens, not a CSS file`,
+];
 
 const files = (...patterns: readonly string[]): readonly string[] =>
   execFileSync(
@@ -195,6 +201,9 @@ if (import.meta.main) {
         ...classProblems(designSystem, file),
         ...styleProblems(file),
       ]),
+    ...files(...CLASS_SOURCES.map((dir) => `${dir}/*.css`))
+      .map(source)
+      .flatMap(componentCssProblems),
     ...files("frontend/*.css").map(source).flatMap(cssProblems),
   ];
   problems.forEach((problem) => console.error(problem));

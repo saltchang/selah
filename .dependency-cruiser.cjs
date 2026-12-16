@@ -101,6 +101,7 @@ module.exports = {
         "^frontend/apps/[^/]+/e2e/",
         "^frontend/apps/[^/]+/[^/]+\\.config\\.ts$",
         "^frontend/apps/storybook/storybook-static/",
+        "^frontend/apps/[^/]+/dist/",
       ],
     },
   },

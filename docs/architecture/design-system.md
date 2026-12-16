@@ -18,7 +18,7 @@
 2. 一種互動模式只有一個元件。外觀的差異以元件的 variant 表示。
 3. 只有一個畫面使用的組合留在該畫面的程式碼，不進 `@selah/ui` 或 `@selah/ui-domain`。[原型樣式的對照](#原型樣式的對照)標出這些組合屬於哪一個畫面。
 4. 需要元件清單沒有的元件時，同一個 PR 把它加進元件清單、加上 story，並改本文件。
-5. 元件的顏色、字級、間距、圓角、陰影與動態效果只用 [design token](#design-token)。
+5. 元件的顏色、字級、間距、圓角、陰影與動態效果只用 [design token](#design-token)。元件以 design token 的 class 設定樣式，不寫 CSS 檔或 `style` prop，`pnpm lint` 檢查這一條。
 6. 每個互動元件的觸控目標至少 44 × 44 CSS pixel。外觀小於 44 px 的元件以透明的點擊範圍補足。
 7. 元件不含資料存取與 route。`@selah/ui` 的連結經 React Aria Components 的 `RouterProvider` 導覽，不匯入 TanStack Router。
 8. `@selah/ui` 與 `@selah/ui-domain` 的元件不含要翻譯的文字：標籤與訊息由使用它的畫面以 props 傳入。React Aria Components 內建的螢幕報讀文字依 `I18nProvider` 的語系顯示。

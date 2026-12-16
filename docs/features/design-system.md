@@ -9,7 +9,7 @@
 - `ds.storybook`：`pnpm build` 建置 Storybook，它顯示 Button、Icon 與 design token 的頁面，工具列切換淺色與深色主題。
 - `ds.stories`：`pnpm stories` 在 Chromium 執行受影響的 story 檔並檢查 WCAG 2.2 AA，`pnpm stories:all` 執行全部的 story。
 - `ds.ai`：`pnpm components` 列出元件、story 與 props，`pnpm screenshot` 取得一個 story 的截圖，兩者結束時不留下 process。
-- `ds.lint`：`pnpm lint` 擋下 design token 以外的 class 與值、base token、元件的 `style` prop 與在 JSON 以外設定的 token，並對 client 的 `ui` 中原生的互動元素顯示警告。
+- `ds.lint`：`pnpm lint` 擋下 design token 以外的 class 與值、base token、元件的 `style` prop 與 CSS 檔，以及在 JSON 以外設定的 token，並對 client 的 `ui` 中原生的互動元素顯示警告。
 - `ds.layers`：`pnpm lint:layers` 依[設計系統](../architecture/design-system.md)的分層表擋下跨層的匯入。
 
 ## How to get to it (user POV)
@@ -36,7 +36,6 @@ Scenario：
 
 ## Gotchas
 
-- 沒有安裝 Chromium 時，`pnpm stories` 與 `pnpm screenshot` 失敗，原因與設計系統無關。
 - `pnpm stories` 只看沒有 commit 的修改。修改已 commit 時，它不執行任何 story 就通過，所以檢查已 commit 的修改要用 `pnpm stories:all`。
 - `pnpm screenshot` 讀 `storybook-static`。沒有重新執行 `pnpm build` 時，截圖顯示舊的元件，scenario 會在元件壞掉時通過。
 - 機器同時執行其他重的工作時，「受影響的 story」會超過時間上限，原因與設計系統無關。

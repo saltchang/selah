@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   type DesignSystem,
   classProblems,
+  componentCssProblems,
   cssProblems,
   styleProblems,
   loadDesignSystem,
@@ -36,6 +37,12 @@ describe("classProblems", () => {
   it("rejects an arbitrary value", () => {
     expect(lint("text-[13px]")).toEqual([
       "Button.tsx:1: text-[13px] uses an arbitrary value; use a design token",
+    ]);
+  });
+
+  it("rejects an arbitrary opacity modifier", () => {
+    expect(lint("bg-primary/[0.37]")).toEqual([
+      "Button.tsx:1: bg-primary/[0.37] uses an arbitrary value; use a design token",
     ]);
   });
 
@@ -112,6 +119,27 @@ describe("styleProblems", () => {
       }),
     ).toEqual([
       "Icon.tsx:2: a style prop sets values outside the design tokens; use the classes of design tokens",
+    ]);
+  });
+
+  it("rejects a style prop written with spaces around =", () => {
+    expect(
+      styleProblems({ file: "Icon.tsx", content: "<span style = {{}} />" }),
+    ).toEqual([
+      "Icon.tsx:1: a style prop sets values outside the design tokens; use the classes of design tokens",
+    ]);
+  });
+});
+
+describe("componentCssProblems", () => {
+  it("rejects a CSS file in a component package, whose values no token check reads", () => {
+    expect(
+      componentCssProblems({
+        file: "frontend/packages/ui/src/Button.css",
+        content: ".a { color: #ff0000; font-size: 13px; }",
+      }),
+    ).toEqual([
+      "frontend/packages/ui/src/Button.css: a component sets its styles with the classes of design tokens, not a CSS file",
     ]);
   });
 });
