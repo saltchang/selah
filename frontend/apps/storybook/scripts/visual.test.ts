@@ -59,7 +59,7 @@ describe("storiesToCheck", () => {
   });
 
   it.each([".github/workflows/ci.yml", "pnpm-lock.yaml"])(
-    "checks every story when %s changes, since it can change the browser or a dependency that renders",
+    "checks every story when %s changes",
     (file) => {
       expect(
         storiesToCheck({ stories, baselines, changed: [file], affected: [] }),

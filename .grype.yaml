@@ -15,11 +15,6 @@ ignore:
       location: "**/node_modules/.pnpm/lefthook-*/**"
   - vulnerability: GO-2026-7051
     package:
-      name: stdlib
-      location: "**/node_modules/.pnpm/lefthook-*/**"
-  - vulnerability: GO-2026-7051
-    package:
-      name: golang.org/x/net
       location: "**/node_modules/.pnpm/lefthook-*/**"
   - vulnerability: GO-2026-7052
     package:
