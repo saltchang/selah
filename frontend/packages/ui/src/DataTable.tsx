@@ -102,6 +102,7 @@ export function DataTable<Row extends Readonly<{ id: Key }>>({
             <Column
               key={id}
               id={id}
+              textValue={name}
               isRowHeader={isRowHeader}
               allowsSorting={allowsSorting}
               className={(renderProps: Readonly<ColumnRenderProps>) =>

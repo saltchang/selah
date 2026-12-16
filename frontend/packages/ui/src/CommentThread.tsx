@@ -20,8 +20,13 @@ export type CommentThreadProps = Readonly<{
   "aria-label": string;
   /** The comments, oldest first. */
   comments: readonly ThreadComment[];
-  /** The label, description and error message of the field for a new comment. */
-  field: FieldText & Readonly<{ placeholder?: string }>;
+  /** The label, description and error message of the field for a new comment. The error shows for a blank comment. */
+  field: Readonly<
+    Omit<FieldText, "errorMessage"> & {
+      placeholder?: string;
+      errorMessage: string;
+    }
+  >;
   submitLabel: string;
   /** Called with the text of a new comment. The screen adds the comment to `comments`. */
   onSubmit: (body: string) => void;
@@ -41,11 +46,9 @@ export function CommentThread({
   isDisabled = false,
 }: CommentThreadProps) {
   const [body, setBody] = useState("");
-  // Native validation stops a submit with an empty field before the action runs.
+  // Native validation stops a submit with a blank field before the action runs.
   const submit = () => {
-    const text = body.trim();
-    if (text === "") return;
-    onSubmit(text);
+    onSubmit(body.trim());
     setBody("");
   };
   return (
@@ -77,6 +80,9 @@ export function CommentThread({
           {...field}
           multiline
           isRequired
+          validate={(value: string) =>
+            value.trim() === "" ? field.errorMessage : null
+          }
           isDisabled={isDisabled}
           value={body}
           onChange={setBody}

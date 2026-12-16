@@ -54,11 +54,14 @@ Scenario：
 
 - **浮層與回饋**：在 `frontend/apps/storybook` 執行 `pnpm exec vitest run --project storybook ../../packages/ui/src`。Dialog、AlertDialog、Sheet、Popover、Menu 與 Toast 的 `Keyboard` story 只用鍵盤開啟與關閉浮層，Toast 的 `Locale English` 與 `Locale Chinese` story 斷言區域名稱是 `2 notifications.` 與 `2 個通知。`、關閉鈕的名稱是 `Close` 與 `關閉`。全部的測試通過。再以 `pnpm screenshot toast--locale-chinese` 取得截圖，Toast 顯示在畫面下方。
 - **管理與回饋**：在 `frontend/apps/storybook` 執行 `pnpm components`。它列出 ManageLayout、DataTable、CommentThread、ActivityList、StatCard 與 LibraryPicker，與[設計系統](../architecture/design-system.md)元件清單的「管理與回饋」一組相同。再執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm exec vitest run --project storybook ../../packages/ui/src ../../packages/ui-domain/src`。下列 story 的 play 測試都通過：
-  - DataTable 的 `Keyboard` 只用鍵盤在儲存格之間移動，並以 `Name` 欄排序；欄頭的 `aria-sort` 寫出排序方向。`English` 與 `TraditionalChinese` 斷言可排序的欄的說明是 `sortable column` 與 `可排序的欄`。
+  - DataTable 的 `Keyboard` 只用鍵盤在儲存格之間移動，並以 `Name` 欄排序；欄頭的 `aria-sort` 寫出排序方向，螢幕報讀讀出 `已依據「Name」欄遞增排序`。`English` 與 `TraditionalChinese` 斷言可排序的欄的說明是 `sortable column` 與 `可排序的欄`。
   - DataTable 的 `Narrow` 在 639 px 寬以列表顯示每一列與欄名，頁面沒有水平捲動。
   - ManageLayout 的 `Wide` 在 1,200 px 寬顯示側邊的導覽。`Narrow` 在 1,199 px 寬沒有側邊的導覽，只有 `Menu` 按鈕；`NarrowKeyboard` 以鍵盤開啟選單中的導覽。
-  - CommentThread 的 `Keyboard` 只用鍵盤送出一則留言。新留言出現在 `role="log"` 的區域的最後，螢幕報讀讀出它。
-  - LibraryPicker 的 `Wide` 在 1,200 px 寬以 Dialog 顯示，`Narrow` 在 767 px 寬以 Sheet 顯示。`English` 與 `TraditionalChinese` 斷言搜尋欄的清除按鈕的名稱是 `Clear search` 與 `清除搜尋條件`。
+  - CommentThread 的 `Keyboard` 只用鍵盤送出一則留言。新留言出現在 `role="log"` 的區域的最後，螢幕報讀讀出它。`Invalid` 送出只有空白的留言時，欄位顯示錯誤訊息。
+  - LibraryPicker 的 `Wide` 在 1,200 px 寬以 Dialog 顯示，`Narrow` 在 767 px 寬以 Sheet 顯示。`Disabled` 的第一個作品不能選取。`English` 與 `TraditionalChinese` 斷言搜尋欄的清除按鈕的名稱是 `Clear search` 與 `清除搜尋條件`。
+
+  再執行 `pnpm build`，並以 `pnpm screenshot` 取得 `datatable--keyboard`、`datatable--hovered`、`librarypicker--wide` 與 `librarypicker--narrow` 的截圖。每個指令都成功，截圖顯示 story 的 play 函式留下的狀態。
+
 - **分層檢查**：在 `frontend/packages/ui/src/Icon.tsx` 匯入 `@tanstack/react-router`、`@lingui/core` 或 `@selah/ui-domain`，或在 `frontend/apps/web/src/ui` 從 `react-aria-components` 匯入 `Button`，再執行 `pnpm lint:layers`。它失敗，並寫出違反的規則與檔案。
 - **受影響的 story**：在 `frontend/apps/storybook` 執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm stories`。修改 `Slider.tsx` 後，它只執行 `Slider.stories.tsx`，並在 30 秒內結束。修改 `Button.tsx` 後，它也執行匯入 Button 的元件的 story 檔。修改 `semantic.json` 後，它執行全部的 story，並在 2 分鐘內結束。一個 story 有 WCAG 2.2 AA 的違規時，它失敗並寫出該 story。
 

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import {
   DataTable,
   type DataTableColumn,
@@ -102,20 +102,24 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const header = (name: string) => screen.getByRole("columnheader", { name });
+const header = async (name: string) =>
+  screen.findByRole("columnheader", { name });
 
 export const Default: Story = {};
 export const Dark: Story = dark;
 
 export const Hovered: Story = {
   play: async () => {
-    await userEvent.hover(header("Name"));
+    await userEvent.hover(await header("Name"));
   },
 };
 
 export const Pressed: Story = {
   play: async () => {
-    await userEvent.pointer({ keys: "[MouseLeft>]", target: header("Name") });
+    await userEvent.pointer({
+      keys: "[MouseLeft>]",
+      target: await header("Name"),
+    });
   },
 };
 
@@ -127,10 +131,12 @@ export const Empty: Story = {
     empty: <p className="p-4 text-fs-sm text-ink-mute">No members match.</p>,
   },
 };
+export const EmptyDark: Story = { ...Empty, ...dark };
 
 // Only the keyboard moves between the cells and sorts by a column.
 export const Keyboard: Story = {
   play: async () => {
+    await header("Name");
     await userEvent.tab();
     const first = screen.getByRole("row", { name: "Grace Lin" });
     await expect(first).toHaveFocus();
@@ -146,12 +152,16 @@ export const Keyboard: Story = {
       within(next).getByRole("gridcell", { name: /aaron@example.org/ }),
     ).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowLeft}");
-    const name = header("Name");
+    const name = await header("Name");
     await expect(name).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard("{Enter}");
-    // A screen reader reads the column's name and its sort.
     await expect(name).toHaveAttribute("aria-sort", "ascending");
+    await waitFor(() =>
+      expect(document.querySelector("[data-live-announcer]")).toHaveTextContent(
+        "已依據「Name」欄遞增排序",
+      ),
+    );
     await expect(screen.getAllByRole("row")[1]).toHaveAccessibleName(
       "Aaron Wu",
     );
@@ -184,13 +194,17 @@ export const NarrowDark: Story = {
 export const English: Story = {
   globals: { locale: "en" },
   play: async () => {
-    await expect(header("Name")).toHaveAccessibleDescription("sortable column");
+    await expect(await header("Name")).toHaveAccessibleDescription(
+      "sortable column",
+    );
   },
 };
 
 export const TraditionalChinese: Story = {
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
-    await expect(header("Name")).toHaveAccessibleDescription("可排序的欄");
+    await expect(await header("Name")).toHaveAccessibleDescription(
+      "可排序的欄",
+    );
   },
 };

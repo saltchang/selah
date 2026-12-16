@@ -54,24 +54,21 @@ const stillPage = () => {
 };
 
 // The size of the viewport that the story's globals pick, such as `w639` in .storybook/preview.tsx.
-const stylesOf = async (page: Page): Promise<Styles | undefined> =>
+const viewportOf = async (page: Page): Promise<Size | null> =>
   page.evaluate(() => {
     const story = window.__STORYBOOK_PREVIEW__?.currentRender?.story;
     const value = story?.storyGlobals.viewport?.value;
-    return value === undefined
-      ? undefined
-      : story?.parameters.viewport.options[value]?.styles;
+    const styles =
+      value === undefined
+        ? undefined
+        : story?.parameters.viewport.options[value]?.styles;
+    return styles === undefined
+      ? null
+      : {
+          width: Number.parseInt(styles.width, 10),
+          height: Number.parseInt(styles.height, 10),
+        };
   });
-
-const viewportOf = async (page: Page): Promise<Size | null> => {
-  const styles = await stylesOf(page);
-  return styles === undefined
-    ? null
-    : {
-        width: Number.parseInt(styles.width, 10),
-        height: Number.parseInt(styles.height, 10),
-      };
-};
 
 const render = async (page: Page, id: string): Promise<Locator> => {
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);

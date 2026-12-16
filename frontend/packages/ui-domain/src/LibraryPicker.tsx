@@ -47,6 +47,8 @@ export type LibraryPickerProps = Readonly<{
   /** The `id` of each picked work or version. */
   selectedKeys: readonly Key[];
   onSelectionChange: (keys: readonly Key[]) => void;
+  /** The `id` of each work or version that cannot be picked, such as a version already in the playlist. */
+  disabledKeys?: readonly Key[];
   /** What shows when `works` is empty, such as a StateView. */
   empty: Content;
   /** The text of the button that closes the picker. */
@@ -71,21 +73,25 @@ const keysOf =
   (selection: unknown): readonly Key[] =>
     selection instanceof Set ? all.filter((key) => selection.has(key)) : all;
 
+type ListProps = Pick<
+  LibraryPickerProps,
+  "works" | "selectedKeys" | "onSelectionChange" | "disabledKeys"
+>;
+
 function WorkList({
   works,
   selectedKeys,
   onSelectionChange,
+  disabledKeys,
   title,
-}: Pick<
-  LibraryPickerProps,
-  "works" | "selectedKeys" | "onSelectionChange" | "title"
->) {
+}: ListProps & Pick<LibraryPickerProps, "title">) {
   return (
     <div className="h-80">
       <GridList
         aria-label={title}
         selectionMode="multiple"
         selectedKeys={selectedKeys}
+        disabledKeys={disabledKeys}
         onSelectionChange={(selection: unknown) =>
           onSelectionChange(keysOf(works.map(({ id }) => id))(selection))
         }
@@ -111,7 +117,8 @@ function VersionList({
   works,
   selectedKeys,
   onSelectionChange,
-}: Pick<LibraryPickerProps, "works" | "selectedKeys" | "onSelectionChange">) {
+  disabledKeys,
+}: ListProps) {
   return (
     <div className="max-h-80 overflow-auto">
       <DisclosureGroup allowsMultipleExpanded>
@@ -138,6 +145,7 @@ function VersionList({
                 <GridList
                   aria-label={title}
                   selectionMode="multiple"
+                  disabledKeys={disabledKeys}
                   selectedKeys={selectedKeys.filter((key) =>
                     versionIds.includes(key),
                   )}
@@ -187,24 +195,27 @@ export function LibraryPicker({
   pick,
   selectedKeys,
   onSelectionChange,
+  disabledKeys,
   empty,
   doneLabel,
 }: LibraryPickerProps) {
   const wide = useSyncExternalStore(subscribe, isWide);
-  const list = { works, selectedKeys, onSelectionChange };
-  const content = [
-    <SearchField key="search" {...search} />,
-    works.length === 0 ? (
-      <div key="results">{empty}</div>
-    ) : pick === "work" ? (
-      <WorkList key="results" {...list} title={title} />
-    ) : (
-      <VersionList key="results" {...list} />
-    ),
-    <div key="done" className="flex justify-end">
-      <Button slot="close">{doneLabel}</Button>
-    </div>,
-  ];
+  const list = { works, selectedKeys, onSelectionChange, disabledKeys };
+  const content = (
+    <>
+      <SearchField {...search} />
+      {works.length === 0 ? (
+        <div>{empty}</div>
+      ) : pick === "work" ? (
+        <WorkList {...list} title={title} />
+      ) : (
+        <VersionList {...list} />
+      )}
+      <div className="flex justify-end">
+        <Button slot="close">{doneLabel}</Button>
+      </div>
+    </>
+  );
   const overlay = { title, isOpen, onOpenChange };
   return wide ? (
     <Dialog {...overlay}>{content}</Dialog>

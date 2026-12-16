@@ -1,3 +1,4 @@
+import { Button } from "@selah/ui/Button";
 import { dark, viewport } from "@selah/ui/play";
 import {
   closest,
@@ -38,17 +39,20 @@ function Picker(props: Readonly<LibraryPickerProps>) {
   const [keys, setKeys] = useState<readonly Key[]>(props.selectedKeys);
   const [isOpen, setOpen] = useState(props.isOpen);
   return (
-    <LibraryPicker
-      {...props}
-      isOpen={isOpen}
-      onOpenChange={setOpen}
-      search={{ ...props.search, value: query, onChange: setQuery }}
-      works={props.works.filter(({ title }) =>
-        title.toLowerCase().includes(query.toLowerCase()),
-      )}
-      selectedKeys={keys}
-      onSelectionChange={setKeys}
-    />
+    <>
+      <Button onPress={() => setOpen(true)}>Add songs</Button>
+      <LibraryPicker
+        {...props}
+        isOpen={isOpen}
+        onOpenChange={setOpen}
+        search={{ ...props.search, value: query, onChange: setQuery }}
+        works={props.works.filter(({ title }) =>
+          title.toLowerCase().includes(query.toLowerCase()),
+        )}
+        selectedKeys={keys}
+        onSelectionChange={setKeys}
+      />
+    </>
   );
 }
 
@@ -118,6 +122,10 @@ export const Works: Story = {
   ...viewport(1200),
   args: { pick: "work", selectedKeys: ["w2"] },
 };
+export const WorksDark: Story = {
+  ...Works,
+  globals: { ...Works.globals, ...dark.globals },
+};
 
 export const Empty: Story = {
   ...viewport(1200),
@@ -128,6 +136,10 @@ export const Empty: Story = {
       onChange: () => undefined,
     },
   },
+};
+export const EmptyDark: Story = {
+  ...Empty,
+  globals: { ...Empty.globals, ...dark.globals },
 };
 
 const expand = async (name: string) =>
@@ -152,10 +164,10 @@ export const Pressed: Story = {
 
 export const Disabled: Story = {
   ...viewport(1200),
-  args: {
-    works: works.map((work) => ({ ...work, versions: [] })),
-    pick: "work",
-    selectedKeys: [],
+  args: { pick: "work", selectedKeys: [], disabledKeys: ["w1"] },
+  play: async () => {
+    const row = await screen.findByRole("row", { name: /Amazing Grace/ });
+    await expect(row).toHaveAttribute("aria-disabled", "true");
   },
 };
 
@@ -186,14 +198,15 @@ export const Keyboard: Story = {
     await userEvent.tab();
     const version = screen.getByRole("row", { name: /Piano · English/ });
     await expect(version).toHaveFocus();
+    await expectFocusTarget();
     await userEvent.keyboard(" ");
     await expect(version).toHaveAttribute("aria-selected", "true");
   },
 };
 
 // React Aria Components name the clear button of the search field in the locale of the Storybook toolbar.
-const clearName = (name: string): Story => ({
-  ...viewport(1200),
+const clearName = (locale: string, name: string): Story => ({
+  globals: { ...viewport(1200).globals, locale },
   args: {
     search: {
       label: "Search the library",
@@ -207,11 +220,8 @@ const clearName = (name: string): Story => ({
   },
 });
 
-export const English: Story = {
-  ...clearName("Clear search"),
-  globals: { ...viewport(1200).globals, locale: "en" },
-};
-export const TraditionalChinese: Story = {
-  ...clearName("清除搜尋條件"),
-  globals: { ...viewport(1200).globals, locale: "zh-Hant-TW" },
-};
+export const English: Story = clearName("en", "Clear search");
+export const TraditionalChinese: Story = clearName(
+  "zh-Hant-TW",
+  "清除搜尋條件",
+);

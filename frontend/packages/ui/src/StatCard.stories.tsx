@@ -21,6 +21,7 @@ export const Static: Story = {};
 export const StaticDark: Story = dark;
 
 export const WithoutChange: Story = { args: { change: undefined } };
+export const WithoutChangeDark: Story = { ...WithoutChange, ...dark };
 
 export const Link: Story = { args: { href: "#works" } };
 export const LinkDark: Story = { ...Link, ...dark };

@@ -89,8 +89,9 @@ export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Invalid: Story = {
   play: async () => {
-    await userEvent.click(send());
     const field = screen.getByRole("textbox", { name: "Your note" });
+    await userEvent.type(field, "   ");
+    await userEvent.click(send());
     await expect(field).toBeInvalid();
     await expect(field).toHaveAccessibleDescription(/Write a note first\./);
   },
@@ -103,6 +104,7 @@ export const Keyboard: Story = {
     await userEvent.tab();
     const field = screen.getByRole("textbox", { name: "Your note" });
     await expect(field).toHaveFocus();
+    await expectFocusTarget();
     await userEvent.keyboard("The bridge needs one more bar.");
     await userEvent.tab();
     await expect(send()).toHaveFocus();
