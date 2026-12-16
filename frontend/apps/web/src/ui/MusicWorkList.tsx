@@ -11,7 +11,6 @@ import { StateView } from "@selah/ui/StateView";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { errors, LoadError } from "./errors";
-import { cardListStyle } from "./layout";
 import { musicWorksKey as queryKey, musicWorksQuery } from "./musicWorksQuery";
 import {
   CreateMusicWorkForm,
@@ -75,7 +74,7 @@ function CreatedWorks({
   return (
     <section aria-label={_(messages.created)} className="flex flex-col gap-3">
       <SectionHeading title={_(messages.created)} />
-      <ul className={cardListStyle}>{works.map(item)}</ul>
+      <ul className="flex flex-col gap-3">{works.map(item)}</ul>
     </section>
   );
 }
@@ -90,7 +89,7 @@ function Works({
   const { _ } = useLingui();
   if (works.length === 0)
     return <StateView state="empty" title={_(messages.empty)} />;
-  return <ul className={cardListStyle}>{works.map(item)}</ul>;
+  return <ul className="flex flex-col gap-3">{works.map(item)}</ul>;
 }
 
 function LoadMore({
