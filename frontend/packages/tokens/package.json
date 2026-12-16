@@ -1,0 +1,26 @@
+{
+  "name": "@selah/tokens",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./dist/tokens.css",
+    "./tailwind.css": "./dist/tailwind.css",
+    "./fonts.css": "./dist/fonts.css",
+    "./tokens/*": "./tokens/*"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "check": "node scripts/contrast.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "5.3.1",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@fontsource-variable/noto-sans-tc": "5.3.1",
+    "@types/node": "26.6.11",
+    "style-dictionary": "5.8.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

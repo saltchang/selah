@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react"],
+  "categories": {},
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "**/*.test.tsx"],
+  "rules": {
+    "react/forbid-elements": [
+      "warn",
+      {
+        "forbid": [
+          {
+            "element": "button",
+            "message": "use Button from @selah/ui"
+          },
+          {
+            "element": "input",
+            "message": "use a field component from @selah/ui"
+          },
+          {
+            "element": "select",
+            "message": "use Select from @selah/ui"
+          },
+          {
+            "element": "dialog",
+            "message": "use Dialog from @selah/ui"
+          }
+        ]
+      }
+    ]
+  }
+}

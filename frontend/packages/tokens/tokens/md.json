@@ -1,0 +1,40 @@
+{
+  "text": {
+    "fs-md": {
+      "$value": {
+        "value": 17,
+        "unit": "px"
+      }
+    },
+    "fs-lg": {
+      "$value": {
+        "value": 19,
+        "unit": "px"
+      }
+    },
+    "fs-xl": {
+      "$value": {
+        "value": 22,
+        "unit": "px"
+      }
+    },
+    "fs-2xl": {
+      "$value": {
+        "value": 28,
+        "unit": "px"
+      }
+    },
+    "fs-3xl": {
+      "$value": {
+        "value": 34,
+        "unit": "px"
+      }
+    },
+    "fs-display": {
+      "$value": {
+        "value": 40,
+        "unit": "px"
+      }
+    }
+  }
+}

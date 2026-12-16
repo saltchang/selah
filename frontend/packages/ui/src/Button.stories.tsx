@@ -1,0 +1,55 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Plus, Search } from "lucide-react";
+import { Button } from "./Button";
+import { Icon } from "./Icon";
+
+const meta = {
+  component: Button,
+  args: { children: "Save" },
+} satisfies Meta<typeof Button>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const dark = { globals: { theme: "dark" } } as const;
+
+export const Primary: Story = { args: { variant: "primary" } };
+export const PrimaryDark: Story = { ...Primary, ...dark };
+
+export const Secondary: Story = { args: { variant: "secondary" } };
+export const SecondaryDark: Story = { ...Secondary, ...dark };
+
+export const Ghost: Story = { args: { variant: "ghost", children: "Cancel" } };
+export const GhostDark: Story = { ...Ghost, ...dark };
+
+export const Danger: Story = {
+  args: { variant: "danger", children: "Delete" },
+};
+export const DangerDark: Story = { ...Danger, ...dark };
+
+export const IconOnly: Story = {
+  args: {
+    variant: "icon",
+    "aria-label": "Search",
+    children: <Icon icon={Search} />,
+  },
+};
+export const IconOnlyDark: Story = { ...IconOnly, ...dark };
+
+export const Floating: Story = {
+  args: {
+    variant: "floating",
+    children: (
+      <>
+        <Icon icon={Plus} />
+        Playlist
+      </>
+    ),
+  },
+};
+export const FloatingDark: Story = { ...Floating, ...dark };
+
+export const Chip: Story = { args: { variant: "chip", children: "PDF" } };
+export const ChipDark: Story = { ...Chip, ...dark };
+
+export const Disabled: Story = { args: { isDisabled: true } };

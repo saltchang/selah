@@ -1,0 +1,26 @@
+{
+  "name": "@selah/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "1.90.0",
+    "react-aria-components": "1.23.0",
+    "tailwind-variants": "4.1.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@selah/tokens": "workspace:*",
+    "@storybook/react-vite": "11.0.5",
+    "@types/react": "19.3.3",
+    "react": "19.3.1",
+    "typescript": "7.0.2"
+  }
+}
