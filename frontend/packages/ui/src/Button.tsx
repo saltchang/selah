@@ -41,7 +41,7 @@ const button = tv({
       primary:
         "h-hit-min bg-primary px-5 text-fs-xs text-on-primary hover:bg-primary-hover",
       secondary:
-        "h-hit-min border-ink-faint px-5 text-fs-xs text-ink hover:bg-hover pressed:bg-pressed",
+        "h-hit-min border-ink-faint px-5 text-fs-xs text-ink-soft hover:bg-hover pressed:bg-pressed",
       ghost:
         "h-hit-min px-4 text-fs-xs text-ink hover:bg-hover pressed:bg-pressed",
       danger:
