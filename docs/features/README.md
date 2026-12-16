@@ -43,3 +43,4 @@
 - `$STATE`、`$PG_BIN` 與 `$EVIDENCE` 的意思與 verify-selah skill 相同。
 - `pnpm e2e` 需要 `SELAH_CREATE_ADMIN="$STATE/create-admin"` 與 `SELAH_MAILPIT_URL=http://127.0.0.1:18025`。E2E 以它建立 `e2e@selah.test`、`e2e-identity@selah.test` 與 `e2e-google@selah.test` 三位管理者，並把前者的登入工作階段存在 `frontend/apps/web/test-results/member-session.json`。
 - 改變狀態的 scenario（停止 PostgreSQL、送出終止訊號）放在最後執行，或在執行後重新 Launch。
+
