@@ -138,9 +138,12 @@ const workText =
     element?.tagName === "P" && element.textContent === text;
 
 const fill = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), {
-    target: { value },
-  });
+  fireEvent.change(
+    screen.getByLabelText((content) => content.startsWith(label)),
+    {
+      target: { value },
+    },
+  );
 
 beforeEach(() => activate("zh-Hant-TW"));
 afterEach(cleanup);
