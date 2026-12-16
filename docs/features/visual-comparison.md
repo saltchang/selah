@@ -7,7 +7,7 @@
 - `visual.compare`：`ui` 比對 PR 影響的 story 與基準圖。截圖與基準圖有一個像素不同時，它失敗。
 - `visual.diff`：`ui` 失敗時上傳 artifact `ui-diff`（修改前、修改後與差異的圖）與 `ui-baselines`（修改後的圖）。
 - `visual.missing`：Story 沒有基準圖，或基準圖沒有 story 時，`ui` 失敗並寫出該 story 或基準圖。
-- `visual.scope`：PR 修改 design token、Storybook 的設定或視覺比對的程式時，`ui` 比對每個 story。PR 沒有修改前端的檔案時，`ui` skipped，不擋下合併。
+- `visual.scope`：PR 修改 design token、Storybook 的設定、視覺比對的程式、`ci.yml` 或 `pnpm-lock.yaml` 時，`ui` 比對每個 story。PR 沒有修改前端的檔案時，`ui` skipped，不擋下合併。
 
 ## How to get to it (user POV)
 

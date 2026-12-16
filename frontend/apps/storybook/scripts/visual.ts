@@ -18,7 +18,10 @@ export type Story = Readonly<{ id: string; file: string }>;
 const STORYBOOK_DIR = new URL("..", import.meta.url).pathname;
 const REPO_DIR = resolve(STORYBOOK_DIR, "../../..");
 const BASELINE_DIR = "frontend/apps/storybook/visual/baselines";
+// ci.yml pins the Playwright container that takes the screenshots, and pnpm-lock.yaml pins every dependency that renders.
 const TOOLING = new Set([
+  ".github/workflows/ci.yml",
+  "pnpm-lock.yaml",
   "frontend/apps/storybook/playwright.config.ts",
   "frontend/apps/storybook/visual/stories.spec.ts",
   "frontend/apps/storybook/scripts/story.ts",

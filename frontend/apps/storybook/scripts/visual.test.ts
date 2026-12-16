@@ -58,6 +58,15 @@ describe("storiesToCheck", () => {
     ).toEqual(["button--primary", "button--ghost", "icon--decorative"]);
   });
 
+  it.each([".github/workflows/ci.yml", "pnpm-lock.yaml"])(
+    "checks every story when %s changes, since it can change the browser or a dependency that renders",
+    (file) => {
+      expect(
+        storiesToCheck({ stories, baselines, changed: [file], affected: [] }),
+      ).toEqual(["button--primary", "button--ghost", "icon--decorative"]);
+    },
+  );
+
   it("checks no story when the change affects none", () => {
     expect(
       storiesToCheck({
