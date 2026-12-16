@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
 import { Breadcrumb, Breadcrumbs } from "./Breadcrumbs";
-import { expectFocusTarget } from "./play";
+import { dark, expectFocusTarget } from "./play";
 
 const meta = {
   component: Breadcrumbs,
@@ -24,7 +24,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
-export const Dark: Story = { globals: { theme: "dark" } };
+export const Dark: Story = dark;
 
 export const Hovered: Story = {
   play: async () => {

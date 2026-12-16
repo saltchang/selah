@@ -56,7 +56,9 @@ const tabList = tv({
   base: "flex max-w-full overflow-x-auto",
   variants: {
     variant: {
-      underline: "gap-1 border-b border-line",
+      // The bottom line is drawn inside the list: overflow-x-auto clips a tab that overlaps a border of the list.
+      underline:
+        "relative isolate gap-1 after:absolute after:inset-x-0 after:bottom-0 after:-z-1 after:border-b after:border-line",
       segmented: "w-fit gap-1 rounded-md bg-paper-soft p-1",
     },
   },
@@ -78,7 +80,7 @@ const tab = tv({
   base: "relative isolate flex h-hit-min flex-none cursor-default items-center justify-center px-4 text-fs-sm font-medium text-ink-mute transition selected:text-ink hover:text-ink disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
   variants: {
     variant: {
-      underline: "-mb-px",
+      underline: "-outline-offset-2",
       segmented: "min-w-hit-min rounded-sm hover:bg-hover pressed:bg-pressed",
     },
   },

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent } from "storybook/test";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { GridList, GridListItem, type GridListProps } from "./GridList";
-import { expectFocusTarget } from "./play";
+import { dark, expectFocusTarget } from "./play";
 
 const works = (count: number) =>
   Array.from({ length: count }, (_, index) => (
@@ -29,7 +29,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
-export const Dark: Story = { globals: { theme: "dark" } };
+export const Dark: Story = dark;
 
 export const Hovered: Story = {
   play: async () => {
@@ -77,7 +77,8 @@ export const FiveThousandRows: Story = {
     await expect(
       await screen.findByRole("row", { name: "Work 5000" }),
     ).toHaveFocus();
-    await expectFocusTarget();
+    // Right after End, a hit test at the last row finds the grid until the grid stops scrolling.
+    await waitFor(expectFocusTarget);
     await expect(screen.getAllByRole("row").length).toBeLessThanOrEqual(100);
   },
 };

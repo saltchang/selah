@@ -1,7 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
 
-// Chromium sends real pointer events when the page under its mouse changes. React Aria Components then end the hover
-// that a play function set, so the story does not see real pointer events.
 // Storybook reports an exception in a play function as an event and still renders the story, so the script keeps
 // the message for openStory to fail with.
 const KEEP_PLAY_ERROR = `
@@ -16,6 +14,8 @@ const KEEP_PLAY_ERROR = `
   });
 `;
 
+// Chromium sends real pointer events when the page under its mouse changes. React Aria Components then end the hover
+// that a play function set, so the story does not see real pointer events.
 const IGNORE_REAL_POINTER = `
   for (const type of ["pointerover", "pointerout", "pointerenter", "pointerleave", "pointermove", "mouseover",
     "mouseout", "mousemove"])

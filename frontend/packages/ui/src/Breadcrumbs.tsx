@@ -35,7 +35,7 @@ const link = tv({
   variants: {
     isCurrent: {
       true: "font-medium text-ink",
-      false: "cursor-pointer hover:text-ink hover:underline",
+      false: "cursor-pointer hover:text-ink hover:underline pressed:bg-pressed",
     },
     isDisabled: { true: "opacity-50" },
   },

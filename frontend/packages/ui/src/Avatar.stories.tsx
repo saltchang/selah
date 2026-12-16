@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { dark } from "./play";
 import { Avatar } from "./Avatar";
 
 const meta = {
@@ -10,7 +11,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Initial: Story = {};
-export const InitialDark: Story = { globals: { theme: "dark" } };
+export const InitialDark: Story = dark;
 
 export const Latin: Story = { args: { name: "Grace Lin" } };
 
@@ -20,4 +21,4 @@ const picture = `data:image/svg+xml,${encodeURIComponent(
 )}`;
 
 export const Picture: Story = { args: { src: picture } };
-export const PictureDark: Story = { ...Picture, globals: { theme: "dark" } };
+export const PictureDark: Story = { ...Picture, ...dark };

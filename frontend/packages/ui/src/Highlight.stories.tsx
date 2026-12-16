@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { dark } from "./play";
 import { expect, screen } from "storybook/test";
 import { Highlight, type HighlightProps } from "./Highlight";
 
@@ -29,7 +30,7 @@ export const Default: Story = {
     await expect(style.textDecorationLine).toBe("underline");
   },
 };
-export const Dark: Story = { globals: { theme: "dark" } };
+export const Dark: Story = dark;
 
 export const EveryMatch: Story = {
   args: { text: "Holy, holy, holy! Lord God Almighty", match: "HOLY" },

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { dark } from "./play";
 import { SectionHeading } from "./SectionHeading";
 
 const meta = {
@@ -10,7 +11,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const WithEyebrow: Story = {};
-export const WithEyebrowDark: Story = { globals: { theme: "dark" } };
+export const WithEyebrowDark: Story = dark;
 
 export const TitleOnly: Story = { args: { eyebrow: undefined } };
 

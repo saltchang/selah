@@ -71,3 +71,8 @@ export const Keyboard: Story = {
     );
   },
 };
+
+export const UnderlineKeyboard: Story = {
+  ...Keyboard,
+  args: { variant: "underline" },
+};
