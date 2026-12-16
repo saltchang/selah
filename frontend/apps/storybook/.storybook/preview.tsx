@@ -1,6 +1,6 @@
 import type { Preview } from "@storybook/react-vite";
 import type { ReactNode } from "react";
-import { I18nProvider } from "react-aria-components";
+import { I18nProvider } from "@selah/ui/I18nProvider";
 import "./preview.css";
 
 // The theme toolbar sets the color-scheme meta element, as a member's theme setting would. Story tests in Vitest

@@ -16,5 +16,6 @@
 | `src/Popover.tsx` | `src/Popover.tsx` |
 | `src/popoverStyles.ts` | `src/Popover.tsx` 的樣式 |
 | `src/Menu.tsx` | `src/Menu.tsx`、`src/ListBox.tsx` 的 `dropdownItemStyles` |
+| `src/Toast.tsx` | `src/Toast.tsx` |
 
 從 starter 複製新的元件時，以同一個 commit 為來源，並把它加進上表。改用較新的 commit 時，更新上面的來源 commit。
