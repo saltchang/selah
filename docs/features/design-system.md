@@ -10,7 +10,7 @@
 - `ds.forms`：`@selah/ui` 的「動作與表單」元件（Link、ToggleButton、TextField、SearchField、NumberField、Select、ComboBox、CheckboxGroup、RadioGroup、Slider、TagField、DropZone、Form 與 EditBar）只用鍵盤就能操作，有看得見的 focus 外框與至少 44 × 44 CSS pixel 的觸控目標。
 - `ds.overlays`：Dialog、AlertDialog、Sheet、Popover、Menu、Toast、Banner 與 StateView 顯示 dialog、sheet、選單、提示與狀態。浮層以 Esc 關閉，關閉後 focus 回到開啟它的元件；Toast 出現時螢幕報讀讀出它，focus 不移動。
 - `ds.locale`：`@selah/ui` 的 `I18nProvider` 依語系顯示 React Aria Components 內建的文字，包括螢幕報讀的文字；`zh-Hant-TW` 顯示正體中文。
-- `ds.service`：「歌單與服事模式」的元件（SortableList、SwipePager、ZoomToolbar、ServiceChrome、ServiceProgress 與 LyricSection）以拖曳、滑動或鍵盤操作，並由螢幕報讀讀出新的位置。
+- `ds.service`：「歌單與服事模式」的元件（SortableList、SwipePager、ZoomToolbar、ServiceChrome、ServiceProgress 與 LyricSection）顯示歌單與服事模式。SortableList 以拖曳或鍵盤調整順序，並由螢幕報讀讀出新的位置；SwipePager 以滑動或方向鍵切換項目；ServiceChrome 在 4 秒不操作後隱藏控制列。
 - `ds.layout`：「版面」的元件 AppShell、PageBar 與 DetailLayout 組成每個畫面的外框。AppShell 在離線時顯示狀態列。DetailLayout 以 side panel 或全頁顯示一筆資料；成員修改欄位後按取消或關閉 side panel 時，它先請成員確認才放棄修改。
 - `ds.gridlist`：GridList 只把看得見的列放進 DOM，5,000 列時 DOM 中的列不超過 100 個。
 - `ds.image`：`main` 的每個 commit 有一個只含 Storybook 靜態檔的 image `ghcr.io/saltchang/selah-storybook`，它在 port `8080` 提供與 `pnpm build` 相同的 Storybook。

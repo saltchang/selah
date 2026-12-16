@@ -63,13 +63,13 @@ const useTrack = ({
   const track = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState("");
   // React Aria makes the pages that are not selected inert, so the page that had focus loses it when the index changes.
-  const refocus = useRef(false);
+  const refocus = useRef<number | null>(null);
 
   useEffect(() => {
     const element = track.current;
     if (element === null) return;
-    if (refocus.current) {
-      refocus.current = false;
+    if (refocus.current === index) {
+      refocus.current = null;
       element
         .querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')
         ?.focus({ preventScroll: true });
@@ -89,7 +89,7 @@ const useTrack = ({
     }
     setMessage(pageLabel(current + 1, count));
     if (current === index) return;
-    refocus.current = element.contains(document.activeElement);
+    refocus.current = element.contains(document.activeElement) ? current : null;
     onIndexChange(current);
   };
 
