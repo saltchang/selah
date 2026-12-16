@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
 import { Chip, ChipGroup, type ChipGroupProps } from "./ChipGroup";
-import { expectFocusTarget } from "./storyChecks";
+import { dark, expectFocusTarget } from "./play";
 
 const meta = {
   component: ChipGroup,
@@ -34,8 +34,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Single: Story = {};
 export const SingleDark: Story = { ...Single, ...dark };

@@ -23,8 +23,12 @@ const IGNORE_REAL_POINTER = `
 `;
 
 // Opens one story of storybook-static/ and waits until its play function and fonts are done, so a screenshot shows
-// the state the play function sets, such as hover or focus.
-export const openStory = async (page: Page, id: string): Promise<Locator> => {
+// the state the play function sets, such as hover or focus. React Aria Components renders an open overlay, such as a
+// dialog or a toast, outside #storybook-root, so a story with one is shown as the whole page.
+export const openStory = async (
+  page: Page,
+  id: string,
+): Promise<Locator | Page> => {
   // The transition that moves the SelectionIndicator of Tabs makes its edges differ by one color level between runs.
   // Tabs runs that transition only with motion-safe.
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -39,5 +43,10 @@ export const openStory = async (page: Page, id: string): Promise<Locator> => {
   if (typeof playError === "string")
     throw new Error(`the play function of ${id} failed: ${playError}`);
   await page.evaluate(async () => document.fonts.ready);
-  return page.locator("#storybook-root");
+  const overlays = await page
+    .locator(
+      ":is([role=dialog], [role=alertdialog], [role=menu], [role=region]):not(#storybook-root *)",
+    )
+    .count();
+  return overlays > 0 ? page : page.locator("#storybook-root");
 };

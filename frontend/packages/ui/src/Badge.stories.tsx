@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { dark } from "./play";
 import { Badge } from "./Badge";
 
 const meta = {
@@ -8,8 +9,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Neutral: Story = { args: { tone: "neutral" } };
 export const NeutralDark: Story = { ...Neutral, ...dark };

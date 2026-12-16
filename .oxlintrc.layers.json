@@ -9,7 +9,7 @@
         "paths": [
           {
             "name": "react-aria-components",
-            "allowImportNames": ["RouterProvider", "I18nProvider"],
+            "allowImportNames": ["RouterProvider"],
             "message": "the client's ui uses the components of @selah/ui"
           }
         ]

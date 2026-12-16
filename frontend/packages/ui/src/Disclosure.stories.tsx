@@ -6,7 +6,7 @@ import {
   DisclosureHeader,
   DisclosurePanel,
 } from "./Disclosure";
-import { expectFocusTarget } from "./storyChecks";
+import { dark, expectFocusTarget } from "./play";
 
 const meta = {
   component: Disclosure,
@@ -22,8 +22,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Collapsed: Story = {};
 export const CollapsedDark: Story = { ...Collapsed, ...dark };

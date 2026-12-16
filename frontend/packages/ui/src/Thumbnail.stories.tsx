@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { dark } from "./play";
 import { Disc3, Music, Sparkles, User } from "lucide-react";
 import { Thumbnail } from "./Thumbnail";
 
@@ -9,8 +10,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Work: Story = { args: { shape: "circle", tone: "ink" } };
 export const WorkDark: Story = { ...Work, ...dark };

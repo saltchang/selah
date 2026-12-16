@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
 import { Breadcrumb, Breadcrumbs } from "./Breadcrumbs";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget } from "./play";
 
 const meta = {
   component: Breadcrumbs,

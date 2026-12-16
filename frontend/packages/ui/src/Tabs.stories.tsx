@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
-import { expectFocusTarget } from "./storyChecks";
+import { dark, expectFocusTarget } from "./play";
 import { Tab, TabList, TabPanel, Tabs } from "./Tabs";
 
 const meta = {
@@ -28,8 +28,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Underline: Story = {};
 export const UnderlineDark: Story = { ...Underline, ...dark };

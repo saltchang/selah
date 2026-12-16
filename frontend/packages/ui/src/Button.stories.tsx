@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Plus, Search } from "lucide-react";
 import { Button, type ButtonProps } from "./Button";
 import { Icon } from "./Icon";
-import { expectFocusTarget } from "./storyChecks";
+import { dark, expectFocusTarget } from "./play";
 import { expect, screen, userEvent } from "storybook/test";
 
 const meta = {
@@ -12,8 +12,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const dark = { globals: { theme: "dark" } } as const;
 
 export const Primary: Story = { args: { variant: "primary" } };
 export const PrimaryDark: Story = { ...Primary, ...dark };
