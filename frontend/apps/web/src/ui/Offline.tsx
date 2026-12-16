@@ -10,7 +10,7 @@ import { StateView } from "@selah/ui/StateView";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionState, useState } from "react";
 import { errors, LoadError } from "./errors";
-import { listStyle } from "./layout";
+import { cardListStyle } from "./layout";
 import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
 
 export interface OfflineActions {
@@ -144,7 +144,7 @@ export function SavedMusicWorks({
   return (
     <section aria-label={_(messages.title)} className="flex flex-col gap-3">
       <SectionHeading title={_(messages.title)} />
-      <ul className={listStyle}>
+      <ul className={cardListStyle}>
         {query.data.map((saved) => (
           <SavedWork
             key={saved.work.id}
