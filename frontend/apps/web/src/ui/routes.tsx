@@ -8,6 +8,7 @@ import {
   useMatch,
   useLocation,
   useNavigate,
+  useElementScrollRestoration,
   useRouter,
 } from "@tanstack/react-router";
 import {
@@ -89,17 +90,44 @@ function FocusOnNavigation() {
   return null;
 }
 
+// The router restores the scroll position before a screen's data arrives when the client opens on a back navigation,
+// so this scrolls there once the page is tall enough, unless the member scrolls or types first.
+function RestoreScrollOnOpen() {
+  // Only the scroll position saved for the URL the client opened with.
+  const [saved] = useState(
+    useElementScrollRestoration({ getElement: () => window }),
+  );
+  useEffect(() => {
+    if (saved === undefined || saved.scrollY === 0) return;
+    const observer = new ResizeObserver(() => {
+      if (document.documentElement.scrollHeight - innerHeight < saved.scrollY)
+        return;
+      stop();
+      scrollTo(saved.scrollX, saved.scrollY);
+    });
+    const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    const stop = () => {
+      observer.disconnect();
+      for (const input of inputs) removeEventListener(input, stop);
+    };
+    observer.observe(document.body);
+    for (const input of inputs) addEventListener(input, stop, { once: true });
+    return stop;
+  }, [saved]);
+  return null;
+}
+
 function Root() {
   const { signOut, guest } = rootRoute.useRouteContext();
   const router = useRouter();
   const [signIn, setSignIn] = useState<Session["signIn"]>(
     guest ? { notice: null } : null,
   );
-  const session: Session = {
-    signIn,
-    showSignIn: (notice) => setSignIn({ notice }),
+  const [change] = useState(() => ({
+    showSignIn: (notice: SignInNotice) => setSignIn({ notice }),
     signedIn: () => setSignIn(null),
-  };
+  }));
+  const session: Session = { signIn, ...change };
   const home = useMatch({ from: homeRoute.id, shouldThrow: false });
 
   return (
@@ -122,6 +150,7 @@ function Root() {
           <>
             <Outlet />
             <FocusOnNavigation />
+            <RestoreScrollOnOpen />
           </>
         </Shell>
       </DesignSystemRouter>
@@ -296,22 +325,18 @@ const signInLinkRoute = createRoute({
   }),
 });
 
+// Shows the sign-in page at the home URL with the failure, so the address bar and a reload do not keep it.
 const signInFailedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in-failed",
   component: webOnly(function SignInFailed() {
-    const { SignInScreen } = signInFailedRoute.useRouteContext();
-    const { signedIn } = useSession();
+    const { showSignIn } = useSession();
     const navigate = useNavigate();
-    return (
-      <SignInScreen
-        notice="providerFailed"
-        onSignedIn={() => {
-          signedIn();
-          void navigate({ to: "/", replace: true });
-        }}
-      />
-    );
+    useEffect(() => {
+      showSignIn("providerFailed");
+      void navigate({ to: "/", replace: true });
+    }, [showSignIn, navigate]);
+    return null;
   }),
 });
 

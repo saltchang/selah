@@ -471,12 +471,13 @@ test.each<[string, IdentityActions["listSignInProviders"]]>([
   expect(screen.getByRole("button", { name: "登入" })).toBeDefined();
 });
 
-test("says that a sign-in with Google failed, and keeps the password sign-in", async () => {
+test("says that a sign-in with Google failed at the home URL, and keeps the password sign-in", async () => {
   await show(unauthenticated, withGoogle, { signInFailed: true });
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Google 登入失敗。Google 帳號的 email 必須是成員的 email。請稍後再試，或改用其他方式登入。",
   );
+  expect(window.location.pathname).toBe("/");
   expect(screen.getByLabelText("密碼")).toBeDefined();
   expect(
     await screen.findByRole("link", { name: "以 Google 登入" }),
