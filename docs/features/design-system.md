@@ -12,6 +12,7 @@
 - `ds.locale`：`@selah/ui` 的 `I18nProvider` 依語系顯示 React Aria Components 內建的文字，包括螢幕報讀的文字；`zh-Hant-TW` 顯示正體中文。
 - `ds.service`：「歌單與服事模式」的元件（SortableList、SwipePager、ZoomToolbar、ServiceChrome、ServiceProgress 與 LyricSection）顯示歌單與服事模式。SortableList 以拖曳或鍵盤調整順序，並由螢幕報讀讀出新的位置；SwipePager 以滑動或方向鍵切換項目；ServiceChrome 在 4 秒不操作後隱藏控制列。
 - `ds.layout`：「版面」的元件 AppShell、PageBar 與 DetailLayout 組成每個畫面的外框。AppShell 在離線時顯示狀態列。DetailLayout 以 side panel 或全頁顯示一筆資料；成員修改欄位後按取消或關閉 side panel 時，它先請成員確認才放棄修改。
+- `ds.manage`：「管理與回饋」的元件（ManageLayout、DataTable、CommentThread、ActivityList、StatCard 與 LibraryPicker）只用鍵盤就能操作。DataTable 在 639 px 以下以列表顯示，ManageLayout 在 1,200 px 以下把導覽收進選單，LibraryPicker 在 768 px 以下以 Sheet 顯示。
 - `ds.gridlist`：GridList 只把看得見的列放進 DOM，5,000 列時 DOM 中的列不超過 100 個。
 - `ds.image`：`main` 的每個 commit 有一個只含 Storybook 靜態檔的 image `ghcr.io/saltchang/selah-storybook`，它在 port `8080` 提供與 `pnpm build` 相同的 Storybook。
 - `ds.stories`：`pnpm stories` 在 Chromium 執行受影響的 story 檔並檢查 WCAG 2.2 AA，`pnpm stories:all` 執行全部的 story。
@@ -71,6 +72,15 @@ Scenario：
 
   以 `pnpm build` 建置後，以 Playwright 的 `reducedMotion: "reduce"` 開啟 ServiceChrome 的 `Default` story。控制列的 `transition-duration` 是 `0s`，SwipePager 的 `scroll-behavior` 是 `auto`。
 
+- **管理與回饋**：在 `frontend/apps/storybook` 執行 `pnpm components`。它列出 ManageLayout、DataTable、CommentThread、ActivityList、StatCard 與 LibraryPicker，與[設計系統](../architecture/design-system.md)元件清單的「管理與回饋」一組相同。再執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm exec vitest run --project storybook ../../packages/ui/src ../../packages/ui-domain/src`。下列 story 的 play 測試都通過：
+  - DataTable 的 `Keyboard` 只用鍵盤在儲存格之間移動，並以 `Name` 欄排序；欄頭的 `aria-sort` 寫出排序方向，螢幕報讀讀出 `已依據「Name」欄遞增排序`。`English` 與 `TraditionalChinese` 斷言可排序的欄的說明是 `sortable column` 與 `可排序的欄`。
+  - DataTable 的 `Narrow` 在 639 px 寬以列表顯示每一列與欄名，頁面沒有水平捲動。
+  - ManageLayout 的 `Wide` 在 1,200 px 寬顯示側邊的導覽。`Narrow` 在 1,199 px 寬沒有側邊的導覽，只有 `Menu` 按鈕；`NarrowKeyboard` 以鍵盤開啟選單中的導覽。
+  - CommentThread 的 `Keyboard` 只用鍵盤送出一則留言。新留言出現在 `role="log"` 的區域的最後，螢幕報讀讀出它。`Invalid` 送出只有空白的留言時，欄位顯示錯誤訊息。
+  - LibraryPicker 的 `Wide` 在 1,200 px 寬以 Dialog 顯示，`Narrow` 在 767 px 寬以 Sheet 顯示。`Disabled` 的第一個作品不能選取。`English` 與 `TraditionalChinese` 斷言搜尋欄的清除按鈕的名稱是 `Clear search` 與 `清除搜尋條件`。
+
+  再執行 `pnpm build`，並以 `pnpm screenshot` 取得 `datatable--keyboard`、`datatable--hovered`、`librarypicker--wide` 與 `librarypicker--narrow` 的截圖。每個指令都成功，截圖顯示 story 的 play 函式留下的狀態。
+
 - **分層檢查**：在 `frontend/packages/ui/src/Icon.tsx` 匯入 `@tanstack/react-router`、`@lingui/core` 或 `@selah/ui-domain`，或在 `frontend/apps/web/src/ui` 從 `react-aria-components` 匯入 `Button`，再執行 `pnpm lint:layers`。它失敗，並寫出違反的規則與檔案。
 - **受影響的 story**：在 `frontend/apps/storybook` 執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm stories`。修改 `Slider.tsx` 後，它只執行 `Slider.stories.tsx`，並在 30 秒內結束。修改 `Button.tsx` 後，它也執行匯入 Button 的元件的 story 檔。修改 `semantic.json` 後，它執行全部的 story，並在 2 分鐘內結束。一個 story 有 WCAG 2.2 AA 的違規時，它失敗並寫出該 story。
 
@@ -80,6 +90,7 @@ Scenario：
 - `pnpm screenshot` 讀 `storybook-static`。沒有重新執行 `pnpm build` 時，截圖顯示舊的元件，scenario 會在元件壞掉時通過。
 - 沒有 Docker 的機器不能執行「Storybook 的 image」。這時以 PR 的 `image` job 的「Run the Storybook image」步驟為證據，它讀取同樣的三個頁面，但不以瀏覽器開啟。
 - GridList 在 Vitest 中需要 `VIRT_ON`。少了它，React Stately 在 test 中畫出每一列，5,000 列的 story 失敗，原因與 GridList 無關。
+- 「管理與回饋」的 `Wide` 與 `Narrow` story 以 globals 的 viewport 設定寬度。Storybook 的畫面、Vitest 與 `pnpm screenshot` 都依這個寬度開啟 story；直接開啟 `iframe.html` 時，story 依瀏覽器視窗的寬度顯示，所以 `Narrow` 的 story 在寬的視窗中顯示寬版。
 - 機器同時執行其他重的工作時，「受影響的 story」會超過時間上限，原因與設計系統無關。
 - 「動作與表單」的 play 測試以程式送出鍵盤與拖放的事件。它們通過時，真的拖放與系統的檔案選擇視窗仍可能壞掉；DropZone 的 `Keyboard` 以測試代替檔案選擇視窗選取檔案。
 - ServiceChrome 的 `ShowOnKey` 與 `ShowOnTap` 先等 4 秒讓控制列隱藏。機器忙碌時，Vitest 的逾時讓它們失敗，原因與 ServiceChrome 無關。

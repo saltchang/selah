@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./*": "./src/*.tsx",
+    "./content": "./src/content.ts",
     "./play": "./src/play.ts",
-    "./storyChecks": "./src/storyChecks.ts"
+    "./storyChecks": "./src/storyChecks.ts",
+    "./*": "./src/*.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
