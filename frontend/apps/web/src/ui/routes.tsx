@@ -93,17 +93,19 @@ function FocusOnNavigation() {
 // The router restores the scroll position before a screen's data arrives when the client opens on a back navigation,
 // so this scrolls there once the page is tall enough, unless the member scrolls or types first.
 function RestoreScrollOnOpen() {
-  // Only the scroll position saved for the URL the client opened with.
-  const [saved] = useState(
+  const [savedOnOpen] = useState(
     useElementScrollRestoration({ getElement: () => window }),
   );
   useEffect(() => {
-    if (saved === undefined || saved.scrollY === 0) return;
+    if (savedOnOpen === undefined || savedOnOpen.scrollY === 0) return;
     const observer = new ResizeObserver(() => {
-      if (document.documentElement.scrollHeight - innerHeight < saved.scrollY)
+      if (
+        document.documentElement.scrollHeight - innerHeight <
+        savedOnOpen.scrollY
+      )
         return;
       stop();
-      scrollTo(saved.scrollX, saved.scrollY);
+      scrollTo(savedOnOpen.scrollX, savedOnOpen.scrollY);
     });
     const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
     const stop = () => {
@@ -113,7 +115,7 @@ function RestoreScrollOnOpen() {
     observer.observe(document.body);
     for (const input of inputs) addEventListener(input, stop, { once: true });
     return stop;
-  }, [saved]);
+  }, [savedOnOpen]);
   return null;
 }
 
@@ -190,7 +192,6 @@ const homeRoute = createRoute({
   },
 });
 
-// Replaces a URL that misses what its page needs, such as a used token, with the home page.
 function GoHome() {
   const navigate = useNavigate();
   useEffect(() => {
@@ -199,10 +200,9 @@ function GoHome() {
   return null;
 }
 
-// The Tauri App has none of the web pages, so it shows the not-found page at their URLs.
 const webOnly = (
-  Page: (props: { readonly web: WebPages }) => ReactElement,
-): (() => ReactElement) =>
+  Page: (props: { readonly web: WebPages }) => ReactElement | null,
+): (() => ReactElement | null) =>
   function WebOnly() {
     const { web } = rootRoute.useRouteContext();
     return web === null ? <NotFound /> : <Page web={web} />;
