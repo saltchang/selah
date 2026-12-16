@@ -63,6 +63,26 @@ Image 規則：
 4. 建立 Deployment 與它的 Deployment status。Deployment 的 `required_contexts` 是空的，`auto_merge` 是 `false`，所以 GitHub 不檢查 commit 的狀態。Readiness 失敗或 commit 不同時，Deployment status 的 state 是 `failure`。
 5. 部署端的 token 只有本 repo 的 Deployments 寫入權限與 packages 讀取權限。
 
+### Storybook 的 image
+
+Dev 環境另外提供 `main` 的 Storybook，讓開發者不在本機建置就能看元件與 design token。本 repo 只發布 image，不記錄 dev 環境提供它的網域與設定。
+
+| 項目 | 約定 |
+| --- | --- |
+| Image | CI 的 `publish-storybook` job 在 `main` 的每個 commit 發布 `ghcr.io/saltchang/selah-storybook:<commit>`，並把 `main` tag 移到這個 image；job summary 顯示它的 digest；image 的 label `org.opencontainers.image.revision` 是 commit |
+| 內容 | 只有 Storybook 的靜態檔與 nginx（`deploy/storybook.Dockerfile`），不含 API server 與資料，所以不需要 PostgreSQL 與設定 |
+| Port | HTTP port `8080`；container 以非 root 的身分執行，root 檔案系統可以唯讀，但 `/tmp` 要可寫入 |
+| 發行版 | 不屬於發行版：發版不為它加上版本 tag、不簽署，也不附在 GitHub Release；教會的維運者不部署它 |
+| 可見度 | 新的 package 預設是 private。Repo owner 在 `publish-storybook` 第一次執行後，把 `selah-storybook` package 的可見度改為 public，部署端就不需要登入 |
+
+部署端的參考做法：
+
+1. 每分鐘讀 `selah-storybook` 的 `main` tag 的 digest。Digest 與執行中的相同時，結束這一輪。
+2. 以新的 image 重新啟動 Storybook 的 container，等 `/` 回 `200`。
+3. 以 dev 環境自己的網域提供 port `8080`。
+
+Storybook 的部署不建立 GitHub Deployment，`deploy` workflow 也不等它，因為它不影響 selah 的驗收。
+
 ## 發版
 
 1. selah 用 Semantic Versioning。`backend/` 與 `frontend/` 用同一個版本號，格式一律是 `X.Y.Z`，不帶 `-beta.N`。Pre-release 標記只代表 beta channel，0.x 的 stable 版也是一般發行版（[beta 與 stable](#beta-與-stable)）。
