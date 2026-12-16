@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Card, type CardProps } from "./Card";
-import { dark, expectFocusTarget } from "./play";
+import { dark } from "./play";
+import { expectFocusTarget } from "./storyChecks";
 import { expect, screen, userEvent } from "storybook/test";
 
 const meta = {

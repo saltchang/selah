@@ -6,7 +6,8 @@ import {
   DisclosureHeader,
   DisclosurePanel,
 } from "./Disclosure";
-import { dark, expectFocusTarget } from "./play";
+import { dark } from "./play";
+import { expectFocusTarget } from "./storyChecks";
 
 const meta = {
   component: Disclosure,

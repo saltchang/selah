@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Plus, Search } from "lucide-react";
 import { Button, type ButtonProps } from "./Button";
 import { Icon } from "./Icon";
-import { dark, expectFocusTarget } from "./play";
+import { dark } from "./play";
+import { expectFocusTarget } from "./storyChecks";
 import { expect, screen, userEvent } from "storybook/test";
 
 const meta = {

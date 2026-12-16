@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
-import { dark, expectFocusTarget } from "./play";
+import { dark } from "./play";
+import { expectFocusTarget } from "./storyChecks";
 import { Tab, TabList, TabPanel, Tabs } from "./Tabs";
 
 const meta = {

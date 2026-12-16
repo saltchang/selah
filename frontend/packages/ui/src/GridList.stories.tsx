@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { GridList, GridListItem, type GridListProps } from "./GridList";
-import { dark, expectFocusTarget } from "./play";
+import { dark } from "./play";
+import { expectFocusTarget } from "./storyChecks";
 
 const works = (count: number) =>
   Array.from({ length: count }, (_, index) => (

@@ -28,37 +28,3 @@ export const expectHidden = async (role: string, name: string): Promise<void> =>
       .getByRole(role, { name, hidden: true })
       .closest("[inert], [aria-hidden=true]"),
   ).not.toBeNull();
-
-const HIT_MIN = 44;
-
-const focusedElement = (): HTMLElement => {
-  const element = document.activeElement;
-  if (!(element instanceof HTMLElement))
-    throw new Error("no element has focus");
-  return element;
-};
-
-/**
- * Checks the focused element: its focus outline is visible and its hit target is at least 44 × 44 px. The check hit
- * tests the points 21 px from its center, because an element smaller than 44 px may extend its hit target with a
- * transparent ::before, and a parent with overflow may clip a larger one. Render the element at least 4 px from the
- * edges of the viewport.
- */
-export const expectFocusTarget = async (): Promise<void> => {
-  const element = focusedElement();
-  const { outlineStyle, outlineWidth } = getComputedStyle(element);
-  await expect(outlineStyle).not.toBe("none");
-  await expect(Number.parseFloat(outlineWidth)).toBeGreaterThanOrEqual(2);
-  const { left, top, width, height } = element.getBoundingClientRect();
-  const [x, y, half] = [left + width / 2, top + height / 2, HIT_MIN / 2 - 1];
-  const points = [
-    [x - half, y],
-    [x + half, y],
-    [x, y - half],
-    [x, y + half],
-  ] as const;
-  const missed = points.filter(
-    ([px, py]) => !element.contains(document.elementFromPoint(px, py)),
-  );
-  await expect(missed, "points outside the hit target").toEqual([]);
-};
