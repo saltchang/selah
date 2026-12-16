@@ -24,7 +24,6 @@ const comments: readonly ThreadComment[] = [
   },
 ];
 
-// The screen owns the comments and adds a new one, as a screen of the client does.
 function Thread(props: Readonly<CommentThreadProps>) {
   const [all, setAll] = useState(props.comments);
   return (

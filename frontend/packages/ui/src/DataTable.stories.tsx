@@ -75,7 +75,6 @@ const sorted = (
   return rows.toSorted((a, b) => factor * collator.compare(a[key], b[key]));
 };
 
-// The screen owns the rows and the sort, as a screen of the client does.
 function SortedTable(props: Readonly<DataTableProps<Member>>) {
   const [sort, setSort] = useState<Readonly<SortDescriptor> | undefined>(
     undefined,

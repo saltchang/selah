@@ -33,7 +33,6 @@ const works: readonly PickerWork[] = [
   },
 ];
 
-// The screen owns the search, the results and the picked keys, as a screen of the client does.
 function Picker(props: Readonly<LibraryPickerProps>) {
   const [query, setQuery] = useState(props.search.value);
   const [keys, setKeys] = useState<readonly Key[]>(props.selectedKeys);
