@@ -21,6 +21,8 @@ allow = [
   "MIT",
   "MIT-0",
   "MPL-2.0",
+  # OFL-1.1 is only used by the fonts that @selah/tokens self-hosts.
+  "OFL-1.1",
   "PSF-2.0",
   "Python-2.0",
   "Unicode-3.0",
