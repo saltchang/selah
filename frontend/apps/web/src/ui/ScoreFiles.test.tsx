@@ -82,8 +82,6 @@ const show = (scoreFiles: Partial<ScoreFileActions>) =>
       }}
       setupToken={null}
       signInLinkToken={null}
-      signInFailed={false}
-      appSignIn={null}
       authorizeApp={failing("unexpected")}
     />,
   );

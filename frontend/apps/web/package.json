@@ -23,10 +23,14 @@
     "@selah/core": "workspace:*",
     "@selah/i18n": "workspace:*",
     "@selah/offline": "workspace:*",
+    "@selah/ui": "workspace:*",
     "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-router": "1.171.0",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

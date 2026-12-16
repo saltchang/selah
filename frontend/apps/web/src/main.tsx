@@ -23,7 +23,7 @@ import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { appLinkFor, appSignInRequestOf } from "./infrastructure/appSignIn";
+import { appLinkFor } from "./infrastructure/appSignIn";
 import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
 import {
@@ -33,26 +33,18 @@ import {
 } from "./infrastructure/scoreFile";
 import { forgettingRevokedSession } from "./infrastructure/problem";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
-import {
-  setupTokenOf,
-  signInFailedAt,
-  signInLinkTokenOf,
-} from "./infrastructure/setupLink";
+import { setupTokenOf, signInLinkTokenOf } from "./infrastructure/setupLink";
 import { App } from "./ui/App";
 
 await activate(pickLocale(navigator.languages));
 
 const setupToken = setupTokenOf(window.location);
 const signInLinkToken = signInLinkTokenOf(window.location);
-const signInFailed = signInFailedAt(window.location);
-const removeArrivalFromAddressBarAndHistory = () => {
-  window.history.replaceState(null, "", "/");
-};
-if (setupToken !== null || signInLinkToken !== null || signInFailed)
-  removeArrivalFromAddressBarAndHistory();
+// The token stays in memory only, so the address bar and the history do not keep it.
+if (setupToken !== null || signInLinkToken !== null)
+  window.history.replaceState(null, "", window.location.pathname);
 
 const origin = window.location.origin;
-const appSignInRequest = appSignInRequestOf(window.location);
 const storage = indexedDbStorage();
 const apiFetch = forgettingRevokedSession(fetch, storage.clear);
 const gateway = identityGateway(origin, apiFetch);
@@ -97,10 +89,8 @@ if (root) {
           signInWithLink: signInWithLink(gateway),
         }}
         setupToken={setupToken}
-        appSignIn={appSignInRequest}
         authorizeApp={appLinkFor(authorizeApp(gateway))}
         signInLinkToken={signInLinkToken}
-        signInFailed={signInFailed}
       />
     </StrictMode>,
   );

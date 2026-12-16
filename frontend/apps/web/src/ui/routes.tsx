@@ -1,0 +1,378 @@
+import type { AppSignInRequest } from "@selah/core/application/identity";
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+  useMatch,
+  useLocation,
+  useNavigate,
+  useElementScrollRestoration,
+  useRouter,
+} from "@tanstack/react-router";
+import {
+  createContext,
+  lazy,
+  use,
+  useEffect,
+  useState,
+  type ReactElement,
+} from "react";
+import { RouterProvider as DesignSystemRouter } from "react-aria-components";
+import * as v from "valibot";
+import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
+import { MusicWorkList, type LibraryActions } from "./MusicWorkList";
+import { SetPassword, type SetPasswordAction } from "./SetPassword";
+import { Shell } from "./Shell";
+import {
+  SignIn,
+  type ListSignInProviders,
+  type RequestSignInLinkAction,
+  type SignInAction,
+  type SignInMethodsAction,
+  type SignInNotice,
+} from "./SignIn";
+import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
+import { SignOut, type SignOutAction } from "./SignOut";
+
+export interface SignInScreenProps {
+  readonly notice: SignInNotice;
+  readonly onSignedIn: () => void;
+}
+
+export interface IdentityActions {
+  readonly setPassword: SetPasswordAction;
+  readonly signIn: SignInAction;
+  readonly signOut: SignOutAction;
+  readonly listSignInProviders: ListSignInProviders;
+  readonly signInMethods: SignInMethodsAction;
+  readonly requestSignInLink: RequestSignInLinkAction;
+  readonly signInWithLink: SignInWithLinkAction;
+}
+
+/** The pages that only the web client has, with what the link that opened the web client carried. */
+export interface WebPages {
+  readonly identity: IdentityActions;
+  readonly setupToken: string | null;
+  readonly signInLinkToken: string | null;
+  readonly authorizeApp: AuthorizeAppAction;
+}
+
+export interface Client {
+  readonly library: LibraryActions;
+  readonly signOut: SignOutAction;
+  /** The client's sign-in screen, which a member's URL shows while no member is signed in. */
+  readonly SignInScreen: (props: SignInScreenProps) => ReactElement;
+  /** True when the client knows at start that no member is signed in. Otherwise the first unauthenticated response shows the sign-in screen. */
+  readonly guest: boolean;
+  /** Null in the Tauri App, which shows the not-found page at the URLs of these pages. */
+  readonly web: WebPages | null;
+}
+
+interface Session {
+  /** Null while the client shows a member's screens. */
+  readonly signIn: { readonly notice: SignInNotice } | null;
+  readonly showSignIn: (notice: SignInNotice) => void;
+  readonly signedIn: () => void;
+}
+
+const SessionContext = createContext<Session | null>(null);
+
+const useSession = (): Session => {
+  const session = use(SessionContext);
+  if (session === null) throw new Error("useSession outside the root route");
+  return session;
+};
+
+// Moves the focus to the new screen's heading after a navigation, so a screen reader reads where the member is.
+function FocusOnNavigation() {
+  const router = useRouter();
+  useEffect(() => {
+    // The page the client opens with keeps the focus where it is.
+    let shown = router.state.resolvedLocation?.href;
+    return router.subscribe("onResolved", () => {
+      const href = router.state.resolvedLocation?.href;
+      const opened = shown === undefined || href === shown;
+      shown = href;
+      if (opened) return;
+      const heading = document.querySelector<HTMLElement>("main h1");
+      if (heading === null) return;
+      heading.tabIndex = -1;
+      heading.focus();
+    });
+  }, [router]);
+  return null;
+}
+
+// The router restores the scroll position before a screen's data arrives when the client opens on a back navigation,
+// so this scrolls there once the page is tall enough, unless the member scrolls or types first.
+function RestoreScrollOnOpen() {
+  const [savedOnOpen] = useState(
+    useElementScrollRestoration({ getElement: () => window }),
+  );
+  useEffect(() => {
+    if (savedOnOpen === undefined || savedOnOpen.scrollY === 0) return;
+    const observer = new ResizeObserver(() => {
+      if (
+        document.documentElement.scrollHeight - innerHeight <
+        savedOnOpen.scrollY
+      )
+        return;
+      stop();
+      scrollTo(savedOnOpen.scrollX, savedOnOpen.scrollY);
+    });
+    const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    const stop = () => {
+      observer.disconnect();
+      for (const input of inputs) removeEventListener(input, stop);
+    };
+    observer.observe(document.body);
+    for (const input of inputs) addEventListener(input, stop, { once: true });
+    return stop;
+  }, [savedOnOpen]);
+  return null;
+}
+
+function Root() {
+  const { signOut, guest } = rootRoute.useRouteContext();
+  const router = useRouter();
+  const [signIn, setSignIn] = useState<Session["signIn"]>(
+    guest ? { notice: null } : null,
+  );
+  const [change] = useState(() => ({
+    showSignIn: (notice: SignInNotice) => setSignIn({ notice }),
+    signedIn: () => setSignIn(null),
+  }));
+  const session: Session = { signIn, ...change };
+  const home = useMatch({ from: homeRoute.id, shouldThrow: false });
+
+  return (
+    <SessionContext value={session}>
+      <DesignSystemRouter
+        navigate={(to) => void router.navigate({ to })}
+        useHref={(to) => router.buildLocation({ to }).href}
+      >
+        <Shell
+          onUnauthenticated={() => session.showSignIn(null)}
+          actions={
+            home !== undefined && signIn === null ? (
+              <SignOut
+                signOut={signOut}
+                onSignedOut={() => session.showSignIn(null)}
+              />
+            ) : null
+          }
+        >
+          <>
+            <Outlet />
+            <FocusOnNavigation />
+            <RestoreScrollOnOpen />
+          </>
+        </Shell>
+      </DesignSystemRouter>
+    </SessionContext>
+  );
+}
+
+// The not-found page loads on its own, so the first page does not load @selah/ui's Link.
+const NotFound = lazy(() => import("./NotFound"));
+
+const rootRoute = createRootRouteWithContext<Client>()({
+  component: Root,
+  notFoundComponent: NotFound,
+});
+
+// The routes under it need a signed-in member. Without one, it shows the sign-in screen at the same URL,
+// so the screen of the URL comes back after the sign-in.
+const memberRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "member",
+  component: function Member() {
+    const { SignInScreen } = memberRoute.useRouteContext();
+    const { signIn, signedIn } = useSession();
+    return signIn === null ? (
+      <Outlet />
+    ) : (
+      <SignInScreen notice={signIn.notice} onSignedIn={signedIn} />
+    );
+  },
+});
+
+const homeRoute = createRoute({
+  getParentRoute: () => memberRoute,
+  path: "/",
+  component: function Home() {
+    return <MusicWorkList library={homeRoute.useRouteContext().library} />;
+  },
+});
+
+const webOnly = (
+  Page: (props: { readonly web: WebPages }) => ReactElement | null,
+): (() => ReactElement | null) =>
+  function WebOnly() {
+    const { web } = rootRoute.useRouteContext();
+    return web === null ? <NotFound /> : <Page web={web} />;
+  };
+
+function GoHome() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    void navigate({ to: "/", replace: true });
+  }, [navigate]);
+  return null;
+}
+
+const appSignInFragment = v.object({
+  code_challenge: v.pipe(v.string(), v.nonEmpty()),
+  state: v.pipe(v.string(), v.nonEmpty()),
+});
+
+/** The request in the fragment of `/app-sign-in`, which the Tauri App or the server's redirect after a sign-in writes. */
+const appSignInRequestOf = (hash: string): AppSignInRequest | null => {
+  const fragment = v.safeParse(
+    appSignInFragment,
+    Object.fromEntries(new URLSearchParams(hash)),
+  );
+  return fragment.success
+    ? {
+        codeChallenge: fragment.output.code_challenge,
+        state: fragment.output.state,
+      }
+    : null;
+};
+
+const appSignInRoute = createRoute({
+  getParentRoute: () => memberRoute,
+  path: "/app-sign-in",
+  component: webOnly(function AllowApp({ web: { authorizeApp } }) {
+    const request = appSignInRequestOf(useLocation().hash);
+    const { showSignIn } = useSession();
+    return request === null ? (
+      <GoHome />
+    ) : (
+      <AppSignIn
+        authorizeApp={authorizeApp}
+        request={request}
+        onUnauthenticated={() => showSignIn(null)}
+      />
+    );
+  }),
+});
+
+/** The web client's sign-in page. On `/app-sign-in`, a sign-in with Google or with a link carries the App sign-in request. */
+export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
+  const { web } = rootRoute.useRouteContext();
+  const { hash } = useLocation();
+  const onAppSignIn =
+    useMatch({ from: appSignInRoute.id, shouldThrow: false }) !== undefined;
+  if (web === null) return <NotFound />;
+  const { identity } = web;
+  return (
+    <SignIn
+      signIn={identity.signIn}
+      listProviders={identity.listSignInProviders}
+      signInMethods={identity.signInMethods}
+      requestSignInLink={identity.requestSignInLink}
+      notice={notice}
+      appSignIn={onAppSignIn ? appSignInRequestOf(hash) : null}
+      onSignedIn={onSignedIn}
+    />
+  );
+}
+
+const setupPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/setup-password",
+  component: webOnly(function SetupPassword({ web: { setupToken, identity } }) {
+    const { showSignIn } = useSession();
+    const navigate = useNavigate();
+    return setupToken === null ? (
+      <GoHome />
+    ) : (
+      <SetPassword
+        setPassword={identity.setPassword}
+        token={setupToken}
+        onPasswordSet={() => {
+          showSignIn("passwordSet");
+          void navigate({ to: "/", replace: true });
+        }}
+      />
+    );
+  }),
+});
+
+const signInLinkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sign-in-link",
+  component: webOnly(function SignInLink({
+    web: { signInLinkToken, identity },
+  }) {
+    const { showSignIn, signedIn } = useSession();
+    const navigate = useNavigate();
+    return signInLinkToken === null ? (
+      <GoHome />
+    ) : (
+      <SignInWithLink
+        signInWithLink={identity.signInWithLink}
+        token={signInLinkToken}
+        onSignedIn={(app) => {
+          signedIn();
+          void navigate(
+            app === null
+              ? { to: "/", replace: true }
+              : {
+                  to: "/app-sign-in",
+                  hash: new URLSearchParams({
+                    code_challenge: app.codeChallenge,
+                    state: app.state,
+                  }).toString(),
+                  replace: true,
+                },
+          );
+        }}
+        onUnusable={() => {
+          showSignIn("linkUnusable");
+          void navigate({ to: "/", replace: true });
+        }}
+      />
+    );
+  }),
+});
+
+// Shows the sign-in page at the home URL with the failure, so the address bar and a reload do not keep it.
+const signInFailedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sign-in-failed",
+  component: webOnly(function SignInFailed() {
+    const { showSignIn } = useSession();
+    const navigate = useNavigate();
+    useEffect(() => {
+      showSignIn("providerFailed");
+      void navigate({ to: "/", replace: true });
+    }, [showSignIn, navigate]);
+    return null;
+  }),
+});
+
+const routeTree = rootRoute.addChildren([
+  memberRoute.addChildren([homeRoute, appSignInRoute]),
+  setupPasswordRoute,
+  signInLinkRoute,
+  signInFailedRoute,
+]);
+
+const createClientRouter = (client: Client) =>
+  createRouter({ routeTree, context: client, scrollRestoration: true });
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: ReturnType<typeof createClientRouter>;
+  }
+}
+
+/** The screens of a client at their URLs. The web client and the Tauri App share these routes. */
+export function Routes({ client }: { readonly client: Client }) {
+  const [router] = useState(() => createClientRouter(client));
+  return <RouterProvider router={router} />;
+}
