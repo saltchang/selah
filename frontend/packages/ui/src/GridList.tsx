@@ -61,11 +61,15 @@ const row = tv({
   },
 });
 
+/** A row whose children are not text needs `textValue`, which typeahead and screen readers use. */
 export type GridListItemProps = Pick<
   AriaGridListItemProps,
-  "id" | "isDisabled" | "textValue"
+  "id" | "isDisabled"
 > &
-  Readonly<{ children: Content }>;
+  Readonly<
+    | { children: string; textValue?: string }
+    | { children: Exclude<Content, string>; textValue: string }
+  >;
 
 export function GridListItem({
   children,

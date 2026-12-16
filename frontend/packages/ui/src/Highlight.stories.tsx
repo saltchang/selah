@@ -33,6 +33,18 @@ export const Dark: Story = { globals: { theme: "dark" } };
 
 export const EveryMatch: Story = {
   args: { text: "Holy, holy, holy! Lord God Almighty", match: "HOLY" },
+  play: async () => {
+    await expect(document.querySelectorAll("p span")).toHaveLength(3);
+    await expect(screen.getAllByText(/^holy$/iu)).toHaveLength(3);
+  },
+};
+
+export const SpecialCharacters: Story = {
+  args: { text: "Psalm 23 (KJV) and Psalm 23 (NIV)", match: "(kjv)" },
+  play: async () => {
+    await expect(document.querySelectorAll("p span")).toHaveLength(1);
+    await expect(screen.getByText("(KJV)").tagName).toBe("SPAN");
+  },
 };
 
 export const NoMatch: Story = { args: { match: "hymn" } };

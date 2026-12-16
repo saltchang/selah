@@ -23,6 +23,7 @@ export const AlbumDark: Story = { ...Album, ...dark };
 export const Person: Story = {
   args: { icon: User, shape: "circle", tone: "neutral" },
 };
+export const PersonDark: Story = { ...Person, ...dark };
 
 export const Theme: Story = {
   args: { icon: Sparkles, shape: "circle", tone: "gold" },

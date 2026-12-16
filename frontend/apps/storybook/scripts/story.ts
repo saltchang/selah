@@ -4,7 +4,8 @@ import type { Locator, Page } from "@playwright/test";
 export const openStory = async (page: Page, id: string): Promise<Locator> => {
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);
   const root = page.locator("#storybook-root");
-  await root.locator("> *").first().waitFor({ timeout: 10_000 });
+  // React Aria Components may render a hidden <template> as the first child, such as in Tabs and Breadcrumbs.
+  await root.locator("> :not(template)").first().waitFor({ timeout: 10_000 });
   await page.evaluate(async () => document.fonts.ready);
   return root;
 };

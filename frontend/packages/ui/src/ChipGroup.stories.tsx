@@ -82,3 +82,23 @@ export const Keyboard: Story = {
     await expect(chinese).toHaveAttribute("aria-selected", "false");
   },
 };
+
+export const OneLetterKeyboard: Story = {
+  args: {
+    "aria-label": "Key",
+    defaultSelectedKeys: [],
+    children: [
+      <Chip key="c" id="c">
+        C
+      </Chip>,
+      <Chip key="g" id="g">
+        G
+      </Chip>,
+    ],
+  },
+  play: async () => {
+    await userEvent.tab();
+    await expect(screen.getByRole("row", { name: "C" })).toHaveFocus();
+    await expectFocusTarget();
+  },
+};

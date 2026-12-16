@@ -54,9 +54,10 @@ export const FloatingDark: Story = { ...Floating, ...dark };
 export const Chip: Story = { args: { variant: "chip", children: "PDF" } };
 export const ChipDark: Story = { ...Chip, ...dark };
 
-// A chip is 36 px high; its transparent area must make the hit target 44 px high, including the border.
+// A chip is 36 px high; its transparent area must make the hit target 44 px high, including the border. A one-letter
+// label, such as a key, keeps the chip narrowest.
 export const ChipKeyboard: Story = {
-  ...Chip,
+  args: { variant: "chip", children: "G" },
   render: (args: Readonly<ButtonProps>) => (
     <div className="p-2">
       <Button {...args} />
@@ -64,7 +65,7 @@ export const ChipKeyboard: Story = {
   ),
   play: async () => {
     await userEvent.tab();
-    const chip = screen.getByRole("button", { name: "PDF" });
+    const chip = screen.getByRole("button", { name: "G" });
     await expect(chip).toHaveFocus();
     await expectFocusTarget();
   },

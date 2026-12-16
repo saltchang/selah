@@ -7,18 +7,18 @@ import {
 } from "react-aria-components";
 import { tv } from "tailwind-variants";
 
-export type SeparatorProps = Omit<
+type AriaProps = Omit<
   AriaSeparatorProps,
   "className" | "style" | "elementType"
-> &
-  Readonly<{
-    /**
-     * - `line`: a thin line.
-     * - `ornament`: a horizontal line with a dot in its middle, between the sections of a page.
-     * @default 'line'
-     */
-    variant?: "line" | "ornament";
-  }>;
+>;
+
+/**
+ * - `line`: a thin line.
+ * - `ornament`: a horizontal line with a dot in its middle, between the sections of a page.
+ */
+export type SeparatorProps =
+  | (AriaProps & Readonly<{ variant?: "line" }>)
+  | (Omit<AriaProps, "orientation"> & Readonly<{ variant: "ornament" }>);
 
 const line = tv({
   base: "border-none bg-line forced-colors:bg-[ButtonBorder]",
@@ -31,8 +31,8 @@ const line = tv({
   defaultVariants: { orientation: "horizontal" },
 });
 
-export function Separator({ variant = "line", ...props }: SeparatorProps) {
-  if (variant === "line")
+export function Separator(props: SeparatorProps) {
+  if (props.variant !== "ornament")
     return (
       <AriaSeparator
         {...props}
@@ -41,7 +41,7 @@ export function Separator({ variant = "line", ...props }: SeparatorProps) {
     );
   return (
     <div className="flex w-full items-center gap-3.5">
-      <AriaSeparator className={line({ className: "flex-1" })} />
+      <AriaSeparator {...props} className={line({ className: "flex-1" })} />
       <span
         aria-hidden
         className="size-1 shrink-0 rounded-full bg-ink-faint forced-colors:bg-[ButtonBorder]"

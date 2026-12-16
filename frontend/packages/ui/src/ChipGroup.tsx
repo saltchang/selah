@@ -39,7 +39,7 @@ export function ChipGroup({ children, ...props }: Readonly<ChipGroupProps>) {
 
 const chip = tv({
   extend: focusRing,
-  base: "relative flex h-9 cursor-default items-center gap-1.5 rounded-full border px-3 text-fs-2xs font-medium transition before:absolute before:-inset-y-1.25 before:-inset-x-px pressed:scale-pressed motion-reduce:pressed:scale-100 disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
+  base: "relative flex h-9 min-w-hit-min cursor-default items-center justify-center gap-1.5 rounded-full border px-3 text-fs-2xs font-medium transition before:absolute before:-inset-y-1.25 before:-inset-x-px pressed:scale-pressed motion-reduce:pressed:scale-100 disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
   variants: {
     isSelected: {
       false: "border-ink-faint text-ink-soft hover:bg-hover pressed:bg-pressed",
