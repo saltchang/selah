@@ -47,7 +47,7 @@ export type LibraryPickerProps = Readonly<{
   /** The `id` of each picked work or version. */
   selectedKeys: readonly Key[];
   onSelectionChange: (keys: readonly Key[]) => void;
-  /** The `id` of each work or version that cannot be picked, such as a version already in the playlist. */
+  /** The `id` of each item of `pick` that cannot be picked, such as a version already in the playlist. */
   disabledKeys?: readonly Key[];
   /** What shows when `works` is empty, such as a StateView. */
   empty: Content;
