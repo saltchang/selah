@@ -5,7 +5,8 @@
   "scripts": {
     "tokens": "pnpm --filter @selah/tokens build",
     "build": "pnpm tokens && storybook build --quiet",
-    "test": "pnpm tokens && vitest run",
+    "stories": "pnpm tokens && vitest run --changed",
+    "stories:all": "pnpm tokens && vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
