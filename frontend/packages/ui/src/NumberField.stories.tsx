@@ -29,7 +29,9 @@ export const Hover: Story = {
   play: () => hover(() => screen.getByRole("textbox")),
 };
 
+// Holding a stepper button repeats the step, so the value is fixed to keep the screenshot the same in every run.
 export const Pressed: Story = {
+  args: { value: 72, onChange: () => undefined },
   play: () =>
     holdPress(
       () => screen.getAllByRole("button")[1] ?? screen.getByRole("textbox"),
