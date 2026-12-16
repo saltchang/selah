@@ -12,7 +12,7 @@ import {
   Text,
 } from "react-aria-components";
 import { tv } from "tailwind-variants";
-import type { Elements } from "./elements";
+import type { Content } from "./content";
 import { focusRing } from "./focusRing";
 import { Icon } from "./Icon";
 
@@ -121,7 +121,7 @@ export function FieldGroup({
   children,
   variant = "box",
 }: Readonly<{
-  children: Elements;
+  children: Content;
   /** `box` has the corners of a text field; `pill` is round, for search; `hero` is the large round search box. */
   variant?: "box" | "pill" | "hero";
 }>) {

@@ -1,6 +1,6 @@
-import { LocaleProvider } from "@selah/ui/LocaleProvider";
 import type { Preview } from "@storybook/react-vite";
-import type { ReactElement } from "react";
+import type { ReactNode } from "react";
+import { I18nProvider } from "@selah/ui/I18nProvider";
 import "./preview.css";
 
 // The theme toolbar sets the color-scheme meta element, as a member's theme setting would. Story tests in Vitest
@@ -16,19 +16,24 @@ const colorSchemeMeta = (): HTMLMetaElement => {
   return meta;
 };
 
-type Context = Readonly<{ globals: Readonly<Record<string, unknown>> }>;
-
-const withTheme = (Story: () => ReactElement, { globals }: Context) => {
+const withTheme = (
+  Story: () => ReactNode,
+  { globals }: Readonly<{ globals: Readonly<Record<string, unknown>> }>,
+) => {
   colorSchemeMeta().content = globals["theme"] === "dark" ? "dark" : "light";
   return Story();
 };
 
-// The locale toolbar sets the language of the text that React Aria Components builds in, as a member's locale would.
-const withLocale = (Story: () => ReactElement, { globals }: Context) => {
-  const locale = String(globals["locale"]);
-  document.documentElement.lang = locale;
-  return <LocaleProvider locale={locale}>{Story()}</LocaleProvider>;
-};
+// The locale toolbar sets the language of the text that React Aria Components has built in, as a screen of the client
+// would.
+const withLocale = (
+  Story: () => ReactNode,
+  { globals }: Readonly<{ globals: Readonly<Record<string, unknown>> }>,
+) => (
+  <I18nProvider locale={String(globals["locale"])}>
+    <Story />
+  </I18nProvider>
+);
 
 export default {
   decorators: [withTheme, withLocale],
@@ -46,7 +51,7 @@ export default {
       },
     },
     locale: {
-      description: "Locale",
+      description: "Locale of the built-in text of React Aria Components",
       toolbar: {
         title: "Locale",
         icon: "globe",

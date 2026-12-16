@@ -8,23 +8,29 @@
 
 | 本套件的檔案 | Starter 的檔案 |
 | --- | --- |
+| `src/AlertDialog.tsx` | `src/AlertDialog.tsx` |
 | `src/Button.tsx` | `src/Button.tsx` |
 | `src/CheckboxGroup.tsx` | `src/CheckboxGroup.tsx` 與 `src/Checkbox.tsx` |
 | `src/ComboBox.tsx` | `src/ComboBox.tsx` |
+| `src/Dialog.tsx` | `src/Dialog.tsx`、`src/Modal.tsx` |
 | `src/DropZone.tsx` | `src/DropZone.tsx` |
 | `src/Field.tsx` | `src/Field.tsx` 與 `src/FieldButton.tsx` |
 | `src/focusRing.ts` | `src/utils.ts` 的 `focusRing` |
 | `src/Form.tsx` | `src/Form.tsx` |
 | `src/Link.tsx` | `src/Link.tsx` |
+| `src/Menu.tsx` | `src/Menu.tsx`、`src/ListBox.tsx` 的 `dropdownItemStyles` |
 | `src/NumberField.tsx` | `src/NumberField.tsx` |
 | `src/Option.tsx` | `src/ListBox.tsx` 的 `DropdownItem` |
 | `src/Popover.tsx` | `src/Popover.tsx` |
+| `src/popoverStyles.ts` | `src/Popover.tsx` 的樣式 |
 | `src/RadioGroup.tsx` | `src/RadioGroup.tsx` |
 | `src/SearchField.tsx` | `src/SearchField.tsx` |
 | `src/Select.tsx` | `src/Select.tsx` |
+| `src/Sheet.tsx` | `src/Sheet.tsx` |
 | `src/Slider.tsx` | `src/Slider.tsx` |
 | `src/TagField.tsx` | `src/TokenField.tsx` |
 | `src/TextField.tsx` | `src/TextField.tsx` |
+| `src/Toast.tsx` | `src/Toast.tsx` |
 | `src/ToggleButton.tsx` | `src/ToggleButton.tsx` |
 
 從 starter 複製新的元件時，以同一個 commit 為來源，並把它加進上表。改用較新的 commit 時，更新上面的來源 commit。

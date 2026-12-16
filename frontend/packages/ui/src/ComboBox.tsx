@@ -16,7 +16,6 @@ import {
 } from "./Field";
 import { Icon } from "./Icon";
 import { OptionList, type Options } from "./Option";
-import { Popover } from "./Popover";
 
 export type ComboBoxProps<T extends object> = Pick<
   AriaComboBoxProps<T>,
@@ -75,9 +74,7 @@ export function ComboBox<T extends object>({
         </FieldButton>
       </FieldGroup>
       <FieldParts description={description} errorMessage={errorMessage} />
-      <Popover>
-        <OptionList items={items}>{children}</OptionList>
-      </Popover>
+      <OptionList items={items}>{children}</OptionList>
     </AriaComboBox>
   );
 }

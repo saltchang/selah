@@ -4,13 +4,13 @@ import {
   Form as AriaForm,
   type FormProps as AriaFormProps,
 } from "react-aria-components";
-import type { Elements } from "./elements";
+import type { Content } from "./content";
 
 export type FormProps = Omit<
   AriaFormProps,
   "className" | "style" | "children" | "validationErrors"
 > &
-  Readonly<{ children: Elements }>;
+  Readonly<{ children: Content }>;
 
 // With the default native validation, a submit with errors shows each field's error and moves focus to the first
 // field with an error, so a screen reader reads that field and its error.

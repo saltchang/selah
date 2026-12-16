@@ -11,7 +11,6 @@ import {
 import { type FieldText, FieldParts, Label, fieldStyles } from "./Field";
 import { Icon } from "./Icon";
 import { OptionList, type Options } from "./Option";
-import { Popover } from "./Popover";
 
 export type SelectProps<T extends object> = Pick<
   AriaSelectProps<T>,
@@ -52,9 +51,7 @@ export function Select<T extends object>({
         <Icon icon={ChevronDown} />
       </Button>
       <FieldParts description={description} errorMessage={errorMessage} />
-      <Popover>
-        <OptionList items={items}>{children}</OptionList>
-      </Popover>
+      <OptionList items={items}>{children}</OptionList>
     </AriaSelect>
   );
 }

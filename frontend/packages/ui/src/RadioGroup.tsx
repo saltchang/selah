@@ -9,7 +9,7 @@ import {
   type RadioRenderProps,
 } from "react-aria-components";
 import { tv } from "tailwind-variants";
-import type { Elements } from "./elements";
+import type { Content } from "./content";
 import { type FieldText, FieldParts, Label } from "./Field";
 import { focusRing } from "./focusRing";
 
@@ -24,7 +24,7 @@ export type RadioGroupProps = Omit<
   FieldText &
   Readonly<{
     /** A Radio for each option. */
-    children: Elements;
+    children: Content;
     /**
      * - `list`: a round mark before each option; for options with longer text.
      * - `segmented`: options side by side on a track; the selected one is raised and bold.

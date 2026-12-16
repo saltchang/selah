@@ -105,7 +105,18 @@ export const tailwindCss = (tokens: readonly Token[]): string => {
   const breakpoints = tokens.filter((token) =>
     token.name.startsWith("breakpoint-"),
   );
-  const references = tokens.filter((token) => !breakpoints.includes(token));
+  // Tailwind's duration classes read the transition-duration namespace, so duration-base reads --duration-base.
+  const durations = tokens
+    .filter((token) => token.name.startsWith("duration-"))
+    .map((token) => ({
+      ...token,
+      name: `transition-${token.name}`,
+      value: `var(--${token.name})`,
+    }));
+  const references = [
+    ...tokens.filter((token) => !breakpoints.includes(token)),
+    ...durations,
+  ];
   return [
     `@import "./tokens.css";\n`,
     `\n@theme {\n${OWNED.map((space) => `  --${space}-*: initial;`).join("\n")}\n${declarations([...breakpoints, ...DEFAULTS], "  ")}\n}\n`,

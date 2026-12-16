@@ -6,8 +6,10 @@
 
 - `ds.tokens`：`pnpm --filter @selah/tokens build` 從 `frontend/packages/tokens/tokens/*.json` 的 DTCG JSON 產生 CSS 變數、Tailwind 的 `@theme` 與自架字型的 CSS。
 - `ds.contrast`：`pnpm --filter @selah/tokens check` 在淺色與深色主題檢查每一組 token 的對比，也檢查疊加 `pressed` 等狀態的 token 後的對比，失敗時寫出組、主題與狀態。
-- `ds.storybook`：`pnpm build` 建置 Storybook，它顯示 Button、Icon、「動作與表單」的元件與 design token 的頁面，工具列切換淺色與深色主題，也切換 `zh-Hant-TW` 與 `en` 兩個語系。
+- `ds.storybook`：`pnpm build` 建置 Storybook，它顯示元件與 design token 的頁面，工具列切換淺色與深色主題，以及 `zh-Hant-TW` 與 `en` 的語系。
 - `ds.forms`：`@selah/ui` 的「動作與表單」元件（Link、ToggleButton、TextField、SearchField、NumberField、Select、ComboBox、CheckboxGroup、RadioGroup、Slider、TagField、DropZone、Form 與 EditBar）只用鍵盤就能操作，有看得見的 focus 外框與至少 44 × 44 CSS pixel 的觸控目標。
+- `ds.overlays`：Dialog、AlertDialog、Sheet、Popover、Menu、Toast、Banner 與 StateView 顯示 dialog、sheet、選單、提示與狀態。浮層以 Esc 關閉，關閉後 focus 回到開啟它的元件；Toast 出現時螢幕報讀讀出它，focus 不移動。
+- `ds.locale`：`@selah/ui` 的 `I18nProvider` 依語系顯示 React Aria Components 內建的文字，包括螢幕報讀的文字；`zh-Hant-TW` 顯示正體中文。
 - `ds.image`：`main` 的每個 commit 有一個只含 Storybook 靜態檔的 image `ghcr.io/saltchang/selah-storybook`，它在 port `8080` 提供與 `pnpm build` 相同的 Storybook。
 - `ds.stories`：`pnpm stories` 在 Chromium 執行受影響的 story 檔並檢查 WCAG 2.2 AA，`pnpm stories:all` 執行全部的 story。
 - `ds.ai`：`pnpm components` 列出元件、story 與 props，`pnpm screenshot` 取得一個 story 的截圖，兩者結束時不留下 process。
@@ -43,6 +45,7 @@ Scenario：
 
   以 `pnpm build` 建置後開啟 `storybook-static/index.html`，在工具列把語系切到 `English`，SearchField 的清除按鈕與 NumberField 的加減按鈕的名稱是英文；切回 `正體中文` 時是正體中文。
 
+- **浮層與回饋**：在 `frontend/apps/storybook` 執行 `pnpm exec vitest run --project storybook ../../packages/ui/src`。Dialog、AlertDialog、Sheet、Popover、Menu 與 Toast 的 `Keyboard` story 只用鍵盤開啟與關閉浮層，Toast 的 `Locale English` 與 `Locale Chinese` story 斷言區域名稱是 `2 notifications.` 與 `2 個通知。`、關閉鈕的名稱是 `Close` 與 `關閉`。全部的測試通過。再以 `pnpm screenshot toast--locale-chinese` 取得截圖，Toast 顯示在畫面下方。
 - **分層檢查**：在 `frontend/packages/ui/src/Icon.tsx` 匯入 `@tanstack/react-router`、`@lingui/core` 或 `@selah/ui-domain`，或在 `frontend/apps/web/src/ui` 從 `react-aria-components` 匯入 `Button`，再執行 `pnpm lint:layers`。它失敗，並寫出違反的規則與檔案。
 - **受影響的 story**：在 `frontend/apps/storybook` 執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm stories`。修改 `Slider.tsx` 後，它只執行 `Slider.stories.tsx`，並在 30 秒內結束。修改 `Button.tsx` 後，它也執行匯入 Button 的元件的 story 檔。修改 `semantic.json` 後，它執行全部的 story，並在 2 分鐘內結束。一個 story 有 WCAG 2.2 AA 的違規時，它失敗並寫出該 story。
 
@@ -53,4 +56,4 @@ Scenario：
 - 沒有 Docker 的機器不能執行「Storybook 的 image」。這時以 PR 的 `image` job 的「Run the Storybook image」步驟為證據，它讀取同樣的三個頁面，但不以瀏覽器開啟。
 - 機器同時執行其他重的工作時，「受影響的 story」會超過時間上限，原因與設計系統無關。
 - 「動作與表單」的 play 測試以程式送出鍵盤與拖放的事件。它們通過時，真的拖放與系統的檔案選擇視窗仍可能壞掉；DropZone 的 `Keyboard` 以測試代替檔案選擇視窗選取檔案。
-- 正體中文的語系顯示簡體中文時，原因在 `LocaleProvider` 對 `zh-Hant-TW` 的處理。
+- React Aria Components 遇到 `zh-Hant-TW` 時顯示簡體中文。畫面或 story 直接使用 `react-aria-components` 的 `I18nProvider` 時，「浮層與回饋」的 `Locale Chinese` 失敗，因為關閉鈕的名稱是 `关闭`。

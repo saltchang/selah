@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { Option } from "./Option";
 import { Select } from "./Select";
 import {
@@ -65,6 +65,8 @@ export const Keyboard: Story = {
     await screen.findByRole("listbox");
     await expectTarget(firstOption);
     await userEvent.keyboard("{ArrowDown}{Enter}");
+    // The closing popover keeps its dismiss buttons until it has faded out.
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
     await expect(trigger()).toHaveTextContent("D 大調");
   },
 };

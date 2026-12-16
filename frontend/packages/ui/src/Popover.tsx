@@ -1,18 +1,39 @@
 // Based on starters/tailwind/src/Popover.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
-// Changed: the menu style of the design system (card background, 8 px corners, popover shadow); no arrow, entry
-// animation, className or style; at least 256 px wide instead of the width of the trigger, because the lint allows no
-// arbitrary value such as min-w-(--trigger-width). ComboBox and Select open their options in it.
-import { Popover as AriaPopover } from "react-aria-components";
-import type { Elements } from "./elements";
+// Changed: design tokens only and no arrow; the popover holds a dialog, so focus moves into it and returns to the
+// trigger when it closes.
+import type { Content } from "./content";
+import {
+  Dialog,
+  Popover as AriaPopover,
+  type PopoverProps as AriaPopoverProps,
+} from "react-aria-components";
+import { popoverStyles } from "./popoverStyles";
 
-export type PopoverProps = Readonly<{ children: Elements }>;
+export type PopoverProps = Pick<
+  AriaPopoverProps,
+  "isOpen" | "onOpenChange" | "placement"
+> &
+  Readonly<{
+    /** The name screen readers read for the popover, such as the name of its trigger. */
+    "aria-label": string;
+    /** The content. A Button with `slot="close"` closes the popover. */
+    children: Content;
+  }>;
 
-export function Popover(props: Readonly<PopoverProps>) {
+/** An overlay next to the element that opens it. Open it with a DialogTrigger. */
+export function Popover({
+  "aria-label": label,
+  children,
+  ...props
+}: Readonly<PopoverProps>) {
   return (
-    <AriaPopover
-      {...props}
-      offset={4}
-      className="min-w-64 overflow-auto rounded-md border border-line bg-card font-sans text-ink shadow-popover outline-0 forced-colors:bg-[Canvas]"
-    />
+    <AriaPopover {...props} offset={8} className={popoverStyles}>
+      <Dialog
+        aria-label={label}
+        className="flex max-w-xs flex-col gap-3 p-4 outline-0"
+      >
+        {children}
+      </Dialog>
+    </AriaPopover>
   );
 }

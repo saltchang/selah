@@ -5,12 +5,14 @@ import type { ReactElement } from "react";
 import {
   ListBox,
   ListBoxItem,
+  Popover,
   type Key,
   type ListBoxItemRenderProps,
 } from "react-aria-components";
 import { tv } from "tailwind-variants";
-import type { Elements } from "./elements";
+import type { Content } from "./content";
 import { Icon } from "./Icon";
+import { popoverStyles } from "./popoverStyles";
 
 export type OptionProps = Readonly<{
   /** The value that `onSelectionChange` gives when the option is chosen. */
@@ -55,9 +57,16 @@ export function Option({ children, ...props }: Readonly<OptionProps>) {
 /** The options of a ComboBox or a Select: Option elements, or a function that returns an Option for each item. */
 export type Options<T extends object> = Readonly<{
   items?: readonly T[];
-  children: Elements | ((item: Readonly<T>) => Readonly<ReactElement>);
+  children: Content | ((item: Readonly<T>) => Readonly<ReactElement>);
 }>;
 
+// At least 256 px wide instead of the width of the trigger, because the lint allows no arbitrary value such as
+// min-w-(--trigger-width).
+/** The popover that a ComboBox or a Select opens with its options. */
 export function OptionList<T extends object>(props: Options<T>) {
-  return <ListBox {...props} className="p-1 outline-0" />;
+  return (
+    <Popover offset={4} className={`min-w-64 overflow-auto ${popoverStyles}`}>
+      <ListBox {...props} className="p-1 outline-0" />
+    </Popover>
+  );
 }
