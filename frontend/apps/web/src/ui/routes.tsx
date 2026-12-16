@@ -11,6 +11,7 @@ import {
   useElementScrollRestoration,
   useRouter,
 } from "@tanstack/react-router";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   createContext,
   lazy,
@@ -23,6 +24,7 @@ import { RouterProvider as DesignSystemRouter } from "react-aria-components";
 import * as v from "valibot";
 import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions } from "./MusicWorkList";
+import { musicWorksQuery } from "./musicWorksQuery";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { Shell } from "./Shell";
 import {
@@ -227,7 +229,10 @@ const homeRoute = createRoute({
   getParentRoute: () => memberRoute,
   path: "/",
   component: function Home() {
-    return <MusicWorkList library={homeRoute.useRouteContext().library} />;
+    const { library } = homeRoute.useRouteContext();
+    // Without a signed-in member the first page fails and the sign-in screen replaces this one, so a visitor does not load the list's code.
+    const { isPending } = useInfiniteQuery(musicWorksQuery(library.list));
+    return isPending ? null : <MusicWorkList library={library} />;
   },
 });
 

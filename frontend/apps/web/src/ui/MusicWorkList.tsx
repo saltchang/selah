@@ -12,6 +12,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { errors, LoadError } from "./errors";
 import { cardListStyle } from "./layout";
+import { musicWorksKey as queryKey, musicWorksQuery } from "./musicWorksQuery";
 import {
   CreateMusicWorkForm,
   MusicWorkItem,
@@ -33,8 +34,6 @@ export interface LibraryActions {
   readonly scoreFiles: ScoreFileActions;
   readonly offline: OfflineActions;
 }
-
-const queryKey = ["music-works"];
 
 const messages = {
   title: /*i18n*/ { id: "library.musicWorks.title", message: "Music works" },
@@ -117,15 +116,11 @@ export default function MusicWorkList({
   const queryClient = useQueryClient();
   // The list is in creation order, so a new work is on its last page; this keeps the works created here in sight.
   const [created, setCreated] = useState<readonly MusicWorkSummary[]>([]);
+  // The home route's query fetches the list when it mounts, so this one does not fetch it again.
   const query = useInfiniteQuery({
-    queryKey,
-    queryFn: async ({ pageParam }: Readonly<{ pageParam: string | null }>) => {
-      const result = await library.list(pageParam);
-      if (!result.ok) throw new LoadError(result.error);
-      return result.value;
-    },
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
+    ...musicWorksQuery(library.list),
+    refetchOnMount: false,
+    retryOnMount: false,
   });
   const works = query.data?.pages.flatMap((page) => page.items);
   const canRetry = query.isError && !works;
