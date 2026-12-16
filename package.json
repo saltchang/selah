@@ -6,7 +6,7 @@
     "prepare": "lefthook install",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "oxlint --type-aware --deny-warnings frontend",
+    "lint": "oxlint --type-aware --deny-warnings frontend && oxlint --config .oxlintrc.native-elements.json frontend/apps/*/src/ui && pnpm --filter storybook lint:design",
     "lint:layers": "depcruise --config .dependency-cruiser.cjs frontend",
     "typecheck": "pnpm --recursive typecheck",
     "test": "pnpm --recursive test",

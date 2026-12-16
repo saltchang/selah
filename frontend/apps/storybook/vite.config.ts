@@ -18,6 +18,10 @@ export default defineConfig({
     projects: [
       {
         extends: true,
+        test: { name: "unit", include: ["scripts/**/*.test.ts"] },
+      },
+      {
+        extends: true,
         plugins: [
           storybookTest({
             configDir: new URL(".storybook", import.meta.url).pathname,

@@ -5,8 +5,10 @@
   "scripts": {
     "tokens": "pnpm --filter @selah/tokens build",
     "build": "pnpm tokens && storybook build --quiet",
-    "stories": "pnpm tokens && vitest run --changed",
-    "stories:all": "pnpm tokens && vitest run",
+    "test": "pnpm tokens && vitest run --project unit",
+    "lint:design": "pnpm tokens && node scripts/designLint.ts",
+    "stories": "pnpm tokens && vitest run --project storybook --changed",
+    "stories:all": "pnpm tokens && vitest run --project storybook",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -21,6 +23,8 @@
     "@storybook/addon-a11y": "11.0.5",
     "@storybook/addon-vitest": "11.0.5",
     "@storybook/react-vite": "11.0.5",
+    "@tailwindcss/node": "4.3.5",
+    "@tailwindcss/oxide": "4.3.5",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
