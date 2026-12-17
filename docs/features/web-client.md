@@ -5,7 +5,7 @@
 ## Sub-features
 
 - `web-client.page`：`/` 回傳 web client。訪客看到[登入頁](identity.md)，登入的成員看到[作品列表](music-works.md)。
-- `web-client.prerendered-sign-in`：沒有 session cookie 的瀏覽器開啟 `/` 時，selah 回傳預先渲染的登入頁。頁面的語系依 `Accept-Language`，登入方式依部署的設定。JavaScript 執行前，訪客就看到登入表單並可輸入；client 接手後，輸入的內容不消失。
+- `web-client.prerendered-sign-in`：沒有 session cookie 的瀏覽器開啟 `/` 或 `/app-sign-in` 時，selah 回傳預先渲染的登入頁。頁面的語系依 `Accept-Language`，登入方式依部署的設定。JavaScript 執行前，訪客就看到登入表單並可輸入；client 接手後，輸入的內容不消失。
 - `web-client.spa-fallback`：不存在的路徑也回傳 web client 的 `index.html`，讓前端處理路由。
 - `web-client.layout`：每個畫面在 360、768 與 1,200 px 寬的視窗以 AppShell 顯示：頂端列有 Logo，登入的成員另有「登出」；頁尾有「語言」選單。畫面沒有水平捲動。
 - `web-client.dark-theme`：OS 設為深色時，每個畫面以深色主題顯示，axe 沒有回報對比的違規。
