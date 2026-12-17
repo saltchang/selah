@@ -3,10 +3,11 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
 
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
-// The default runs `selah create-admin` in the deployment that `deploy/compose.yaml` starts.
+// The default runs `selah create-admin` in the running container of `deploy/compose.yaml`. A new container for each call
+// would need one of the few addresses of the proxy network, which tests that run at the same time use up.
 const createAdmin =
   process.env["SELAH_CREATE_ADMIN"] ??
-  "docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-admin";
+  "docker compose --file deploy/compose.yaml exec -T selah selah create-admin";
 
 // The default runs psql as the superuser in the PostgreSQL container of `deploy/compose.yaml`.
 const psql =
