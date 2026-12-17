@@ -7,8 +7,12 @@ import { webApp } from "./App";
 // The sign-in page calls no action before the client takes it over.
 const unused = () => new Promise<never>(() => {});
 
-/** The HTML of `#root` that the web client renders for a visitor at `/`, before any request to the API. */
-export const renderSignInPage = async (page: SignInPage): Promise<string> => {
+/** The HTML of `#root` that the web client renders for a visitor at the path, before any request to the API. */
+export const renderSignInPage = async (
+  page: SignInPage,
+  path = "/",
+): Promise<string> => {
+  window.history.replaceState(null, "", path);
   await activate(page.locale);
   const app = await webApp({
     library: {

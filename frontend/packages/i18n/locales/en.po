@@ -112,6 +112,10 @@ msgid "identity.appSignIn.allow"
 msgstr "Allow the App to sign in"
 
 #. js-lingui-explicit-id
+msgid "identity.appSignIn.checking"
+msgstr "Checking whether you are signed in…"
+
+#. js-lingui-explicit-id
 msgid "identity.appSignIn.open"
 msgstr "Open the selah App"
 

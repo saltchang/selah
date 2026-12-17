@@ -33,4 +33,7 @@ test("each prerendered sign-in page shows the sign-in methods of its deployment 
   expect(page("zh-Hant-TW-link-google.html")).toContain(
     '<html lang="zh-Hant-TW">',
   );
+  expect(page("en-google.html")).toContain('href="/api/v1/sign-in/google"');
+  expect(page("en-google-app.html")).toContain("Google");
+  expect(page("en-google-app.html")).not.toContain("/api/v1/sign-in/google");
 }, 60_000);

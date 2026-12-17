@@ -3,10 +3,10 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
 
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
-// The default runs `selah create-admin` in the deployment that `deploy/compose.yaml` starts.
+// `exec`, not `run`: parallel tests that each start a container use up the few addresses of the proxy network.
 const createAdmin =
   process.env["SELAH_CREATE_ADMIN"] ??
-  "docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-admin";
+  "docker compose --file deploy/compose.yaml exec -T selah selah create-admin";
 
 // The default runs psql as the superuser in the PostgreSQL container of `deploy/compose.yaml`.
 const psql =
@@ -37,7 +37,10 @@ export const revokeSessions = (email: string): void => {
 export const setPassword = async (page: Page, link: string): Promise<void> => {
   await page.goto(link);
   await page.getByLabel("新密碼").fill(password);
+  // A navigation right after the click would cancel the request, and the member would have no password.
+  const answered = page.waitForResponse("**/api/v1/password-setup");
   await page.getByRole("button", { name: "設定密碼" }).click();
+  await answered;
 };
 
 export const signIn = async (
