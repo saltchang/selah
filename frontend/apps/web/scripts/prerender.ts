@@ -1,7 +1,8 @@
 import { join } from "node:path";
 
+/** Writes every sign-in page into `dist`, which holds the built `index.html`. */
 // The pages render in jsdom, with the browser builds of TanStack Router, so the HTML is what the client renders and hydrates.
-const prerenderSignInPages = async (): Promise<void> => {
+export const prerenderSignInPages = async (dist: string): Promise<void> => {
   const { builtinEnvironments } = await import("vitest/runtime");
   const environment = await builtinEnvironments.jsdom.setup(globalThis, {
     jsdom: { url: "http://localhost/" },
@@ -27,13 +28,15 @@ const prerenderSignInPages = async (): Promise<void> => {
     const roots: string[] = [];
     // One page at a time: the pages share the active locale.
     for (const page of signInPages) roots.push(await renderSignInPage(page));
-    writeSignInPages(join(import.meta.dirname, "..", "dist"), roots);
+    writeSignInPages(dist, roots);
   } finally {
     await server.close();
     await environment.teardown(globalThis);
   }
 };
 
-await prerenderSignInPages();
-// The query cache of each rendered page keeps a timer for 5 minutes.
-process.exit();
+if (import.meta.main) {
+  await prerenderSignInPages(join(import.meta.dirname, "..", "dist"));
+  // The query cache of each rendered page keeps a timer for 5 minutes.
+  process.exit();
+}

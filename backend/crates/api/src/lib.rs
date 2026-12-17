@@ -8,6 +8,7 @@ mod library;
 mod problem;
 mod score_file;
 mod security_headers;
+mod web_client;
 
 use std::net::IpAddr;
 use std::path::Path;
@@ -58,6 +59,7 @@ pub struct AppState {
 
 pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Router {
     let index = ServeFile::new(web_dir.join("index.html"));
+    let first_page = Arc::new(web_client::FirstPage::new(web_dir, &state));
     let state = Arc::new(state);
     let require_session = axum::middleware::from_fn_with_state(state.clone(), identity::require_session);
     let per_client = |window| {
@@ -65,6 +67,7 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         axum::middleware::from_fn_with_state(Arc::new(limit), client_limit::apply)
     };
     Router::new()
+        .route("/", get(web_client::serve).with_state(first_page))
         .route("/health/live", get(health::live))
         .route("/health/ready", get(health::ready))
         .route("/api/v1/password-setup", post(identity::set_password))

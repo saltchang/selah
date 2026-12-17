@@ -468,7 +468,7 @@ Phase 0 還沒有歌單，所以 #20 的切片存一件作品：成員按「存�
 | 目標 | 機制 | 量測 |
 | --- | --- | --- |
 | 第一頁的 JavaScript 大小 | 依 route 分割程式碼；樂譜閱讀器與後台各自在用到時才載入。 | PR 的 CI 加總 Lighthouse CI 開啟首頁時載入的每個 JavaScript 檔（含用到時才載入的檔案）以 gzip 壓縮後的大小，超過 200 KB 時失敗。 |
-| LCP | 同上；檔名帶 hash 的靜態檔永久快取，建置時先壓縮。 | PR 的 CI 以 Lighthouse CI 量測首頁 3 次，取中位數，超過目標時失敗。 |
+| LCP | 同上；檔名帶 hash 的靜態檔永久快取，建置時先壓縮；[預先渲染的登入頁](#預先渲染的登入頁)。 | PR 的 CI 以 Lighthouse CI 量測首頁 3 次，取中位數，超過目標時失敗。 |
 | CLS | 畫面為晚到的內容預留空間。 | 同 LCP。 |
 | INP | 列表用虛擬捲動。 | Lighthouse CI 不操作頁面，量不到 INP，所以以 Total Blocking Time 代替：超過 200 ms 時警告，不失敗。 |
 | 服事模式的翻頁與切換 | 樂譜閱讀器先渲染下一頁；樂譜檔來自離線儲存，不經網路。 | 實作服事模式的 issue（Phase 0 之後）以 E2E 測試量測。 |
@@ -487,6 +487,21 @@ Phase 0 還沒有歌單，所以 #20 的切片存一件作品：成員按「存�
 2. API server 與 PostgreSQL 的 container 合計限制在自架最小主機的 1 vCPU 與 1 GB RAM：各 0.5 vCPU，API server 256 MiB，PostgreSQL 768 MiB。
 3. k6 以尖峰請求量（每秒 50 個請求）執行 1 分鐘，請求平均分給每個操作。任一操作超過它的 p95 或 p99 目標、任一請求失敗，或 k6 送不出尖峰請求量時，該次執行失敗。
 4. 實作新操作的 issue 把操作與它的目標加進量測。需要資料的操作先把資料量填到[規模上限](README.md#規模上限)，再檢查資源用量與量測回應時間。
+
+### 預先渲染的登入頁
+
+訪客開啟 `/` 時看到登入頁。登入頁的按鈕是 LCP 的元素，它不等 JavaScript 下載與執行就顯示。
+
+1. Web client 建置時，以 React 的 `prerender` 為每個語系與每種登入方式的組合產生一份登入頁的 HTML。登入方式的組合是：是否提供登入連結，以及是否提供 Google 登入。兩個語系共 8 份 HTML。
+2. 登入頁的 HTML 以 JSON 帶它的語系與登入方式，所以 client 不等 `/api/v1/sign-in-methods` 與 `/api/v1/sign-in-providers`。
+3. React 與 React Aria 產生的 inline script 與 `style` 屬性，建置時移到 `/assets/` 的 JavaScript 與 CSS 檔，所以登入頁符合 [CSP](security.md#http-安全標頭)。
+4. API server 對 `GET /` 依下列規則回傳 HTML，並回傳 `Vary: cookie, accept-language`：
+   - Request 帶 session cookie 時，回傳 `index.html`。
+   - 其他情況，回傳符合部署的登入方式的登入頁。語系是 `Accept-Language` 中 q 值最高、selah 支援的語言；沒有支援的語言時是 `zh-Hant-TW`。
+5. Client 選的語系與登入頁相同時，client 以 `hydrateRoot` 接手畫面，並保留成員在 JavaScript 載入前輸入的值。語系不同時，client 重新渲染畫面。
+6. Service worker 的 precache 有 `/index.html`，沒有 `/`，所以已登入的成員離線時看到 web client，不看到登入頁。
+
+Session 已過期但 cookie 還在時，API server 回傳 `index.html`，client 向 API 確認後才顯示登入頁。
 
 ## 可靠性
 

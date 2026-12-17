@@ -95,6 +95,13 @@ fn web_dir() -> PathBuf {
             std::fs::rename(staged, dir.join(name)).unwrap();
         };
         write("index.html", "<!doctype html><title>selah</title>");
+        std::fs::create_dir_all(dir.join("sign-in")).unwrap();
+        for locale in ["zh-Hant-TW", "en"] {
+            for methods in ["", "-link", "-google", "-link-google"] {
+                let name = format!("sign-in/{locale}{methods}.html");
+                write(&name, &name);
+            }
+        }
         write("assets/index-abc123.js", "export {};");
         write("assets/index-abc123.js.gz", "gzip of the script");
         dir
@@ -708,4 +715,79 @@ async fn behind_a_trusted_proxy_each_client_that_the_proxy_names_counts_on_its_o
 
     let one_client = (0..21).map(|n| request_from(PROXY, &format!("203.0.113.{n}, 198.51.100.200"), path, n));
     assert_eq!(statuses(&app, one_client).await.last(), Some(&429));
+}
+
+async fn first_page(state: AppState, request: axum::http::request::Builder) -> (Response, String) {
+    let app = router(state, &web_dir(), &SecurityHeaders::default());
+    let (parts, body) = app
+        .oneshot(request.body(Body::empty()).unwrap())
+        .await
+        .unwrap()
+        .into_parts();
+    let text = String::from_utf8(body.collect().await.unwrap().to_bytes().to_vec()).unwrap();
+    (Response::from_parts(parts, Body::empty()), text)
+}
+
+#[tokio::test]
+async fn a_visitor_gets_the_sign_in_page_of_the_deployment_in_the_locale_of_the_browser() {
+    let members = Arc::default();
+    let cases = [
+        (None, "zh-Hant-TW"),
+        (Some("en-US,en;q=0.9"), "en"),
+        (Some("zh-TW,zh;q=0.9,en;q=0.8"), "zh-Hant-TW"),
+        (Some("fr-FR, zh-CN;q=0.9, en;q=0.5"), "en"),
+        (Some("zh-HK"), "zh-Hant-TW"),
+        (Some("zh-Hant-CN"), "zh-Hant-TW"),
+        (Some("zh-TW;q=0.1, en;q=0.9"), "en"),
+        (Some("en;q=0, de"), "zh-Hant-TW"),
+        (Some("*"), "zh-Hant-TW"),
+    ];
+    for (accept_language, locale) in cases {
+        let (state, _) = signed_in_as(&members, vec![], Arc::new(NoWorks)).await;
+        let state = AppState {
+            sign_in_links: Some(common::sign_in_links(&members)),
+            ..state
+        };
+        let request = accept_language.iter().fold(Request::get("/"), |request, value| {
+            request.header(header::ACCEPT_LANGUAGE, *value)
+        });
+        let (response, body) = first_page(state, request).await;
+        assert_eq!(response.status(), StatusCode::OK, "{accept_language:?}");
+        assert_eq!(body, format!("sign-in/{locale}-link.html"), "{accept_language:?}");
+        assert_eq!(header_value(&response, "vary"), "cookie, accept-language");
+        assert_eq!(header_value(&response, "cache-control"), "no-cache");
+        assert!(header_value(&response, header::CONTENT_TYPE.as_str()).starts_with("text/html"));
+    }
+}
+
+#[tokio::test]
+async fn the_sign_in_page_offers_the_methods_of_the_deployment() {
+    let members = Arc::default();
+    let cases = [
+        (false, false, "sign-in/en.html"),
+        (true, false, "sign-in/en-link.html"),
+        (false, true, "sign-in/en-google.html"),
+        (true, true, "sign-in/en-link-google.html"),
+    ];
+    for (link, google, page) in cases {
+        let (state, _) = signed_in_as(&members, vec![], Arc::new(NoWorks)).await;
+        let state = AppState {
+            sign_in_links: link.then(|| common::sign_in_links(&members)),
+            google: google.then(|| common::google(&members)),
+            ..state
+        };
+        let (_, body) = first_page(state, Request::get("/").header(header::ACCEPT_LANGUAGE, "en")).await;
+        assert_eq!(body, page);
+    }
+}
+
+#[tokio::test]
+async fn a_browser_with_a_session_cookie_gets_the_web_client() {
+    let (state, cookie) = signed_in(vec![], Arc::new(NoWorks)).await;
+    let request = Request::get("/")
+        .header(header::COOKIE, cookie)
+        .header(header::ACCEPT_LANGUAGE, "en");
+    let (response, body) = first_page(state, request).await;
+    assert_eq!(body, "<!doctype html><title>selah</title>");
+    assert_eq!(header_value(&response, "vary"), "cookie, accept-language");
 }
