@@ -21,10 +21,16 @@ export type TextFieldProps = Pick<
   | "defaultValue"
   | "onChange"
   | "isReadOnly"
+  | "autoComplete"
+  | "minLength"
+  | "maxLength"
+  | "spellCheck"
 > &
   FieldText &
   Readonly<{
     placeholder?: string;
+    /** The kind of text the field takes, which sets the keyboard on a phone and lets a password manager fill it. */
+    type?: "text" | "email" | "password" | "url" | "search" | "tel";
     /** A multiline field for longer text, such as lyrics and comments. */
     multiline?: boolean;
   }>;

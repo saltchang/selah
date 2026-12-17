@@ -123,7 +123,7 @@ const allowInBrowser = async (tab: Page) => {
           await allow.click({ noWaitAfter: true });
         } else if ((await tab.getByLabel("Email").count()) > 0) {
           await tab.getByLabel("Email").fill(email);
-          await tab.getByLabel("密碼", { exact: true }).fill(password);
+          await tab.getByLabel(/^密碼/).fill(password);
           await tab
             .getByRole("button", { name: "登入", exact: true })
             .click({ noWaitAfter: true });

@@ -1,7 +1,12 @@
 import { useLingui } from "@lingui/react";
+import { Banner } from "@selah/ui/Banner";
+import { Button } from "@selah/ui/Button";
+import { Form } from "@selah/ui/Form";
+import { TextField } from "@selah/ui/TextField";
 import { useActionState, useEffect, useState } from "react";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { textOf } from "web/ui/form";
+import { PageTitle } from "web/ui/PageTitle";
 import { Routes, type SignInScreenProps } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
 import type { SignOutAction } from "web/ui/SignOut";
@@ -100,19 +105,22 @@ function ServerForm({
   );
 
   return (
-    <section>
-      <h1>{_(messages.serverTitle)}</h1>
-      <form action={submit}>
-        {invalid && <p role="alert">{_(messages.serverInvalid)}</p>}
-        <label>
-          {_(messages.serverUrl)}
-          <input name="url" type="url" required autoComplete="url" />
-        </label>
-        <button type="submit" disabled={pending}>
+    <Form action={submit}>
+      <PageTitle>{_(messages.serverTitle)}</PageTitle>
+      {invalid && <Banner tone="danger">{_(messages.serverInvalid)}</Banner>}
+      <TextField
+        label={_(messages.serverUrl)}
+        name="url"
+        type="url"
+        autoComplete="url"
+        isRequired
+      />
+      <div>
+        <Button type="submit" isDisabled={pending}>
           {_(messages.connect)}
-        </button>
-      </form>
-    </section>
+        </Button>
+      </div>
+    </Form>
   );
 }
 
@@ -141,15 +149,17 @@ function SignInInBrowser({
   }, [connection, onSignedIn]);
 
   return (
-    <section>
-      <h1>{_(messages.signInTitle)}</h1>
-      {failed && <p role="alert">{_(messages.signInFailed)}</p>}
-      {browserFailed && <p role="alert">{_(messages.browserFailed)}</p>}
-      <p>{_(messages.signInHint)}</p>
+    <section className="flex flex-col gap-6">
+      <PageTitle>{_(messages.signInTitle)}</PageTitle>
+      {failed && <Banner tone="danger">{_(messages.signInFailed)}</Banner>}
+      {browserFailed && (
+        <Banner tone="danger">{_(messages.browserFailed)}</Banner>
+      )}
+      <p className="font-sans text-fs-md text-ink">{_(messages.signInHint)}</p>
       <form action={submit}>
-        <button type="submit" disabled={pending}>
+        <Button type="submit" isDisabled={pending}>
           {_(messages.signIn)}
-        </button>
+        </Button>
       </form>
     </section>
   );
@@ -162,9 +172,9 @@ function Outdated({ side }: { readonly side: "server" | "app" }) {
       ? [messages.serverOutdatedTitle, messages.serverOutdated]
       : [messages.appOutdatedTitle, messages.appOutdated];
   return (
-    <section>
-      <h1>{_(title)}</h1>
-      <p>{_(body)}</p>
+    <section className="flex flex-col gap-4">
+      <PageTitle>{_(title)}</PageTitle>
+      <p className="font-sans text-fs-md text-ink">{_(body)}</p>
     </section>
   );
 }

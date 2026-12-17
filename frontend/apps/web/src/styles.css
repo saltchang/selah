@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@import "@selah/tokens/tailwind.css";
+@import "@selah/tokens/fonts.css";
+@plugin "tailwindcss-react-aria-components";
+@source "./ui";
+@source "../../../packages/ui/src";
+@source "../../../packages/ui-domain/src";
+
+/* The rule that React Aria's usePress puts in an inline <style>: see index.html. */
+@layer base {
+  [data-react-aria-pressable] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+}
+
+html {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}

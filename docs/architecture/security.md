@@ -223,7 +223,7 @@ API server 在每個回應送出這些標頭，所以自架的教會不必在反
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Cross-Origin-Resource-Policy` | `same-origin` |
 | `X-Frame-Options` | `DENY` |
-| `Cache-Control` | API 回應 `no-store`；樂譜檔 `private, no-cache`；檔名帶 hash 的 web client 檔案 `public, max-age=31536000, immutable`；`index.html` 與 service worker `no-cache` |
+| `Cache-Control` | API 回應 `no-store`；樂譜檔 `private, no-cache`；檔名帶 hash 的 web client 檔案 `public, max-age=31536000, immutable`；`index.html`、預先渲染的登入頁與 service worker `no-cache` |
 
 Web client 不從其他 origin 載入任何資源：字型、script 與樣式都由 API server 提供。PDF.js 以 WebAssembly 解碼掃描樂譜常用的 JBIG2 與 JPEG 2000 影像（`pdfjs-dist` 6 附 `jbig2.wasm` 與 `openjpeg.wasm`）。[pdfjs-csp](https://github.com/saltchang/selah/tree/spike-pdfjs-csp/spikes/offline-pwa) 確認 PDF.js 在這份 CSP 下以 WebAssembly 解碼這兩種影像；沒有 `'wasm-unsafe-eval'` 時，PDF.js 改用 JavaScript 版的解碼器，畫面相同，但 Chromium 中一頁的顯示時間較長。#19 確認樂譜閱讀器在這份 CSP 下能顯示樂譜檔。
 

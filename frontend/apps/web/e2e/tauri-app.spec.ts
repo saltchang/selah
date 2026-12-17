@@ -48,11 +48,18 @@ const startApp = async () => {
     capabilities: { alwaysMatch: { "tauri:options": { application } } },
   })) as { readonly sessionId: string };
   const session = `/session/${sessionId}`;
-  const find = async (css: string) =>
-    (await webDriver("POST", `${session}/elements`, {
+  const find = async (css: string): Promise<readonly Element[]> =>
+    webDriver("POST", `${session}/elements`, {
       using: "css selector",
       value: css,
-    })) as readonly Element[];
+    }).then(
+      (elements) => elements as readonly Element[],
+      // WebKitGTK's driver reports a stale element when React replaces a matched node during the search.
+      async (error: unknown) =>
+        String(error).includes("stale element reference")
+          ? find(css)
+          : Promise.reject(error),
+    );
   const one = async (css: string) => {
     // The webview renders in software under Xvfb, so the first screen can take longer than expect's 5 seconds.
     await expect

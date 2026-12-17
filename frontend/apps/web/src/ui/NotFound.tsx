@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react";
 import { Link } from "@selah/ui/Link";
+import { PageTitle } from "./PageTitle";
 
 const messages = {
   notFoundTitle: /*i18n*/ {
@@ -17,8 +18,8 @@ const messages = {
 export default function NotFound() {
   const { _ } = useLingui();
   return (
-    <section>
-      <h1>{_(messages.notFoundTitle)}</h1>
+    <section className="flex flex-col gap-4 font-sans text-fs-md text-ink">
+      <PageTitle>{_(messages.notFoundTitle)}</PageTitle>
       <p>{_(messages.notFoundBody)}</p>
       <p>
         <Link href="/">{_(messages.home)}</Link>

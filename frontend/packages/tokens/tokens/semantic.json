@@ -404,6 +404,12 @@
         "unit": "px"
       }
     },
+    "button": {
+      "$value": {
+        "value": 22,
+        "unit": "px"
+      }
+    },
     "full": {
       "$value": {
         "value": 999,

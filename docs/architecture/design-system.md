@@ -14,7 +14,7 @@
 
 ## 規則
 
-1. 畫面只用元件清單中的元件。分層的規則見[前端分層](architecture.md#前端分層)。
+1. 畫面只用元件清單中的元件。分層的規則見[前端分層](architecture.md#前端分層)。Client 的 `ui` 寫原生的 `button`、`input`、`select` 或 `dialog`，或寫 Tailwind 的 arbitrary value 時，`pnpm lint` 失敗。Client 的 `ui` 也不寫 CSS 檔或 `style` prop。
 2. 一種互動模式只有一個元件。外觀的差異以元件的 variant 表示。
 3. 只有一個畫面使用的組合留在該畫面的程式碼，不進 `@selah/ui` 或 `@selah/ui-domain`。[原型樣式的對照](#原型樣式的對照)標出這些組合屬於哪一個畫面。
 4. 需要元件清單沒有的元件時，同一個 PR 把它加進元件清單、加上 story，並改本文件。
@@ -305,7 +305,8 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 | `radius-md` | 8 px | 選單、分段選項的軌道 |
 | `radius-lg` | 14 px | Dialog |
 | `radius-xl` | 16 px | Sheet 的上方 |
-| `radius-full` | 999 px | 按鈕、chip、Badge、搜尋欄位 |
+| `radius-button` | 22 px | `Button` 的每一種 variant。它是 `hit-min` 的一半，所以單行的按鈕是膠囊形，文字換行的按鈕是圓角矩形 |
+| `radius-full` | 999 px | `Button` 以外的 chip、Badge、搜尋欄位 |
 
 | Token | 淺色 | 深色 | 用途 |
 | --- | --- | --- | --- |

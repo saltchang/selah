@@ -5,6 +5,12 @@ import type {
 } from "@selah/core/application/library";
 import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
+import { Banner } from "@selah/ui/Banner";
+import { Button } from "@selah/ui/Button";
+import { Card } from "@selah/ui/Card";
+import { Form } from "@selah/ui/Form";
+import { SectionHeading } from "@selah/ui/SectionHeading";
+import { TextField } from "@selah/ui/TextField";
 import { useActionState, useState } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
@@ -58,27 +64,22 @@ interface Attempt {
 
 const firstAttempt: Attempt = { title: "", failure: null };
 
-function TitleField({
-  id,
-  defaultValue,
-}: {
-  readonly id: string;
-  readonly defaultValue: string;
-}) {
+function TitleField({ defaultValue }: { readonly defaultValue: string }) {
   const { _ } = useLingui();
   return (
-    <>
-      <label htmlFor={id}>{_(messages.title)}</label>{" "}
-      <input
-        id={id}
+    <div className="min-w-0 flex-1 basis-56">
+      <TextField
+        label={_(messages.title)}
         name="title"
         maxLength={200}
         defaultValue={defaultValue}
-        required
+        isRequired
       />
-    </>
+    </div>
   );
 }
+
+const formRow = "flex flex-wrap items-end gap-3";
 
 export function CreateMusicWorkForm({
   create,
@@ -105,21 +106,25 @@ export function CreateMusicWorkForm({
   );
 
   return (
-    <form action={submit} aria-labelledby="create-music-work">
-      <h2 id="create-music-work">{_(messages.createTitle)}</h2>
-      {attempt.failure && <p role="alert">{_(failures[attempt.failure])}</p>}
-      {attempt.created && (
-        <output>
-          {_({ ...messages.created, values: { title: attempt.created } })}
-        </output>
-      )}
-      <p>
-        <TitleField id="new-title" defaultValue={attempt.title} />{" "}
-        <button type="submit" disabled={pending}>
-          {_(messages.create)}
-        </button>
-      </p>
-    </form>
+    <Card>
+      <Form action={submit} aria-label={_(messages.createTitle)}>
+        <SectionHeading title={_(messages.createTitle)} />
+        {attempt.failure && (
+          <Banner tone="danger">{_(failures[attempt.failure])}</Banner>
+        )}
+        {attempt.created === undefined ? null : (
+          <Banner>
+            {_({ ...messages.created, values: { title: attempt.created } })}
+          </Banner>
+        )}
+        <div className={formRow}>
+          <TitleField defaultValue={attempt.title} />
+          <Button type="submit" isDisabled={pending}>
+            {_(messages.create)}
+          </Button>
+        </div>
+      </Form>
+    </Card>
   );
 }
 
@@ -153,19 +158,25 @@ function EditTitleForm({
   );
 
   return (
-    <form
+    <Form
       action={submit}
       aria-label={_({ ...messages.edit, values: { title: work.title } })}
     >
-      {attempt.failure && <p role="alert">{_(failures[attempt.failure])}</p>}
-      <TitleField id={`title-${work.id}`} defaultValue={attempt.title} />{" "}
-      <button type="submit" disabled={pending}>
-        {_(messages.save)}
-      </button>{" "}
-      <button type="button" onClick={onDone}>
-        {_(messages.cancel)}
-      </button>
-    </form>
+      {attempt.failure && (
+        <Banner tone="danger">{_(failures[attempt.failure])}</Banner>
+      )}
+      <div className={formRow}>
+        <TitleField defaultValue={attempt.title} />
+        <div className="flex gap-2">
+          <Button type="submit" isDisabled={pending}>
+            {_(messages.save)}
+          </Button>
+          <Button variant="ghost" onPress={onDone}>
+            {_(messages.cancel)}
+          </Button>
+        </div>
+      </div>
+    </Form>
   );
 }
 
@@ -191,33 +202,43 @@ export function MusicWorkItem({
 
   return (
     <li>
-      <span>
-        {title} · {_({ ...messages.versions, values: { count: versionCount } })}
-      </span>{" "}
-      {editing ? (
-        <EditTitleForm
-          work={work}
-          update={update}
-          onDone={() => setEditing(false)}
-          onChanged={onChanged}
-          onStale={onStale}
-        />
-      ) : (
-        <button type="button" onClick={() => setEditing(true)}>
-          {_({ ...messages.edit, values: { title } })}
-        </button>
-      )}{" "}
-      <button
-        type="button"
-        aria-expanded={showingScores}
-        onClick={() => setShowingScores((showing) => !showing)}
-      >
-        {_({ ...messages.scores, values: { title } })}
-      </button>
-      <SaveToDevice work={work} save={save} />
-      {showingScores && (
-        <ScoreFiles musicWorkId={work.id} actions={scoreFiles} />
-      )}
+      <Card>
+        <div className="flex flex-col gap-3">
+          <p className="font-sans text-fs-lg font-semibold text-ink">
+            {title}{" "}
+            <span className="text-fs-xs font-normal text-ink-mute">
+              · {_({ ...messages.versions, values: { count: versionCount } })}
+            </span>
+          </p>
+          {editing ? (
+            <EditTitleForm
+              work={work}
+              update={update}
+              onDone={() => setEditing(false)}
+              onChanged={onChanged}
+              onStale={onStale}
+            />
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {editing ? null : (
+              <Button variant="secondary" onPress={() => setEditing(true)}>
+                {_({ ...messages.edit, values: { title } })}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              aria-expanded={showingScores}
+              onPress={() => setShowingScores((showing) => !showing)}
+            >
+              {_({ ...messages.scores, values: { title } })}
+            </Button>
+          </div>
+          <SaveToDevice work={work} save={save} />
+          {showingScores && (
+            <ScoreFiles musicWorkId={work.id} actions={scoreFiles} />
+          )}
+        </div>
+      </Card>
     </li>
   );
 }

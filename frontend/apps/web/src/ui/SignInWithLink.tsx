@@ -4,8 +4,12 @@ import type {
   signInWithLink,
 } from "@selah/core/application/identity";
 import type { AppErrorKind } from "@selah/core/application/result";
+import { Banner } from "@selah/ui/Banner";
+import { Button } from "@selah/ui/Button";
+import { Form } from "@selah/ui/Form";
 import { useActionState } from "react";
 import { errors } from "./errors";
+import { PageTitle } from "./PageTitle";
 
 export type SignInWithLinkAction = ReturnType<typeof signInWithLink>;
 
@@ -45,12 +49,14 @@ export function SignInWithLink({
   );
 
   return (
-    <form action={submit}>
-      <h1>{_(messages.title)}</h1>
-      {failure && <p role="alert">{_(errors[failure])}</p>}
-      <button type="submit" disabled={pending}>
-        {_(messages.submit)}
-      </button>
-    </form>
+    <Form action={submit}>
+      <PageTitle>{_(messages.title)}</PageTitle>
+      {failure && <Banner tone="danger">{_(errors[failure])}</Banner>}
+      <div>
+        <Button type="submit" isDisabled={pending}>
+          {_(messages.submit)}
+        </Button>
+      </div>
+    </Form>
   );
 }

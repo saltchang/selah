@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
-
-const scorePdf = new URL("scores/jbig2-jpx.pdf", import.meta.url).pathname;
+import { createWorkWithScore as createScoredWork } from "./fields";
 
 /** Creates a work with a PDF score file on the page, and resolves once the service worker keeps the app shell. */
 const createWorkWithScore = async (page: Page, title: string) => {
@@ -9,19 +8,7 @@ const createWorkWithScore = async (page: Page, title: string) => {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
-  await page
-    .getByRole("form", { name: "新增作品" })
-    .getByLabel("標題")
-    .fill(title);
-  await page.getByRole("button", { name: "新增", exact: true }).click();
-  const created = page.getByRole("region", { name: "在這個頁面新增的作品" });
-  await created.getByRole("button", { name: `「${title}」的樂譜` }).click();
-  const form = created.getByRole("form", { name: "上傳 PDF 樂譜檔" });
-  await form.getByLabel("譜種").selectOption({ label: "五線譜" });
-  await form.getByLabel("PDF 檔").setInputFiles(scorePdf);
-  await form.getByRole("button", { name: "上傳" }).click();
-  await expect(form.getByRole("status")).toHaveText("已上傳五線譜。");
-  return created;
+  return createScoredWork(page, title);
 };
 
 const saveToDevice = async (page: Page, title: string) => {
@@ -81,6 +68,13 @@ test("opens a saved work and its PDF score file offline", async ({
   await saved.getByRole("button", { name: `「${title}」已存的樂譜` }).click();
   await saved.getByRole("button", { name: "閱讀五線譜" }).click();
   await expect(saved.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  // The service worker serves the fonts from the app shell, so the page keeps its look offline.
+  const loaded = await page.evaluate(async () =>
+    (await document.fonts.load('1em "Noto Sans TC Variable"', "作品")).map(
+      ({ status }: Readonly<Pick<FontFace, "status">>) => status,
+    ),
+  );
+  expect(loaded).toContain("loaded");
   await page.context().setOffline(false);
 });
 

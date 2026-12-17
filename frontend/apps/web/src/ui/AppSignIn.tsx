@@ -1,8 +1,12 @@
 import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
+import { Banner } from "@selah/ui/Banner";
+import { Button } from "@selah/ui/Button";
+import { Link } from "@selah/ui/Link";
 import { useActionState } from "react";
 import { errors } from "./errors";
+import { PageTitle } from "./PageTitle";
 
 /** Authorizes the Tauri App and returns the deep link that hands the App authorization code to it. */
 export type AuthorizeAppAction = (
@@ -49,18 +53,20 @@ export function AppSignIn({
   );
 
   return (
-    <section>
-      <h1>{_(messages.title)}</h1>
-      {attempt.failure && <p role="alert">{_(errors[attempt.failure])}</p>}
+    <section className="flex flex-col gap-6">
+      <PageTitle>{_(messages.title)}</PageTitle>
+      {attempt.failure && (
+        <Banner tone="danger">{_(errors[attempt.failure])}</Banner>
+      )}
       {attempt.link === null ? (
         <form action={submit}>
-          <button type="submit" disabled={pending}>
+          <Button type="submit" isDisabled={pending}>
             {_(messages.allow)}
-          </button>
+          </Button>
         </form>
       ) : (
-        <p>
-          <a href={attempt.link}>{_(messages.open)}</a>
+        <p className="font-sans text-fs-md">
+          <Link href={attempt.link}>{_(messages.open)}</Link>
         </p>
       )}
     </section>

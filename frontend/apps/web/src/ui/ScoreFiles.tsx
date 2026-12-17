@@ -8,6 +8,14 @@ import {
   type ScoreType,
   type Version,
 } from "@selah/core/domain/scoreFile";
+import { Banner } from "@selah/ui/Banner";
+import { Button } from "@selah/ui/Button";
+import { DropZone } from "@selah/ui/DropZone";
+import { Form } from "@selah/ui/Form";
+import { Option } from "@selah/ui/Option";
+import { SectionHeading } from "@selah/ui/SectionHeading";
+import { Select } from "@selah/ui/Select";
+import { StateView } from "@selah/ui/StateView";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { errors, LoadError, type Message } from "./errors";
@@ -60,6 +68,14 @@ const messages = {
     message: "Score type",
   },
   file: /*i18n*/ { id: "library.scoreFiles.file", message: "PDF file" },
+  choose: /*i18n*/ {
+    id: "library.scoreFiles.choose",
+    message: "Choose a PDF file",
+  },
+  remove: /*i18n*/ {
+    id: "library.scoreFiles.remove",
+    message: "Remove {name}",
+  },
   submit: /*i18n*/ { id: "library.scoreFiles.submit", message: "Upload" },
   uploaded: /*i18n*/ {
     id: "library.scoreFiles.uploaded",
@@ -116,11 +132,16 @@ function ScoreReader({
         values: { type: _(scoreTypeNames[file.scoreType]) },
       })}
     >
-      {state === "reading" && <p>{_(messages.reading)}</p>}
-      {state !== "reading" && state !== "shown" && (
-        <p role="alert">{_(errors[state])}</p>
+      {state === "reading" && (
+        <StateView state="loading" title={_(messages.reading)} />
       )}
-      <div ref={pages} />
+      {state !== "reading" && state !== "shown" && (
+        <StateView state="error" title={_(errors[state])} />
+      )}
+      <div
+        ref={pages}
+        className="flex flex-col gap-4 *:h-auto *:max-w-full *:rounded-sm *:border *:border-line *:bg-card"
+      />
     </section>
   );
 }
@@ -140,60 +161,64 @@ function UploadForm({
   readonly onUploaded: () => void;
 }) {
   const { _ } = useLingui();
-  const file = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<readonly Readonly<File>[]>([]);
   const [attempt, submit, pending] = useActionState(
     async (_previous: Upload, form: Readonly<FormData>): Promise<Upload> => {
       const scoreType =
         scoreTypes.find((type) => type === textOf(form, "scoreType")) ??
         "staff";
-      const content = file.current?.files?.[0];
+      const [content] = files;
       if (!content || content.size === 0) return { failure: "invalid" };
       const result = await upload(version.id, scoreType, content);
       if (!result.ok) return { failure: result.error.kind };
+      setFiles([]);
       onUploaded();
       return { failure: null, uploaded: scoreType };
     },
     { failure: null },
   );
-  const id = `upload-${version.id}`;
 
   return (
-    <form action={submit} aria-labelledby={id}>
-      <h3 id={id}>{_(messages.upload)}</h3>
+    <Form action={submit} aria-label={_(messages.upload)}>
+      <SectionHeading title={_(messages.upload)} level={3} />
       {attempt.failure && (
-        <p role="alert">{_(uploadFailures[attempt.failure])}</p>
+        <Banner tone="danger">{_(uploadFailures[attempt.failure])}</Banner>
       )}
-      {attempt.uploaded && (
-        <output>
+      {attempt.uploaded === undefined ? null : (
+        <Banner>
           {_({
             ...messages.uploaded,
             values: { type: _(scoreTypeNames[attempt.uploaded]) },
           })}
-        </output>
+        </Banner>
       )}
-      <p>
-        <label htmlFor={`${id}-type`}>{_(messages.scoreType)}</label>{" "}
-        <select id={`${id}-type`} name="scoreType">
-          {scoreTypes.map((type) => (
-            <option key={type} value={type}>
-              {_(scoreTypeNames[type])}
-            </option>
-          ))}
-        </select>{" "}
-        <label htmlFor={`${id}-file`}>{_(messages.file)}</label>{" "}
-        <input
-          id={`${id}-file`}
-          name="file"
-          type="file"
-          accept="application/pdf"
-          required
-          ref={file}
-        />{" "}
-        <button type="submit" disabled={pending}>
+      <Select
+        label={_(messages.scoreType)}
+        name="scoreType"
+        defaultValue="staff"
+      >
+        {scoreTypes.map((type) => (
+          <Option key={type} id={type}>
+            {_(scoreTypeNames[type])}
+          </Option>
+        ))}
+      </Select>
+      <DropZone
+        variant="inline"
+        label={_(messages.file)}
+        chooseLabel={_(messages.choose)}
+        removeLabel={(name) => _({ ...messages.remove, values: { name } })}
+        files={files}
+        onFilesChange={setFiles}
+        acceptedFileTypes={["application/pdf"]}
+        isDisabled={pending}
+      />
+      <div>
+        <Button type="submit" isDisabled={pending}>
           {_(messages.submit)}
-        </button>
-      </p>
-    </form>
+        </Button>
+      </div>
+    </Form>
   );
 }
 
@@ -211,19 +236,32 @@ function VersionScores({
   const readable = version.scoreFiles.filter(isReadable);
 
   return (
-    <li>
-      <h2>
-        {_({ ...messages.version, values: { number: version.catalogNumber } })}
-      </h2>
-      {readable.length === 0 && <p>{_(messages.none)}</p>}
-      {readable.map((file) => (
-        <button key={file.id} type="button" onClick={() => setOpen(file)}>
-          {_({
-            ...messages.read,
-            values: { type: _(scoreTypeNames[file.scoreType]) },
-          })}
-        </button>
-      ))}
+    <li className="flex flex-col gap-3">
+      <SectionHeading
+        title={_({
+          ...messages.version,
+          values: { number: version.catalogNumber },
+        })}
+      />
+      {readable.length === 0 && (
+        <p className="font-sans text-fs-xs text-ink-mute">{_(messages.none)}</p>
+      )}
+      {readable.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {readable.map((file) => (
+            <Button
+              key={file.id}
+              variant="secondary"
+              onPress={() => setOpen(file)}
+            >
+              {_({
+                ...messages.read,
+                values: { type: _(scoreTypeNames[file.scoreType]) },
+              })}
+            </Button>
+          ))}
+        </div>
+      )}
       {actions.upload && (
         <UploadForm
           version={version}
@@ -259,12 +297,14 @@ export function ScoreFiles({
   });
 
   return (
-    <div>
-      {query.isLoading && <p>{_(messages.loading)}</p>}
-      {query.error instanceof LoadError && (
-        <p role="alert">{_(errors[query.error.appError.kind])}</p>
+    <div className="flex flex-col gap-4 border-t border-line pt-4">
+      {query.isLoading && (
+        <StateView state="loading" title={_(messages.loading)} />
       )}
-      <ul>
+      {query.error instanceof LoadError && (
+        <StateView state="error" title={_(errors[query.error.appError.kind])} />
+      )}
+      <ul className="flex flex-col gap-6">
         {query.data?.map((version) => (
           <VersionScores
             key={version.id}

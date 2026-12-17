@@ -66,7 +66,7 @@ test("asks for the server URL on the first start", async () => {
   render(<App library={library} connection={connection} signOut={signOut} />);
 
   await heading("Connect to your church's selah");
-  fireEvent.change(screen.getByLabelText("Server URL"), {
+  fireEvent.change(screen.getByLabelText(/^Server URL/), {
     target: { value: "https://selah.example.org" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -83,7 +83,7 @@ test("says how to type the server URL when the Rust process refuses it", async (
   render(<App library={library} connection={connection} signOut={signOut} />);
 
   await heading("Connect to your church's selah");
-  fireEvent.change(screen.getByLabelText("Server URL"), {
+  fireEvent.change(screen.getByLabelText(/^Server URL/), {
     target: { value: "ftp://selah.example.org" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -106,7 +106,7 @@ test("opens the browser to sign in and shows the music works once the deep link 
 
   await heading("Music works");
   expect(
-    await screen.findByText(/Amazing Grace/, { selector: "span" }),
+    await screen.findByText(/Amazing Grace/, { selector: "p" }),
   ).toBeDefined();
 });
 
@@ -115,7 +115,7 @@ test("shows the music works at once when the member signed in before", async () 
   render(<App library={library} connection={connection} signOut={signOut} />);
 
   expect(
-    await screen.findByText(/Amazing Grace/, { selector: "span" }),
+    await screen.findByText(/Amazing Grace/, { selector: "p" }),
   ).toBeDefined();
 });
 
@@ -150,11 +150,11 @@ test("asks for an upgrade of the server when the server's release is too old for
   });
   render(<App library={library} connection={connection} signOut={signOut} />);
 
-  await screen.findByText(/Amazing Grace/, { selector: "span" });
+  await screen.findByText(/Amazing Grace/, { selector: "p" });
   emit("server-outdated");
 
   await heading("The selah server needs an upgrade");
-  expect(screen.queryByText(/Amazing Grace/, { selector: "span" })).toBeNull();
+  expect(screen.queryByText(/Amazing Grace/, { selector: "p" })).toBeNull();
 });
 
 test("asks for an upgrade of the server when the server has no App sign-in at connect", async () => {
@@ -172,7 +172,7 @@ test("asks for an upgrade of the server when the server has no App sign-in at co
   );
 
   await heading("Connect to your church's selah");
-  fireEvent.change(screen.getByLabelText("Server URL"), {
+  fireEvent.change(screen.getByLabelText(/^Server URL/), {
     target: { value: "https://selah.example.org" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -223,7 +223,7 @@ test("asks for an update of the App when the server's release is newer than the 
   });
   render(<App library={library} connection={connection} signOut={signOut} />);
 
-  await screen.findByText(/Amazing Grace/, { selector: "span" });
+  await screen.findByText(/Amazing Grace/, { selector: "p" });
   emit("app-outdated");
 
   await heading("The App needs an update");
