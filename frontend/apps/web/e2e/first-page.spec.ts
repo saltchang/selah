@@ -1,4 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { setPassword, setupLink, signIn } from "./admin";
+import { allowAndTrade, appSignInRequest } from "./app";
 
 const entryScript = /\/assets\/index-[^/]+\.js$/u;
 
@@ -78,6 +80,35 @@ test("the App sign-in page offers Google only after the client reads the App's r
     "/api/v1/sign-in/google?code_challenge=c1&state=s1",
   );
   expect(errors).toEqual([]);
+});
+
+test("a member who signs in on the App sign-in page before the JavaScript runs then allows the App once", async ({
+  page,
+  baseURL,
+}: {
+  readonly page: Page;
+  readonly baseURL: string | undefined;
+}) => {
+  const email = "before-hydration-app@selah.test";
+  await setPassword(page, setupLink(email));
+  const release = await holdScript(page);
+  // On a slow network, the script that keeps a form sent before hydration arrives late too.
+  await page.route(
+    /\/assets\/prerender-[^/]+\.js$/u,
+    async (route: Readonly<Route>) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      await route.continue();
+    },
+  );
+  const request = appSignInRequest("before-hydration");
+  await page.goto(request.page, { waitUntil: "commit" });
+  await signIn(page, email);
+  release();
+
+  await expect(page.getByRole("button", { name: "允許 App 登入" })).toHaveCount(
+    1,
+  );
+  expect(await allowAndTrade(page, baseURL, request)).not.toBe("");
 });
 
 test.describe("in a browser that asks for English", () => {

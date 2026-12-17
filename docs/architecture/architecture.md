@@ -495,7 +495,7 @@ Phase 0 還沒有歌單，所以 #20 的切片存一件作品：成員按「存�
 
 1. Web client 建置時，以 React 的 `prerender` 為每個路徑、每個語系與每種登入方式的組合產生一份登入頁的 HTML。路徑是 `/` 與 `/app-sign-in`。登入方式的組合是：是否提供登入連結，以及是否提供 Google 登入。兩個路徑與兩個語系共 16 份 HTML。
 2. 登入頁的 HTML 以 JSON 帶它的語系與登入方式，所以 client 不等 `/api/v1/sign-in-methods` 與 `/api/v1/sign-in-providers`。
-3. React 與 React Aria 產生的 inline script 與 `style` 屬性，建置時移到 `/assets/` 的 JavaScript 與 CSS 檔，所以登入頁符合 [CSP](security.md#http-安全標頭)。
+3. React 與 React Aria 產生的 inline script 與 `style` 屬性，建置時移到 `/assets/` 的 JavaScript 與 CSS 檔，所以登入頁符合 [CSP](security.md#http-安全標頭)。React 的 inline script 保留成員在 client 接手之前送出的表單，client 接手後再送出它。這個 script 的檔案在 `<head>` 載入，所以成員看到表單時，它已經執行。
 4. API server 對 `GET /` 與 `GET /app-sign-in` 依下列規則回傳 HTML，並回傳 `Vary: cookie, accept-language`。它忽略 `If-Modified-Since` 與 `If-None-Match`，因為瀏覽器保留的頁面可能不是這次選的檔案：
    - Request 帶 session cookie 時，回傳 `index.html`。
    - 其他情況，回傳這個路徑的、符合部署的登入方式的登入頁。語系是 `Accept-Language` 中 q 值最高、selah 支援的語言；沒有支援的語言時是 `zh-Hant-TW`。

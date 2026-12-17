@@ -124,17 +124,12 @@ export const pageHtml = (
     ['<html lang="zh-Hant-TW">', `<html lang="${page.locale}">`],
     [
       "</head>",
-      `${assets
-        .filter((path) => path.endsWith(".css"))
-        .map(tagOf)
-        .join("")}</head>`,
+      // In the head, the script that keeps a form sent before hydration runs before the member sees the form.
+      `${assets.map(tagOf).join("")}</head>`,
     ],
     [
       '<div id="root"></div>',
-      `<div id="root">${root}</div><script type="application/json" id="${signInPageId}">${jsonOf(page)}</script>${assets
-        .filter((path) => path.endsWith(".js"))
-        .map(tagOf)
-        .join("")}`,
+      `<div id="root">${root}</div><script type="application/json" id="${signInPageId}">${jsonOf(page)}</script>`,
     ],
   ] as const;
   return parts.reduce((html, [from, to]) => {

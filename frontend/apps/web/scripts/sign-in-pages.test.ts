@@ -75,10 +75,10 @@ test("the page carries its locale, its sign-in methods and its assets", () => {
   );
   expect(html).toContain('<html lang="en">');
   expect(html).toContain(
-    '<link rel="stylesheet" href="/assets/prerender-a.css"></head>',
+    '<link rel="stylesheet" href="/assets/prerender-a.css"><script src="/assets/prerender-b.js"></script></head>',
   );
   expect(html).toContain(
-    '<div id="root"><p>Sign in</p></div><script type="application/json" id="sign-in-page">{"locale":"en","signInLink":true,"providers":["google"]}</script><script src="/assets/prerender-b.js"></script>',
+    '<div id="root"><p>Sign in</p></div><script type="application/json" id="sign-in-page">{"locale":"en","signInLink":true,"providers":["google"]}</script>',
   );
 });
 
