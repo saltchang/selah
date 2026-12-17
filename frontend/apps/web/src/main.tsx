@@ -39,12 +39,9 @@ import { signInPageOf } from "./ui/signInPage";
 import { webApp } from "./ui/App";
 import "./styles.css";
 
-const locale = pickLocale(navigator.languages);
-await activate(locale);
-
-const prerendered = signInPageOf(document);
-// The server picks the page's locale from Accept-Language. When the browser picks another one, the client renders anew.
-const offer = prerendered?.locale === locale ? prerendered : null;
+// The server picked the prerendered page's locale from Accept-Language, so the client keeps it and takes the page over.
+const offer = signInPageOf(document);
+await activate(offer?.locale ?? pickLocale(navigator.languages));
 
 const setupToken = setupTokenOf(window.location);
 const signInLinkToken = signInLinkTokenOf(window.location);

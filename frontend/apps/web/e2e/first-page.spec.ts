@@ -75,3 +75,33 @@ test.describe("in a browser that asks for English", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
   });
 });
+
+test.describe("in a browser whose languages differ from its Accept-Language", () => {
+  test.use({
+    locale: "zh-TW",
+    extraHTTPHeaders: { "accept-language": "en" },
+  });
+
+  test("the client keeps the page's locale and what the visitor typed", async ({
+    page,
+  }: {
+    readonly page: Page;
+  }) => {
+    const release = await holdScript(page);
+    await page.goto("/", { waitUntil: "commit" });
+    await page.getByLabel("Email").fill("before-hydration@selah.test");
+    release();
+
+    await page.getByLabel(/^Password/u).fill("not the password!");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "The email and the password do not match.",
+    );
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Sign in" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Email")).toHaveValue(
+      "before-hydration@selah.test",
+    );
+  });
+});
