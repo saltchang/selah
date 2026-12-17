@@ -169,7 +169,7 @@ Server 把 token 放在 cookie：`__Host-` 前綴、`Secure`、`HttpOnly`、`Sam
 
 Tauri App 的 webview 與 server 不同站，所以不能用 cookie；App 用 bearer token。
 
-1. 所有登入方法都在系統瀏覽器進行（RFC 8252），不在 webview 中，所以 passkey 與第三方登入在每個平台都能用：App 以 PKCE challenge 開啟 server 的登入頁；成員登入後，server 以 deep link 交給 App 單次使用的 code；App 以 code 與 PKCE verifier 換取 token。App 不經手密碼。成員在登入頁改用 Google 或登入連結時，server 驗證 App 的 challenge 與 state，把它們存在 cookie `__Host-selah_app_sign_in` 10 分鐘。登入完成後，server 把瀏覽器帶回固定的 `/app-sign-in`，不接受其他導向位址。成員仍要按下「允許 App 登入」，server 才交出 code。
+1. 所有登入方法都在系統瀏覽器進行（RFC 8252），不在 webview 中，所以 passkey 與第三方登入在每個平台都能用：App 以 PKCE challenge 開啟 server 的登入頁；成員登入後，server 以 deep link 交給 App 單次使用的 code；App 以 code 與 PKCE verifier 換取 token。App 不經手密碼。成員在登入頁以 Google 或登入連結登入時，server 驗證 App 的 challenge 與 state，把它們存在 cookie `__Host-selah_app_sign_in` 10 分鐘。登入完成後，server 把瀏覽器帶回固定的 `/app-sign-in`，不接受其他導向位址。成員仍要按下「允許 App 登入」，server 才交出 code。
 2. Token 存在作業系統的安全儲存（Keychain、Credential Manager、Secret Service、Android Keystore），不進 webview 的 JavaScript。
 3. Webview 透過 App 的 Rust 程序呼叫 API，由 Rust 程序加上 token。
 4. Webview 只能使用 App 明確允許的指令，並且不能載入遠端的 script。

@@ -29,7 +29,8 @@ export const prerenderSignInPages = async (dist: string): Promise<void> => {
     )) as typeof import("./sign-in-pages");
     const roots: string[] = [];
     // One page at a time: the pages share the active locale.
-    for (const page of signInPages) roots.push(await renderSignInPage(page));
+    for (const { page, path } of signInPages)
+      roots.push(await renderSignInPage(page, path));
     writeSignInPages(dist, roots);
   } finally {
     await server.close();

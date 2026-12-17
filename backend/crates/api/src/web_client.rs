@@ -16,7 +16,7 @@ use crate::identity;
 const DEFAULT_LOCALE: &str = "zh-Hant-TW";
 
 /// The first page at `/` and `/app-sign-in`: `index.html` for a browser with a session cookie, otherwise the
-/// prerendered sign-in page (docs/architecture/architecture.md#預先渲染的登入頁).
+/// prerendered sign-in page of the path (docs/architecture/architecture.md#預先渲染的登入頁).
 pub struct FirstPage {
     web_dir: PathBuf,
     /// The methods part of the sign-in page's file name, from `fileOf` in `frontend/apps/web/scripts/sign-in-pages.ts`.
@@ -37,7 +37,7 @@ impl FirstPage {
         }
     }
 
-    fn file(&self, headers: &HeaderMap) -> PathBuf {
+    fn file(&self, headers: &HeaderMap, path: &str) -> PathBuf {
         if identity::has_session_cookie(headers) {
             return self.web_dir.join("index.html");
         }
@@ -46,12 +46,14 @@ impl FirstPage {
             .and_then(|value| value.to_str().ok())
             .and_then(locale_of)
             .unwrap_or(DEFAULT_LOCALE);
-        self.web_dir.join(format!("sign-in/{locale}{}.html", self.methods))
+        let page = if path == "/app-sign-in" { "-app" } else { "" };
+        self.web_dir
+            .join(format!("sign-in/{locale}{}{page}.html", self.methods))
     }
 }
 
 pub async fn serve(State(page): State<Arc<FirstPage>>, mut request: Request) -> Response {
-    let file = page.file(request.headers());
+    let file = page.file(request.headers(), request.uri().path());
     // The browser's validators belong to whichever page it kept, which may not be the file chosen now.
     for validator in [IF_MODIFIED_SINCE, IF_NONE_MATCH] {
         request.headers_mut().remove(validator);

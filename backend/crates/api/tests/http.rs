@@ -96,11 +96,13 @@ fn web_dir() -> PathBuf {
         };
         write("index.html", "<!doctype html><title>selah</title>");
         std::fs::create_dir_all(dir.join("sign-in")).unwrap();
-        for locale in ["zh-Hant-TW", "en"] {
-            for methods in ["", "-link", "-google", "-link-google"] {
-                let name = format!("sign-in/{locale}{methods}.html");
-                write(&name, &name);
-            }
+        let pages = ["zh-Hant-TW", "en"].into_iter().flat_map(|locale| {
+            ["", "-link", "-google", "-link-google"]
+                .into_iter()
+                .flat_map(move |methods| ["", "-app"].map(|page| format!("sign-in/{locale}{methods}{page}.html")))
+        });
+        for name in pages {
+            write(&name, &name);
         }
         write("assets/index-abc123.js", "export {};");
         write("assets/index-abc123.js.gz", "gzip of the script");
@@ -811,7 +813,7 @@ async fn the_app_sign_in_page_is_the_sign_in_page_for_a_visitor_and_the_web_clie
     let visitor = Request::get("/app-sign-in").header(header::ACCEPT_LANGUAGE, "en");
     let (response, body) = first_page(state, visitor).await;
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(body, "sign-in/en.html");
+    assert_eq!(body, "sign-in/en-app.html");
     assert_eq!(header_value(&response, "vary"), "cookie, accept-language");
 
     let (state, cookie) = signed_in(vec![], Arc::new(NoWorks)).await;

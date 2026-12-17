@@ -110,12 +110,16 @@ test("the client takes over the prerendered page without rendering it anew, and 
   expect(password.value).toBe("secret");
 });
 
-test("the client takes over the prerendered page at the App sign-in page, and Google carries the App's request", async () => {
-  window.history.replaceState(null, "", "/");
+test("the App sign-in page offers Google only after the client reads the App's request, without a mismatch", async () => {
   const root = document.createElement("div");
   root.id = "root";
-  root.innerHTML = await renderSignInPage(everything);
+  root.innerHTML = await renderSignInPage(everything, "/app-sign-in");
   document.body.append(root);
+  expect(
+    screen
+      .getByRole("link", { name: "Sign in with Google" })
+      .hasAttribute("href"),
+  ).toBe(false);
   window.history.replaceState(
     null,
     "",

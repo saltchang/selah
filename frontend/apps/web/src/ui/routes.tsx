@@ -290,13 +290,22 @@ const appSignInRoute = createRoute({
 
 const neverChanges = () => () => {};
 
+const appSignInOf = (
+  onAppSignIn: boolean,
+  hydrated: boolean,
+  hash: string,
+): AppSignInRequest | "unread" | null => {
+  if (!onAppSignIn) return null;
+  return hydrated ? appSignInRequestOf(hash) : "unread";
+};
+
 /** The web client's sign-in page. On `/app-sign-in`, a sign-in with Google or with a link carries the App sign-in request. */
 export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
   const { web } = rootRoute.useRouteContext();
   const { hash } = useLocation();
   const onAppSignIn =
     useMatch({ from: appSignInRoute.id, shouldThrow: false }) !== undefined;
-  // The prerendered page has no App sign-in request (docs/architecture/architecture.md#預先渲染的登入頁 rule 6).
+  // The server cannot prerender the App sign-in request (docs/architecture/architecture.md#預先渲染的登入頁 rule 6).
   const hydrated = useSyncExternalStore(
     neverChanges,
     () => true,
@@ -312,7 +321,7 @@ export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
       requestSignInLink={identity.requestSignInLink}
       notice={notice}
       offer={web.offer}
-      appSignIn={hydrated && onAppSignIn ? appSignInRequestOf(hash) : null}
+      appSignIn={appSignInOf(onAppSignIn, hydrated, hash)}
       onSignedIn={onSignedIn}
     />
   );

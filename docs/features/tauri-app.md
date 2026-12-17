@@ -5,7 +5,7 @@
 ## Sub-features
 
 - `tauri-app.server`：App 第一次啟動時顯示「連線到教會的 selah」表單，只接受 `https` 網址，以及這台裝置上的 server（`localhost`、`127.0.0.1` 或 `::1`）的 `http` 網址，並記住網址的 origin。
-- `tauri-app.sign-in`：成員按下「在瀏覽器登入」後，系統瀏覽器開啟 `<server>/app-sign-in#code_challenge=<challenge>&state=<state>`。沒有登入的成員先看到登入方式，已經登入的成員直接看到「允許 App 登入」。成員登入並按下一次「允許 App 登入」後，瀏覽器以 `selah://app-sign-in?code=<code>&state=<state>` 開回 App，App 以 code 與 PKCE verifier 呼叫 `POST /api/v1/app-sessions` 換得 token。成員在瀏覽器改用 Google 或登入連結時，瀏覽器登入後直接顯示「允許 App 登入」。
+- `tauri-app.sign-in`：成員按下「在瀏覽器登入」後，系統瀏覽器開啟 `<server>/app-sign-in#code_challenge=<challenge>&state=<state>`。沒有登入的成員先看到登入方式，已經登入的成員直接看到「允許 App 登入」。成員登入並按下「允許 App 登入」後，瀏覽器以 `selah://app-sign-in?code=<code>&state=<state>` 開回 App，App 以 code 與 PKCE verifier 呼叫 `POST /api/v1/app-sessions` 換得 token。以 Google 或登入連結登入時，見 [`google.app`](google-sign-in.md) 與 [`sign-in-link.app`](sign-in-link.md)。
 - `tauri-app.process-ended`：App 把等待 deep link 的登入存在安全儲存。成員使用瀏覽器時，Android 可能銷毀 App 的 Activity，或結束 App 的程序。之後 deep link 重建 Activity 或啟動新的程序，App 完成登入並顯示作品列表。一次登入只回應一個 deep link；登入開始 15 分鐘後，App 不再接受它的 deep link。
 - `tauri-app.music-works`：登入後 App 以設計系統的元件、design token 與自架字型顯示作品列表，外觀與 web client 的列表相同。App 以 bearer token 讀樂譜檔，所以樂譜閱讀器與[存到裝置](offline.md)都能使用。App 讀得到 server 接受的最大樂譜檔，50 MiB。
 - `tauri-app.sign-out`：成員按下「登出」後，server 結束 App 工作階段，App 刪除裝置上的 token 與離線儲存，並顯示登入畫面。舊的 token 之後得到 `401`。Server 無法連線時，App 保留 token，顯示原因，成員可以再登出一次。
@@ -53,8 +53,8 @@ Scenario：
 - **實機檢查表**：在 Android 手機與 Android 平板各做一次下列步驟，並錄影：
   1. 從 `selah-app-android` artifact 安裝 APK，開啟 selah App。畫面顯示「連線到教會的 selah」。
   2. 輸入 server 網址，按下「連線」。畫面顯示「登入」與「在瀏覽器登入」。
-  3. 按下「在瀏覽器登入」。系統瀏覽器開啟「登入 selah App」頁。
-  4. 在瀏覽器登入，按下「允許 App 登入」，再按下「開啟 selah App」。系統回到 selah App。
+  3. 按下「在瀏覽器登入」。系統瀏覽器開啟登入頁。
+  4. 在瀏覽器登入，按下一次「允許 App 登入」，再按下「開啟 selah App」。系統回到 selah App。
   5. App 顯示作品列表。關閉 App 再開啟，App 不必再登入就顯示作品列表。
   6. 在 Android 的「開發人員選項」開啟「不保留活動」，讓 Android 在 App 離開畫面時銷毀 App 的 Activity。按下「登出」，再按下「在瀏覽器登入」。在瀏覽器以 Google 或登入連結登入，按下「允許 App 登入」與「開啟 selah App」。App 顯示作品列表。完成後關閉「不保留活動」。
   7. 開啟一件作品中大於 10 MB 的 PDF 樂譜檔。樂譜閱讀器顯示第一頁。

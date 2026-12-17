@@ -143,21 +143,31 @@ interface Actions {
   readonly signIn: SignInAction;
   readonly requestSignInLink: RequestSignInLinkAction;
   readonly onSignedIn: () => void;
-  /** The request of the Tauri App, which a sign-in with Google or with a link carries back to `/app-sign-in`. */
-  readonly appSignIn: AppSignInRequest | null;
+  /**
+   * The request of the Tauri App, which a sign-in with Google or with a link carries back to `/app-sign-in`. `unread`
+   * on `/app-sign-in` before the client reads the request from the URL.
+   */
+  readonly appSignIn: AppSignInRequest | "unread" | null;
 }
 
-const googleUrl = (app: AppSignInRequest | null): string =>
-  app === null
+const googleUrl = (
+  app: AppSignInRequest | "unread" | null,
+): string | undefined => {
+  if (app === "unread") return undefined;
+  return app === null
     ? "/api/v1/sign-in/google"
     : `/api/v1/sign-in/google?${new URLSearchParams({ code_challenge: app.codeChallenge, state: app.state }).toString()}`;
+};
 
 const attemptWith =
   ({ signIn, requestSignInLink, onSignedIn, appSignIn }: Actions) =>
   async (_previous: Attempt, { method, form }: Sent): Promise<Attempt> => {
     const email = textOf(form, "email");
     if (method === "link") {
-      const result = await requestSignInLink(email, appSignIn);
+      const result = await requestSignInLink(
+        email,
+        appSignIn === "unread" ? null : appSignIn,
+      );
       const failure = result.ok ? null : linkFailures[result.error.kind];
       return { email, failure, linkSent: result.ok };
     }
@@ -242,7 +252,12 @@ export function SignIn({
       </div>
       {providers.includes("google") && (
         <p className="font-sans text-fs-md">
-          <Link href={googleUrl(actions.appSignIn)}>{_(messages.google)}</Link>
+          <Link
+            href={googleUrl(actions.appSignIn)}
+            isDisabled={actions.appSignIn === "unread"}
+          >
+            {_(messages.google)}
+          </Link>
         </p>
       )}
     </Form>

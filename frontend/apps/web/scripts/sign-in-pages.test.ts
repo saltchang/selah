@@ -34,12 +34,13 @@ afterEach(() => {
   rmSync(dist, { recursive: true, force: true });
 });
 
-test("each locale and each set of sign-in methods has its own file", () => {
+test("each path, locale and set of sign-in methods has its own file", () => {
   const files = signInPages.map(fileOf);
-  expect(files).toHaveLength(8);
-  expect(new Set(files).size).toBe(8);
+  expect(files).toHaveLength(16);
+  expect(new Set(files).size).toBe(16);
   expect(files).toContain("sign-in/zh-Hant-TW.html");
   expect(files).toContain("sign-in/en-link-google.html");
+  expect(files).toContain("sign-in/en-link-google-app.html");
 });
 
 test("separate takes inline scripts and style attributes out of the page", () => {
@@ -96,11 +97,11 @@ test("writeSignInPages writes every page and the assets they share", () => {
   writeSignInPages(
     dist,
     signInPages.map(
-      ({ locale }) =>
+      ({ page: { locale } }) =>
         `<p style="margin:0">${locale}</p><script>replay()</script>`,
     ),
   );
-  expect(readdirSync(join(dist, "sign-in"))).toHaveLength(8);
+  expect(readdirSync(join(dist, "sign-in"))).toHaveLength(16);
   const assets = readdirSync(join(dist, "assets"));
   expect(assets.filter((name) => name.endsWith(".js"))).toHaveLength(1);
   expect(assets.filter((name) => name.endsWith(".css"))).toHaveLength(1);

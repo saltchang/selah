@@ -5,8 +5,13 @@ import { locales } from "@selah/i18n";
 import type { SignInPage } from "../src/ui/signInPage";
 import { signInPageId } from "../src/ui/signInPage";
 
-/** Every sign-in page the server may send: one for each locale and each set of sign-in methods a deployment offers. */
-export const signInPages: readonly SignInPage[] = locales.flatMap((locale) =>
+/** A sign-in page and the URL path that the server sends it at. */
+export interface PrerenderedPage {
+  readonly page: SignInPage;
+  readonly path: "/" | "/app-sign-in";
+}
+
+const pages: readonly SignInPage[] = locales.flatMap((locale) =>
   [false, true].flatMap((signInLink) =>
     [[] as const, ["google"] as const].map((providers) => ({
       locale,
@@ -16,9 +21,17 @@ export const signInPages: readonly SignInPage[] = locales.flatMap((locale) =>
   ),
 );
 
+/** Every sign-in page the server may send: one for each path, each locale and each set of sign-in methods a deployment offers. */
+export const signInPages: readonly PrerenderedPage[] = (
+  ["/", "/app-sign-in"] as const
+).flatMap((path) => pages.map((page) => ({ page, path })));
+
 /** The path under `dist` that the API server reads a sign-in page from. */
-export const fileOf = ({ locale, signInLink, providers }: SignInPage): string =>
-  `sign-in/${locale}${signInLink ? "-link" : ""}${providers.includes("google") ? "-google" : ""}.html`;
+export const fileOf = ({
+  page: { locale, signInLink, providers },
+  path,
+}: PrerenderedPage): string =>
+  `sign-in/${locale}${signInLink ? "-link" : ""}${providers.includes("google") ? "-google" : ""}${path === "/" ? "" : "-app"}.html`;
 
 const hashOf = (text: string): string =>
   createHash("sha256").update(text).digest("hex").slice(0, 12);
@@ -141,12 +154,12 @@ export const writeSignInPages = (
     writeFileSync(join(dist, path), content);
   const template = readFileSync(join(dist, "index.html"), "utf8");
   mkdirSync(join(dist, "sign-in"), { recursive: true });
-  signInPages.forEach((page, index) => {
+  signInPages.forEach((prerendered, index) => {
     writeFileSync(
-      join(dist, fileOf(page)),
+      join(dist, fileOf(prerendered)),
       pageHtml(
         template,
-        page,
+        prerendered.page,
         separated[index]?.html ?? "",
         Object.keys(assets),
       ),
