@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.4.0](https://github.com/saltchang/selah/compare/v0.3.0...v0.4.0) (2026-12-17)
+
+
+### Features
+
+* [issue [#20](https://github.com/saltchang/selah/issues/20)] 新增離線切片，成員把一件作品與它的 PDF 樂譜檔存到裝置後斷網仍能開啟 ([#79](https://github.com/saltchang/selah/issues/79)) ([f7427fd](https://github.com/saltchang/selah/commit/f7427fd5730fc443102b7eb7b3fd76913a74d57f))
+* [issue [#81](https://github.com/saltchang/selah/issues/81)] 補上登入的安全缺口：Google 帳號的自動連結、管理者的復原與每個 client IP 的 rate limit ([#87](https://github.com/saltchang/selah/issues/87)) ([11813f3](https://github.com/saltchang/selah/commit/11813f36ba6b480b4042491f4f6f6d284541d4da))
+* [issue [#83](https://github.com/saltchang/selah/issues/83)] 上傳樂譜檔在 30 秒沒有收到資料或超過 10 分鐘時才逾時，並更正三處文件 ([#89](https://github.com/saltchang/selah/issues/89)) ([e6f46cb](https://github.com/saltchang/selah/commit/e6f46cb663e8cf9673e9f8ea0bcf4f6cab77d8e9))
+* [issue [#84](https://github.com/saltchang/selah/issues/84)] App 一次完成登入、能登出，並開啟大於 10 MB 的樂譜檔 ([#90](https://github.com/saltchang/selah/issues/90)) ([052939f](https://github.com/saltchang/selah/commit/052939f1d1756ba3f481398ebf72d04d299959e0))
+* **deploy:** [issue [#131](https://github.com/saltchang/selah/issues/131)] CI 發布只含 Storybook 靜態檔的 image，供 dev 環境提供 ([#135](https://github.com/saltchang/selah/issues/135)) ([ea3698b](https://github.com/saltchang/selah/commit/ea3698b019a7c1b8d01bf1cf182767c6ddbb7c4c))
+* **deploy:** [issue [#94](https://github.com/saltchang/selah/issues/94)] 發版分成 beta 與 stable 兩個 channel，教會只拿到在 beta 環境驗收過的 image ([#97](https://github.com/saltchang/selah/issues/97)) ([6fbb412](https://github.com/saltchang/selah/commit/6fbb4123f2b763f0870b4bdcb292abbb2e357983))
+* **ui:** [issue [#101](https://github.com/saltchang/selah/issues/101)] 建立設計系統：@selah/tokens、@selah/ui、字型與 Storybook ([#134](https://github.com/saltchang/selah/issues/134)) ([1b457a2](https://github.com/saltchang/selah/commit/1b457a2b28220383df492be5ec49f95a6a23adca))
+* **ui:** [issue [#103](https://github.com/saltchang/selah/issues/103)] 新增「動作與表單」的元件與它們的 story ([#141](https://github.com/saltchang/selah/issues/141)) ([7941954](https://github.com/saltchang/selah/commit/7941954ea9991820e1ccfd9c60d045e64c6bbe55))
+* **ui:** [issue [#104](https://github.com/saltchang/selah/issues/104)] 浮層與回饋的元件：Dialog、Sheet、Popover、Menu、Toast、Banner 與 StateView ([#143](https://github.com/saltchang/selah/issues/143)) ([17976b0](https://github.com/saltchang/selah/commit/17976b0d181c13b77b5c6c280e8ecf16e0407ed1))
+* **ui:** [issue [#105](https://github.com/saltchang/selah/issues/105)] 加入「導覽與資料顯示」的元件與它們的 story ([#142](https://github.com/saltchang/selah/issues/142)) ([2235c22](https://github.com/saltchang/selah/commit/2235c22431ed50592678f935967721f91281da37))
+* **ui:** [issue [#107](https://github.com/saltchang/selah/issues/107)] 加入「歌單與服事模式」的元件與它們的 story ([#144](https://github.com/saltchang/selah/issues/144)) ([0995c12](https://github.com/saltchang/selah/commit/0995c1245a2224187a7ed98484b15c5c73db8720))
+* **ui:** [issue [#108](https://github.com/saltchang/selah/issues/108)] 加入「管理與回饋」的元件與它們的 story ([#145](https://github.com/saltchang/selah/issues/145)) ([f2c1fb2](https://github.com/saltchang/selah/commit/f2c1fb269b2d3e0316e3480dac34fdd87804255e))
+* **ui:** [issue [#132](https://github.com/saltchang/selah/issues/132)] 加入版面的元件 AppShell、PageBar 與 DetailLayout ([#146](https://github.com/saltchang/selah/issues/146)) ([377c308](https://github.com/saltchang/selah/commit/377c308d5b47656f5ad18cf18f61023e64a8740e))
+* **web:** [issue [#106](https://github.com/saltchang/selah/issues/106)] 以 TanStack Router 定義 client 的 route，web client 與 Tauri App 共用 ([#147](https://github.com/saltchang/selah/issues/147)) ([a180f53](https://github.com/saltchang/selah/commit/a180f534816aae5a18b7a2d0e8022252cdb1821f))
+* **web:** [issue [#109](https://github.com/saltchang/selah/issues/109)] 既有畫面改用設計系統的元件、design token 與自架字型 ([#148](https://github.com/saltchang/selah/issues/148)) ([89a92f7](https://github.com/saltchang/selah/commit/89a92f70b4e6414169fe21b8afebcc5d4f7f0064))
+
+
+### Bug Fixes
+
+* [issue [#133](https://github.com/saltchang/selah/issues/133)] 沒有登入的成員從 App 開啟登入頁時先看到登入方法 ([#149](https://github.com/saltchang/selah/issues/149)) ([3b4f494](https://github.com/saltchang/selah/commit/3b4f49402d6f43008ed5f781dc5159f6696c39a1))
+* **app:** [issue [#93](https://github.com/saltchang/selah/issues/93)] Android 結束 App 的程序之後仍能完成登入，並讓 agent 不經 CI 在 Android 環境驗證 ([#95](https://github.com/saltchang/selah/issues/95)) ([31cded6](https://github.com/saltchang/selah/commit/31cded6de96cce20553bfb7f316b110e2839c5ba))
+
 ## [0.3.0](https://github.com/saltchang/selah/compare/v0.2.0...v0.3.0) (2026-12-11)
 
 
