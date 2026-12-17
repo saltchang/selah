@@ -738,6 +738,7 @@ async fn a_visitor_gets_the_sign_in_page_of_the_deployment_in_the_locale_of_the_
         (Some("fr-FR, zh-CN;q=0.9, en;q=0.5"), "en"),
         (Some("zh-HK"), "zh-Hant-TW"),
         (Some("zh-Hant-CN"), "zh-Hant-TW"),
+        (Some("zh-Hans-TW, en;q=0.5"), "en"),
         (Some("zh-TW;q=0.1, en;q=0.9"), "en"),
         (Some("en;q=0, de"), "zh-Hant-TW"),
         (Some("*"), "zh-Hant-TW"),

@@ -84,15 +84,21 @@ fn locale_of(accept_language: &str) -> Option<&'static str> {
     ranges.into_iter().find_map(|(tag, _)| supported(tag))
 }
 
-/// `zh` without a script or a Traditional Chinese region means Simplified Chinese, as in the likely subtags of CLDR.
+/// A `zh` tag's script decides; without one, a Traditional Chinese region means `Hant`, as in the likely subtags of CLDR.
 fn supported(tag: &str) -> Option<&'static str> {
     let tag = tag.to_ascii_lowercase();
     let mut subtags = tag.split(['-', '_']);
     match subtags.next()? {
         "en" => Some("en"),
-        "zh" => subtags
-            .any(|subtag| matches!(subtag, "hant" | "tw" | "hk" | "mo"))
-            .then_some("zh-Hant-TW"),
+        "zh" => {
+            let subtags: Vec<&str> = subtags.collect();
+            let script = subtags.iter().find(|subtag| matches!(**subtag, "hans" | "hant"));
+            let traditional = script.map_or_else(
+                || subtags.iter().any(|subtag| matches!(*subtag, "tw" | "hk" | "mo")),
+                |script| *script == "hant",
+            );
+            traditional.then_some("zh-Hant-TW")
+        }
         _ => None,
     }
 }
