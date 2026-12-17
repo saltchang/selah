@@ -67,7 +67,8 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         axum::middleware::from_fn_with_state(Arc::new(limit), client_limit::apply)
     };
     Router::new()
-        .route("/", get(web_client::serve).with_state(first_page))
+        .route("/", get(web_client::serve).with_state(first_page.clone()))
+        .route("/app-sign-in", get(web_client::serve).with_state(first_page))
         .route("/health/live", get(health::live))
         .route("/health/ready", get(health::ready))
         .route("/api/v1/password-setup", post(identity::set_password))

@@ -17,6 +17,7 @@ import {
   use,
   useEffect,
   useState,
+  useSyncExternalStore,
   type ReactElement,
 } from "react";
 import { RouterProvider as DesignSystemRouter } from "react-aria-components";
@@ -287,12 +288,20 @@ const appSignInRoute = createRoute({
   }),
 });
 
+const neverChanges = () => () => {};
+
 /** The web client's sign-in page. On `/app-sign-in`, a sign-in with Google or with a link carries the App sign-in request. */
 export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
   const { web } = rootRoute.useRouteContext();
   const { hash } = useLocation();
   const onAppSignIn =
     useMatch({ from: appSignInRoute.id, shouldThrow: false }) !== undefined;
+  // The prerendered page has no App sign-in request (docs/architecture/architecture.md#預先渲染的登入頁 rule 6).
+  const hydrated = useSyncExternalStore(
+    neverChanges,
+    () => true,
+    () => false,
+  );
   if (web === null) return <NotFound />;
   const { identity } = web;
   return (
@@ -303,7 +312,7 @@ export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
       requestSignInLink={identity.requestSignInLink}
       notice={notice}
       offer={web.offer}
-      appSignIn={onAppSignIn ? appSignInRequestOf(hash) : null}
+      appSignIn={hydrated && onAppSignIn ? appSignInRequestOf(hash) : null}
       onSignedIn={onSignedIn}
     />
   );

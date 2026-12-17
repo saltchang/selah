@@ -15,8 +15,8 @@ use crate::identity;
 /// The default locale of `@selah/i18n`, which the web client also uses when it supports no language of the browser.
 const DEFAULT_LOCALE: &str = "zh-Hant-TW";
 
-/// The first page: `index.html` for a browser with a session cookie, otherwise the prerendered sign-in page
-/// (docs/architecture/architecture.md#預先渲染的登入頁).
+/// The first page at `/` and `/app-sign-in`: `index.html` for a browser with a session cookie, otherwise the
+/// prerendered sign-in page (docs/architecture/architecture.md#預先渲染的登入頁).
 pub struct FirstPage {
     web_dir: PathBuf,
     /// The methods part of the sign-in page's file name, from `fileOf` in `frontend/apps/web/scripts/sign-in-pages.ts`.

@@ -804,3 +804,18 @@ async fn the_first_page_ignores_the_validators_of_the_page_that_the_browser_kept
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(body, "<!doctype html><title>selah</title>");
 }
+
+#[tokio::test]
+async fn the_app_sign_in_page_is_the_sign_in_page_for_a_visitor_and_the_web_client_for_a_member() {
+    let (state, _) = signed_in(vec![], Arc::new(NoWorks)).await;
+    let visitor = Request::get("/app-sign-in").header(header::ACCEPT_LANGUAGE, "en");
+    let (response, body) = first_page(state, visitor).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body, "sign-in/en.html");
+    assert_eq!(header_value(&response, "vary"), "cookie, accept-language");
+
+    let (state, cookie) = signed_in(vec![], Arc::new(NoWorks)).await;
+    let member = Request::get("/app-sign-in").header(header::COOKIE, cookie);
+    let (_, body) = first_page(state, member).await;
+    assert_eq!(body, "<!doctype html><title>selah</title>");
+}

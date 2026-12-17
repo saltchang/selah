@@ -143,7 +143,6 @@ test("signs in to the Tauri App in the system browser after the App's process en
   }
 
   await page.goto(lastOpened());
-  await allowApp(page);
   await signIn(page, email);
   await allowApp(page);
   const link =

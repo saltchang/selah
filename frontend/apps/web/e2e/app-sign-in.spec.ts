@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { setPassword, setupLink, signIn } from "./admin";
 import { allowAndTrade, appSignInRequest, bearer, withoutCookie } from "./app";
 
 const cookieName = "__Host-selah_session";
@@ -62,4 +63,27 @@ test("refuses the token of a web session as a bearer token", async ({
   const works = await api.get("/api/v1/music-works", bearer(webToken ?? ""));
 
   expect(works.status()).toBe(401);
+});
+
+test.describe("in a browser without a session", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("shows the sign-in methods first, then asks once to allow the App", async ({
+    page,
+    baseURL,
+  }: {
+    readonly page: Page;
+    readonly baseURL: string | undefined;
+  }) => {
+    const email = "app-sign-in@selah.test";
+    await setPassword(page, setupLink(email));
+    const request = appSignInRequest("visitor");
+
+    await page.goto(request.page, { waitUntil: "commit" });
+    await signIn(page, email);
+    await expect(
+      page.getByRole("button", { name: "允許 App 登入" }),
+    ).toHaveCount(1);
+    expect(await allowAndTrade(page, baseURL, request)).not.toBe("");
+  });
 });

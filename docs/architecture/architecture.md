@@ -491,16 +491,17 @@ Phase 0 還沒有歌單，所以 #20 的切片存一件作品：成員按「存�
 
 ### 預先渲染的登入頁
 
-訪客開啟 `/` 時看到登入頁。登入頁的按鈕是 LCP 的元素，它不等 JavaScript 下載與執行就顯示。
+訪客開啟 `/` 或 `/app-sign-in` 時看到登入頁。登入頁的按鈕是 LCP 的元素，它不等 JavaScript 下載與執行就顯示。
 
 1. Web client 建置時，以 React 的 `prerender` 為每個語系與每種登入方式的組合產生一份登入頁的 HTML。登入方式的組合是：是否提供登入連結，以及是否提供 Google 登入。兩個語系共 8 份 HTML。
 2. 登入頁的 HTML 以 JSON 帶它的語系與登入方式，所以 client 不等 `/api/v1/sign-in-methods` 與 `/api/v1/sign-in-providers`。
 3. React 與 React Aria 產生的 inline script 與 `style` 屬性，建置時移到 `/assets/` 的 JavaScript 與 CSS 檔，所以登入頁符合 [CSP](security.md#http-安全標頭)。
-4. API server 對 `GET /` 依下列規則回傳 HTML，並回傳 `Vary: cookie, accept-language`。它忽略 `If-Modified-Since` 與 `If-None-Match`，因為瀏覽器保留的頁面可能不是這次選的檔案：
+4. API server 對 `GET /` 與 `GET /app-sign-in` 依下列規則回傳 HTML，並回傳 `Vary: cookie, accept-language`。它忽略 `If-Modified-Since` 與 `If-None-Match`，因為瀏覽器保留的頁面可能不是這次選的檔案：
    - Request 帶 session cookie 時，回傳 `index.html`。
    - 其他情況，回傳符合部署的登入方式的登入頁。語系是 `Accept-Language` 中 q 值最高、selah 支援的語言；沒有支援的語言時是 `zh-Hant-TW`。
 5. Client 使用登入頁的語系，以 `hydrateRoot` 接手畫面，並保留成員在 JavaScript 載入前輸入的值。伺服器依 `Accept-Language` 選語系，而瀏覽器以同一份語言偏好產生 `Accept-Language` 與 `navigator.languages`，所以 client 不依 `navigator.languages` 另外選語系。
-6. Service worker 的 precache 有 `/index.html`，沒有 `/`，所以已登入的成員離線時看到 web client，不看到登入頁。
+6. 在 `/app-sign-in`，登入頁的 Google 登入連結帶 App 的 `code_challenge` 與 `state`。它們在 URL 的 fragment，server 看不到，所以預先渲染的 HTML 不帶它們。Client 接手畫面之後才把它們加進連結，因為 React 不修正 hydration 時屬性的差異。
+7. Service worker 的 precache 有 `/index.html`，沒有 `/`，所以已登入的成員離線時看到 web client，不看到登入頁。
 
 Session 已過期但 cookie 還在時，API server 回傳 `index.html`，client 向 API 確認後才顯示登入頁。
 
