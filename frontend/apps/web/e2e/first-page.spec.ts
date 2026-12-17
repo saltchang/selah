@@ -77,18 +77,22 @@ test.describe("in a browser that asks for English", () => {
 });
 
 test.describe("in a browser whose languages differ from its Accept-Language", () => {
-  test.use({
-    locale: "zh-TW",
-    extraHTTPHeaders: { "accept-language": "en" },
-  });
+  test.use({ locale: "en-US" });
 
   test("the client keeps the page's locale and what the visitor typed", async ({
     page,
   }: {
     readonly page: Page;
   }) => {
+    // Playwright's locale sets both, so the test gives navigator.languages another language.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "languages", { get: () => ["zh-TW"] });
+    });
     const release = await holdScript(page);
     await page.goto("/", { waitUntil: "commit" });
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Sign in" }),
+    ).toBeVisible();
     await page.getByLabel("Email").fill("before-hydration@selah.test");
     release();
 
