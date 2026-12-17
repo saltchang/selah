@@ -124,7 +124,7 @@ export const pageHtml = (
     ['<html lang="zh-Hant-TW">', `<html lang="${page.locale}">`],
     [
       "</head>",
-      // In the head, the script that keeps a form sent before hydration runs before the member sees the form.
+      // In the head, so it runs before the member sees the form (docs/architecture/architecture.md#預先渲染的登入頁 rule 3).
       `${assets.map(tagOf).join("")}</head>`,
     ],
     [

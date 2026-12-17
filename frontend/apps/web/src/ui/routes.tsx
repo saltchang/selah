@@ -275,11 +275,13 @@ const appSignInRoute = createRoute({
   path: "/app-sign-in",
   component: webOnly(function AllowApp({ web: { authorizeApp } }) {
     const request = appSignInRequestOf(useLocation().hash);
+    const { library } = appSignInRoute.useRouteContext();
     const { showSignIn } = useSession();
     return request === null ? (
       <GoHome />
     ) : (
       <AppSignIn
+        list={library.list}
         authorizeApp={authorizeApp}
         request={request}
         onUnauthenticated={() => showSignIn(null)}

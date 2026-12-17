@@ -4,8 +4,11 @@ import type { AppErrorKind, Result } from "@selah/core/application/result";
 import { Banner } from "@selah/ui/Banner";
 import { Button } from "@selah/ui/Button";
 import { Link } from "@selah/ui/Link";
+import { StateView } from "@selah/ui/StateView";
+import { useQuery } from "@tanstack/react-query";
 import { useActionState } from "react";
-import { errors } from "./errors";
+import { endsSession, errors, LoadError } from "./errors";
+import type { ListMusicWorks } from "./MusicWorkList";
 import { PageTitle } from "./PageTitle";
 
 /** Authorizes the Tauri App and returns the deep link that hands the App authorization code to it. */
@@ -14,6 +17,10 @@ export type AuthorizeAppAction = (
 ) => Promise<Result<string>>;
 
 const messages = {
+  checking: /*i18n*/ {
+    id: "identity.appSignIn.checking",
+    message: "Checking whether you are signed in…",
+  },
   title: /*i18n*/ {
     id: "identity.appSignIn.title",
     message: "Sign in to the selah App",
@@ -32,22 +39,21 @@ type Attempt =
   | { readonly link: string; readonly failure: null }
   | { readonly link: null; readonly failure: AppErrorKind | null };
 
-export function AppSignIn({
-  authorizeApp,
-  request,
-  onUnauthenticated,
-}: {
+interface AllowAppProps {
   readonly authorizeApp: AuthorizeAppAction;
   readonly request: AppSignInRequest;
   readonly onUnauthenticated: () => void;
-}) {
+}
+
+function AllowApp({ authorizeApp, request, onUnauthenticated }: AllowAppProps) {
   const { _ } = useLingui();
   const [attempt, submit, pending] = useActionState(
     async (): Promise<Attempt> => {
       const result = await authorizeApp(request);
       if (result.ok) return { link: result.value, failure: null };
-      if (result.error.kind === "unauthenticated") onUnauthenticated();
-      return { link: null, failure: result.error.kind };
+      const { kind } = result.error;
+      if (endsSession(kind)) onUnauthenticated();
+      return { link: null, failure: kind };
     },
     { link: null, failure: null },
   );
@@ -70,5 +76,27 @@ export function AppSignIn({
         </p>
       )}
     </section>
+  );
+}
+
+/** Asks the member to allow the App, once the API confirms that a member is signed in. `Shell` handles an ended session. */
+export function AppSignIn({
+  list,
+  ...allow
+}: AllowAppProps & { readonly list: ListMusicWorks }) {
+  const { _ } = useLingui();
+  // shortcut: the API has no operation that only checks the session, so this loads a page of works; switch when it has one.
+  const { isLoading } = useQuery({
+    queryKey: ["app-sign-in-session"],
+    queryFn: async () => {
+      const result = await list(null);
+      if (!result.ok) throw new LoadError(result.error);
+      return null;
+    },
+  });
+  return isLoading ? (
+    <StateView state="loading" title={_(messages.checking)} />
+  ) : (
+    <AllowApp {...allow} />
   );
 }
