@@ -791,3 +791,15 @@ async fn a_browser_with_a_session_cookie_gets_the_web_client() {
     assert_eq!(body, "<!doctype html><title>selah</title>");
     assert_eq!(header_value(&response, "vary"), "cookie, accept-language");
 }
+
+#[tokio::test]
+async fn the_first_page_ignores_the_validators_of_the_page_that_the_browser_kept() {
+    let (state, cookie) = signed_in(vec![], Arc::new(NoWorks)).await;
+    let request = Request::get("/")
+        .header(header::COOKIE, cookie)
+        .header(header::IF_MODIFIED_SINCE, "Fri, 31 Dec 2100 23:59:59 GMT")
+        .header(header::IF_NONE_MATCH, "*");
+    let (response, body) = first_page(state, request).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body, "<!doctype html><title>selah</title>");
+}

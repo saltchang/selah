@@ -4,7 +4,7 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::HeaderMap;
-use axum::http::header::{ACCEPT_LANGUAGE, HeaderValue, VARY};
+use axum::http::header::{ACCEPT_LANGUAGE, HeaderValue, IF_MODIFIED_SINCE, IF_NONE_MATCH, VARY};
 use axum::response::{IntoResponse, Response};
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
@@ -50,8 +50,12 @@ impl FirstPage {
     }
 }
 
-pub async fn serve(State(page): State<Arc<FirstPage>>, request: Request) -> Response {
+pub async fn serve(State(page): State<Arc<FirstPage>>, mut request: Request) -> Response {
     let file = page.file(request.headers());
+    // The browser's validators belong to whichever page it kept, which may not be the file chosen now.
+    for validator in [IF_MODIFIED_SINCE, IF_NONE_MATCH] {
+        request.headers_mut().remove(validator);
+    }
     let mut response = match ServeFile::new(file).oneshot(request).await {
         Ok(response) => response.map(Body::new),
         Err(never) => match never {},
@@ -62,8 +66,8 @@ pub async fn serve(State(page): State<Arc<FirstPage>>, request: Request) -> Resp
     response.into_response()
 }
 
-/// The supported locale of the language that `Accept-Language` prefers most, like `pickLocale` of `@selah/i18n`. When
-/// the two pick different locales, the web client renders the page anew in its own locale.
+/// The supported locale of the language that `Accept-Language` prefers most, like `pickLocale` of `@selah/i18n`. The web
+/// client keeps the locale of the page it gets.
 fn locale_of(accept_language: &str) -> Option<&'static str> {
     let mut ranges: Vec<(&str, f32)> = accept_language
         .split(',')
