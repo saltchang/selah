@@ -503,7 +503,7 @@ Phase 0 還沒有歌單，所以 #20 的切片存一件作品：成員按「存�
 6. 在 `/app-sign-in`，登入頁的 Google 登入連結帶 App 的 `code_challenge` 與 `state`。它們在 URL 的 fragment，server 看不到。所以 `/app-sign-in` 的登入頁在 client 接手之前，Google 登入連結停用、沒有網址，成員不會在 App 的要求遺失時以 Google 登入。Client 以 `hydrateRoot` 接手時先渲染停用的連結，再加上網址，因為 React 不修正 hydration 時屬性的差異。
 7. Service worker 的 precache 有 `/index.html`，沒有 `/`，所以已登入的成員離線時看到 web client，不看到登入頁。
 
-Session 已結束但 cookie 還在時，API server 回傳 `index.html`，client 向 API 確認後才顯示登入頁。在 `/app-sign-in`，client 確認登入狀態之前不顯示「允許 App 登入」。
+Session 已結束但 cookie 還在時，API server 回傳 `index.html`，client 向 API 確認後才顯示登入頁，或 `/app-sign-in` 的「允許 App 登入」。
 
 ## 可靠性
 
