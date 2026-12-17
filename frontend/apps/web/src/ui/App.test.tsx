@@ -3,6 +3,7 @@ import type { AppErrorKind, Result } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { activate } from "@selah/i18n";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -418,6 +419,34 @@ test("offers to allow the App when it cannot check the session (#133)", async ()
 
   expect(screen.getByRole("button", { name: "允許 App 登入" })).toBeDefined();
 });
+
+test.each([
+  ["returns to the tab", ["visibilitychange"]],
+  ["is online again", ["offline", "online"]],
+])(
+  "keeps the link to the App after a failed session check when the member %s (#133)",
+  async (_when: string, events: readonly string[]) => {
+    let checks = 0;
+    await show(
+      () => {
+        checks += 1;
+        return failing("unavailable")();
+      },
+      {},
+      { authorizeApp: () => Promise.resolve({ ok: true, value: appLink }) },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "允許 App 登入" }));
+    await screen.findByRole("link", { name: "開啟 selah App" });
+
+    await act(async () => {
+      for (const event of events) window.dispatchEvent(new Event(event));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(checks).toBe(1);
+    expect(screen.getByRole("link", { name: "開啟 selah App" })).toBeDefined();
+  },
+);
 
 test.each<AppErrorKind>(["unauthenticated", "sessionRevoked"])(
   "asks the member to sign in when the session ends before the member allows the App: %s (#133)",
