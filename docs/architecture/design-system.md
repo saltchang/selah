@@ -305,7 +305,8 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 | `radius-md` | 8 px | 選單、分段選項的軌道 |
 | `radius-lg` | 14 px | Dialog |
 | `radius-xl` | 16 px | Sheet 的上方 |
-| `radius-full` | 999 px | 按鈕、chip、Badge、搜尋欄位 |
+| `radius-button` | 22 px | 按鈕。它是 `hit-min` 的一半，所以單行的按鈕是膠囊形，文字換行的按鈕是圓角矩形 |
+| `radius-full` | 999 px | chip、Badge、搜尋欄位 |
 
 | Token | 淺色 | 深色 | 用途 |
 | --- | --- | --- | --- |

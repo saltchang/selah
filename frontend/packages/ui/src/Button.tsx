@@ -35,7 +35,7 @@ export type ButtonProps = Omit<
 
 const button = tv({
   extend: focusRing,
-  base: "relative inline-flex max-w-full shrink-0 cursor-default items-center justify-center gap-2 rounded-full border border-transparent font-sans font-medium text-center transition pressed:scale-pressed motion-reduce:pressed:scale-100 disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
+  base: "relative inline-flex max-w-full shrink-0 cursor-default items-center justify-center gap-2 rounded-button border border-transparent font-sans font-medium text-center transition pressed:scale-pressed motion-reduce:pressed:scale-100 disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
   variants: {
     variant: {
       primary:
