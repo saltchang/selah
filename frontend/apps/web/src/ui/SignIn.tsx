@@ -18,11 +18,18 @@ import { useActionState } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
 import { PageTitle } from "./PageTitle";
+import { useTypedBeforeHydration } from "./typedBeforeHydration";
 
 export type SignInAction = ReturnType<typeof signIn>;
 export type ListSignInProviders = ReturnType<typeof listSignInProviders>;
 export type SignInMethodsAction = ReturnType<typeof signInMethods>;
 export type RequestSignInLinkAction = ReturnType<typeof requestSignInLink>;
+
+/** The sign-in methods that the server wrote into the page, so the page shows them without asking the API. */
+export interface SignInOffer {
+  readonly signInLink: boolean;
+  readonly providers: readonly SignInProvider[];
+}
 
 /** What the sign-in page says above the form, before the member tries anything. */
 export type SignInNotice =
@@ -94,11 +101,18 @@ interface Attempt {
 
 const noAttempt: Attempt = { email: "", failure: null, linkSent: false };
 
-function useOffersSignInLink(signInMethods: SignInMethodsAction): boolean {
+function useOffersSignInLink(
+  signInMethods: SignInMethodsAction,
+  offer: SignInOffer | null,
+): boolean {
   const { data } = useQuery({
     queryKey: ["sign-in-methods"],
     queryFn: signInMethods,
     staleTime: Infinity,
+    initialData:
+      offer === null
+        ? undefined
+        : { ok: true as const, value: { signInLink: offer.signInLink } },
   });
   return data?.ok === true && data.value.signInLink;
 }
@@ -106,8 +120,10 @@ function useOffersSignInLink(signInMethods: SignInMethodsAction): boolean {
 // Without the list, the page offers only the password and the sign-in link, so a provider failure never blocks it.
 function useProviders(
   listProviders: ListSignInProviders,
+  offer: SignInOffer | null,
 ): readonly SignInProvider[] {
   const { data = [] } = useQuery({
+    initialData: offer?.providers,
     queryKey: ["sign-in-providers"],
     queryFn: async () => {
       const result = await listProviders();
@@ -163,15 +179,18 @@ export function SignIn({
   notice,
   signInMethods,
   listProviders,
+  offer,
   ...actions
 }: Actions & {
   readonly signInMethods: SignInMethodsAction;
   readonly listProviders: ListSignInProviders;
   readonly notice: SignInNotice;
+  readonly offer: SignInOffer | null;
 }) {
   const { _ } = useLingui();
-  const offersSignInLink = useOffersSignInLink(signInMethods);
-  const providers = useProviders(listProviders);
+  useTypedBeforeHydration();
+  const offersSignInLink = useOffersSignInLink(signInMethods, offer);
+  const providers = useProviders(listProviders, offer);
   const [attempt, send, pending] = useActionState(
     attemptWith(actions),
     noAttempt,

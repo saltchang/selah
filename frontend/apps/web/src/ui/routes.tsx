@@ -34,6 +34,7 @@ import {
   type SignInAction,
   type SignInMethodsAction,
   type SignInNotice,
+  type SignInOffer,
 } from "./SignIn";
 import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
 import { SignOut, type SignOutAction } from "./SignOut";
@@ -59,6 +60,8 @@ export interface WebPages {
   readonly setupToken: string | null;
   readonly signInLinkToken: string | null;
   readonly authorizeApp: AuthorizeAppAction;
+  /** Null unless the server sent the prerendered sign-in page, which it sends only to a browser without a session. */
+  readonly offer: SignInOffer | null;
 }
 
 export interface Client {
@@ -304,6 +307,7 @@ export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
       signInMethods={identity.signInMethods}
       requestSignInLink={identity.requestSignInLink}
       notice={notice}
+      offer={web.offer}
       appSignIn={onAppSignIn ? appSignInRequestOf(hash) : null}
       onSignedIn={onSignedIn}
     />
@@ -391,17 +395,20 @@ const routeTree = rootRoute.addChildren([
   signInFailedRoute,
 ]);
 
-const createClientRouter = (client: Client) =>
+/** The router of a client's screens. The web client and the Tauri App share these routes. */
+export const clientRouter = (client: Client) =>
   createRouter({ routeTree, context: client, scrollRestoration: true });
+
+export type ClientRouter = ReturnType<typeof clientRouter>;
 
 declare module "@tanstack/react-router" {
   interface Register {
-    router: ReturnType<typeof createClientRouter>;
+    router: ClientRouter;
   }
 }
 
-/** The screens of a client at their URLs. The web client and the Tauri App share these routes. */
+/** The screens of a client at their URLs. */
 export function Routes({ client }: { readonly client: Client }) {
-  const [router] = useState(() => createClientRouter(client));
+  const [router] = useState(() => clientRouter(client));
   return <RouterProvider router={router} />;
 }

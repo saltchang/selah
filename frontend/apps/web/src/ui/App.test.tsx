@@ -11,7 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { App } from "./App";
+import { webApp } from "./App";
 import type { IdentityActions } from "./routes";
 import type { AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions, ListMusicWorks } from "./MusicWorkList";
@@ -116,13 +116,14 @@ const show = async (
 ) => {
   window.history.replaceState(null, "", pathOf(arrival));
   const view = render(
-    <App
-      library={{ list, ...writes, ...library }}
-      identity={{ ...signedIn, ...identity }}
-      setupToken={arrival.setup ?? null}
-      signInLinkToken={arrival.signInLink ?? null}
-      authorizeApp={arrival.authorizeApp ?? failing("unexpected")}
-    />,
+    await webApp({
+      library: { list, ...writes, ...library },
+      identity: { ...signedIn, ...identity },
+      setupToken: arrival.setup ?? null,
+      signInLinkToken: arrival.signInLink ?? null,
+      authorizeApp: arrival.authorizeApp ?? failing("unexpected"),
+      offer: null,
+    }),
   );
   await screen.findByRole("heading", { level: 1 });
   return view;

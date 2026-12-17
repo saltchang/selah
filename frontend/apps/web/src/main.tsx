@@ -23,6 +23,7 @@ import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { hydrate } from "./hydrate";
 import { appLinkFor } from "./infrastructure/appSignIn";
 import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
@@ -34,10 +35,16 @@ import {
 import { forgettingRevokedSession } from "./infrastructure/problem";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
 import { setupTokenOf, signInLinkTokenOf } from "./infrastructure/setupLink";
-import { App } from "./ui/App";
+import { signInPageOf } from "./infrastructure/signInPage";
+import { webApp } from "./ui/App";
 import "./styles.css";
 
-await activate(pickLocale(navigator.languages));
+const locale = pickLocale(navigator.languages);
+await activate(locale);
+
+const prerendered = signInPageOf(document);
+// The server picks the page's locale from Accept-Language. When the browser picks another one, the client renders anew.
+const offer = prerendered?.locale === locale ? prerendered : null;
 
 const setupToken = setupTokenOf(window.location);
 const signInLinkToken = signInLinkTokenOf(window.location);
@@ -55,44 +62,41 @@ const versionReader = scoreFileReader(origin, apiFetch);
 const content = scoreFileContent(origin, apiFetch);
 // The service worker keeps the app shell, so the web client opens without a connection (docs/architecture/architecture.md#離線).
 if (import.meta.env.PROD) void navigator.serviceWorker?.register("/sw.js");
+const app = await webApp({
+  library: {
+    list: listMusicWorks(reader),
+    get: getMusicWork(reader),
+    create: createMusicWork(writer),
+    update: updateMusicWork(writer),
+    scoreFiles: {
+      versions: listVersions(versionReader),
+      upload: uploadScoreFile(scoreFileWriter(origin, apiFetch)),
+      read: pdfScoreReader(content),
+    },
+    offline: {
+      save: saveMusicWork(versionReader, content, storage),
+      works: storage.works,
+      scoreFiles: {
+        versions: savedVersions(storage),
+        upload: null,
+        read: pdfScoreReader(storage.scoreFile),
+      },
+    },
+  },
+  identity: {
+    setPassword: setPassword(gateway),
+    signIn: signIn(gateway),
+    signOut: signOut(gateway, storage),
+    listSignInProviders: listSignInProviders(gateway),
+    signInMethods: signInMethods(gateway),
+    requestSignInLink: requestSignInLink(gateway),
+    signInWithLink: signInWithLink(gateway),
+  },
+  setupToken,
+  authorizeApp: appLinkFor(authorizeApp(gateway)),
+  signInLinkToken,
+  offer,
+});
 const root = document.getElementById("root");
-if (root) {
-  createRoot(root).render(
-    <StrictMode>
-      <App
-        library={{
-          list: listMusicWorks(reader),
-          get: getMusicWork(reader),
-          create: createMusicWork(writer),
-          update: updateMusicWork(writer),
-          scoreFiles: {
-            versions: listVersions(versionReader),
-            upload: uploadScoreFile(scoreFileWriter(origin, apiFetch)),
-            read: pdfScoreReader(content),
-          },
-          offline: {
-            save: saveMusicWork(versionReader, content, storage),
-            works: storage.works,
-            scoreFiles: {
-              versions: savedVersions(storage),
-              upload: null,
-              read: pdfScoreReader(storage.scoreFile),
-            },
-          },
-        }}
-        identity={{
-          setPassword: setPassword(gateway),
-          signIn: signIn(gateway),
-          signOut: signOut(gateway, storage),
-          listSignInProviders: listSignInProviders(gateway),
-          signInMethods: signInMethods(gateway),
-          requestSignInLink: requestSignInLink(gateway),
-          signInWithLink: signInWithLink(gateway),
-        }}
-        setupToken={setupToken}
-        authorizeApp={appLinkFor(authorizeApp(gateway))}
-        signInLinkToken={signInLinkToken}
-      />
-    </StrictMode>,
-  );
-}
+if (offer !== null) hydrate(<StrictMode>{app}</StrictMode>);
+else if (root !== null) createRoot(root).render(<StrictMode>{app}</StrictMode>);

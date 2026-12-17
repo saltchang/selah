@@ -1,0 +1,42 @@
+import { activate } from "@selah/i18n";
+import { StrictMode } from "react";
+import { prerender } from "react-dom/static";
+import type { SignInPage } from "./infrastructure/signInPage";
+import { webApp } from "./ui/App";
+
+// The sign-in page calls no action before the client takes it over.
+const unused = () => new Promise<never>(() => {});
+
+/** The HTML of `#root` that the web client renders for a visitor at `/`, before any request to the API. */
+export const renderSignInPage = async (page: SignInPage): Promise<string> => {
+  await activate(page.locale);
+  const app = await webApp({
+    library: {
+      list: unused,
+      get: unused,
+      create: unused,
+      update: unused,
+      scoreFiles: { versions: unused, upload: unused, read: unused },
+      offline: {
+        save: unused,
+        works: unused,
+        scoreFiles: { versions: unused, upload: null, read: unused },
+      },
+    },
+    identity: {
+      setPassword: unused,
+      signIn: unused,
+      signOut: unused,
+      listSignInProviders: unused,
+      signInMethods: unused,
+      requestSignInLink: unused,
+      signInWithLink: unused,
+    },
+    setupToken: null,
+    signInLinkToken: null,
+    authorizeApp: unused,
+    offer: page,
+  });
+  const { prelude } = await prerender(<StrictMode>{app}</StrictMode>);
+  return new Response(prelude).text();
+};

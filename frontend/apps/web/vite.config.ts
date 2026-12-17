@@ -44,6 +44,7 @@ const pdfjsWasm = (): Plugin => ({
 });
 
 // Writes dist/sw.js after the other plugins, with every built file but the .gz copies in the app shell.
+// scripts/prerender.ts writes the sign-in pages after it, so the app shell leaves them out.
 const appShell = (): Plugin => ({
   name: "app-shell",
   apply: "build",
@@ -55,8 +56,7 @@ const appShell = (): Plugin => ({
           statSync(join("dist", path)).isFile() && !path.endsWith(".gz"),
       )
       .map((path) => `/${path}`)
-      .filter((path) => path !== "/sw.js")
-      .map((path) => (path === "/index.html" ? "/" : path));
+      .filter((path) => path !== "/sw.js");
     writeFileSync(
       "dist/sw.js",
       serviceWorker(files, readFileSync("dist/index.html", "utf8")),

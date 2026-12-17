@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @selah/tokens build && vite",
-    "build": "pnpm --filter @selah/tokens build && vite build",
+    "build": "pnpm --filter @selah/tokens build && vite build && node scripts/prerender.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
