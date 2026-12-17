@@ -58,6 +58,28 @@ test("a visitor types into the sign-in page before the JavaScript runs, and the 
   ).toEqual([]);
 });
 
+test("the App sign-in page offers Google only after the client reads the App's request", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const errors = consoleErrors(page);
+  const release = await holdScript(page);
+  await page.goto("/app-sign-in#code_challenge=c1&state=s1", {
+    waitUntil: "commit",
+  });
+  const google = page.getByRole("link", { name: "以 Google 登入" });
+  await expect(google).toBeVisible();
+  expect(await google.getAttribute("href")).toBeNull();
+  release();
+
+  await expect(google).toHaveAttribute(
+    "href",
+    "/api/v1/sign-in/google?code_challenge=c1&state=s1",
+  );
+  expect(errors).toEqual([]);
+});
+
 test.describe("in a browser that asks for English", () => {
   test.use({ locale: "en-US" });
 
