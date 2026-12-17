@@ -32,7 +32,7 @@ Scenario：
 - **三種寬度與兩種主題的外觀**：執行 `pnpm e2e` 的 `e2e/appearance.spec.ts`。登入、以連結登入、第三方登入失敗、設定密碼、允許 App 登入、作品列表，以及展開編輯表單與樂譜的作品，各在 360、768 與 1,200 px 寬與淺色、深色主題下：沒有水平捲動，字型的請求都送到 selah 的 origin，axe 沒有回報違規。每個組合的截圖在 `frontend/apps/web/test-results/` 中測試的資料夾，例如 `sign-in-360-dark.png`。讀截圖：360 px 的頂端列不換行，按鈕與欄位不超出畫面。
 - **離線時字型仍然顯示**：執行 `pnpm e2e` 的 `e2e/offline.spec.ts`。「opens a saved work and its PDF score file offline」通過：斷網後 `Noto Sans TC Variable` 的狀態是 `loaded`。
 - **任何路徑都帶安全標頭**：對 `/`、`/health/live`、`/assets/` 下的一個檔案與 `/no-such-page` 各執行 `curl -sS -D - -o /dev/null <網址>`。每個回應都有 `content-security-policy`、`content-security-policy-report-only`、`strict-transport-security`、`x-content-type-options`、`referrer-policy`、`permissions-policy`、`cross-origin-opener-policy`、`cross-origin-resource-policy` 與 `x-frame-options`，值與「HTTP 安全標頭」表相同。
-- **登入頁在 JavaScript 執行前顯示**：執行 `pnpm e2e` 的 `e2e/first-page.spec.ts`。兩個 test 通過：訪客在 JavaScript 執行前輸入 email，client 接手後 email 仍在欄位中，console 除了錯誤密碼的 401 沒有 error 或 warning；`Accept-Language` 是英文時，JavaScript 執行前的登入頁是英文。再執行 `curl -sS -D - -o /dev/null -H 'Cookie: __Host-selah_session=x' http://127.0.0.1:18080/` 與不帶 cookie 的同一指令。兩個回應的 `vary` 都是 `cookie, accept-language`；不帶 cookie 的 body 有 `id="sign-in-page"` 的 JSON，帶 cookie 的沒有。
+- **登入頁在 JavaScript 執行前顯示**：執行 `pnpm e2e` 的 `e2e/first-page.spec.ts`。兩個 test 通過：訪客在 JavaScript 執行前輸入 email，client 接手後 email 仍在欄位中，console 除了錯誤密碼的 401 沒有 error 或 warning；`Accept-Language` 是英文時，JavaScript 執行前的登入頁是英文。再執行 `curl -sS -D - -H 'Cookie: __Host-selah_session=0000000000000000000000000000000000000000000000000000000000000000' http://127.0.0.1:18080/` 與不帶 cookie 的同一指令。Cookie 的值是 64 個小寫的十六進位字元，與 session token 的格式相同。兩個回應的 `vary` 都是 `cookie, accept-language`；不帶 cookie 的 body 有 `id="sign-in-page"` 的 JSON，帶 cookie 的沒有。
 - **前端路由回到 index.html**：執行 `curl -sS -D - http://127.0.0.1:18080/songs/1`。回應是 `200`，body 是 `index.html` 的內容，`cache-control` 是 `no-cache`。
 - **assets 可長期快取**：從 `index.html` 找出一個 `/assets/` 的檔案，執行 `curl -sS -D - -o /dev/null http://127.0.0.1:18080/assets/<檔名>`。`cache-control` 是 `public, max-age=31536000, immutable`。
 - **assets 以 gzip 回傳**：對同一個檔案執行 `curl -sS -D - -o /dev/null -H 'Accept-Encoding: gzip' http://127.0.0.1:18080/assets/<檔名>`。`content-encoding` 是 `gzip`，`content-length` 小於沒有 `Accept-Encoding` 時的值。
@@ -43,4 +43,5 @@ Scenario：
 - Playwright 的版本與已安裝的 Chromium 不符時，E2E 在開啟瀏覽器時就失敗。
 - `frontend/apps/web/dist/sign-in/` 不存在時，例如以 `vite build` 而不是 `pnpm build` 建置，selah 對訪客的 `/` 回 404，scenario 失敗，原因不在 feature。
 - Playwright 的 chrome-headless-shell 不送 `Accept-Language`。selah 這時回傳 `zh-Hant-TW` 的登入頁，`navigator.languages` 是英文時 client 重新渲染，所以輸入的內容消失，原因不在 feature。
+- Session cookie 的值不是 64 個小寫的十六進位字元時，selah 把 request 當成沒有 session，回傳登入頁。這時「登入頁在 JavaScript 執行前顯示」的帶 cookie 指令失敗，原因不在 feature。
 - axe 只檢查截圖當時顯示的內容。開啟的選單或對話框中的違規，只在 scenario 打開它們時才會回報。
