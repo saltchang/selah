@@ -1,8 +1,8 @@
 import { activate } from "@selah/i18n";
 import { StrictMode } from "react";
 import { prerender } from "react-dom/static";
-import type { SignInPage } from "./infrastructure/signInPage";
-import { webApp } from "./ui/App";
+import type { SignInPage } from "./signInPage";
+import { webApp } from "./App";
 
 // The sign-in page calls no action before the client takes it over.
 const unused = () => new Promise<never>(() => {});

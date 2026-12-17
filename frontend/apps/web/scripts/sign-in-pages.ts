@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { locales } from "@selah/i18n";
-import type { SignInPage } from "../src/infrastructure/signInPage";
-import { signInPageId } from "../src/infrastructure/signInPage";
+import type { SignInPage } from "../src/ui/signInPage";
+import { signInPageId } from "../src/ui/signInPage";
 
 /** Every sign-in page the server may send: one for each locale and each set of sign-in methods a deployment offers. */
 export const signInPages: readonly SignInPage[] = locales.flatMap((locale) =>

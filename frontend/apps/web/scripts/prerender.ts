@@ -20,8 +20,8 @@ export const prerenderSignInPages = async (dist: string): Promise<void> => {
   });
   try {
     const { renderSignInPage } = (await server.ssrLoadModule(
-      "/src/prerender.tsx",
-    )) as typeof import("../src/prerender");
+      "/src/ui/prerender.tsx",
+    )) as typeof import("../src/ui/prerender");
     const { signInPages, writeSignInPages } = (await server.ssrLoadModule(
       "/scripts/sign-in-pages.ts",
     )) as typeof import("./sign-in-pages");

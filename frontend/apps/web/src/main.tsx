@@ -23,7 +23,7 @@ import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { hydrate } from "./hydrate";
+import { hydrate } from "./ui/hydrate";
 import { appLinkFor } from "./infrastructure/appSignIn";
 import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
@@ -35,7 +35,7 @@ import {
 import { forgettingRevokedSession } from "./infrastructure/problem";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
 import { setupTokenOf, signInLinkTokenOf } from "./infrastructure/setupLink";
-import { signInPageOf } from "./infrastructure/signInPage";
+import { signInPageOf } from "./ui/signInPage";
 import { webApp } from "./ui/App";
 import "./styles.css";
 

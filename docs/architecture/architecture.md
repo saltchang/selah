@@ -145,6 +145,7 @@ flowchart TB
 | `@selah/tokens`、`@selah/ui` | `frontend/packages/tokens`、`frontend/packages/ui` | 見[設計系統](design-system.md)的套件表 |
 | `api-client` | `frontend/packages/api-client` | 只有產生的程式碼與它的 runtime |
 | `i18n` | `frontend/packages/i18n` | 只有自己與 Lingui；`ui` 與進入點可匯入它 |
+| build 的 prerender | web client 的 `scripts/prerender.ts` 與 `scripts/sign-in-pages.ts` | `ui`、`i18n`、Vite 與 Vitest 的 jsdom 環境 |
 
 規則：
 

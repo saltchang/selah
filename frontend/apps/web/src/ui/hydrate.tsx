@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { hydrateRoot } from "react-dom/client";
-import { TypedBeforeHydration, type Typed } from "./ui/typedBeforeHydration";
+import { TypedBeforeHydration, type Typed } from "./typedBeforeHydration";
 
 type Field = Readonly<
   Pick<HTMLInputElement, "value" | "defaultValue" | "dispatchEvent">

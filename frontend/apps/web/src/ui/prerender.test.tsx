@@ -1,10 +1,10 @@
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, expect, test } from "vitest";
-import type { SignInPage } from "./infrastructure/signInPage";
+import type { SignInPage } from "./signInPage";
 import { hydrate } from "./hydrate";
 import { renderSignInPage } from "./prerender";
-import { webApp } from "./ui/App";
+import { webApp } from "./App";
 
 const failing = () =>
   Promise.resolve({
