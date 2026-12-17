@@ -37,7 +37,10 @@ export const revokeSessions = (email: string): void => {
 export const setPassword = async (page: Page, link: string): Promise<void> => {
   await page.goto(link);
   await page.getByLabel("新密碼").fill(password);
+  // A navigation right after the click would cancel the request, and the member would have no password.
+  const answered = page.waitForResponse("**/api/v1/password-setup");
   await page.getByRole("button", { name: "設定密碼" }).click();
+  await answered;
 };
 
 export const signIn = async (
