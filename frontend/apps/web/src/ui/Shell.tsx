@@ -5,6 +5,8 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
+import { AppShell } from "@selah/ui/AppShell";
+import { Logo } from "@selah/ui-domain/Logo";
 import { useState, type ReactElement } from "react";
 import { LoadError } from "./errors";
 import { LocalePicker } from "./LocalePicker";
@@ -40,12 +42,14 @@ export function Shell({
   return (
     <I18nProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        <header>
-          <p>selah</p>
-          <LocalePicker />
-          {actions}
-        </header>
-        <main>{children}</main>
+        <AppShell logo={<Logo />} actions={actions ?? undefined}>
+          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 pt-4 pb-10 md:px-9 xl:px-14">
+            {children}
+          </main>
+          <footer className="mx-auto w-full max-w-3xl px-5 pb-8 md:px-9 xl:px-14">
+            <LocalePicker />
+          </footer>
+        </AppShell>
       </QueryClientProvider>
     </I18nProvider>
   );

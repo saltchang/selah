@@ -35,20 +35,20 @@ export type ButtonProps = Omit<
 
 const button = tv({
   extend: focusRing,
-  base: "relative inline-flex shrink-0 cursor-default items-center justify-center gap-2 rounded-full border border-transparent font-sans font-medium transition pressed:scale-pressed motion-reduce:pressed:scale-100 disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
+  base: "relative inline-flex max-w-full shrink-0 cursor-default items-center justify-center gap-2 rounded-button border border-transparent font-sans font-medium text-center transition pressed:scale-pressed motion-reduce:pressed:scale-100 disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
   variants: {
     variant: {
       primary:
-        "h-hit-min bg-primary px-5 text-fs-xs text-on-primary hover:bg-primary-hover",
+        "min-h-hit-min py-2 bg-primary px-5 text-fs-xs text-on-primary hover:bg-primary-hover",
       secondary:
-        "h-hit-min border-ink-faint px-5 text-fs-xs text-ink hover:bg-hover pressed:bg-pressed",
+        "min-h-hit-min py-2 border-ink-faint px-5 text-fs-xs text-ink hover:bg-hover pressed:bg-pressed",
       ghost:
-        "h-hit-min px-4 text-fs-xs text-ink hover:bg-hover pressed:bg-pressed",
+        "min-h-hit-min py-2 px-4 text-fs-xs text-ink hover:bg-hover pressed:bg-pressed",
       danger:
-        "h-hit-min border-danger px-5 text-fs-xs text-danger hover:bg-hover pressed:bg-pressed",
+        "min-h-hit-min py-2 border-danger px-5 text-fs-xs text-danger hover:bg-hover pressed:bg-pressed",
       icon: "size-hit-min text-ink hover:bg-hover pressed:bg-pressed",
       floating:
-        "h-hit-min bg-primary px-6 text-fs-xs text-on-primary shadow-popover hover:bg-primary-hover",
+        "min-h-hit-min py-2 bg-primary px-6 text-fs-xs text-on-primary shadow-popover hover:bg-primary-hover",
       chip: "h-9 min-w-hit-min border-ink-faint px-3 text-fs-2xs text-ink-soft before:absolute before:-inset-y-1.25 before:-inset-x-px hover:bg-hover pressed:bg-pressed",
     },
   },

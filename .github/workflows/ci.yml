@@ -553,7 +553,9 @@ jobs:
           # Lighthouse CI depends on sentry through @sentry/node, and it only runs in CI to measure performance.
           # cargo-deny cannot parse FSL-1.1-Apache-2.0, so this exception is not in deny.toml.
           # browserslist reads caniuse-lite, a data package, while Lingui and Vite build. The image does not hold it.
-          exceptions = {"sentry": {"FSL-1.1-Apache-2.0"}, "caniuse-lite": {"CC-BY-4.0"}}
+          # @react-aria/optimize-locales-plugin has no license field in package.json; its LICENSE file is Apache-2.0.
+          exceptions = {"sentry": {"FSL-1.1-Apache-2.0"}, "caniuse-lite": {"CC-BY-4.0"},
+                        "@react-aria/optimize-locales-plugin": {"Unknown"}}
           # shortcut: reads "A OR B" and "A AND B" without parentheses, extend it when a package uses a nested expression.
           def ok(expression, name):
               allowed = set(policy["allow"]) | exceptions.get(name, set())

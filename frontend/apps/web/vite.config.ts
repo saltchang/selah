@@ -1,4 +1,6 @@
 import { lingui } from "@lingui/vite-plugin";
+import optimizeLocales from "@react-aria/optimize-locales-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -42,6 +44,7 @@ const pdfjsWasm = (): Plugin => ({
 });
 
 // Writes dist/sw.js after the other plugins, with every built file but the .gz copies in the app shell.
+// scripts/prerender.ts writes the sign-in pages after it, so the app shell leaves them out.
 const appShell = (): Plugin => ({
   name: "app-shell",
   apply: "build",
@@ -53,8 +56,7 @@ const appShell = (): Plugin => ({
           statSync(join("dist", path)).isFile() && !path.endsWith(".gz"),
       )
       .map((path) => `/${path}`)
-      .filter((path) => path !== "/sw.js")
-      .map((path) => (path === "/index.html" ? "/" : path));
+      .filter((path) => path !== "/sw.js");
     writeFileSync(
       "dist/sw.js",
       serviceWorker(files, readFileSync("dist/index.html", "utf8")),
@@ -64,6 +66,9 @@ const appShell = (): Plugin => ({
 
 export default defineConfig({
   plugins: [
+    // React Aria Components carries its strings, such as "Close" and "Selected", in every language; keep only those of selah's locales.
+    optimizeLocales.vite({ locales: ["en-US", "zh-TW"] }),
+    tailwindcss(),
     react(),
     lingui({
       configPath: "../../packages/i18n/lingui.config.ts",
@@ -74,7 +79,11 @@ export default defineConfig({
     pdfjsWasm(),
     appShell(),
   ],
-  build: { modulePreload: { polyfill: false } },
+  build: {
+    modulePreload: { polyfill: false },
+    // The CSP allows fonts only from selah's origin, so Vite does not inline small fonts as data: URLs.
+    assetsInlineLimit: 0,
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],

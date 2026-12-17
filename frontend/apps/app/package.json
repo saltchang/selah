@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5174 --strictPort",
-    "build": "vite build",
+    "dev": "pnpm --filter @selah/tokens build && vite --port 5174 --strictPort",
+    "build": "pnpm --filter @selah/tokens build && vite build",
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -16,6 +16,8 @@
     "@selah/core": "workspace:*",
     "@selah/i18n": "workspace:*",
     "@selah/offline": "workspace:*",
+    "@selah/ui": "workspace:*",
+    "@selah/ui-domain": "workspace:*",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.171.0",
     "@tauri-apps/api": "2.13.0",
@@ -25,6 +27,7 @@
   },
   "devDependencies": {
     "@lingui/vite-plugin": "6.12.0",
+    "@tailwindcss/vite": "4.3.5",
     "@tauri-apps/cli": "2.13.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.11",
@@ -33,6 +36,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/coverage-v8": "5.1.2",
     "jsdom": "31.0.1",
+    "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2"

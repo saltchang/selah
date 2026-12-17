@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { choose } from "./fields";
 
 // The database holds deploy/seed.sql: 5,000 music works, created in the order of their titles.
 test("lists the first page of music works and loads the next page", async ({
@@ -25,7 +26,7 @@ test("shows the list page in English after the member picks English", async ({
 }) => {
   await page.goto("/");
 
-  await page.getByRole("combobox", { name: "語言" }).selectOption("en");
+  await choose(page, page, "語言", "English");
 
   await expect(
     page.getByRole("heading", { level: 1, name: "Music works" }),

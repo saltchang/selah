@@ -49,6 +49,6 @@ export const signIn = async (
     page.getByRole("heading", { level: 1, name: "登入" }),
   ).toBeVisible();
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("密碼", { exact: true }).fill(typed);
+  await page.getByLabel(/^密碼/).fill(typed);
   await page.getByRole("button", { name: "登入", exact: true }).click();
 };

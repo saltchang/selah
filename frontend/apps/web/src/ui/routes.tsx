@@ -22,7 +22,7 @@ import {
 import { RouterProvider as DesignSystemRouter } from "react-aria-components";
 import * as v from "valibot";
 import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
-import { MusicWorkList, type LibraryActions } from "./MusicWorkList";
+import type { LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { Shell } from "./Shell";
 import {
@@ -32,6 +32,7 @@ import {
   type SignInAction,
   type SignInMethodsAction,
   type SignInNotice,
+  type SignInOffer,
 } from "./SignIn";
 import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
 import { SignOut, type SignOutAction } from "./SignOut";
@@ -57,6 +58,8 @@ export interface WebPages {
   readonly setupToken: string | null;
   readonly signInLinkToken: string | null;
   readonly authorizeApp: AuthorizeAppAction;
+  /** Null unless the server sent the prerendered sign-in page, which it sends only to a browser without a session. */
+  readonly offer: SignInOffer | null;
 }
 
 export interface Client {
@@ -85,22 +88,36 @@ const useSession = (): Session => {
   return session;
 };
 
+const focusHeading = (): boolean => {
+  const heading = document.querySelector<HTMLElement>("main h1");
+  if (heading === null) return false;
+  heading.tabIndex = -1;
+  heading.focus();
+  return true;
+};
+
 // Moves the focus to the new screen's heading after a navigation, so a screen reader reads where the member is.
 function FocusOnNavigation() {
   const router = useRouter();
   useEffect(() => {
     // The page the client opens with keeps the focus where it is.
     let shown = router.state.resolvedLocation?.href;
-    return router.subscribe("onResolved", () => {
+    // A screen that loads on its own shows its heading after the navigation resolves.
+    const waiting = new MutationObserver(() => {
+      if (focusHeading()) waiting.disconnect();
+    });
+    const unsubscribe = router.subscribe("onResolved", () => {
+      waiting.disconnect();
       const href = router.state.resolvedLocation?.href;
       const opened = shown === undefined || href === shown;
       shown = href;
-      if (opened) return;
-      const heading = document.querySelector<HTMLElement>("main h1");
-      if (heading === null) return;
-      heading.tabIndex = -1;
-      heading.focus();
+      if (opened || focusHeading()) return;
+      waiting.observe(document.body, { childList: true, subtree: true });
     });
+    return () => {
+      unsubscribe();
+      waiting.disconnect();
+    };
   }, [router]);
   return null;
 }
@@ -134,6 +151,10 @@ function RestoreScrollOnOpen() {
   return null;
 }
 
+// A link to the API, such as the Google sign-in, or to another scheme, such as the App's deep link, leaves the client.
+const leavesClient = (to: string): boolean =>
+  to.startsWith("/api/") || /^[a-z][a-z\d+.-]*:/iu.test(to);
+
 function Root() {
   const { signOut, guest } = rootRoute.useRouteContext();
   const router = useRouter();
@@ -150,8 +171,13 @@ function Root() {
   return (
     <SessionContext value={session}>
       <DesignSystemRouter
-        navigate={(to) => void router.navigate({ to })}
-        useHref={(to) => router.buildLocation({ to }).href}
+        navigate={(to) => {
+          if (leavesClient(to)) window.location.assign(to);
+          else void router.navigate({ to });
+        }}
+        useHref={(to) =>
+          leavesClient(to) ? to : router.buildLocation({ to }).href
+        }
       >
         <Shell
           onUnauthenticated={() => session.showSignIn(null)}
@@ -175,8 +201,9 @@ function Root() {
   );
 }
 
-// The not-found page loads on its own, so the first page does not load @selah/ui's Link.
+// A visitor's first page is the sign-in screen, so the pages it does not show load on their own.
 const NotFound = lazy(() => import("./NotFound"));
+const MusicWorkList = lazy(() => import("./MusicWorkList"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
   component: Root,
@@ -275,6 +302,7 @@ export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
       signInMethods={identity.signInMethods}
       requestSignInLink={identity.requestSignInLink}
       notice={notice}
+      offer={web.offer}
       appSignIn={onAppSignIn ? appSignInRequestOf(hash) : null}
       onSignedIn={onSignedIn}
     />
@@ -362,17 +390,20 @@ const routeTree = rootRoute.addChildren([
   signInFailedRoute,
 ]);
 
-const createClientRouter = (client: Client) =>
+/** The router of a client's screens. The web client and the Tauri App share these routes. */
+export const clientRouter = (client: Client) =>
   createRouter({ routeTree, context: client, scrollRestoration: true });
+
+export type ClientRouter = ReturnType<typeof clientRouter>;
 
 declare module "@tanstack/react-router" {
   interface Register {
-    router: ReturnType<typeof createClientRouter>;
+    router: ClientRouter;
   }
 }
 
-/** The screens of a client at their URLs. The web client and the Tauri App share these routes. */
+/** The screens of a client at their URLs. */
 export function Routes({ client }: { readonly client: Client }) {
-  const [router] = useState(() => createClientRouter(client));
+  const [router] = useState(() => clientRouter(client));
   return <RouterProvider router={router} />;
 }

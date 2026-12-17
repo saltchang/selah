@@ -8,15 +8,28 @@ import type {
   signInMethods,
 } from "@selah/core/application/identity";
 import type { AppErrorKind } from "@selah/core/application/result";
+import { Banner } from "@selah/ui/Banner";
+import { Button } from "@selah/ui/Button";
+import { Form } from "@selah/ui/Form";
+import { Link } from "@selah/ui/Link";
+import { TextField } from "@selah/ui/TextField";
 import { useQuery } from "@tanstack/react-query";
 import { useActionState } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
+import { PageTitle } from "./PageTitle";
+import { useTypedBeforeHydration } from "./typedBeforeHydration";
 
 export type SignInAction = ReturnType<typeof signIn>;
 export type ListSignInProviders = ReturnType<typeof listSignInProviders>;
 export type SignInMethodsAction = ReturnType<typeof signInMethods>;
 export type RequestSignInLinkAction = ReturnType<typeof requestSignInLink>;
+
+/** The sign-in methods that the server wrote into the page, so the page shows them without asking the API. */
+export interface SignInOffer {
+  readonly signInLink: boolean;
+  readonly providers: readonly SignInProvider[];
+}
 
 /** What the sign-in page says above the form, before the member tries anything. */
 export type SignInNotice =
@@ -88,11 +101,18 @@ interface Attempt {
 
 const noAttempt: Attempt = { email: "", failure: null, linkSent: false };
 
-function useOffersSignInLink(signInMethods: SignInMethodsAction): boolean {
+function useOffersSignInLink(
+  signInMethods: SignInMethodsAction,
+  offer: SignInOffer | null,
+): boolean {
   const { data } = useQuery({
     queryKey: ["sign-in-methods"],
     queryFn: signInMethods,
     staleTime: Infinity,
+    initialData:
+      offer === null
+        ? undefined
+        : { ok: true as const, value: { signInLink: offer.signInLink } },
   });
   return data?.ok === true && data.value.signInLink;
 }
@@ -100,8 +120,10 @@ function useOffersSignInLink(signInMethods: SignInMethodsAction): boolean {
 // Without the list, the page offers only the password and the sign-in link, so a provider failure never blocks it.
 function useProviders(
   listProviders: ListSignInProviders,
+  offer: SignInOffer | null,
 ): readonly SignInProvider[] {
   const { data = [] } = useQuery({
+    initialData: offer?.providers,
     queryKey: ["sign-in-providers"],
     queryFn: async () => {
       const result = await listProviders();
@@ -149,23 +171,26 @@ function NoticeLine({ notice }: { readonly notice: SignInNotice }) {
   const { _ } = useLingui();
   if (notice === null) return null;
   if (notice === "passwordSet")
-    return <output>{_(messages.passwordSet)}</output>;
-  return <p role="alert">{_(messages[notice])}</p>;
+    return <Banner>{_(messages.passwordSet)}</Banner>;
+  return <Banner tone="danger">{_(messages[notice])}</Banner>;
 }
 
 export function SignIn({
   notice,
   signInMethods,
   listProviders,
+  offer,
   ...actions
 }: Actions & {
   readonly signInMethods: SignInMethodsAction;
   readonly listProviders: ListSignInProviders;
   readonly notice: SignInNotice;
+  readonly offer: SignInOffer | null;
 }) {
   const { _ } = useLingui();
-  const offersSignInLink = useOffersSignInLink(signInMethods);
-  const providers = useProviders(listProviders);
+  useTypedBeforeHydration();
+  const offersSignInLink = useOffersSignInLink(signInMethods, offer);
+  const providers = useProviders(listProviders, offer);
   const [attempt, send, pending] = useActionState(
     attemptWith(actions),
     noAttempt,
@@ -173,56 +198,53 @@ export function SignIn({
   const attempted = attempt !== noAttempt;
 
   return (
-    <form
+    <Form
       action={(form: Readonly<FormData>) => send({ method: "password", form })}
     >
-      <h1>{_(messages.title)}</h1>
+      <PageTitle>{_(messages.title)}</PageTitle>
       {!attempted && <NoticeLine notice={notice} />}
-      {attempt.linkSent && <output>{_(messages.linkSent)}</output>}
-      {attempt.failure && <p role="alert">{_(attempt.failure)}</p>}
-      <p>
-        <label htmlFor="email">{_(messages.email)}</label>{" "}
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          spellCheck={false}
-          defaultValue={attempt.email}
-          required
-        />
-      </p>
-      <p>
-        <label htmlFor="current-password">{_(messages.password)}</label>{" "}
-        <input
-          id="current-password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-        />
-      </p>
-      <button type="submit" disabled={pending}>
-        {_(messages.submit)}
-      </button>
-      {offersSignInLink && (
-        // formNoValidate: the password field is required only for a password sign-in.
-        <button
-          type="submit"
-          formAction={(form: Readonly<FormData>) =>
-            send({ method: "link", form })
-          }
-          formNoValidate
-          disabled={pending}
-        >
-          {_(messages.requestLink)}
-        </button>
-      )}
+      {attempt.linkSent && <Banner>{_(messages.linkSent)}</Banner>}
+      {attempt.failure && <Banner tone="danger">{_(attempt.failure)}</Banner>}
+      <TextField
+        label={_(messages.email)}
+        name="email"
+        type="email"
+        autoComplete="username"
+        spellCheck="false"
+        defaultValue={attempt.email}
+        isRequired
+      />
+      <TextField
+        label={_(messages.password)}
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        isRequired
+      />
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" isDisabled={pending}>
+          {_(messages.submit)}
+        </Button>
+        {offersSignInLink && (
+          // formNoValidate: the password field is required only for a password sign-in.
+          <Button
+            variant="secondary"
+            type="submit"
+            formAction={(form: Readonly<FormData>) =>
+              send({ method: "link", form })
+            }
+            formNoValidate
+            isDisabled={pending}
+          >
+            {_(messages.requestLink)}
+          </Button>
+        )}
+      </div>
       {providers.includes("google") && (
-        <p>
-          <a href={googleUrl(actions.appSignIn)}>{_(messages.google)}</a>
+        <p className="font-sans text-fs-md">
+          <Link href={googleUrl(actions.appSignIn)}>{_(messages.google)}</Link>
         </p>
       )}
-    </form>
+    </Form>
   );
 }

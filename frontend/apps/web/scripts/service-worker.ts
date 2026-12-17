@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 /**
  * The source of `sw.js`, the web client's service worker. It keeps only the app shell (docs/architecture/architecture.md#儲存的內容
  * rule 2): the API and score files always go to the network, and the offline storage holds the saved works.
- * `files` are the paths of the built files, with `/` for index.html. A release that changes a file changes the
- * cache name, so the browser installs the new worker, which deletes the caches of older releases.
+ * `files` are the paths of the built files. Offline, a navigation gets `/index.html`, not `/`: the server sends the
+ * prerendered sign-in page at `/` to a browser without a session, and a signed-in member keeps the client offline.
+ * A release that changes a file changes the cache name, so the browser installs the new worker, which deletes the caches of older releases.
  */
 export const serviceWorker = (
   files: readonly string[],
@@ -40,7 +41,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/health/")) return;
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("/", { cacheName: cache })));
+    event.respondWith(fetch(request).catch(() => caches.match("/index.html", { cacheName: cache })));
     return;
   }
   if (!shell.includes(url.pathname)) return;

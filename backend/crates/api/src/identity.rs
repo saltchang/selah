@@ -164,6 +164,10 @@ fn session_token(headers: &HeaderMap) -> Option<Token> {
     cookie_token(headers, SESSION_COOKIE)
 }
 
+pub(crate) fn has_session_cookie(headers: &HeaderMap) -> bool {
+    session_token(headers).is_some()
+}
+
 fn cookie_token(headers: &HeaderMap, cookie: &str) -> Option<Token> {
     cookie_values(headers, cookie).find_map(|value| Token::parse(value.to_owned()).ok())
 }

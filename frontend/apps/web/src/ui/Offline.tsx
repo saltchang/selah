@@ -2,6 +2,11 @@ import { useLingui } from "@lingui/react";
 import type { SavedMusicWork } from "@selah/core/application/offline";
 import type { Result } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
+import { Banner } from "@selah/ui/Banner";
+import { Button } from "@selah/ui/Button";
+import { Card } from "@selah/ui/Card";
+import { SectionHeading } from "@selah/ui/SectionHeading";
+import { StateView } from "@selah/ui/StateView";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionState, useState } from "react";
 import { errors, LoadError } from "./errors";
@@ -59,15 +64,15 @@ export function SaveToDevice({
   const values = { title: work.title };
 
   return (
-    <form action={submit}>
-      <button type="submit" disabled={pending}>
+    <form action={submit} className="flex flex-col items-start gap-3">
+      <Button variant="ghost" type="submit" isDisabled={pending}>
         {_({ ...messages.save, values })}
-      </button>
+      </Button>
       {saving === "saved" && (
-        <output>{_({ ...messages.saved, values })}</output>
+        <Banner>{_({ ...messages.saved, values })}</Banner>
       )}
       {saving === "notSaved" && (
-        <p role="alert">{_({ ...messages.notSaved, values })}</p>
+        <Banner tone="danger">{_({ ...messages.notSaved, values })}</Banner>
       )}
     </form>
   );
@@ -85,21 +90,29 @@ function SavedWork({
 
   return (
     <li>
-      <span>{work.title}</span>{" "}
-      <button
-        type="button"
-        aria-expanded={showingScores}
-        onClick={() => setShowingScores((showing) => !showing)}
-      >
-        {_({ ...messages.scores, values: { title: work.title } })}
-      </button>
-      {showingScores && (
-        <ScoreFiles
-          musicWorkId={work.id}
-          actions={scoreFiles}
-          source="device"
-        />
-      )}
+      <Card>
+        <div className="flex flex-col gap-3">
+          <p className="font-sans text-fs-lg font-semibold text-ink">
+            {work.title}
+          </p>
+          <div>
+            <Button
+              variant="secondary"
+              aria-expanded={showingScores}
+              onPress={() => setShowingScores((showing) => !showing)}
+            >
+              {_({ ...messages.scores, values: { title: work.title } })}
+            </Button>
+          </div>
+          {showingScores && (
+            <ScoreFiles
+              musicWorkId={work.id}
+              actions={scoreFiles}
+              source="device"
+            />
+          )}
+        </div>
+      </Card>
     </li>
   );
 }
@@ -122,13 +135,15 @@ export function SavedMusicWorks({
     },
   });
   if (query.error instanceof LoadError)
-    return <p role="alert">{_(errors[query.error.appError.kind])}</p>;
+    return (
+      <StateView state="error" title={_(errors[query.error.appError.kind])} />
+    );
   if (!query.data?.length) return null;
 
   return (
-    <section aria-labelledby="saved-music-works">
-      <h2 id="saved-music-works">{_(messages.title)}</h2>
-      <ul>
+    <section aria-label={_(messages.title)} className="flex flex-col gap-3">
+      <SectionHeading title={_(messages.title)} />
+      <ul className="flex flex-col gap-3">
         {query.data.map((saved) => (
           <SavedWork
             key={saved.work.id}

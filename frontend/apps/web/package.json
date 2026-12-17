@@ -5,11 +5,12 @@
   "exports": {
     "./ui/form": "./src/ui/form.ts",
     "./ui/*": "./src/ui/*.tsx",
-    "./infrastructure/*": "./src/infrastructure/*.ts"
+    "./infrastructure/*": "./src/infrastructure/*.ts",
+    "./styles.css": "./src/styles.css"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "pnpm --filter @selah/tokens build && vite",
+    "build": "pnpm --filter @selah/tokens build && vite build && node scripts/prerender.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
@@ -23,7 +24,9 @@
     "@selah/core": "workspace:*",
     "@selah/i18n": "workspace:*",
     "@selah/offline": "workspace:*",
+    "@selah/tokens": "workspace:*",
     "@selah/ui": "workspace:*",
+    "@selah/ui-domain": "workspace:*",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.171.0",
     "pdfjs-dist": "6.5.438",
@@ -37,6 +40,8 @@
     "@lhci/cli": "0.16.1",
     "@lingui/vite-plugin": "6.12.0",
     "@playwright/test": "1.65.2",
+    "@react-aria/optimize-locales-plugin": "2.1.1",
+    "@tailwindcss/vite": "4.3.5",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
@@ -44,6 +49,8 @@
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/coverage-v8": "5.1.2",
     "jsdom": "31.0.1",
+    "tailwindcss": "4.3.5",
+    "tailwindcss-react-aria-components": "2.2.0",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2"

@@ -15,7 +15,11 @@ const STORYBOOK = "^frontend/apps/storybook/";
 const API_CLIENT = "^frontend/packages/api-client/";
 const I18N = "^frontend/packages/i18n/";
 const ENTRY = `${CLIENT}/main\\.tsx$`;
+// The client's stylesheet: it imports Tailwind CSS and the tokens of @selah/tokens, and only the entry imports it.
+const STYLES = `${CLIENT}/styles\\.css$`;
 const SCRIPTS = "^frontend/apps/[^/]+/scripts/";
+// The build step that renders the sign-in pages of the web client's ui into HTML.
+const PRERENDER = "^frontend/apps/web/scripts/(prerender|sign-in-pages)\\.ts$";
 const npm = (...packages) => `node_modules/(@types/)?(${packages.join("|")})/`;
 // The design system packages may import npm packages, except the router and the translations, which the client owns.
 const NPM_FOR_DESIGN_SYSTEM = {
@@ -68,9 +72,11 @@ module.exports = {
       ...INFRASTRUCTURE,
       UI,
       I18N,
+      STYLES,
       npm("react", "react-dom"),
     ]),
     allow(SCRIPTS, SCRIPTS),
+    allow(PRERENDER, [UI, I18N, npm("vite", "vitest")]),
     { from: { path: SCRIPTS }, to: { dependencyTypes: ["core"] } },
   ],
   allowedSeverity: "error",
