@@ -93,6 +93,9 @@ export function AppSignIn({
       if (!result.ok) throw new LoadError(result.error);
       return null;
     },
+    // A check that failed would load again and replace the link to the App that the member already has.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   return isLoading ? (
     <StateView state="loading" title={_(messages.checking)} />
