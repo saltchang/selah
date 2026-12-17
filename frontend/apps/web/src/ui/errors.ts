@@ -11,6 +11,10 @@ export class LoadError extends Error {
   }
 }
 
+/** True when the API says that no member is signed in, so the client shows the sign-in screen. */
+export const endsSession = (kind: AppErrorKind | null): boolean =>
+  kind === "unauthenticated" || kind === "sessionRevoked";
+
 export const errors: Record<AppErrorKind, Message> = {
   conflict: /*i18n*/ {
     id: "error.conflict",

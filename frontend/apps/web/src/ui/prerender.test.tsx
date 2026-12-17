@@ -109,3 +109,36 @@ test("the client takes over the prerendered page without rendering it anew, and 
   expect(email.value).toBe("a@example.com");
   expect(password.value).toBe("secret");
 });
+
+test("the App sign-in page offers Google only after the client reads the App's request, without a mismatch", async () => {
+  const root = document.createElement("div");
+  root.id = "root";
+  root.innerHTML = await renderSignInPage(everything, "/app-sign-in");
+  document.body.append(root);
+  expect(
+    screen
+      .getByRole("link", { name: "Sign in with Google" })
+      .hasAttribute("href"),
+  ).toBe(false);
+  window.history.replaceState(
+    null,
+    "",
+    "/app-sign-in#code_challenge=c1&state=s1",
+  );
+  const errors: unknown[] = [];
+
+  const app = await client(everything);
+  await act(async () => {
+    hydrate(<StrictMode>{app}</StrictMode>, (error) => errors.push(error));
+  });
+
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("link", { name: "Sign in with Google" })
+        .getAttribute("href"),
+    ).toBe("/api/v1/sign-in/google?code_challenge=c1&state=s1"),
+  );
+  expect(errors).toEqual([]);
+  expect(screen.queryByRole("button", { name: /Allow/u })).toBeNull();
+});

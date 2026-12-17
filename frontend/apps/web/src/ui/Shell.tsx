@@ -8,7 +8,7 @@ import {
 import { AppShell } from "@selah/ui/AppShell";
 import { Logo } from "@selah/ui-domain/Logo";
 import { useState, type ReactElement } from "react";
-import { LoadError } from "./errors";
+import { endsSession, LoadError } from "./errors";
 import { LocalePicker } from "./LocalePicker";
 
 const kindOf = (error: Readonly<Error>) =>
@@ -31,9 +31,7 @@ export function Shell({
         defaultOptions: { queries: { retry: false } },
         queryCache: new QueryCache({
           onError: (error: Readonly<Error>) => {
-            const kind = kindOf(error);
-            if (kind === "unauthenticated" || kind === "sessionRevoked")
-              onUnauthenticated();
+            if (endsSession(kindOf(error))) onUnauthenticated();
           },
         }),
       }),
