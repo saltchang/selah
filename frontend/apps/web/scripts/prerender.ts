@@ -1,7 +1,9 @@
 import { join } from "node:path";
 
-/** Writes every sign-in page into `dist`, which holds the built `index.html`. */
-// The pages render in jsdom, with the browser builds of TanStack Router, so the HTML is what the client renders and hydrates.
+/**
+ * Writes every sign-in page into `dist`, which holds the built `index.html`. The pages render in jsdom, with the browser
+ * builds of TanStack Router, so the HTML is what the client renders and hydrates.
+ */
 export const prerenderSignInPages = async (dist: string): Promise<void> => {
   const { builtinEnvironments } = await import("vitest/runtime");
   const environment = await builtinEnvironments.jsdom.setup(globalThis, {
