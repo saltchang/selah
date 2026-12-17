@@ -146,6 +146,12 @@ const fill = (label: string, value: string) =>
     },
   );
 
+const signInWithPassword = () => {
+  fill("Email", "admin@selah.test");
+  fill("密碼", "correct horse battery");
+  fireEvent.click(screen.getByRole("button", { name: "登入" }));
+};
+
 beforeEach(() => activate("zh-Hant-TW"));
 afterEach(cleanup);
 
@@ -360,30 +366,86 @@ test("hands the App authorization code to the App through a link", async () => {
   expect(screen.queryByText(/Work 1/)).toBeNull();
 });
 
-test("asks a visitor to sign in before it authorizes the App", async () => {
+test("shows the sign-in page first when the session of the browser's cookie ended, then asks once to allow the App (#133)", async () => {
+  const requests: AppSignInRequest[] = [];
+  const lists = [unauthenticated, listing(pages)];
   await show(
-    unauthenticated,
+    (cursor) => lists.shift()!(cursor),
     {},
     {
-      authorizeApp: authorizing(
-        { ok: false, error: { kind: "unauthenticated" } },
-        { ok: true, value: appLink },
-      ),
+      authorizeApp: (request) => {
+        requests.push(request);
+        return Promise.resolve({ ok: true, value: appLink });
+      },
     },
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "允許 App 登入" }));
-  await screen.findByRole("heading", { level: 1, name: "登入" });
-  fill("Email", "admin@selah.test");
-  fill("密碼", "correct horse battery");
-  fireEvent.click(screen.getByRole("button", { name: "登入" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "登入" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("button", { name: "允許 App 登入" })).toBeNull();
+  signInWithPassword();
   fireEvent.click(await screen.findByRole("button", { name: "允許 App 登入" }));
 
   expect(
     await screen.findByRole("link", { name: "開啟 selah App" }),
   ).toBeDefined();
+  expect(requests).toEqual([appRequest]);
   expect(window.location.pathname).toBe("/app-sign-in");
 });
+
+test("shows only a loading state until it knows whether the member is signed in (#133)", async () => {
+  window.history.replaceState(null, "", appSignInPath(appRequest));
+  render(
+    await webApp({
+      library: { list: () => new Promise(() => {}), ...writes },
+      identity: signedIn,
+      setupToken: null,
+      signInLinkToken: null,
+      authorizeApp: failing("unexpected"),
+      offer: null,
+    }),
+  );
+
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "正在確認登入狀態…",
+  );
+  expect(screen.queryByRole("button", { name: "允許 App 登入" })).toBeNull();
+});
+
+test("offers to allow the App when it cannot check the session (#133)", async () => {
+  await show(failing("unavailable"), {}, { appSignIn: appRequest });
+
+  expect(screen.getByRole("button", { name: "允許 App 登入" })).toBeDefined();
+});
+
+test.each<AppErrorKind>(["unauthenticated", "sessionRevoked"])(
+  "asks the member to sign in when the session ends before the member allows the App: %s (#133)",
+  async (kind) => {
+    await show(
+      listing(pages),
+      {},
+      {
+        authorizeApp: authorizing(
+          { ok: false, error: { kind } },
+          { ok: true, value: appLink },
+        ),
+      },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "允許 App 登入" }));
+    await screen.findByRole("heading", { level: 1, name: "登入" });
+    signInWithPassword();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "允許 App 登入" }),
+    );
+
+    expect(
+      await screen.findByRole("link", { name: "開啟 selah App" }),
+    ).toBeDefined();
+    expect(window.location.pathname).toBe("/app-sign-in");
+  },
+);
 
 test("says why the App could not be authorized", async () => {
   await show(
@@ -403,14 +465,8 @@ test("says why the App could not be authorized", async () => {
 });
 
 test("carries the App sign-in request through Google", async () => {
-  await show(unauthenticated, withGoogle, {
-    authorizeApp: authorizing({
-      ok: false,
-      error: { kind: "unauthenticated" },
-    }),
-  });
+  await show(unauthenticated, withGoogle, { appSignIn: appRequest });
 
-  fireEvent.click(screen.getByRole("button", { name: "允許 App 登入" }));
   const google = await screen.findByRole("link", { name: "以 Google 登入" });
 
   expect(google.getAttribute("href")).toBe(
@@ -429,15 +485,9 @@ test("carries the App sign-in request through a sign-in link", async () => {
         return done();
       },
     },
-    {
-      authorizeApp: authorizing({
-        ok: false,
-        error: { kind: "unauthenticated" },
-      }),
-    },
+    { appSignIn: appRequest },
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "允許 App 登入" }));
   await requestLink();
 
   await screen.findByRole("status");

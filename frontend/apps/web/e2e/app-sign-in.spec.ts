@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { setPassword, setupLink, signIn } from "./admin";
+import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
 import { allowAndTrade, appSignInRequest, bearer, withoutCookie } from "./app";
 
 const cookieName = "__Host-selah_session";
@@ -84,6 +84,28 @@ test.describe("in a browser without a session", () => {
     await expect(
       page.getByRole("button", { name: "允許 App 登入" }),
     ).toHaveCount(1);
+    expect(await allowAndTrade(page, baseURL, request)).not.toBe("");
+  });
+
+  test("shows the sign-in methods first when the browser keeps the cookie of an ended session (#133)", async ({
+    page,
+    baseURL,
+  }: {
+    readonly page: Page;
+    readonly baseURL: string | undefined;
+  }) => {
+    const email = "app-sign-in-ended@selah.test";
+    await setPassword(page, setupLink(email));
+    await page.goto("/");
+    await signIn(page, email);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "作品" }),
+    ).toBeVisible();
+    revokeSessions(email);
+    const request = appSignInRequest("ended");
+
+    await page.goto(request.page);
+    await signIn(page, email);
     expect(await allowAndTrade(page, baseURL, request)).not.toBe("");
   });
 });

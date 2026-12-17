@@ -82,7 +82,7 @@ test("the App sign-in page offers Google only after the client reads the App's r
   expect(errors).toEqual([]);
 });
 
-test("a member who signs in on the App sign-in page before the JavaScript runs then allows the App once", async ({
+test("a member who signs in on the App sign-in page before the JavaScript runs then allows the App once (#133)", async ({
   page,
   baseURL,
 }: {
