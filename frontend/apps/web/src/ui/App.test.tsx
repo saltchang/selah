@@ -175,6 +175,13 @@ test("switches the page to English without reloading", async () => {
   expect(document.documentElement.lang).toBe("en");
 });
 
+test("shows the title and the loading state while the first page loads", async () => {
+  await show(() => new Promise(() => {}));
+
+  expect(screen.getByRole("heading", { level: 1, name: "作品" })).toBeDefined();
+  expect(await screen.findByText("正在載入作品…")).toBeDefined();
+});
+
 test("says when there are no music works", async () => {
   await show(
     listing({
