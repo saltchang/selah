@@ -1,4 +1,6 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+
+const scorePdf = new URL("scores/jbig2-jpx.pdf", import.meta.url).pathname;
 
 /** Picks an option of a Select of @selah/ui: it opens the list, then presses the option. */
 export const choose = async (
@@ -26,4 +28,21 @@ export const attach = async (
       ? file
       : { ...file, buffer: Buffer.from(file.text) },
   );
+};
+
+/** Creates a work on the open list page and uploads a PDF score file to it. Resolves to the region of the new work. */
+export const createWorkWithScore = async (page: Page, title: string) => {
+  await page
+    .getByRole("form", { name: "新增作品" })
+    .getByLabel("標題")
+    .fill(title);
+  await page.getByRole("button", { name: "新增", exact: true }).click();
+  const created = page.getByRole("region", { name: "在這個頁面新增的作品" });
+  await created.getByRole("button", { name: `「${title}」的樂譜` }).click();
+  const form = created.getByRole("form", { name: "上傳 PDF 樂譜檔" });
+  await choose(page, form, "譜種", "五線譜");
+  await attach(page, form, scorePdf);
+  await form.getByRole("button", { name: "上傳" }).click();
+  await expect(form.getByRole("status")).toHaveText("已上傳五線譜。");
+  return created;
 };

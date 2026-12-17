@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { appSignInRequest } from "./app";
+import { createWorkWithScore } from "./fields";
 
 const widths = [360, 768, 1200] as const;
 const schemes = ["light", "dark"] as const;
@@ -82,6 +83,35 @@ const screens: readonly Screen[] = [
         .click();
       await expect(
         first.getByRole("form", { name: "上傳 PDF 樂譜檔" }).first(),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "score-reader-and-saved",
+    visitor: false,
+    open: async (page) => {
+      await page.goto("/");
+      const title = `E2E appearance ${test.info().title}`;
+      const created = await createWorkWithScore(page, title);
+      await created.getByRole("button", { name: "閱讀五線譜" }).click();
+      await expect(created.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+      await created
+        .getByRole("button", { name: `把「${title}」存到裝置` })
+        .click();
+      await expect(
+        page.getByRole("region", { name: "已存到裝置" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "locale-menu",
+    visitor: false,
+    open: async (page) => {
+      await page.goto("/");
+      await heading(page, "作品");
+      await page.getByRole("button", { name: "語言" }).click();
+      await expect(
+        page.getByRole("option", { name: "English", exact: true }),
       ).toBeVisible();
     },
   },
