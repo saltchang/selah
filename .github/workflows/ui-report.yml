@@ -1,0 +1,50 @@
+name: UI report
+
+# Writes the stories that ui found changed, added or deleted to the PR body: docs/architecture/conventions/git.md#ci-的檢查
+# workflow_run runs this file from main and never checks out the PR, so a PR cannot change what runs with write access.
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  body:
+    # shortcut: pull_requests is empty for a PR from a fork, so such a PR gets no section; look the PR up by head SHA
+    # when the repo takes PRs from forks.
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.pull_requests[0] != null
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the result of ui
+        id: result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # A run where ui was skipped has no result, so the section comes from the newest run on the same head that
+          # has one. That puts the section back after someone replaces the whole PR body.
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$HEAD_SHA" --limit 100 --json databaseId --jq '.[].databaseId')
+          for run in "$RUN_ID" $runs; do
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name ui-result --dir "$RUNNER_TEMP/ui"; then
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+      - name: Write the section to the PR body
+        if: steps.result.outputs.run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ steps.result.outputs.run }}
+        run: .github/ci/ui-report.sh body "$RUNNER_TEMP/ui/ui-result.json"

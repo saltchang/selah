@@ -33,7 +33,7 @@ check() {
   local expected=$1 name actual
   shift
   : >"$work/output"
-  env EVENT=pull_request ACTION=synchronize DRAFT=false FORK=false BASE_SHA="$base" BEFORE_SHA= GITHUB_OUTPUT="$work/output" "$@" \
+  env EVENT=pull_request ACTION=synchronize UI_CHANGE=true DRAFT=false FORK=false BASE_SHA="$base" BEFORE_SHA= GITHUB_OUTPUT="$work/output" "$@" \
     "$script" >/dev/null
   for pair in $expected; do
     name=${pair%=*}
@@ -76,6 +76,34 @@ ui_reruns_only_when_its_own_pass_is_older() {
   passed "$first" quick frontend
   second=$(commit backend/src/after_ui.rs)
   check "frontend=false ui=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+removing_ui_change_reruns_ui_after_its_pass() {
+  local head
+  head=$(commit frontend/packages/ui/src/Label.tsx)
+  passed "$head" "${all_jobs[@]}"
+  check "quick=false frontend=false ui=true" HEAD_SHA="$head" ACTION=unlabeled UI_CHANGE=false
+}
+
+another_label_keeps_the_pass_of_ui() {
+  local head
+  head=$(commit frontend/packages/ui/src/OtherLabel.tsx)
+  passed "$head" "${all_jobs[@]}"
+  check "ui=false" HEAD_SHA="$head" ACTION=labeled
+}
+
+a_pr_without_ui_change_reruns_ui_after_a_docs_commit() {
+  local story docs
+  story=$(commit frontend/packages/ui/src/Unlabeled.tsx)
+  passed "$story" "${all_jobs[@]}"
+  docs=$(commit docs/after_unlabel.md)
+  check "frontend=false ui=true" HEAD_SHA="$docs" BEFORE_SHA="$story" UI_CHANGE=false
+}
+
+a_pr_without_ui_change_skips_ui_without_frontend_changes() {
+  local head
+  head=$(commit backend/src/label.rs)
+  check "ui=false" HEAD_SHA="$head" UI_CHANGE=false
 }
 
 ready_runs_image_and_sast_without_scans() {
