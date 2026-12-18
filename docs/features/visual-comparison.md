@@ -37,7 +37,7 @@ Scenario：
 
 - `ui` 只在 CI 的 Playwright container 截圖。本機執行 `MERGE_BASE=<commit> pnpm visual` 時，兩邊的截圖都在本機截，但 Chromium 與字型與 CI 不同。
 - `workflow_run` 只執行 `main` 上的 workflow，所以「PR body 的區塊」在這個 workflow 合併進 `main` 之後才成立。來自 fork 的 PR 沒有這個區塊。
-- s10x 的交付報告改寫 PR body 時，這個區塊消失，直到下一次 `ui` 的 run 結束。
+- 有人改寫整個 PR body 時，例如 s10x 寫交付報告，這個區塊消失。編輯 PR 觸發的 CI run 結束後，`UI report` 以同一個 head 最新的 `ui-result` 寫回這個區塊。
 - Actions cache 中 PR 寫入的 cache 只有同一個 PR 讀得到，所以另一個 PR 以同一個 merge-base 執行時，`ui` 仍然建置 merge-base 的 Storybook。
-- `ui` 在同一個 PR 較早的 commit 通過，而之後的 commit 沒有修改它的輸入時，`ui` 顯示 skipped。這時重跑要選 `ui` 實際執行的 run。
+- PR 有 label `ui-change`，`ui` 在同一個 PR 較早的 commit 通過，而之後的 commit 沒有修改它的輸入時，`ui` 顯示 skipped。PR 沒有這個 label 時，`ui` 不沿用先前的通過。這時重跑要選 `ui` 實際執行的 run。
 - `quick` 失敗時，`ui` 也 skipped。「沒有前端的修改」只在 `quick` 通過時成立，例如修改的 Markdown 要符合 Prettier。

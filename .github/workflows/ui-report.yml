@@ -29,16 +29,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          # A run where ui was skipped has no result.
-          if gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name ui-result --dir "$RUNNER_TEMP/ui"; then
-            echo "found=true" >> "$GITHUB_OUTPUT"
-          fi
+          # A run where ui was skipped has no result, so the section comes from the newest run on the same head that
+          # has one. That puts the section back after someone replaces the whole PR body.
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$HEAD_SHA" --json databaseId --jq '.[].databaseId')
+          for run in "$RUN_ID" $runs; do
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name ui-result --dir "$RUNNER_TEMP/ui"; then
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
       - name: Write the section to the PR body
-        if: steps.result.outputs.found == 'true'
+        if: steps.result.outputs.run != ''
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ steps.result.outputs.run }}
         run: .github/ci/ui-report.sh body "$RUNNER_TEMP/ui/ui-result.json"
