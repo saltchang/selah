@@ -12,8 +12,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Decorative: Story = {};
 
-export const Labelled: Story = { args: { icon: Music, label: "Music work" } };
-
 export const Dark: Story = {
   args: { icon: Music, label: "Music work" },
   globals: { theme: "dark" },
