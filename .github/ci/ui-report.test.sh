@@ -68,11 +68,20 @@ body_skips_a_result_of_an_old_head() {
   [ ! -e "$work/sent.md" ] || fail "updated the body"
 }
 
+body_keeps_the_text_after_a_start_marker_without_an_end() {
+  result '{}'
+  pr $'Report.\n\n<!-- ui-changes -->\nAfter.' "$head"
+  rm -f "$work/sent.md"
+  "$script" body "$work/result.json" >/dev/null
+  grep -qx 'After.' "$work/sent.md" || fail "lost the text after the marker: $(cat "$work/sent.md")"
+}
+
 section_lists_each_kind_of_story
 section_refuses_a_story_id_with_markdown
 body_appends_the_section_after_the_report
 body_replaces_the_old_section
 body_skips_a_result_of_an_old_head
+body_keeps_the_text_after_a_start_marker_without_an_end
 
 [ "$failures" -eq 0 ] && echo "ui-report.sh: all tests passed"
 exit "$failures"

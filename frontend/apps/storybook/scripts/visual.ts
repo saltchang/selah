@@ -35,7 +35,7 @@ const REPO_DIR = resolve(STORYBOOK_DIR, "../../..");
 const RESULTS = join(STORYBOOK_DIR, "test-results");
 const BASE_DIR = join(RESULTS, "base");
 const BASE_STORIES = join(BASE_DIR, "stories.json");
-export const LABEL = "ui-change";
+const LABEL = "ui-change";
 
 export const storiesToCheck = (
   stories: readonly Story[],
@@ -56,12 +56,12 @@ export const resultOf = ({
   base: string;
   head: readonly string[];
   baseIds: readonly string[];
-  checked: readonly string[];
+  checked: number;
   failed: readonly Outcome[];
   baseFailed: readonly string[];
 }>): Result => ({
   base,
-  checked: checked.length,
+  checked,
   total: head.length,
   changed: failed.filter(({ screenshot }) => screenshot).map(({ id }) => id),
   added: head.filter((id) => !baseIds.includes(id)),
@@ -256,7 +256,7 @@ if (import.meta.main) {
     base,
     head: stories.map(({ id }) => id),
     baseIds,
-    checked: ids,
+    checked: ids.length,
     failed,
     baseFailed,
   });

@@ -27,7 +27,7 @@ describe("resultOf", () => {
     base: "abc",
     head: ["button--primary", "button--ghost", "card--default"],
     baseIds: ["button--primary", "button--ghost", "icon--decorative"],
-    checked: ["button--primary", "button--ghost", "card--default"],
+    checked: 3,
     failed: [
       { id: "button--primary", screenshot: true },
       { id: "button--ghost", screenshot: false },

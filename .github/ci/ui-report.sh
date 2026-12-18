@@ -32,16 +32,17 @@ section() {
 
 # Prints the body with the section in place of the old one, or after the body when it has none.
 replaced() {
-  awk -v start="$start" -v end="$end" -v file="$2" '
+  awk -v start="$start" -v end="$end" -v file="$2" -v closed="$(grep -cxF -- "$end" "$1")" '
     function put() { while ((getline line < file) > 0) print line; done = 1 }
-    $0 == start { skip = 1; put(); next }
+    $0 == start && closed { skip = 1; put(); next }
     skip && $0 == end { skip = 0; next }
     !skip { print }
     END { if (!done) { print ""; put() } }
   ' "$1"
 }
 
-[ "$#" -eq 2 ] || { echo "usage: ui-report.sh section|body <result.json>" >&2; exit 2; }
+usage() { echo "usage: ui-report.sh section|body <result.json>" >&2; exit 2; }
+[ "$#" -eq 2 ] || usage
 valid "$2" || { echo "the result of ui is not valid: $2" >&2; exit 1; }
 case "$1" in
   section) section "$2" ;;
@@ -58,5 +59,5 @@ case "$1" in
     replaced "$work/body.md" "$work/section.md" >"$work/new.md"
     gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR" -F "body=@$work/new.md" --silent
     ;;
-  *) echo "usage: ui-report.sh section|body <result.json>" >&2; exit 2 ;;
+  *) usage ;;
 esac
