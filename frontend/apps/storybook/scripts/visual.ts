@@ -43,19 +43,22 @@ export const storiesToCheck = (
 ): readonly string[] =>
   stories.filter(({ file }) => affected.includes(file)).map(({ id }) => id);
 
-// A failed test with a screenshot differs from the base; a failed test without one could not render its story.
+// A failed test with a screenshot differs from the base; a failed test without one could not render its story, nor
+// could a story of the base without a screenshot.
 export const resultOf = ({
   base,
   head,
   baseIds,
   checked,
   failed,
+  baseFailed,
 }: Readonly<{
   base: string;
   head: readonly string[];
   baseIds: readonly string[];
   checked: readonly string[];
   failed: readonly Outcome[];
+  baseFailed: readonly string[];
 }>): Result => ({
   base,
   checked: checked.length,
@@ -63,7 +66,10 @@ export const resultOf = ({
   changed: failed.filter(({ screenshot }) => screenshot).map(({ id }) => id),
   added: head.filter((id) => !baseIds.includes(id)),
   deleted: baseIds.filter((id) => !head.includes(id)),
-  errors: failed.filter(({ screenshot }) => !screenshot).map(({ id }) => id),
+  errors: [
+    ...baseFailed,
+    ...failed.filter(({ screenshot }) => !screenshot).map(({ id }) => id),
+  ],
 });
 
 export const problemsOf = (result: Result, labeled: boolean): string[] => [
@@ -198,9 +204,6 @@ const fillBase = (base: string, ids: readonly string[]): void => {
       join(RESULTS, "base-run"),
     );
     failed.forEach(({ id }) =>
-      console.error(`the base story could not be screenshotted: ${id}`),
-    );
-    failed.forEach(({ id }) =>
       rmSync(join(BASE_DIR, `${id}.png`), { force: true }),
     );
   } finally {
@@ -237,13 +240,15 @@ if (import.meta.main) {
   const expected = join(RESULTS, "expected");
   rmSync(expected, { recursive: true, force: true });
   mkdirSync(expected, { recursive: true });
+  const shot = (id: string): boolean => existsSync(join(BASE_DIR, `${id}.png`));
+  const baseFailed = ids.filter((id) => baseIds.includes(id) && !shot(id));
   ids
-    .filter((id) => existsSync(join(BASE_DIR, `${id}.png`)))
+    .filter(shot)
     .forEach((id) =>
       cpSync(join(BASE_DIR, `${id}.png`), join(expected, `${id}.png`)),
     );
   const failed = screenshot(
-    ids,
+    ids.filter((id) => !baseFailed.includes(id)),
     join(STORYBOOK_DIR, "storybook-static"),
     expected,
     join(RESULTS, "head"),
@@ -254,6 +259,7 @@ if (import.meta.main) {
     baseIds,
     checked: ids,
     failed,
+    baseFailed,
   });
   writeFileSync(join(RESULTS, "ui-result.json"), JSON.stringify(result));
   if (readdirSync(BASE_DIR).length !== before)

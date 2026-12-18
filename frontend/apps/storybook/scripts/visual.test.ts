@@ -32,14 +32,15 @@ describe("resultOf", () => {
       { id: "button--primary", screenshot: true },
       { id: "button--ghost", screenshot: false },
     ],
+    baseFailed: ["card--disabled"],
   });
 
   it("lists a failed story with a screenshot as changed", () => {
     expect(result.changed).toEqual(["button--primary"]);
   });
 
-  it("lists a failed story without a screenshot as an error", () => {
-    expect(result.errors).toEqual(["button--ghost"]);
+  it("lists a story without a screenshot of the base or the head as an error", () => {
+    expect(result.errors).toEqual(["card--disabled", "button--ghost"]);
   });
 
   it("lists the stories that only the head has as added", () => {

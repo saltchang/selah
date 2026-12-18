@@ -29,7 +29,8 @@ export default defineConfig({
     launchOptions: { args: [...chromiumArgs] },
   },
   webServer: {
-    command: `vite preview --outDir ${env("VISUAL_STATIC", "storybook-static")} --host 127.0.0.1 --port 6007 --strictPort`,
+    // Playwright kills the server, so Vite's lock file stays, and in a container a new process can reuse its PID.
+    command: `vite preview --bypass-lock --outDir ${env("VISUAL_STATIC", "storybook-static")} --host 127.0.0.1 --port 6007 --strictPort`,
     url: `${ORIGIN}/iframe.html`,
     reuseExistingServer: false,
   },
