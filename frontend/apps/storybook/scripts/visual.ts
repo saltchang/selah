@@ -173,18 +173,17 @@ const run = (command: string, args: readonly string[], cwd: string): void => {
   execFileSync(command, args, { cwd, stdio: "inherit" });
 };
 
-// Builds the base's Storybook in a worktree, writes its story list and takes the screenshots that the cache lacks.
 const fillBase = (base: string, ids: readonly string[]): void => {
   const missing = (baseIds: readonly string[]): readonly string[] =>
     ids.filter(
       (id) => baseIds.includes(id) && !existsSync(join(BASE_DIR, `${id}.png`)),
     );
-  if (existsSync(BASE_STORIES)) {
-    const cached = missing(JSON.parse(readFileSync(BASE_STORIES, "utf8")));
-    if (cached.length === 0) {
-      console.log(`base ${base}: screenshots from the cache`);
-      return;
-    }
+  const cachedIds: readonly string[] | undefined = existsSync(BASE_STORIES)
+    ? JSON.parse(readFileSync(BASE_STORIES, "utf8"))
+    : undefined;
+  if (cachedIds !== undefined && missing(cachedIds).length === 0) {
+    console.log(`base ${base}: screenshots from the cache`);
+    return;
   }
   const worktree = join(mkdtempSync(join(tmpdir(), "ui-base-")), "repo");
   try {
