@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
 export type Story = Readonly<{ id: string; file: string }>;
-export type Outcome = Readonly<{ id: string; screenshot: boolean }>;
+type Outcome = Readonly<{ id: string; screenshot: boolean }>;
 export type Result = Readonly<{
   base: string;
   checked: number;

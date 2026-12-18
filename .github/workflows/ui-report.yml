@@ -33,7 +33,7 @@ jobs:
         run: |
           # A run where ui was skipped has no result, so the section comes from the newest run on the same head that
           # has one. That puts the section back after someone replaces the whole PR body.
-          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$HEAD_SHA" --json databaseId --jq '.[].databaseId')
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$HEAD_SHA" --limit 100 --json databaseId --jq '.[].databaseId')
           for run in "$RUN_ID" $runs; do
             if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name ui-result --dir "$RUNNER_TEMP/ui"; then
               echo "run=$run" >> "$GITHUB_OUTPUT"
