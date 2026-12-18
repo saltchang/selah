@@ -11,7 +11,7 @@
       "$value": "{palette.white}"
     },
     "line": {
-      "$value": "{palette.cream.200}"
+      "$value": "{palette.cream.100}"
     },
     "ink": {
       "$value": "{palette.navy.900}",
