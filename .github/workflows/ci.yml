@@ -648,6 +648,7 @@ jobs:
               *(("ci.yml", "release", scope) for scope in ("contents", "packages", "id-token", "attestations")),
               ("ci.yml", "prune-caches", "actions"),
               ("deploy-beta.yml", "deploy-beta", "deployments"),
+              ("ui-report.yml", "body", "pull-requests"),
               *(("promote.yml", "promote", scope) for scope in ("contents", "packages")),
           }
           def writes(permissions):

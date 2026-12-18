@@ -3,7 +3,7 @@ name: UI report
 # Writes the stories that ui found changed, added or deleted to the PR body: docs/architecture/conventions/git.md#ci-的檢查
 # workflow_run runs this file from main and never checks out the PR, so a PR cannot change what runs with write access.
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [CI]
     types: [completed]
 
