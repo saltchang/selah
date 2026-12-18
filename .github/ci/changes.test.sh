@@ -78,6 +78,27 @@ ui_reruns_only_when_its_own_pass_is_older() {
   check "frontend=false ui=true" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
 
+ui_change_label_reruns_ui_after_its_pass() {
+  local head
+  head=$(commit frontend/packages/ui/src/Label.tsx)
+  passed "$head" "${all_jobs[@]}"
+  check "quick=false frontend=false ui=true" HEAD_SHA="$head" ACTION=unlabeled LABEL=ui-change
+}
+
+another_label_keeps_the_pass_of_ui() {
+  local head
+  head=$(commit frontend/packages/ui/src/OtherLabel.tsx)
+  passed "$head" "${all_jobs[@]}"
+  check "ui=false" HEAD_SHA="$head" ACTION=labeled LABEL=bug
+}
+
+ui_change_label_skips_ui_without_frontend_changes() {
+  local head
+  head=$(commit backend/src/label.rs)
+  passed "$head" "${all_jobs[@]}"
+  check "ui=false" HEAD_SHA="$head" ACTION=labeled LABEL=ui-change
+}
+
 ready_runs_image_and_sast_without_scans() {
   local head
   head=$(commit backend/src/ready.rs)

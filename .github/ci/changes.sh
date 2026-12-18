@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Decides which jobs and steps of ci.yml run: docs/architecture/conventions/git.md#ci-的檢查
 # A job runs when its inputs differ from the newest PR commit on which the job succeeded.
-# Environment: EVENT, ACTION, DRAFT, FORK, BASE_SHA, HEAD_SHA, BEFORE_SHA, GITHUB_REPOSITORY, GITHUB_OUTPUT.
+# Environment: EVENT, ACTION, LABEL, DRAFT, FORK, BASE_SHA, HEAD_SHA, BEFORE_SHA, GITHUB_REPOSITORY, GITHUB_OUTPUT.
 set -euo pipefail
 
 ci='^\.github/(workflows/ci\.yml|ci/|actions/)'
@@ -66,7 +66,9 @@ output secrets "$quick"
 
 backend=$(changed_since "$(last_pass backend)")
 frontend=$(changed_since "$(last_pass frontend)")
-ui=$(changed_since "$(last_pass ui)")
+# Adding or removing the label ui-change changes the result of ui, so ui compares the whole PR again.
+ui_change_label=$([[ "$ACTION" =~ ^(un)?labeled$ && "${LABEL:-}" = ui-change ]] && echo true || echo false)
+ui=$(changed_since "$([ "$ui_change_label" = true ] && echo "$fork" || last_pass ui)")
 output backend "$({ has "$backend" "$ci|$rust" || lacks_only "$backend" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
 output frontend "$({ has "$frontend" "$ci|$web" || lacks_only "$frontend" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
 output ui "$({ has "$ui" "$ci|$web" || lacks_only "$ui" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
