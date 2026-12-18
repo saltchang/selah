@@ -39,7 +39,7 @@ const button = tv({
   variants: {
     variant: {
       primary:
-        "min-h-hit-min py-2 bg-primary px-5 text-fs-xs text-on-primary hover:bg-primary-hover",
+        "min-h-hit-min py-2 bg-danger px-5 text-fs-xs text-on-primary hover:bg-primary-hover",
       secondary:
         "min-h-hit-min py-2 border-ink-faint px-5 text-fs-xs text-ink hover:bg-hover pressed:bg-pressed",
       ghost:
