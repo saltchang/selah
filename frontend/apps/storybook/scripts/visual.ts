@@ -1,77 +1,97 @@
-// Compares stories with their baselines in visual/baselines/: docs/architecture/conventions/git.md#ci-的檢查
-// With BASE_SHA, it screenshots only the stories that the change since BASE_SHA affects, and the stories without a
-// baseline. Vitest's module graph decides which story files a change affects, as in `pnpm stories`.
+// Compares the stories of the PR head with the same stories of the base, the merge-base of the head and main:
+// docs/architecture/conventions/git.md#ci-的檢查
+// test-results/base/ keeps the base's story list and screenshots, and CI keeps that folder in the Actions cache.
+// Vitest's module graph decides which story files the change affects, as in `pnpm stories`.
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
+  appendFileSync,
   cpSync,
   existsSync,
-  globSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
-  renameSync,
+  rmSync,
+  writeFileSync,
 } from "node:fs";
-import { basename, join, relative, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
 
 export type Story = Readonly<{ id: string; file: string }>;
+type Outcome = Readonly<{ id: string; screenshot: boolean }>;
+export type Result = Readonly<{
+  base: string;
+  checked: number;
+  total: number;
+  changed: readonly string[];
+  added: readonly string[];
+  deleted: readonly string[];
+  errors: readonly string[];
+}>;
 
 const STORYBOOK_DIR = new URL("..", import.meta.url).pathname;
 const REPO_DIR = resolve(STORYBOOK_DIR, "../../..");
-const BASELINE_DIR = "frontend/apps/storybook/visual/baselines";
-// ci.yml pins the Playwright container that takes the screenshots, and pnpm-lock.yaml pins every dependency that renders.
-const TOOLING = new Set([
-  ".github/workflows/ci.yml",
-  "pnpm-lock.yaml",
-  "frontend/apps/storybook/playwright.config.ts",
-  "frontend/apps/storybook/visual/stories.spec.ts",
-  "frontend/apps/storybook/scripts/story.ts",
-  "frontend/apps/storybook/scripts/visual.ts",
-]);
+const RESULTS = join(STORYBOOK_DIR, "test-results");
+const BASE_DIR = join(RESULTS, "base");
+const BASE_STORIES = join(BASE_DIR, "stories.json");
+const LABEL = "ui-change";
 
-export const storiesToCheck = ({
-  stories,
-  baselines,
-  changed,
-  affected,
-}: Readonly<{
-  stories: readonly Story[];
-  baselines: readonly string[];
-  changed: readonly string[];
-  affected: readonly string[];
-}>): readonly string[] => {
-  const all = changed.some((file) => TOOLING.has(file));
-  const changedBaselines = new Set(
-    changed
-      .filter((file) => file.startsWith(`${BASELINE_DIR}/`))
-      .map((file) => basename(file, ".png")),
-  );
-  return stories
-    .filter(
-      ({ id, file }) =>
-        all ||
-        affected.includes(file) ||
-        changedBaselines.has(id) ||
-        !baselines.includes(id),
-    )
-    .map(({ id }) => id);
-};
-
-export const orphanedBaselines = (
+export const storiesToCheck = (
   stories: readonly Story[],
-  baselines: readonly string[],
+  affected: readonly string[],
 ): readonly string[] =>
-  baselines.filter((id) => !stories.some((story) => story.id === id));
+  stories.filter(({ file }) => affected.includes(file)).map(({ id }) => id);
+
+// A failed test with a screenshot differs from the base; a failed test without one could not render its story, nor
+// could a story of the base without a screenshot.
+export const resultOf = ({
+  base,
+  head,
+  baseIds,
+  checked,
+  failed,
+  baseFailed,
+}: Readonly<{
+  base: string;
+  head: readonly string[];
+  baseIds: readonly string[];
+  checked: number;
+  failed: readonly Outcome[];
+  baseFailed: readonly string[];
+}>): Result => ({
+  base,
+  checked,
+  total: head.length,
+  changed: failed.filter(({ screenshot }) => screenshot).map(({ id }) => id),
+  added: head.filter((id) => !baseIds.includes(id)),
+  deleted: baseIds.filter((id) => !head.includes(id)),
+  errors: [
+    ...baseFailed,
+    ...failed.filter(({ screenshot }) => !screenshot).map(({ id }) => id),
+  ],
+});
+
+export const problemsOf = (result: Result, labeled: boolean): string[] => [
+  ...result.errors.map((id) => `the story could not be screenshotted: ${id}`),
+  ...(labeled
+    ? []
+    : result.changed.map(
+        (id) =>
+          `the story looks different, and the PR lacks the label ${LABEL}: ${id}`,
+      )),
+];
 
 const fromRepo = (path: string): string =>
   relative(REPO_DIR, resolve(STORYBOOK_DIR, path));
 
-const readStories = (): readonly Story[] => {
+const readStories = (storybook: string): readonly Story[] => {
   const index: Readonly<{
     entries: Readonly<
       Record<string, Readonly<{ id: string; type: string; importPath: string }>>
     >;
   }> = JSON.parse(
-    readFileSync(join(STORYBOOK_DIR, "storybook-static/index.json"), "utf8"),
+    readFileSync(join(storybook, "storybook-static/index.json"), "utf8"),
   );
   return Object.values(index.entries)
     .filter(({ type }) => type === "story")
@@ -79,7 +99,7 @@ const readStories = (): readonly Story[] => {
 };
 
 const affectedStoryFiles = (base: string): readonly string[] => {
-  const out = join(STORYBOOK_DIR, "test-results/affected.json");
+  const out = join(RESULTS, "affected.json");
   execFileSync(
     "pnpm",
     [
@@ -101,61 +121,152 @@ const affectedStoryFiles = (base: string): readonly string[] => {
   return files.map(({ file }) => fromRepo(file));
 };
 
-// Playwright writes <id>-actual.png for each story that differs from its baseline, and writes the baseline of a story
-// that has none. Both go to test-results/baselines/, which CI uploads for the baselines of the PR.
-const collectScreenshots = (missing: readonly string[]): void => {
-  const out = join(STORYBOOK_DIR, "test-results/baselines");
-  mkdirSync(out, { recursive: true });
-  globSync("test-results/*/*-actual.png", { cwd: STORYBOOK_DIR }).forEach(
-    (file) =>
-      cpSync(
-        join(STORYBOOK_DIR, file),
-        join(out, basename(file).replace(/-actual\.png$/, ".png")),
-      ),
+type Report = Readonly<{
+  suites: readonly Readonly<{
+    specs: readonly Readonly<{
+      title: string;
+      ok: boolean;
+      tests: readonly Readonly<{
+        results: readonly Readonly<{
+          attachments: readonly Readonly<{ name: string }>[];
+        }>[];
+      }>[];
+    }>[];
+  }>[];
+}>;
+
+// Takes a screenshot of each story into the folder of expected screenshots that has none, and returns the failed ones.
+const screenshot = (
+  ids: readonly string[],
+  storybookStatic: string,
+  expected: string,
+  output: string,
+): readonly Outcome[] => {
+  if (ids.length === 0) return [];
+  spawnSync("pnpm", ["exec", "playwright", "test"], {
+    cwd: STORYBOOK_DIR,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      VISUAL_STORIES: JSON.stringify(ids),
+      VISUAL_STATIC: storybookStatic,
+      VISUAL_SNAPSHOTS: expected,
+      VISUAL_OUTPUT: output,
+    },
+  });
+  const report: Report = JSON.parse(
+    readFileSync(join(output, "report.json"), "utf8"),
   );
-  missing
-    .map((id) => join(REPO_DIR, BASELINE_DIR, `${id}.png`))
-    .filter((file) => existsSync(file))
-    .forEach((file) => renameSync(file, join(out, basename(file))));
+  return report.suites
+    .flatMap(({ specs }) => specs)
+    .filter(({ ok }) => !ok)
+    .map(({ title, tests }) => ({
+      id: title,
+      screenshot: tests
+        .flatMap(({ results }) => results)
+        .flatMap(({ attachments }) => attachments)
+        .some(({ name }) => name === `${title}-actual.png`),
+    }));
+};
+
+const run = (command: string, args: readonly string[], cwd: string): void => {
+  execFileSync(command, args, { cwd, stdio: "inherit" });
+};
+
+const fillBase = (base: string, ids: readonly string[]): void => {
+  const missing = (baseIds: readonly string[]): readonly string[] =>
+    ids.filter(
+      (id) => baseIds.includes(id) && !existsSync(join(BASE_DIR, `${id}.png`)),
+    );
+  const cachedIds: readonly string[] | undefined = existsSync(BASE_STORIES)
+    ? JSON.parse(readFileSync(BASE_STORIES, "utf8"))
+    : undefined;
+  if (cachedIds !== undefined && missing(cachedIds).length === 0) {
+    console.log(`base ${base}: screenshots from the cache`);
+    return;
+  }
+  const worktree = join(mkdtempSync(join(tmpdir(), "ui-base-")), "repo");
+  try {
+    run("git", ["worktree", "add", "--detach", worktree, base], REPO_DIR);
+    run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], worktree);
+    run("pnpm", ["--filter", "storybook", "build"], worktree);
+    const storybook = join(worktree, "frontend/apps/storybook");
+    const baseIds = readStories(storybook).map(({ id }) => id);
+    mkdirSync(BASE_DIR, { recursive: true });
+    writeFileSync(BASE_STORIES, JSON.stringify(baseIds));
+    const shots = missing(baseIds);
+    console.log(`base ${base}: taking ${shots.length} screenshots`);
+    const failed = screenshot(
+      shots,
+      join(storybook, "storybook-static"),
+      BASE_DIR,
+      join(RESULTS, "base-run"),
+    );
+    failed.forEach(({ id }) =>
+      rmSync(join(BASE_DIR, `${id}.png`), { force: true }),
+    );
+  } finally {
+    run("git", ["worktree", "remove", "--force", worktree], REPO_DIR);
+  }
+};
+
+const cacheKeyOf = (prefix: string): string =>
+  `${prefix}-${createHash("sha256")
+    .update(readdirSync(BASE_DIR).sort().join("\n"))
+    .digest("hex")
+    .slice(0, 16)}`;
+
+const appendOutput = (name: string, value: string): void => {
+  const file = process.env["GITHUB_OUTPUT"];
+  if (file !== undefined) appendFileSync(file, `${name}=${value}\n`);
 };
 
 if (import.meta.main) {
-  const base = process.env["BASE_SHA"];
-  const stories = readStories();
-  const baselines = readdirSync(join(REPO_DIR, BASELINE_DIR))
-    .filter((file) => file.endsWith(".png"))
-    .map((file) => basename(file, ".png"));
-  const ids =
-    base === undefined || base === ""
-      ? stories.map(({ id }) => id)
-      : storiesToCheck({
-          stories,
-          baselines,
-          changed: execFileSync("git", ["diff", "--name-only", base], {
-            cwd: REPO_DIR,
-            encoding: "utf8",
-          })
-            .split("\n")
-            .filter((file) => file !== ""),
-          affected: affectedStoryFiles(base),
-        });
-  const orphaned = orphanedBaselines(stories, baselines);
-  const missing = stories
-    .map(({ id }) => id)
-    .filter((id) => !baselines.includes(id));
-  orphaned.forEach((id) =>
-    console.error(`baseline without a story: ${BASELINE_DIR}/${id}.png`),
-  );
-  missing.forEach((id) => console.error(`story without a baseline: ${id}`));
+  const base = process.env["MERGE_BASE"] ?? "";
+  if (base === "") {
+    console.error("usage: MERGE_BASE=<commit> pnpm visual");
+    process.exit(2);
+  }
+  const labeled = process.env["UI_CHANGE"] === "true";
+  const stories = readStories(STORYBOOK_DIR);
+  const ids = storiesToCheck(stories, affectedStoryFiles(base));
   console.log(`checking ${ids.length} of ${stories.length} stories`);
-  const compared =
-    ids.length === 0 ||
-    spawnSync("pnpm", ["exec", "playwright", "test"], {
-      cwd: STORYBOOK_DIR,
-      stdio: "inherit",
-      env: { ...process.env, VISUAL_STORIES: JSON.stringify(ids) },
-    }).status === 0;
-  collectScreenshots(missing);
-  process.exitCode =
-    compared && orphaned.length === 0 && missing.length === 0 ? 0 : 1;
+  const before = existsSync(BASE_DIR) ? readdirSync(BASE_DIR).length : 0;
+  fillBase(base, ids);
+  const baseIds: readonly string[] = JSON.parse(
+    readFileSync(BASE_STORIES, "utf8"),
+  );
+  const expected = join(RESULTS, "expected");
+  rmSync(expected, { recursive: true, force: true });
+  mkdirSync(expected, { recursive: true });
+  const shot = (id: string): boolean => existsSync(join(BASE_DIR, `${id}.png`));
+  const baseFailed = ids.filter((id) => baseIds.includes(id) && !shot(id));
+  ids
+    .filter(shot)
+    .forEach((id) =>
+      cpSync(join(BASE_DIR, `${id}.png`), join(expected, `${id}.png`)),
+    );
+  const failed = screenshot(
+    ids.filter((id) => !baseFailed.includes(id)),
+    join(STORYBOOK_DIR, "storybook-static"),
+    expected,
+    join(RESULTS, "head"),
+  );
+  const result = resultOf({
+    base,
+    head: stories.map(({ id }) => id),
+    baseIds,
+    checked: ids.length,
+    failed,
+    baseFailed,
+  });
+  writeFileSync(join(RESULTS, "ui-result.json"), JSON.stringify(result));
+  if (readdirSync(BASE_DIR).length !== before)
+    appendOutput(
+      "cache-key",
+      cacheKeyOf(process.env["CACHE_PREFIX"] ?? "ui-base"),
+    );
+  const problems = problemsOf(result, labeled);
+  problems.forEach((problem) => console.error(problem));
+  process.exitCode = problems.length === 0 ? 0 : 1;
 }

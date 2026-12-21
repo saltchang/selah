@@ -21,13 +21,13 @@ Preconditions:
 
 - verify-selah 的 Launch 已完成，HTTP port 是 `18080`。
 - `SELAH_PSQL` 是以 superuser 連到 Launch 的 PostgreSQL 的 `psql` 指令，例如 `"$PG_BIN/psql --quiet --set ON_ERROR_STOP=1 --host 127.0.0.1 --port 15432 --username postgres --dbname selah"`。撤銷的 scenario 以它設定 `session.revoked_at`。
-- WebKit 的 scenario 需要 Playwright 的 WebKit 與它的系統套件。CI 的 `image` job 安裝它們。
+- WebKit 的 scenario 需要 Playwright 的 WebKit 與它的系統套件。CI 的 `image-check` job 安裝它們。
 - 實機檢查表需要一支 Android 手機、一台 Android 平板，以及手機與平板都連得到、以 `https` 提供服務、執行這個 commit 的建置的 selah。
 
 Scenario：
 
 - **存到裝置後斷網開啟作品與 PDF 樂譜檔（Chromium）**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e -- --project member e2e/offline.spec.ts`。4 個測試都通過：斷網重新載入後，「已存到裝置」區塊的樂譜閱讀器顯示「第 1 頁」；IndexedDB 的 `put` 失敗時頁面寫「「<標題>」無法離線使用。」；登出後與撤銷後的下一次連線，`selah-offline` 資料庫的 `works` 與 `score-files` 都是 0 筆，再登入時沒有「已存到裝置」區塊。
-- **同樣的 4 個測試在 WebKit 通過**：在 CI 的 `image` job 執行，`webkit` project 只跑 `e2e/offline.spec.ts`。在本機以 `--project webkit` 取代 `--project member` 重跑。
+- **同樣的 4 個測試在 WebKit 通過**：在 CI 的 `image-check` job 執行，`webkit` project 只跑 `e2e/offline.spec.ts`。在本機以 `--project webkit` 取代 `--project member` 重跑。
 - **App 斷網開啟已存的作品（Android 實機檢查表）**：在 Android 手機與 Android 平板各做一次下列步驟，並錄影：
   1. 從 `selah-app-android` artifact 安裝 APK，依 [Tauri App](tauri-app.md) 的實機檢查表登入。App 顯示作品列表。
   2. 按一件有 PDF 樂譜檔的作品的「把「<標題>」存到裝置」。畫面寫出「已把「<標題>」存到裝置。」。

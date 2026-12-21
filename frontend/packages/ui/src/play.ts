@@ -1,6 +1,6 @@
 // What the stories share: the dark theme and the checks of the play functions of interactive stories,
 // docs/architecture/design-system.md#規則
-import { expect, screen } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 export const dark = { globals: { theme: "dark" } } as const;
 
@@ -11,7 +11,8 @@ export const expectFocusedTarget = async (
   name: string,
 ): Promise<void> => {
   const element = screen.getByRole(role, { name });
-  await expect(element).toHaveFocus();
+  // React Aria returns focus one frame after an overlay leaves the page.
+  await waitFor(() => expect(element).toHaveFocus());
   const { outlineStyle, outlineWidth } = getComputedStyle(element);
   await expect(outlineStyle).not.toBe("none");
   await expect(Number.parseFloat(outlineWidth)).toBeGreaterThanOrEqual(2);

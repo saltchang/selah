@@ -51,7 +51,7 @@ export const Keyboard: Story = {
     const dialog = await screen.findByRole("alertdialog", {
       name: "Discard the changes?",
     });
-    await expect(dialog).toHaveFocus();
+    await waitFor(() => expect(dialog).toHaveFocus());
     await userEvent.tab();
     await expectFocusedTarget("button", "Keep editing");
     await userEvent.keyboard("{Escape}");

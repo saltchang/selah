@@ -183,10 +183,16 @@ export const PageEditing: Story = {
 };
 export const PageEditingDark: Story = { ...PageEditing, ...dark };
 
+// React Aria moves focus from a removed element back into the panel some frames later, and until then the panel gets no
+// key.
+const focusLeavesBody = async () =>
+  waitFor(() => expect(document.body).not.toHaveFocus());
+
 // The dialog fades out before it leaves the page, so the next question is a new dialog.
 const keepEditing = async () => {
   await userEvent.click(screen.getByRole("button", { name: "繼續編輯" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await focusLeavesBody();
 };
 
 const changeTitle = async () => {
@@ -267,6 +273,7 @@ export const Keyboard: Story = {
     await expect(
       screen.getByRole("heading", { level: 1, name: "奇異恩典！" }),
     ).toBeVisible();
+    await focusLeavesBody();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(panel).not.toBeInTheDocument());
     await waitFor(async () =>

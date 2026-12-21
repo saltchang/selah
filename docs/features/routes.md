@@ -33,7 +33,7 @@ Scenario：
 - **登入後回到原來的網址**：以沒有登入工作階段的瀏覽器開啟 `http://127.0.0.1:18080/app-sign-in#code_challenge=c&state=s`。畫面是登入頁，網址不變。以測試成員登入後，畫面是「允許 App 登入」，網址仍是 `/app-sign-in`。
 - **第三方登入失敗**：以沒有登入工作階段的瀏覽器開啟 `http://127.0.0.1:18080/sign-in-failed`。畫面是登入頁與 Google 登入失敗的訊息，網址是 `/`。
 - **找不到頁面的截圖**：執行 `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --wait-for-selector "main h1" http://127.0.0.1:18080/no-such-page "$EVIDENCE/not-found.png"`。截圖有 `找不到頁面` 與 `回首頁` 的連結。
-- **第一頁的 JavaScript**：開啟 PR 的 CI run，讀 `image` job 中「Show the Lighthouse results and check the size of the first page's JavaScript」步驟的輸出。首頁載入的 JavaScript 以 gzip 壓縮後的總和不超過 200 KB，步驟通過。
+- **第一頁的 JavaScript**：開啟 PR 的 CI run，讀 `image-check` job 中「Show the Lighthouse results and check the size of the first page's JavaScript」步驟的輸出。首頁載入的 JavaScript 以 gzip 壓縮後的總和不超過 200 KB，步驟通過。
 
 ## Gotchas
 
