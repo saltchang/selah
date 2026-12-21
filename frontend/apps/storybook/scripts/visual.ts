@@ -16,10 +16,15 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
+import { shotsOf } from "./screens.ts";
 
 export type Story = Readonly<{ id: string; file: string }>;
-type Outcome = Readonly<{ id: string; screenshot: boolean }>;
+type Outcome = Readonly<{
+  id: string;
+  /** The screenshots that differ from the base, and the file that shows each one now. */
+  shots: readonly Readonly<{ name: string; actual: string }>[];
+}>;
 export type Result = Readonly<{
   base: string;
   checked: number;
@@ -36,12 +41,15 @@ const RESULTS = join(STORYBOOK_DIR, "test-results");
 const BASE_DIR = join(RESULTS, "base");
 const BASE_STORIES = join(BASE_DIR, "stories.json");
 const LABEL = "ui-change";
+const ACTUAL = "-actual.png";
 
 export const storiesToCheck = (
   stories: readonly Story[],
   affected: readonly string[],
 ): readonly string[] =>
   stories.filter(({ file }) => affected.includes(file)).map(({ id }) => id);
+
+const unique = (ids: readonly string[]): readonly string[] => [...new Set(ids)];
 
 // A failed test with a screenshot differs from the base; a failed test without one could not render its story, nor
 // could a story of the base without a screenshot.
@@ -63,13 +71,16 @@ export const resultOf = ({
   base,
   checked,
   total: head.length,
-  changed: failed.filter(({ screenshot }) => screenshot).map(({ id }) => id),
+  // A page has one test for each theme, so its ID can come twice.
+  changed: unique(
+    failed.filter(({ shots }) => shots.length > 0).map(({ id }) => id),
+  ),
   added: head.filter((id) => !baseIds.includes(id)),
   deleted: baseIds.filter((id) => !head.includes(id)),
-  errors: [
+  errors: unique([
     ...baseFailed,
-    ...failed.filter(({ screenshot }) => !screenshot).map(({ id }) => id),
-  ],
+    ...failed.filter(({ shots }) => shots.length === 0).map(({ id }) => id),
+  ]),
 });
 
 export const problemsOf = (result: Result, labeled: boolean): string[] => [
@@ -88,14 +99,25 @@ const fromRepo = (path: string): string =>
 const readStories = (storybook: string): readonly Story[] => {
   const index: Readonly<{
     entries: Readonly<
-      Record<string, Readonly<{ id: string; type: string; importPath: string }>>
+      Record<
+        string,
+        Readonly<{
+          id: string;
+          type: string;
+          importPath: string;
+          tags: readonly string[];
+        }>
+      >
     >;
   }> = JSON.parse(
     readFileSync(join(storybook, "storybook-static/index.json"), "utf8"),
   );
-  return Object.values(index.entries)
-    .filter(({ type }) => type === "story")
-    .map(({ id, importPath }) => ({ id, file: fromRepo(importPath) }));
+  return (
+    Object.values(index.entries)
+      // The tag !test leaves out a story that shows other stories: src/board/Board.stories.tsx.
+      .filter(({ type, tags }) => type === "story" && tags.includes("test"))
+      .map(({ id, importPath }) => ({ id, file: fromRepo(importPath) }))
+  );
 };
 
 const affectedStoryFiles = (base: string): readonly string[] => {
@@ -128,7 +150,7 @@ type Report = Readonly<{
       ok: boolean;
       tests: readonly Readonly<{
         results: readonly Readonly<{
-          attachments: readonly Readonly<{ name: string }>[];
+          attachments: readonly Readonly<{ name: string; path?: string }>[];
         }>[];
       }>[];
     }>[];
@@ -143,7 +165,7 @@ const screenshot = (
   output: string,
 ): readonly Outcome[] => {
   if (ids.length === 0) return [];
-  spawnSync("pnpm", ["exec", "playwright", "test"], {
+  spawnSync("pnpm", ["exec", "playwright", "test", "--project=visual"], {
     cwd: STORYBOOK_DIR,
     stdio: "inherit",
     env: {
@@ -161,11 +183,15 @@ const screenshot = (
     .flatMap(({ specs }) => specs)
     .filter(({ ok }) => !ok)
     .map(({ title, tests }) => ({
-      id: title,
-      screenshot: tests
+      id: title.split(" ")[0] ?? title,
+      shots: tests
         .flatMap(({ results }) => results)
         .flatMap(({ attachments }) => attachments)
-        .some(({ name }) => name === `${title}-actual.png`),
+        .filter(({ name }) => name.endsWith(ACTUAL))
+        .map(({ name, path = "" }) => ({
+          name: name.slice(0, -ACTUAL.length),
+          actual: path,
+        })),
     }));
 };
 
@@ -173,11 +199,33 @@ const run = (command: string, args: readonly string[], cwd: string): void => {
   execFileSync(command, args, { cwd, stdio: "inherit" });
 };
 
+const shotFiles = (id: string): readonly string[] =>
+  shotsOf(id).map(({ name }) => join(BASE_DIR, `${name}.png`));
+
+const hasBase = (id: string): boolean => shotFiles(id).every(existsSync);
+
+// The Board of the built Storybook shows these images: src/board/StoryFrame.tsx.
+const publishChanges = (
+  failed: readonly Outcome[],
+  storybookStatic: string,
+  expected: string,
+): void => {
+  const images = join(storybookStatic, "ui-changes");
+  const shots = failed.flatMap((outcome) => outcome.shots);
+  mkdirSync(images, { recursive: true });
+  shots.forEach(({ name, actual }) => {
+    cpSync(join(expected, `${name}.png`), join(images, `${name}-before.png`));
+    cpSync(actual, join(images, `${name}-after.png`));
+  });
+  writeFileSync(
+    join(storybookStatic, "ui-changes.json"),
+    JSON.stringify(shots.map(({ name }) => name)),
+  );
+};
+
 const fillBase = (base: string, ids: readonly string[]): void => {
   const missing = (baseIds: readonly string[]): readonly string[] =>
-    ids.filter(
-      (id) => baseIds.includes(id) && !existsSync(join(BASE_DIR, `${id}.png`)),
-    );
+    ids.filter((id) => baseIds.includes(id) && !hasBase(id));
   const cachedIds: readonly string[] | undefined = existsSync(BASE_STORIES)
     ? JSON.parse(readFileSync(BASE_STORIES, "utf8"))
     : undefined;
@@ -202,9 +250,9 @@ const fillBase = (base: string, ids: readonly string[]): void => {
       BASE_DIR,
       join(RESULTS, "base-run"),
     );
-    failed.forEach(({ id }) =>
-      rmSync(join(BASE_DIR, `${id}.png`), { force: true }),
-    );
+    failed
+      .flatMap(({ id }) => shotFiles(id))
+      .forEach((file) => rmSync(file, { force: true }));
   } finally {
     run("git", ["worktree", "remove", "--force", worktree], REPO_DIR);
   }
@@ -239,19 +287,18 @@ if (import.meta.main) {
   const expected = join(RESULTS, "expected");
   rmSync(expected, { recursive: true, force: true });
   mkdirSync(expected, { recursive: true });
-  const shot = (id: string): boolean => existsSync(join(BASE_DIR, `${id}.png`));
-  const baseFailed = ids.filter((id) => baseIds.includes(id) && !shot(id));
+  const baseFailed = ids.filter((id) => baseIds.includes(id) && !hasBase(id));
   ids
-    .filter(shot)
-    .forEach((id) =>
-      cpSync(join(BASE_DIR, `${id}.png`), join(expected, `${id}.png`)),
-    );
+    .filter(hasBase)
+    .flatMap(shotFiles)
+    .forEach((file) => cpSync(file, join(expected, basename(file))));
   const failed = screenshot(
     ids.filter((id) => !baseFailed.includes(id)),
     join(STORYBOOK_DIR, "storybook-static"),
     expected,
     join(RESULTS, "head"),
   );
+  publishChanges(failed, join(STORYBOOK_DIR, "storybook-static"), expected);
   const result = resultOf({
     base,
     head: stories.map(({ id }) => id),

@@ -230,7 +230,7 @@ jobs:
         id: base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          SCRIPTS: ${{ hashFiles('frontend/apps/storybook/playwright.config.ts', 'frontend/apps/storybook/visual/**', 'frontend/apps/storybook/scripts/story.ts', 'frontend/apps/storybook/scripts/visual.ts') }}
+          SCRIPTS: ${{ hashFiles('frontend/apps/storybook/playwright.config.ts', 'frontend/apps/storybook/visual/**', 'frontend/apps/storybook/scripts/screens.ts', 'frontend/apps/storybook/scripts/story.ts', 'frontend/apps/storybook/scripts/visual.ts') }}
         run: |
           sha=$(git merge-base "$BASE_SHA" HEAD)
           image=$(sed -n 's|^ *image: mcr\.microsoft\.com/playwright:.*@sha256:\([0-9a-f]*\)$|\1|p' .github/workflows/ci.yml)
@@ -248,6 +248,22 @@ jobs:
           CACHE_PREFIX: ${{ steps.base.outputs.prefix }}
           UI_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'ui-change') }}
         run: pnpm --filter storybook visual
+      # Runs on the Storybook that the comparison built, also when the comparison found a change without its label.
+      - name: Test the page stories at each width and the Board
+        id: board
+        if: "!cancelled() && hashFiles('frontend/apps/storybook/storybook-static/index.json') != ''"
+        run: pnpm --filter storybook e2e --workers=4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: storybook
+        if: "!cancelled() && steps.board.outcome != 'skipped'"
+        with:
+          name: storybook
+          path: frontend/apps/storybook/storybook-static
+      - name: Write the link of the Storybook artifact to the job summary
+        if: "!cancelled() && steps.storybook.outcome == 'success'"
+        env:
+          ARTIFACT_URL: ${{ steps.storybook.outputs.artifact-url }}
+        run: echo "[這個 PR 的 Storybook 與 Board]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
       - name: Write the stories that changed to the job summary
         if: always() && hashFiles('frontend/apps/storybook/test-results/ui-result.json') != ''
         env:
@@ -373,12 +389,17 @@ jobs:
             curl --silent --show-error --fail --retry 30 --retry-all-errors --retry-delay 1 \
               --output /dev/null --write-out "$page %{http_code}\n" "http://127.0.0.1:18081$page"
           done
-          docker rm --force selah-storybook
       - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           # This job builds the image: it restores no pnpm store.
           restore-cache: false
       - run: pnpm --filter web exec playwright install --with-deps chromium webkit
+      - name: Open the Board of the Storybook image
+        env:
+          STORYBOOK_ORIGIN: http://127.0.0.1:18081
+        run: |
+          pnpm --filter storybook e2e board.spec.ts
+          docker rm --force selah-storybook
       - name: Install the reference deployment as docs/self-hosting/README.md says
         run: |
           cp deploy/.env.example deploy/.env

@@ -29,14 +29,26 @@ describe("resultOf", () => {
     baseIds: ["button--primary", "button--ghost", "icon--decorative"],
     checked: 3,
     failed: [
-      { id: "button--primary", screenshot: true },
-      { id: "button--ghost", screenshot: false },
+      {
+        id: "button--primary",
+        shots: [{ name: "button--primary", actual: "a.png" }],
+      },
+      { id: "button--ghost", shots: [] },
+      ...["light", "dark"].map((theme) => ({
+        id: "pages-signin--default",
+        shots: [
+          { name: `pages-signin--default-320-${theme}`, actual: "a.png" },
+        ],
+      })),
     ],
     baseFailed: ["card--disabled"],
   });
 
-  it("lists a failed story with a screenshot as changed", () => {
-    expect(result.changed).toEqual(["button--primary"]);
+  it("lists a failed story with a screenshot as changed, and a page once for both themes", () => {
+    expect(result.changed).toEqual([
+      "button--primary",
+      "pages-signin--default",
+    ]);
   });
 
   it("lists a story without a screenshot of the base or the head as an error", () => {

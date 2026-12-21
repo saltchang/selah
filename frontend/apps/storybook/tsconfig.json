@@ -20,6 +20,7 @@
     ".storybook",
     "scripts",
     "visual",
+    "e2e",
     "playwright.config.ts",
     "vite.config.ts"
   ]

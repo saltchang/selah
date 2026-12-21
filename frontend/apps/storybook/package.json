@@ -8,6 +8,7 @@
     "components": "pnpm build && node scripts/components.ts",
     "screenshot": "node scripts/screenshot.ts",
     "visual": "pnpm build && node scripts/visual.ts",
+    "e2e": "playwright test --project=e2e",
     "test": "pnpm tokens && vitest run --project unit",
     "lint:design": "pnpm tokens && node scripts/designLint.ts",
     "stories": "pnpm tokens && vitest run --project storybook --changed",
@@ -20,6 +21,7 @@
     "@selah/ui": "workspace:*",
     "@selah/ui-domain": "workspace:*",
     "react": "19.3.1",
+    "react-aria-components": "1.23.0",
     "react-dom": "19.3.1",
     "web": "workspace:*"
   },
