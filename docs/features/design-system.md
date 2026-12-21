@@ -18,7 +18,7 @@
 - `ds.stories`：`pnpm stories` 在 Chromium 執行受影響的 story 檔並檢查 WCAG 2.2 AA，`pnpm stories:all` 執行全部的 story。
 - `ds.ai`：`pnpm components` 列出元件、story 與 props，`pnpm screenshot` 取得一個 story 的截圖，兩者結束時不留下 process。
 - `ds.styles`：不使用 React 與 Tailwind 的 HTML 頁面載入 `@selah/tokens` 的 `tokens.css` 與 `@selah/styles` 的 `index.css`，再寫上 class 與 `data-*` 屬性，就顯示與 story 相同的 Button。
-- `ds.lint`：`pnpm lint` 擋下 `@selah/styles` 的 CSS 中寫死的顏色、長度與時間、元件中 `@selah/styles` 以外的 class、design token 以外的 class 與值、base token、元件的 `style` prop 與 CSS 檔，以及在 JSON 以外設定的 token，以及 client 的 `ui` 中原生的 `button`、`input`、`select`、`dialog` 與 Tailwind 的 arbitrary value。
+- `ds.lint`：`pnpm lint` 擋下 `@selah/styles` 的 CSS 中寫死的顏色、長度與時間、元件中 `@selah/styles` 以外的 class、design token 以外的 class 與值、base token、元件的 `style` prop 與 CSS 檔、在 JSON 以外設定的 token，以及 client 的 `ui` 中原生的 `button`、`input`、`select`、`dialog` 與 Tailwind 的 arbitrary value。
 - `ds.layers`：`pnpm lint:layers` 依[設計系統](../architecture/design-system.md)的分層表擋下跨層的匯入。
 
 ## How to get to it (user POV)

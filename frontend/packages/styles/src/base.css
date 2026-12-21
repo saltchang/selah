@@ -1,5 +1,6 @@
 /* The page's defaults that the components inherit. A page that uses the components on its own gets the same line
-   height and font as the client. :where() keeps the specificity at 0, so any rule of the page wins. */
+   height and font as the client. :where() keeps the specificity at 0, so a rule of the page wins unless it is in an
+   earlier cascade layer. */
 :where(:root) {
   font-family: var(--font-sans);
   line-height: 1.5;

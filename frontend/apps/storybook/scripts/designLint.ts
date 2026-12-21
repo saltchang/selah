@@ -212,7 +212,7 @@ const declarationIn = (
           value,
           position,
           inForcedColors: open.some((prelude) =>
-            /^@media.*forced-colors: active/u.test(prelude),
+            /^@media \(forced-colors: active\)$/u.test(prelude),
           ),
         },
       ];
@@ -243,10 +243,10 @@ const rulesOf = (css: string): Rules =>
 const COLOR_LITERAL =
   /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(/iu;
 const COLOR_PROPERTY =
-  /color$|^(?:--|background|border|outline|text-decoration|box-shadow|fill|stroke)/u;
+  /color$|^(?:--|background|border|outline|column-rule|text-decoration|text-emphasis|(?:box|text)-shadow|(?:backdrop-)?filter|fill|stroke)/u;
 // The words that a property which can hold a color may use. A color name such as red is not one of them.
 const NEUTRAL_WORDS: ReadonlySet<string> = new Set(
-  "transparent currentcolor inherit none solid dashed underline separate calc var linear-gradient to bottom in oklab".split(
+  "transparent currentcolor inherit none solid dashed underline separate to bottom in oklab".split(
     " ",
   ),
 );
@@ -259,8 +259,13 @@ const colorNames = (declaration: Declaration): readonly string[] =>
     ? []
     : (declaration.value
         .replaceAll(/--[\w-]+/gu, "")
-        .match(/(?<![\w.-])[a-z][\w-]*/giu)
+        .match(/(?<![\w.-])[a-z][\w-]*(?![\w(-])/giu)
         ?.filter((word) => !NEUTRAL_WORDS.has(word.toLowerCase())) ?? []);
+
+const unknownTokens = ({ value }: Declaration): readonly string[] =>
+  [...value.matchAll(/var\(\s*(--[\w-]+)/gu)]
+    .map(([, name = ""]: Match) => name)
+    .filter((name) => !TOKEN_PROPERTIES.has(name));
 
 const fixedLengths = ({ property, value }: Declaration): readonly string[] =>
   [...value.matchAll(NUMBER_WITH_UNIT)]
@@ -285,6 +290,7 @@ const declarationProblems = (declaration: Declaration): readonly string[] => {
   const values = [
     ...(literal === null ? colorNames(declaration) : [literal[0]]),
     ...fixedLengths(declaration),
+    ...unknownTokens(declaration),
   ];
   return values.map(
     (value) =>
@@ -316,18 +322,21 @@ export const componentClassProblems = ({
   content,
 }: Source): readonly string[] =>
   [...content.matchAll(/className=(?:"[^"]*"|\{[^}]*\})/gu)].flatMap(
-    (match: Match) =>
-      [
+    (match: Match) => {
+      const at = `${file}:${lineOf(content, match.index)}`;
+      if (!/["'`]/u.test(match[0]))
+        return [
+          `${at}: ${match[0]} hides its class; write the class of @selah/styles in className`,
+        ];
+      return [
         ...match[0]
           .replaceAll(/[!=]==\s*"[^"]*"/gu, "")
           .matchAll(/["'`]([^"'`]*)["'`]/gu),
       ]
         .flatMap(([, classes = ""]: Match) => classes.split(/\s+/u))
         .filter((name) => name !== "" && !name.startsWith("selah-"))
-        .map(
-          (name) =>
-            `${file}:${lineOf(content, match.index)}: ${name} is not a class of @selah/styles`,
-        ),
+        .map((name) => `${at}: ${name} is not a class of @selah/styles`);
+    },
   );
 
 const files = (...patterns: readonly string[]): readonly string[] =>

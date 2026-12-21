@@ -22,9 +22,9 @@
 3. 只有一個畫面使用的組合留在該畫面的程式碼，不進 `@selah/ui` 或 `@selah/ui-domain`。[原型樣式的對照](#原型樣式的對照)標出這些組合屬於哪一個畫面。
 4. 需要元件清單沒有的元件時，同一個 PR 把它加進元件清單、加上 story，並改本文件。
 5. 元件的樣式只寫在 `@selah/styles`。它的 CSS 只用 [design token](#design-token) 設定顏色、字級、間距、圓角、陰影與動態效果。`pnpm lint` 檢查這一條：
-   - `@selah/styles` 的 CSS 寫死顏色、長度或時間時，lint 失敗。`letter-spacing` 的 `em`、百分比與 viewport 的單位除外。CSS 的系統色只用在 `forced-colors`。
+   - `@selah/styles` 的 CSS 寫死顏色、長度或時間，或以 `var()` 讀不存在的 token 時，lint 失敗。`letter-spacing` 的 `em`、百分比與 viewport 的單位除外。CSS 的系統色只用在 `forced-colors`。
    - `@media` 的寬度與每個 `breakpoint` token 的值都不同時，lint 失敗。CSS 的 `@media` 不能讀變數，所以寫出 token 的值。
-   - `@selah/ui` 與 `@selah/ui-domain` 的元件寫 `selah-` 以外的 class、CSS 檔或 `style` prop 時，lint 失敗。
+   - `@selah/ui` 與 `@selah/ui-domain` 的元件寫 `selah-` 以外的 class、以變數傳入 `className`，或寫 CSS 檔或 `style` prop 時，lint 失敗。
    - 元件以 class 指定它是哪個元件，以 `data-*` 屬性指定 variant 與狀態，如 `<button class="selah-button" data-variant="primary">`。React Aria Components 設定狀態的屬性，如 `data-hovered`。
 6. 每個互動元件的觸控目標至少 44 × 44 CSS pixel。外觀小於 44 px 的元件以透明的點擊範圍補足。
 7. 元件不含資料存取與 route。`@selah/ui` 的連結經 React Aria Components 的 `RouterProvider` 導覽，不匯入 TanStack Router。

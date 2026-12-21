@@ -182,6 +182,11 @@ describe("styleSheetProblems", () => {
     ["font-size: 2em;", "font-size uses 2em"],
     ["transition-duration: 150ms;", "transition-duration uses 150ms"],
     ["color: Highlight;", "color uses Highlight"],
+    ["color: var(--color-primry);", "color uses --color-primry"],
+    ["color: var(--palette-navy-900);", "color uses --palette-navy-900"],
+    ["text-shadow: 0 0 var(--spacing) red;", "text-shadow uses red"],
+    ["filter: drop-shadow(0 0 var(--spacing) red);", "filter uses red"],
+    ["column-rule: 0 solid red;", "column-rule uses red"],
   ])("rejects %s", (declaration, problem) => {
     expect(inRule(declaration)).toEqual([
       `button.css:2: ${problem}, which is not a design token`,
@@ -194,6 +199,12 @@ describe("styleSheetProblems", () => {
         ".a {\n  @media (forced-colors: active) {\n    color: Mark;\n  }\n  color: Mark;\n}",
       ),
     ).toEqual(["button.css:5: color uses Mark, which is not a design token"]);
+  });
+
+  it("rejects a system color outside forced colors mode", () => {
+    expect(
+      lintCss("@media not (forced-colors: active) {\n  .a { color: Mark; }\n}"),
+    ).toEqual(["button.css:2: color uses Mark, which is not a design token"]);
   });
 
   it("rejects a width that is not a breakpoint", () => {
@@ -219,6 +230,12 @@ describe("componentClassProblems", () => {
     expect(lintTsx('<a\n  className={x ? "selah-a" : "flex p-2"} />')).toEqual([
       "Button.tsx:2: flex is not a class of @selah/styles",
       "Button.tsx:2: p-2 is not a class of @selah/styles",
+    ]);
+  });
+
+  it("rejects a class from a variable, which the check cannot read", () => {
+    expect(lintTsx('const PAD = "px-5";\n<a className={PAD} />')).toEqual([
+      "Button.tsx:2: className={PAD} hides its class; write the class of @selah/styles in className",
     ]);
   });
 });
