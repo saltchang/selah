@@ -5,6 +5,7 @@
 ## Sub-features
 
 - `visual.compare`：`ui-check` 比對 PR 影響的 story 在 PR head 與 merge-base 的截圖。截圖有一個像素不同，而 PR 沒有 label `ui-change` 時，它失敗。
+- `visual.plain-html`：`ui-check` 在 PR head 比對純 HTML 頁面的 Button 與 story 的 Button（[scenario](design-system.md#driving-it-with-verify-selah)）。兩者的截圖不同時，它失敗，有 label `ui-change` 時也一樣。
 - `visual.label`：PR 加上 label `ui-change` 時，`ui-check` 再執行一次，外觀改變不使它失敗。
 - `visual.diff`：`ui-check` 上傳 artifact `ui-diff`，其中有外觀改變的 story 修改前、修改後與差異的圖，以及新增的 story 的圖。
 - `visual.report`：`ui-check` 把外觀改變、新增與刪除的 story ID 寫進 job summary。Workflow `UI report` 把同樣的清單寫進 PR body 的「外觀改變」區塊。
