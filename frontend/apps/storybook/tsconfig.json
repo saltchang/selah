@@ -16,6 +16,7 @@
   },
   "include": [
     "src",
+    "../../packages/i18n/src/po.d.ts",
     ".storybook",
     "scripts",
     "visual",

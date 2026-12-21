@@ -1,0 +1,12 @@
+import type { ClientRouter } from "web/ui/routes";
+
+type RoutePath = Exclude<keyof ClientRouter["routesByPath"], "">;
+
+/** The story of the page that each route of the client shows. A route without a story fails the type check. */
+export const routeStories: Readonly<Record<RoutePath, string>> = {
+  "/": "pages-musicworklist--default",
+  "/app-sign-in": "pages-appsignin--default",
+  "/setup-password": "pages-setpassword--default",
+  "/sign-in-link": "pages-signinwithlink--default",
+  "/sign-in-failed": "pages-signin--provider-failed",
+};

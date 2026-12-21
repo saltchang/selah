@@ -1,10 +1,15 @@
+import { lingui } from "@lingui/vite-plugin";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [tailwindcss()],
+  plugins: [
+    tailwindcss(),
+    // The page stories load the message catalogs of the client.
+    lingui({ configPath: "../../packages/i18n/lingui.config.ts" }),
+  ],
   test: {
     // With --changed, a change to these files runs every story: the design tokens reach every story through CSS,
     // which Vitest's module graph does not follow.
