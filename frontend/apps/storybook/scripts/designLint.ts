@@ -317,26 +317,34 @@ export const styleSheetProblems = ({
   ];
 };
 
+// The values that a className can take: "a" and "b" in {x === "y" ? "a" : "b"}.
+const classValues = (expression: string): readonly string[] =>
+  expression
+    .replaceAll(/^\{|\}$/gu, "")
+    .split(":")
+    .map((branch) => (branch.split(/(?<!\?)\?(?!\?)/u).at(-1) ?? "").trim());
+
+const classValueProblems = (value: string): readonly string[] => {
+  const [, , classes] = /^(["'`])([^"'`$]*)\1$/u.exec(value) ?? [];
+  return classes === undefined
+    ? [
+        `className takes ${value}; write the class of @selah/styles in className`,
+      ]
+    : classes
+        .split(/\s+/u)
+        .filter((name) => name !== "" && !name.startsWith("selah-"))
+        .map((name) => `${name} is not a class of @selah/styles`);
+};
+
 export const componentClassProblems = ({
   file,
   content,
 }: Source): readonly string[] =>
-  [...content.matchAll(/className=(?:"[^"]*"|\{[^}]*\})/gu)].flatMap(
-    (match: Match) => {
-      const at = `${file}:${lineOf(content, match.index)}`;
-      if (!/["'`]/u.test(match[0]))
-        return [
-          `${at}: ${match[0]} hides its class; write the class of @selah/styles in className`,
-        ];
-      return [
-        ...match[0]
-          .replaceAll(/[!=]==\s*"[^"]*"/gu, "")
-          .matchAll(/["'`]([^"'`]*)["'`]/gu),
-      ]
-        .flatMap(([, classes = ""]: Match) => classes.split(/\s+/u))
-        .filter((name) => name !== "" && !name.startsWith("selah-"))
-        .map((name) => `${at}: ${name} is not a class of @selah/styles`);
-    },
+  [...content.matchAll(/className=("[^"]*"|\{[^}]*\})/gu)].flatMap(
+    ({ 1: expression = "", index }: Match) =>
+      classValues(expression)
+        .flatMap(classValueProblems)
+        .map((problem) => `${file}:${lineOf(content, index)}: ${problem}`),
   );
 
 const files = (...patterns: readonly string[]): readonly string[] =>

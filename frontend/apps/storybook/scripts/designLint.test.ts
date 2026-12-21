@@ -233,9 +233,14 @@ describe("componentClassProblems", () => {
     ]);
   });
 
-  it("rejects a class from a variable, which the check cannot read", () => {
-    expect(lintTsx('const PAD = "px-5";\n<a className={PAD} />')).toEqual([
-      "Button.tsx:2: className={PAD} hides its class; write the class of @selah/styles in className",
+  it.each([
+    ["{PAD}", "PAD"],
+    ['{on ? PAD : "selah-a"}', "PAD"],
+    ['{PAD ?? "selah-a"}', 'PAD ?? "selah-a"'],
+    ["{`selah-a ${PAD}`}", "`selah-a ${PAD"],
+  ])("rejects a class that it cannot read in %s", (expression, value) => {
+    expect(lintTsx(`<a className=${expression} />`)).toEqual([
+      `Button.tsx:1: className takes ${value}; write the class of @selah/styles in className`,
     ]);
   });
 });
