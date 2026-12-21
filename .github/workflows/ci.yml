@@ -3,8 +3,18 @@ name: CI
 # Which job runs on which event: docs/architecture/conventions/git.md#ci-的檢查
 on:
   pull_request:
-    # ready_for_review starts image and security; edited checks a changed PR title.
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    # ready_for_review starts image-check and security-check; edited checks a changed PR title; labeled and unlabeled
+    # run ui-check again when the label ui-change changes.
+    types:
+      [
+        opened,
+        synchronize,
+        reopened,
+        ready_for_review,
+        edited,
+        labeled,
+        unlabeled,
+      ]
   push:
     branches: [main]
   schedule:
@@ -20,7 +30,7 @@ concurrency:
   cancel-in-progress: ${{ github.event.action == 'synchronize' }}
 
 jobs:
-  quick:
+  quick-check:
     if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -48,6 +58,8 @@ jobs:
           fetch-depth: 0
       - name: Test the script that decides which jobs run
         run: .github/ci/changes.test.sh
+      - name: Test the script that writes the stories that ui-check found changed
+        run: .github/ci/ui-report.test.sh
       - name: Test the script that writes the upgrade section of the release notes
         run: deploy/release-notes.test.sh
       - name: Test the script that finds what an earlier release attempt signed and attested
@@ -60,6 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           ACTION: ${{ github.event.action }}
+          UI_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'ui-change') }}
           DRAFT: ${{ github.event.pull_request.draft }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -90,13 +103,13 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA"
-      # Prettier also formats docs/, so it runs here and not in the frontend job.
+      # Prettier also formats docs/, so it runs here and not in the frontend-check job.
       - if: steps.changes.outputs.quick == 'true'
         run: pnpm format:check
 
-  backend:
-    needs: quick
-    if: needs.quick.outputs.backend == 'true'
+  backend-check:
+    needs: quick-check
+    if: needs.quick-check.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # The integration tests run on the lowest and the highest PostgreSQL that docs/architecture/decisions.md#資料庫 supports.
@@ -153,9 +166,9 @@ jobs:
           psql "$DATABASE_URL" --quiet --command 'CREATE DATABASE sqlx_prepare'
           DATABASE_URL="${DATABASE_URL%/*}/sqlx_prepare" backend/scripts/sqlx-prepare.sh --check
 
-  frontend:
-    needs: quick
-    if: needs.quick.outputs.frontend == 'true'
+  frontend-check:
+    needs: quick-check
+    if: needs.quick-check.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -193,13 +206,13 @@ jobs:
           BASE_REF: origin/${{ github.base_ref || 'main' }}
         run: openapi/breaking.sh "$BASE_REF"
 
-  # Compares the stories with their baselines in the Playwright container, the only place that writes baselines:
+  # Compares the stories of the PR head with those of the merge-base in one Playwright container:
   # docs/architecture/conventions/git.md#ci-的檢查
-  ui:
-    needs: quick
-    if: needs.quick.outputs.ui == 'true'
+  ui-check:
+    needs: quick-check
+    if: needs.quick-check.outputs.ui == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 10
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       options: --ipc=host
@@ -207,31 +220,68 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Vitest and git diff compare with the base commit of the PR.
+          # The PR head, not the merge commit; the merge-base is the other side of the comparison.
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
       # The container runs as root, and git refuses a repo that another user owns.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
-      - name: Compare the stories that the PR affects with their baselines
+      - name: Find the merge-base and the cache key of its screenshots
+        id: base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SCRIPTS: ${{ hashFiles('frontend/apps/storybook/playwright.config.ts', 'frontend/apps/storybook/visual/**', 'frontend/apps/storybook/scripts/story.ts', 'frontend/apps/storybook/scripts/visual.ts') }}
+        run: |
+          sha=$(git merge-base "$BASE_SHA" HEAD)
+          image=$(sed -n 's|^ *image: mcr\.microsoft\.com/playwright:.*@sha256:\([0-9a-f]*\)$|\1|p' .github/workflows/ci.yml)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "prefix=ui-base-$sha-$image-$SCRIPTS" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: frontend/apps/storybook/test-results/base
+          key: ${{ steps.base.outputs.prefix }}
+          restore-keys: ${{ steps.base.outputs.prefix }}-
+      - name: Compare the stories that the PR affects with the merge-base
+        id: visual
+        env:
+          MERGE_BASE: ${{ steps.base.outputs.sha }}
+          CACHE_PREFIX: ${{ steps.base.outputs.prefix }}
+          UI_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'ui-change') }}
         run: pnpm --filter storybook visual
+      - name: Write the stories that changed to the job summary
+        if: always() && hashFiles('frontend/apps/storybook/test-results/ui-result.json') != ''
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STORYBOOK_URL: ${{ vars.STORYBOOK_URL }}
+        # The Playwright container has no jq.
+        run: |
+          apt-get update -qq && apt-get install -qq --no-install-recommends jq >/dev/null
+          .github/ci/ui-report.sh section frontend/apps/storybook/test-results/ui-result.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && steps.visual.outputs.cache-key != ''
+        with:
+          path: frontend/apps/storybook/test-results/base
+          key: ${{ steps.visual.outputs.cache-key }}
+      # ui-report.yml reads this artifact and writes the section to the PR body.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+        if: always()
+        with:
+          name: ui-result
+          path: frontend/apps/storybook/test-results/ui-result.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: ui-diff
-          path: frontend/apps/storybook/test-results
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: ui-baselines
-          path: frontend/apps/storybook/test-results/baselines
+          path: frontend/apps/storybook/test-results/head
           if-no-files-found: ignore
 
-  # Runs beside image, which waits for it before the App's sign-in E2E. needs would run the two jobs one after the other.
-  app:
-    needs: quick
-    if: needs.quick.outputs.app == 'true'
+  # Runs beside image-check, which waits for it before the App's sign-in E2E. needs would run the two jobs one after
+  # the other.
+  app-check:
+    needs: quick-check
+    if: needs.quick-check.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -251,7 +301,7 @@ jobs:
           name: selah-app-linux
           path: frontend/apps/app/src-tauri/target/debug/bundle/deb/*.deb
           if-no-files-found: error
-      - name: Put the App and tauri-driver in one folder for image
+      - name: Put the App and tauri-driver in one folder for image-check
         run: |
           mkdir "$RUNNER_TEMP/app-e2e"
           cp frontend/apps/app/src-tauri/target/debug/selah-app "$(command -v tauri-driver)" "$RUNNER_TEMP/app-e2e"
@@ -260,17 +310,17 @@ jobs:
           name: selah-app-e2e
           path: ${{ runner.temp }}/app-e2e
           if-no-files-found: error
-          # A re-run of only image in the next 7 days still downloads it.
+          # A re-run of only image-check in the next 7 days still downloads it.
           retention-days: 7
 
-  image:
-    needs: quick
-    if: needs.quick.outputs.image == 'true'
+  image-check:
+    needs: quick-check
+    if: needs.quick-check.outputs.image == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
-      # Reads whether the app job of the same run has finished.
+      # Reads whether the app-check job of the same run has finished.
       actions: read
     env:
       # The reference deployment runs the image that this job builds.
@@ -291,7 +341,7 @@ jobs:
           # Only the main run writes the layer cache: docs/architecture/conventions/git.md#ci-的檢查
           cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache-amd64
       - name: Scan the image for vulnerabilities
-        if: needs.quick.outputs.image_scan == 'true'
+        if: needs.quick-check.outputs.image_scan == 'true'
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: selah:dev
@@ -360,30 +410,30 @@ jobs:
         env:
           SELAH_URL: https://localhost
         run: pnpm e2e
-      - name: Wait for the app job of this run to finish
-        if: needs.quick.outputs.app == 'true'
+      - name: Wait for the app-check job of this run to finish
+        if: needs.quick-check.outputs.app == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs
         run: |
           for _ in $(seq 180); do
             # A failed API call, such as an HTTP 502, waits for the next poll.
-            result=$(gh api --paginate "$JOBS" --jq '.jobs[] | select(.name == "app") | "\(.status) \(.conclusion)"' || true)
+            result=$(gh api --paginate "$JOBS" --jq '.jobs[] | select(.name == "app-check") | "\(.status) \(.conclusion)"' || true)
             case "$result" in
               "completed success") exit 0;;
-              completed*) echo "::error::The app job failed: its conclusion is ${result#completed }."; exit 1;;
+              completed*) echo "::error::The app-check job failed: its conclusion is ${result#completed }."; exit 1;;
             esac
             sleep 10
           done
-          echo "::error::The app job did not finish in 30 minutes."
+          echo "::error::The app-check job did not finish in 30 minutes."
           exit 1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.quick.outputs.app == 'true'
+        if: needs.quick-check.outputs.app == 'true'
         with:
           name: selah-app-e2e
           path: ${{ runner.temp }}/app-e2e
       - name: Install what the Tauri App and tauri-driver need at run time
-        if: needs.quick.outputs.app == 'true'
+        if: needs.quick-check.outputs.app == 'true'
         run: |
           # An artifact does not keep the executable bit.
           chmod +x "$RUNNER_TEMP/app-e2e/selah-app" "$RUNNER_TEMP/app-e2e/tauri-driver"
@@ -392,7 +442,7 @@ jobs:
           sudo apt-get install --yes --no-install-recommends libwebkit2gtk-4.1-0 webkit2gtk-driver \
             xvfb gnome-keyring dbus-daemon xdg-utils
       - name: Sign in to the Tauri App on Linux through tauri-driver and the system browser
-        if: needs.quick.outputs.app == 'true'
+        if: needs.quick-check.outputs.app == 'true'
         env:
           SELAH_URL: https://localhost
           SELAH_APP: ${{ runner.temp }}/app-e2e/selah-app
@@ -409,7 +459,7 @@ jobs:
             tauri-driver &
             pnpm --filter web exec playwright test --project member --no-deps e2e/tauri-app.spec.ts'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ failure() && needs.quick.outputs.app == 'true' }}
+        if: ${{ failure() && needs.quick-check.outputs.app == 'true' }}
         with:
           name: tauri-app-e2e
           path: frontend/apps/web/test-results
@@ -464,9 +514,9 @@ jobs:
         if: failure()
         run: docker compose --file deploy/compose.yaml logs
 
-  android:
-    needs: quick
-    if: needs.quick.outputs.android == 'true'
+  android-check:
+    needs: quick-check
+    if: needs.quick-check.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -516,9 +566,9 @@ jobs:
           name: android-first-screen
           path: ${{ runner.temp }}/android
 
-  security:
-    needs: quick
-    if: needs.quick.outputs.security == 'true'
+  security-check:
+    needs: quick-check
+    if: needs.quick-check.outputs.security == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -539,11 +589,11 @@ jobs:
           semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
           semgrep scan --config p/default --error --metrics off
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-        if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
+        if: ${{ !cancelled() && needs.quick-check.outputs.dependencies == 'true' }}
       - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
-        if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
+        if: ${{ !cancelled() && needs.quick-check.outputs.dependencies == 'true' }}
       - name: Check the licenses against deny.toml
-        if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
+        if: ${{ !cancelled() && needs.quick-check.outputs.dependencies == 'true' }}
         run: |
           pnpm licenses list --json --recursive > "$RUNNER_TEMP/licenses.json"
           python3 - "$RUNNER_TEMP/licenses.json" <<'PY'
@@ -568,7 +618,7 @@ jobs:
           sys.exit(1 if rejected else 0)
           PY
       - name: Scan the lockfiles for vulnerabilities
-        if: ${{ !cancelled() && needs.quick.outputs.dependencies == 'true' }}
+        if: ${{ !cancelled() && needs.quick-check.outputs.dependencies == 'true' }}
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           path: .
@@ -576,13 +626,13 @@ jobs:
           severity-cutoff: high
           output-format: table
       - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
-        if: ${{ !cancelled() && needs.quick.outputs.workflows == 'true' }}
+        if: ${{ !cancelled() && needs.quick-check.outputs.workflows == 'true' }}
         with:
           version: 1.33.1
           advanced-security: false
       # zizmor and Scorecard accept some write permissions on a job, such as id-token: write.
       - name: Allow only the listed write permissions
-        if: ${{ !cancelled() && needs.quick.outputs.workflows == 'true' }}
+        if: ${{ !cancelled() && needs.quick-check.outputs.workflows == 'true' }}
         run: |
           set -o pipefail
           shopt -s nullglob
@@ -600,6 +650,7 @@ jobs:
               *(("ci.yml", "release", scope) for scope in ("contents", "packages", "id-token", "attestations")),
               ("ci.yml", "prune-caches", "actions"),
               ("deploy-beta.yml", "deploy-beta", "deployments"),
+              ("ui-report.yml", "body", "pull-requests"),
               *(("promote.yml", "promote", scope) for scope in ("contents", "packages")),
           }
           def writes(permissions):
@@ -616,7 +667,7 @@ jobs:
           sys.exit(bool(rejected))
           '
       - name: Install Scorecard
-        if: ${{ !cancelled() && needs.quick.outputs.workflows == 'true' }}
+        if: ${{ !cancelled() && needs.quick-check.outputs.workflows == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -627,7 +678,7 @@ jobs:
       # Scorecard warns on a job-level contents: write or actions: write and leaves the score at 10, so a warning fails the job too,
       # unless the allowlist below names the job and the permission.
       - name: Require 10 and no warning in Pinned-Dependencies, Token-Permissions and Dangerous-Workflow
-        if: ${{ !cancelled() && needs.quick.outputs.workflows == 'true' }}
+        if: ${{ !cancelled() && needs.quick-check.outputs.workflows == 'true' }}
         env:
           GITHUB_AUTH_TOKEN: ${{ github.token }}
         run: |
@@ -659,13 +710,13 @@ jobs:
           sys.exit(failed)
           PY
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: ${{ !cancelled() && needs.quick.outputs.image_scan_main == 'true' }}
+        if: ${{ !cancelled() && needs.quick-check.outputs.image_scan_main == 'true' }}
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Scan the image of main for vulnerabilities
-        if: ${{ !cancelled() && needs.quick.outputs.image_scan_main == 'true' }}
+        if: ${{ !cancelled() && needs.quick-check.outputs.image_scan_main == 'true' }}
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ghcr.io/${{ github.repository }}:main
@@ -674,9 +725,9 @@ jobs:
           output-format: table
 
   # k6 runs on the push that changes its inputs; perf.yml also runs it daily on the image of main.
-  perf:
-    needs: quick
-    if: needs.quick.outputs.perf == 'true'
+  perf-check:
+    needs: quick-check
+    if: needs.quick-check.outputs.perf == 'true'
     uses: $/.github/workflows/perf.yml
     with:
       build: true
@@ -986,7 +1037,7 @@ jobs:
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: cargo-nextest,cargo-llvm-cov
-      - name: Compile what the backend job compiles, without running the tests
+      - name: Compile what the backend-check job compiles, without running the tests
         run: |
           cargo clippy --workspace --all-targets --locked
           cargo llvm-cov nextest --workspace --locked --no-report -E 'none()' --no-tests=pass
@@ -1018,7 +1069,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
-      - name: Compile what the app job compiles for the Tauri App, without running the tests
+      - name: Compile what the app-check job compiles for the Tauri App, without running the tests
         uses: $/.github/actions/tauri-app-linux # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           save-cache: true

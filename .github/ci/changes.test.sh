@@ -33,7 +33,7 @@ check() {
   local expected=$1 name actual
   shift
   : >"$work/output"
-  env EVENT=pull_request ACTION=synchronize DRAFT=false FORK=false BASE_SHA="$base" BEFORE_SHA= GITHUB_OUTPUT="$work/output" "$@" \
+  env EVENT=pull_request ACTION=synchronize UI_CHANGE=true DRAFT=false FORK=false BASE_SHA="$base" BEFORE_SHA= GITHUB_OUTPUT="$work/output" "$@" \
     "$script" >/dev/null
   for pair in $expected; do
     name=${pair%=*}
@@ -45,7 +45,7 @@ check() {
   done
 }
 
-all_jobs=(quick backend frontend ui image security)
+all_jobs=(quick-check backend-check frontend-check ui-check image-check security-check)
 
 docs_only_push_runs_only_quick() {
   local first second
@@ -59,7 +59,7 @@ docs_only_push_runs_only_quick() {
 frontend_push_skips_backend_after_backend_passed() {
   local first second
   first=$(commit backend/src/main.rs)
-  passed "$first" quick backend
+  passed "$first" quick-check backend-check
   second=$(commit frontend/src/app.ts)
   check "backend=false frontend=true ui=true" HEAD_SHA="$second" DRAFT=true
 }
@@ -73,15 +73,43 @@ draft_skips_image_and_security() {
 ui_reruns_only_when_its_own_pass_is_older() {
   local first second
   first=$(commit frontend/packages/ui/src/Button.tsx)
-  passed "$first" quick frontend
+  passed "$first" quick-check frontend-check
   second=$(commit backend/src/after_ui.rs)
   check "frontend=false ui=true" HEAD_SHA="$second" BEFORE_SHA="$first"
+}
+
+removing_ui_change_reruns_ui_after_its_pass() {
+  local head
+  head=$(commit frontend/packages/ui/src/Label.tsx)
+  passed "$head" "${all_jobs[@]}"
+  check "quick=false frontend=false ui=true" HEAD_SHA="$head" ACTION=unlabeled UI_CHANGE=false
+}
+
+another_label_keeps_the_pass_of_ui() {
+  local head
+  head=$(commit frontend/packages/ui/src/OtherLabel.tsx)
+  passed "$head" "${all_jobs[@]}"
+  check "ui=false" HEAD_SHA="$head" ACTION=labeled
+}
+
+a_pr_without_ui_change_reruns_ui_after_a_docs_commit() {
+  local story docs
+  story=$(commit frontend/packages/ui/src/Unlabeled.tsx)
+  passed "$story" "${all_jobs[@]}"
+  docs=$(commit docs/after_unlabel.md)
+  check "frontend=false ui=true" HEAD_SHA="$docs" BEFORE_SHA="$story" UI_CHANGE=false
+}
+
+a_pr_without_ui_change_skips_ui_without_frontend_changes() {
+  local head
+  head=$(commit backend/src/label.rs)
+  check "ui=false" HEAD_SHA="$head" UI_CHANGE=false
 }
 
 ready_runs_image_and_sast_without_scans() {
   local head
   head=$(commit backend/src/ready.rs)
-  passed "$head" quick backend frontend
+  passed "$head" quick-check backend-check frontend-check
   check "quick=false backend=false image=true image_scan=false security=true dependencies=false workflows=false" \
     HEAD_SHA="$head" ACTION=ready_for_review
 }
@@ -127,7 +155,7 @@ workflow_change_runs_the_workflow_audit() {
 failed_backend_runs_again_after_docs_push() {
   local first second
   first=$(commit backend/src/broken.rs)
-  passed "$first" quick frontend image security
+  passed "$first" quick-check frontend-check image-check security-check
   second=$(commit docs/notes.md)
   check "backend=true frontend=false" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
@@ -152,7 +180,7 @@ perf_runs_only_on_the_push_that_changes_its_inputs() {
   local first second
   first=$(commit deploy/perf/load.js)
   check "perf=true image=true" HEAD_SHA="$first" ACTION=opened
-  passed "$first" "perf / k6"
+  passed "$first" "perf-check / k6"
   second=$(commit backend/src/after_perf.rs)
   check "perf=false" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
@@ -162,7 +190,7 @@ perf_skips_a_force_push_that_changes_no_perf_input() {
   first=$(commit deploy/perf/load.js)
   git clone --quiet --no-checkout "$PWD" "$work/remote" && git -C "$work/remote" checkout --quiet --detach "$first"
   old=$(cd "$work/remote" && commit backend/src/reworded.rs)
-  passed "$old" "perf / k6"
+  passed "$old" "perf-check / k6"
   git remote add origin "$work/remote"
   new=$(commit backend/src/reworded.rs)
   check "perf=false" HEAD_SHA="$new" BEFORE_SHA="$old"
@@ -253,8 +281,8 @@ moving_a_file_out_of_backend_runs_backend() {
 a_backend_job_of_another_workflow_is_not_a_pass() {
   local first second
   first=$(commit backend/src/elsewhere.rs)
-  passed "$first" quick
-  passed_elsewhere "$first" backend
+  passed "$first" quick-check
+  passed_elsewhere "$first" backend-check
   second=$(commit docs/elsewhere.md)
   check "backend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
 }

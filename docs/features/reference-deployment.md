@@ -43,7 +43,7 @@ Scenario：
 
 ## Gotchas
 
-- CI 的 `image` job 執行這些 scenario，執行的時機見[CI 的檢查](../architecture/conventions/git.md#ci-的檢查)。順序是「不啟動 Caddy」在「Migration 失敗時 selah 不啟動」之前。
+- CI 的 `image-check` job 執行這些 scenario，執行的時機見[CI 的檢查](../architecture/conventions/git.md#ci-的檢查)。順序是「不啟動 Caddy」在「Migration 失敗時 selah 不啟動」之前。
 - 主機的其他網路已經使用 `172.31.81.0/29` 時，`docker compose up` 失敗，原因不在 feature。
 - `SELAH_URL` 不是 `https` 開頭時，key exchange 與以 client 計數的測試在 CI 之外被跳過，`pnpm e2e` 仍然成功。確認輸出沒有 `skipped`。
 - PostgreSQL 的 container 內，經過 socket 或 `127.0.0.1` 的連線不需要密碼。以這種連線手動檢查時，每個 role 都能登入，看起來像密碼沒有分開。`deploy/check-passwords.sh` 經過 host name `postgres` 連線。

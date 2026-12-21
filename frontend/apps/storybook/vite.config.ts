@@ -13,6 +13,7 @@ export default defineConfig({
       "**/packages/tokens/scripts/**",
       "**/apps/storybook/.storybook/**",
       "**/package.json",
+      "**/pnpm-lock.yaml",
       "**/vite.config.ts",
     ],
     projects: [

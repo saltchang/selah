@@ -15,14 +15,14 @@
 
 ## How to get to it (user POV)
 
-成員安裝 Linux 的 deb 或 Android 的 APK，兩者都是 CI 的 artifact：`app` job 的 `selah-app-linux` 與 `android` job 的 `selah-app-android`。成員開啟 App，輸入 server 網址，按下「連線」，再按下「在瀏覽器登入」。
+成員安裝 Linux 的 deb 或 Android 的 APK，兩者都是 CI 的 artifact：`app-check` job 的 `selah-app-linux` 與 `android-check` job 的 `selah-app-android`。成員開啟 App，輸入 server 網址，按下「連線」，再按下「在瀏覽器登入」。
 
 ## Driving it with verify-selah
 
 Preconditions:
 
 - verify-selah 的 Launch 已完成，HTTP port 是 `18080`。
-- Linux 的 scenario 需要 WebKitGTK 4.1、`webkit2gtk-driver`、`xvfb`、`gnome-keyring`、`xdg-utils` 與 `tauri-driver` 2.2.0。CI 的 `app` job 以 `cargo install` 安裝 `tauri-driver`，再把它與 App 交給 `image` job。`image` job 以 apt 安裝其他套件，再執行登入的 E2E。
+- Linux 的 scenario 需要 WebKitGTK 4.1、`webkit2gtk-driver`、`xvfb`、`gnome-keyring`、`xdg-utils` 與 `tauri-driver` 2.2.0。CI 的 `app-check` job 以 `cargo install` 安裝 `tauri-driver`，再把它與 App 交給 `image-check` job。`image-check` job 以 apt 安裝其他套件，再執行登入的 E2E。
 - Android 的 scenario 需要 [verify-selah-android](../../.claude/skills/verify-selah-android/SKILL.md) 的 Android 環境，以及這個 commit 的 debug APK 已安裝在裝置上。
 - 實機檢查表需要一支 Android 手機、一台 Android 平板，以及手機與平板都連得到、執行這個 commit 的建置的 selah。這個 selah 以 `https` 提供服務，憑證要受公開信任，因為 App 只對這台裝置上的 server 接受 `http`，也不讀裝置的憑證儲存。
 
@@ -44,7 +44,7 @@ Scenario：
   ```
 
 - **需要更新的是 server 或 App，以及大於 10 MB 的回應**：執行 `pnpm --filter app test` 與在 `frontend/apps/app/src-tauri` 執行 `cargo test --locked`。`App.test.tsx` 的測試通過：App 收到 `server-outdated` 事件後顯示「selah server 需要升級」，收到 `app-outdated` 事件後顯示「App 需要更新」；按下「登出」後顯示登入畫面。`tauri.test.ts` 的測試通過：App 讀到 11 MiB 的 body，每個 byte 都相同；server 登出成功或已經沒有這個工作階段時才呼叫 `forget_session`。`server::tests` 的測試通過：`outdated` 對比 `0.1.0` 舊或無法讀取的發行版回 server，對主版本較新的發行版回 App；`lacks_app_sign_in` 只把 `404` 當成沒有 App 登入。`sign_in::tests` 的測試通過：等待中的登入在 15 分鐘內從保存的值還原，15 分鐘以後不還原。
-- **Android 模擬器顯示第一個畫面**：在 CI 的 `android` job 執行。`.github/ci/android-first-screen.sh` 印出 `The App shows its first screen.`，artifact `android-first-screen` 的 `first-screen.png` 顯示「連線到教會的 selah」表單。
+- **Android 模擬器顯示第一個畫面**：在 CI 的 `android-check` job 執行。`.github/ci/android-first-screen.sh` 印出 `The App shows its first screen.`，artifact `android-first-screen` 的 `first-screen.png` 顯示「連線到教會的 selah」表單。
 - **在 Android 裝置，Activity 被銷毀或程序結束後完成登入**：照 verify-selah-android 的 Run the flows 執行 `e2e/android-app.spec.ts`。4 個測試都通過，每個測試結束時 App 的列表有 50 筆：
   1. App 的程序持續執行。
   2. 「不保留活動」開啟。

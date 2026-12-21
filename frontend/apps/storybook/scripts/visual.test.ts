@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orphanedBaselines, storiesToCheck } from "./visual.ts";
+import { problemsOf, resultOf, storiesToCheck } from "./visual.ts";
 
 const stories = [
   {
@@ -9,80 +9,77 @@ const stories = [
   { id: "button--ghost", file: "frontend/packages/ui/src/Button.stories.tsx" },
   { id: "icon--decorative", file: "frontend/packages/ui/src/Icon.stories.tsx" },
 ];
-const baselines = ["button--primary", "button--ghost", "icon--decorative"];
 
 describe("storiesToCheck", () => {
   it("checks every story of a story file that the change affects", () => {
     expect(
-      storiesToCheck({
-        stories,
-        baselines,
-        changed: ["frontend/packages/ui/src/Button.tsx"],
-        affected: ["frontend/packages/ui/src/Button.stories.tsx"],
-      }),
+      storiesToCheck(stories, ["frontend/packages/ui/src/Button.stories.tsx"]),
     ).toEqual(["button--primary", "button--ghost"]);
   });
 
-  it("checks a story whose baseline changed", () => {
-    expect(
-      storiesToCheck({
-        stories,
-        baselines,
-        changed: [
-          "frontend/apps/storybook/visual/baselines/icon--decorative.png",
-        ],
-        affected: [],
-      }),
-    ).toEqual(["icon--decorative"]);
-  });
-
-  it("checks a story that has no baseline", () => {
-    expect(
-      storiesToCheck({
-        stories,
-        baselines: ["button--primary", "button--ghost"],
-        changed: [],
-        affected: [],
-      }),
-    ).toEqual(["icon--decorative"]);
-  });
-
-  it("checks every story when the visual comparison itself changes", () => {
-    expect(
-      storiesToCheck({
-        stories,
-        baselines,
-        changed: ["frontend/apps/storybook/playwright.config.ts"],
-        affected: [],
-      }),
-    ).toEqual(["button--primary", "button--ghost", "icon--decorative"]);
-  });
-
-  it.each([".github/workflows/ci.yml", "pnpm-lock.yaml"])(
-    "checks every story when %s changes",
-    (file) => {
-      expect(
-        storiesToCheck({ stories, baselines, changed: [file], affected: [] }),
-      ).toEqual(["button--primary", "button--ghost", "icon--decorative"]);
-    },
-  );
-
-  it("checks no story when the change affects none", () => {
-    expect(
-      storiesToCheck({
-        stories,
-        baselines,
-        changed: ["backend/src/lib.rs"],
-        affected: [],
-      }),
-    ).toEqual([]);
+  it("checks no story when the change affects no story file", () => {
+    expect(storiesToCheck(stories, [])).toEqual([]);
   });
 });
 
-describe("orphanedBaselines", () => {
-  it("lists the baselines of stories that no longer exist", () => {
-    expect(orphanedBaselines(stories, [...baselines, "card--default"])).toEqual(
-      ["card--default"],
-    );
+describe("resultOf", () => {
+  const result = resultOf({
+    base: "abc",
+    head: ["button--primary", "button--ghost", "card--default"],
+    baseIds: ["button--primary", "button--ghost", "icon--decorative"],
+    checked: 3,
+    failed: [
+      { id: "button--primary", screenshot: true },
+      { id: "button--ghost", screenshot: false },
+    ],
+    baseFailed: ["card--disabled"],
+  });
+
+  it("lists a failed story with a screenshot as changed", () => {
+    expect(result.changed).toEqual(["button--primary"]);
+  });
+
+  it("lists a story without a screenshot of the base or the head as an error", () => {
+    expect(result.errors).toEqual(["card--disabled", "button--ghost"]);
+  });
+
+  it("lists the stories that only the head has as added", () => {
+    expect(result.added).toEqual(["card--default"]);
+  });
+
+  it("lists the stories that only the base has as deleted", () => {
+    expect(result.deleted).toEqual(["icon--decorative"]);
+  });
+
+  it("counts the checked stories of all the head's stories", () => {
+    expect([result.checked, result.total]).toEqual([3, 3]);
+  });
+});
+
+describe("problemsOf", () => {
+  const result = {
+    base: "abc",
+    checked: 2,
+    total: 3,
+    changed: ["button--primary"],
+    added: ["card--default"],
+    deleted: ["icon--decorative"],
+    errors: [],
+  };
+
+  it("fails a changed story when the PR lacks the label", () => {
+    expect(problemsOf(result, false)).toEqual([
+      "the story looks different, and the PR lacks the label ui-change: button--primary",
+    ]);
+  });
+
+  it("passes a changed, added or deleted story when the PR has the label", () => {
+    expect(problemsOf(result, true)).toEqual([]);
+  });
+
+  it("fails a story that could not be screenshotted even with the label", () => {
+    expect(problemsOf({ ...result, errors: ["button--ghost"] }, true)).toEqual([
+      "the story could not be screenshotted: button--ghost",
+    ]);
   });
 });

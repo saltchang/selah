@@ -52,6 +52,14 @@ const expectOrder = async (...names: readonly string[]) =>
     expect(screen.getAllByRole("row")).toEqual(names.map(row)),
   );
 
+// In a keyboard drag, React Aria moves focus to the next drop target some frames after the key, and the next key acts
+// on the focused target.
+const pressAndMoveFocus = async (key: string) => {
+  const before = document.activeElement;
+  await userEvent.keyboard(key);
+  await waitFor(() => expect(before).not.toHaveFocus());
+};
+
 export const Default: Story = {};
 export const Dark: Story = dark;
 
@@ -82,8 +90,8 @@ export const Keyboard: Story = {
     await expectFocusRing(() =>
       screen.getByRole("button", { name: /Amazing Grace/u }),
     );
-    await userEvent.keyboard("{Enter}");
-    await userEvent.keyboard("{ArrowDown}");
+    await pressAndMoveFocus("{Enter}");
+    await pressAndMoveFocus("{ArrowDown}");
     await userEvent.keyboard("{Enter}");
     await expectOrder(
       "Holy, Holy, Holy",
