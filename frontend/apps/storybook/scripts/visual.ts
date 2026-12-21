@@ -43,6 +43,7 @@ const BASE_STORIES = join(BASE_DIR, "stories.json");
 const LABEL = "ui-change";
 const ACTUAL = "-actual.png";
 const DIFF = "-diff.png";
+const PREVIOUS = "-previous.png";
 
 export const storiesToCheck = (
   stories: readonly Story[],
@@ -53,8 +54,7 @@ export const storiesToCheck = (
 const unique = (ids: readonly string[]): readonly string[] => [...new Set(ids)];
 
 // A failed test with a screenshot differs from the base; a failed test without one could not render its story, nor
-// could a story of the base without a screenshot. A new story has no base to differ from: it fails when it never
-// renders the same way twice.
+// could a story of the base without a screenshot.
 export const resultOf = ({
   base,
   head,
@@ -69,23 +69,21 @@ export const resultOf = ({
   checked: number;
   failed: readonly Outcome[];
   baseFailed: readonly string[];
-}>): Result => {
-  const isChanged = ({ id, shots }: Outcome): boolean =>
-    shots.length > 0 && baseIds.includes(id);
-  return {
-    base,
-    checked,
-    total: head.length,
-    // A page has one test for each theme, so its ID can come twice.
-    changed: unique(failed.filter(isChanged).map(({ id }) => id)),
-    added: head.filter((id) => !baseIds.includes(id)),
-    deleted: baseIds.filter((id) => !head.includes(id)),
-    errors: unique([
-      ...baseFailed,
-      ...failed.filter((outcome) => !isChanged(outcome)).map(({ id }) => id),
-    ]),
-  };
-};
+}>): Result => ({
+  base,
+  checked,
+  total: head.length,
+  // A page has one test for each theme, so its ID can come twice.
+  changed: unique(
+    failed.filter(({ shots }) => shots.length > 0).map(({ id }) => id),
+  ),
+  added: head.filter((id) => !baseIds.includes(id)),
+  deleted: baseIds.filter((id) => !head.includes(id)),
+  errors: unique([
+    ...baseFailed,
+    ...failed.filter(({ shots }) => shots.length === 0).map(({ id }) => id),
+  ]),
+});
 
 export const problemsOf = (result: Result, labeled: boolean): string[] => [
   ...result.errors.map((id) => `the story could not be screenshotted: ${id}`),
@@ -162,25 +160,28 @@ type Report = Readonly<{
   }>[];
 }>;
 
-/**
- * The failed stories of a run. A test that stopped early, such as by a timeout, left sizes unchecked, so it has no
- * shots. Playwright gives it the status of a difference, but each difference has one error and one -diff image, and
- * the stop adds an error without an image.
- */
+type Run =
+  Report["suites"][number]["specs"][number]["tests"][number]["results"][number];
+
+// Playwright gives every failed run the same status. A difference has one error and one -diff image. A stop, such as a
+// timeout after a difference, adds an error without an image and leaves sizes unchecked. A story that never renders
+// the same way twice has a -previous image.
+const isComparison = ({ errors, attachments }: Run): boolean => {
+  const count = (suffix: string): number =>
+    attachments.filter(({ name }) => name.endsWith(suffix)).length;
+  return errors.length === count(DIFF) && count(PREVIOUS) === 0;
+};
+
+/** The failed stories of a run. A story that could not be compared at every size has no shots. */
 export const outcomesOf = (report: Report): readonly Outcome[] =>
   report.suites
     .flatMap(({ specs }) => specs)
     .filter(({ ok }) => !ok)
     .map(({ title, tests }) => {
       const results = tests.flatMap((run) => run.results);
-      const hasStopped = results.some(
-        ({ errors, attachments }) =>
-          errors.length !==
-          attachments.filter(({ name }) => name.endsWith(DIFF)).length,
-      );
       return {
         id: title.split(" ")[0] ?? title,
-        shots: (hasStopped ? [] : results)
+        shots: (results.every(isComparison) ? results : [])
           .flatMap(({ attachments }) => attachments)
           .filter(({ name }) => name.endsWith(ACTUAL))
           .map(({ name, path = "" }) => ({
@@ -224,16 +225,13 @@ const shotFiles = (id: string): readonly string[] =>
 const hasBase = (id: string): boolean => shotFiles(id).every(existsSync);
 
 // The Board of the built Storybook shows these images: src/board/StoryFrame.tsx.
-// A new story that never renders the same way twice also fails, and it has no image before the change.
-export const publishChanges = (
+const publishChanges = (
   failed: readonly Outcome[],
   storybookStatic: string,
   expected: string,
 ): void => {
   const images = join(storybookStatic, "ui-changes");
-  const shots = failed
-    .flatMap((outcome) => outcome.shots)
-    .filter(({ name }) => existsSync(join(expected, `${name}.png`)));
+  const shots = failed.flatMap((outcome) => outcome.shots);
   mkdirSync(images, { recursive: true });
   shots.forEach(({ name, actual }) => {
     cpSync(join(expected, `${name}.png`), join(images, `${name}-before.png`));
