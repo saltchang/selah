@@ -252,7 +252,7 @@ jobs:
       - name: Test the page stories at each width and the Board
         id: board
         if: "!cancelled() && hashFiles('frontend/apps/storybook/storybook-static/index.json') != ''"
-        run: pnpm --filter storybook e2e --workers=4
+        run: pnpm --filter storybook e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: storybook
         if: "!cancelled() && steps.board.outcome != 'skipped'"

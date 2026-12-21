@@ -20,6 +20,8 @@ export default defineConfig({
   snapshotPathTemplate: `${env("VISUAL_SNAPSHOTS", "test-results/expected")}/{arg}{ext}`,
   fullyParallel: true,
   forbidOnly: true,
+  // By default Playwright uses half of the 4 cores of the CI runner, and ui-check has a limit of 10 minutes.
+  ...(process.env["CI"] !== undefined && { workers: 4 }),
   // A story without an expected screenshot passes and writes one, so a run on the base writes its screenshots.
   updateSnapshots: "missing",
   reporter: [
