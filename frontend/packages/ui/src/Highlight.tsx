@@ -27,7 +27,7 @@ export function Highlight({ text, match }: HighlightProps) {
     ) : (
       <span
         key={index}
-        className="font-semibold text-ink underline decoration-hit decoration-2 underline-offset-4"
+        className="font-semibold text-ink underline decoration-hit decoration-4 underline-offset-4"
       >
         {part}
       </span>
