@@ -134,6 +134,6 @@ export const NarrowKeyboard: Story = {
     await expectFocusTarget();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(navigation).not.toBeInTheDocument());
-    await waitFor(async () => expectFocusedTarget("button", "Menu"));
+    await expectFocusedTarget("button", "Menu");
   },
 };

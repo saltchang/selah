@@ -61,7 +61,6 @@ export const Keyboard: Story = {
     await expectFocusedTarget("button", "Done");
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(sheet).not.toBeInTheDocument());
-    // The sheet returns focus after its slide-out ends.
-    await waitFor(async () => expectFocusedTarget("button", "Add"));
+    await expectFocusedTarget("button", "Add");
   },
 };

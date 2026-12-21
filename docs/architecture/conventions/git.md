@@ -28,7 +28,7 @@ CI 檢查 PR 的 job 以 `-check` 結尾，與它檢查的程式碼、image 或 
 
 1. `main` 的 run 只建置並發布 image 與 [Storybook 的 image](../operations.md#storybook-的-image)、更新 release PR 與發版（[發版](../operations.md#發版)），不重跑測試與掃描。
 2. Release PR 的 CI run 等維護者在發版時核准後才執行（[發版](../operations.md#發版)）。
-3. 每週的排程執行依賴的弱點掃描、`main` 的 image 弱點掃描、Scorecard、整個歷史的 secret 掃描與 mutation testing。k6 每天排程。PR 修改 k6 的輸入時，k6 與其他 job 一樣，在輸入與上一次成功時不同才執行。
+3. 每週的排程執行依賴的弱點掃描、`main` 的 image 弱點掃描、Scorecard、整個歷史的 secret 掃描與 mutation testing。k6 每天排程。PR 修改 k6 的輸入時，`perf-check` 執行 k6，它與其他 job 一樣，在輸入與上一次成功時不同才執行。
 4. 快取只由 `main` 的 run 寫入，PR 的 run 只讀取，因為 PR 寫入的快取只有該 PR 讀得到。例外是 `ui-check` 的 merge-base 截圖：PR 的 run 寫入它，同一個 PR 之後的 run 讀取它。
 
    | 快取 | 存放的位置 | `main` 的 run 寫入的時機 |

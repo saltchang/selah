@@ -183,10 +183,12 @@ export const PageEditing: Story = {
 };
 export const PageEditingDark: Story = { ...PageEditing, ...dark };
 
-// The dialog fades out before it leaves the page, so the next question is a new dialog.
+// The dialog fades out before it leaves the page, so the next question is a new dialog. React Aria returns focus one
+// frame later, and until then the panel gets no key.
 const keepEditing = async () => {
   await userEvent.click(screen.getByRole("button", { name: "繼續編輯" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() => expect(document.body).not.toHaveFocus());
 };
 
 const changeTitle = async () => {
