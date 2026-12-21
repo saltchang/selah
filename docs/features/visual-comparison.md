@@ -5,6 +5,7 @@
 ## Sub-features
 
 - `visual.compare`：`ui-check` 比對 PR 影響的 story 在 PR head 與 merge-base 的截圖。截圖有一個像素不同，而 PR 沒有 label `ui-change` 時，它失敗。
+- `visual.pages`：`ui-check` 在[六種畫面](../architecture/design-system.md#六種畫面)最窄與最寬的尺寸，以淺色與深色主題對頁面的 story 截圖，所以一個頁面的 story 有 24 張截圖。
 - `visual.label`：PR 加上 label `ui-change` 時，`ui-check` 再執行一次，外觀改變不使它失敗。
 - `visual.diff`：`ui-check` 上傳 artifact `ui-diff`，其中有外觀改變的 story 修改前、修改後與差異的圖，以及新增的 story 的圖。
 - `visual.report`：`ui-check` 把外觀改變、新增與刪除的 story ID 寫進 job summary。Workflow `UI report` 把同樣的清單寫進 PR body 的「外觀改變」區塊。
@@ -28,6 +29,7 @@ Scenario：
 
 - **外觀改變時 `ui-check` 失敗**：把 `frontend/packages/ui/src/Button.tsx` 的一個 variant 改用另一個 color token，push 並開 draft PR。`ui-check` 失敗，log 有 `checking <N> of <M> stories`，N 小於 M，以及 `the story looks different, and the PR lacks the label ui-change: <story id>`。Artifact `ui-diff` 有該 story 的 `-expected.png`、`-actual.png` 與 `-diff.png`。
 - **加上 label 後 `ui-check` 通過**：在上一個 scenario 的 PR 加上 label `ui-change`。新的 `ui-check` 通過，job summary 的「外觀改變」列出同樣的 story ID。每個 story ID 的連結開啟 dev 環境的 Storybook 中同一個 story。
+- **頁面的每種畫面**：在 `frontend/apps/web/src/ui/NotFound.tsx` 的一個 element 加上只在 1600 px 以上生效的 class，push。`ui-check` 列出 `pages-notfound--default`，artifact `ui-diff` 只有這個頁面寬度 1600 與 2560 的圖，兩種主題都有。
 - **新增與刪除的 story**：在 `Button.stories.tsx` 新增一個 story，並刪除另一個 story 檔的一個 story，push。`ui-check` 通過，job summary 把前者列為新增，後者列為刪除。
 - **全部的 story 與時間上限**：修改 `frontend/packages/tokens/tokens/semantic.json`，push。`ui-check` 比對全部的 story（log 有 `checking <M> of <M> stories`），並在 10 分鐘內結束。
 - **同一個 commit 的結果相同，第二次的 base 來自 cache**：在 `ui-check` 執行過的 run 頁面以 Re-run jobs 重跑 `ui-check`。兩次的結論與 job summary 相同。第二次的 log 有 `base <merge-base SHA>: screenshots from the cache`。
