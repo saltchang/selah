@@ -1,6 +1,7 @@
 name: UI report
 
-# Writes the stories that ui found changed, added or deleted to the PR body: docs/architecture/conventions/git.md#ci-的檢查
+# Writes the stories that ui-check found changed, added or deleted to the PR body:
+# docs/architecture/conventions/git.md#ci-的檢查
 # workflow_run runs this file from main and never checks out the PR, so a PR cannot change what runs with write access.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers]
@@ -24,14 +25,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download the result of ui
+      - name: Download the result of ui-check
         id: result
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          # A run where ui was skipped has no result, so the section comes from the newest run on the same head that
+          # A run where ui-check was skipped has no result, so the section comes from the newest run on the same head that
           # has one. That puts the section back after someone replaces the whole PR body.
           runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$HEAD_SHA" --limit 100 --json databaseId --jq '.[].databaseId')
           for run in "$RUN_ID" $runs; do
@@ -47,4 +48,5 @@ jobs:
           PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ steps.result.outputs.run }}
+          STORYBOOK_URL: ${{ vars.STORYBOOK_URL }}
         run: .github/ci/ui-report.sh body "$RUNNER_TEMP/ui/ui-result.json"

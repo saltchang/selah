@@ -53,7 +53,7 @@ Image 規則：
 | 部署方式 | 拉取式：部署端主動取得新的 image。GitHub 不連進部署環境，也不用 self-hosted runner |
 | 回報 | 部署端為每次部署建立一個 GitHub Deployment，`ref` 是 commit，`environment` 是 `dev`；部署端在叢集內讀 metrics port 的 `selah_build_info`，確認 `commit` 與 Deployment 的 `ref` 相同後，再為它建立 state 為 `success` 的 Deployment status，`description` 是 `main` tag 指向的 digest（`sha256:` 開頭）。發布的 image 是多個 manifest 的 index，所以這個 digest 是 index 的 digest，即拉取後 `RepoDigests` 中的 digest，不是 image ID |
 | 確認 | Dev 環境的 Deployment status 觸發 `deploy` workflow，所以 runner 不等待 image 與回報。Workflow 確認回報的 state 是 `success`，而且 digest 與這個 commit 的 image 相同，否則失敗。成功時，job summary 顯示從合併到 dev 環境能服務的時間，用來量測 10 分鐘的目標，超過也不讓 workflow 失敗。`s10x ship` 不在 runner 上，而以 `deploy/dev-deploy-result.sh` 等這個 run 的結果 |
-| 部署後的檢查 | `deploy` workflow 確認 digest 後，以 dev environment 的 secret `BASE_URL` 作為 `SMOKE_URL` 執行 `deploy/smoke.sh`，它呼叫 readiness 端點，回 `200` 時以 0 結束，否則 workflow 失敗。Job 使用 dev environment 但不建立 Deployment（`deployment: false`），所以 dev environment 不能設自訂的 deployment protection rule。版本由部署端回報前在叢集內確認，所以 metrics port 不對叢集外開放。設了 `SMOKE_METRICS_URL` 時，smoke 指令另外讀 `selah_build_info` 的 `commit`，與 `SMOKE_COMMIT`（預設是 `main` 的最新 commit）不同時以 1 結束；CI 的 `image` job 以這個方式檢查 |
+| 部署後的檢查 | `deploy` workflow 確認 digest 後，以 dev environment 的 secret `BASE_URL` 作為 `SMOKE_URL` 執行 `deploy/smoke.sh`，它呼叫 readiness 端點，回 `200` 時以 0 結束，否則 workflow 失敗。Job 使用 dev environment 但不建立 Deployment（`deployment: false`），所以 dev environment 不能設自訂的 deployment protection rule。版本由部署端回報前在叢集內確認，所以 metrics port 不對叢集外開放。設了 `SMOKE_METRICS_URL` 時，smoke 指令另外讀 `selah_build_info` 的 `commit`，與 `SMOKE_COMMIT`（預設是 `main` 的最新 commit）不同時以 1 結束；CI 的 `image-check` job 以這個方式檢查 |
 
 部署端的參考做法：
 
@@ -65,7 +65,7 @@ Image 規則：
 
 ### Storybook 的 image
 
-Dev 環境另外提供 `main` 的 Storybook，讓開發者不在本機建置就能看元件與 design token。本 repo 只發布 image，不記錄 dev 環境提供它的網域與設定。
+Dev 環境另外提供 `main` 的 Storybook，讓開發者不在本機建置就能看元件與 design token。本 repo 只發布 image，檔案不記錄 dev 環境提供它的網域與設定。Repo 的 Actions 變數 `STORYBOOK_URL` 是它的網址，PR 的「外觀改變」區塊以它建立 story 的連結。沒有這個變數時，區塊只列出 story ID。
 
 | 項目 | 約定 |
 | --- | --- |
@@ -89,8 +89,8 @@ Storybook 的部署不建立 GitHub Deployment，`deploy` workflow 也不等它�
 2. CI 為 `main` 的每個 commit 建置並發布 image，並以 Sigstore attest 它的 SLSA build provenance（[`main` 的自動部署](#main-的自動部署)）。
 3. GHCR 上的 `selah` package 是公開的，維運者與 CI 的 `verify-release` job 不登入就能拉取 image。新的 package 預設是 private，所以 repo owner 在第一次發版前，於 package 的設定把可見度改為 public。
 4. release-please 依 Conventional Commits 維護一個 release PR，內容是下一個版本號與 `CHANGELOG.md`。CI 以 `GITHUB_TOKEN` 更新 release PR。GitHub 為這個更新建立 `pull_request` 的 CI run，但這個 run 等維護者核准後才執行，所以 release PR 的 required check 不會自動執行。Release PR 在每次合併進 `main` 後都會更新，所以 CI 不在每次更新後執行這些檢查。
-5. 維護者決定發版時，在 release PR 的 merge box 按 Approve workflows to run，核准最新一次更新的 CI run。這個 run 與 `main` 比較，判斷哪些 job 執行；release PR 修改 `Cargo.toml` 與 `Cargo.lock`，所以第一次核准的 run 執行 `backend`、`image` 與 `security`。之後核准的 run 只執行輸入與上一次通過時不同的 job。
-6. 六個 required check（`quick`、`backend`、`frontend`、`ui`、`image` 與 `security`）都通過後，有 repo 寫入權限的人合併 release PR。合併後，release-please 打 tag，並建立 draft 的發行版。CI 先發布這個 commit 的 image，再以 cosign keyless 簽署它，並以 Syft 產生 CycloneDX SBOM 並 attest 到 image。
+5. 維護者決定發版時，在 release PR 的 merge box 按 Approve workflows to run，核准最新一次更新的 CI run。這個 run 與 `main` 比較，判斷哪些 job 執行；release PR 修改 `Cargo.toml` 與 `Cargo.lock`，所以第一次核准的 run 執行 `backend-check`、`image-check` 與 `security-check`。之後核准的 run 只執行輸入與上一次通過時不同的 job。
+6. 六個 required check（`quick-check`、`backend-check`、`frontend-check`、`ui-check`、`image-check` 與 `security-check`）都通過後，有 repo 寫入權限的人合併 release PR。合併後，release-please 打 tag，並建立 draft 的發行版。CI 先發布這個 commit 的 image，再以 cosign keyless 簽署它，並以 Syft 產生 CycloneDX SBOM 並 attest 到 image。
 7. 簽署與 attest 之後，CI 才為同一個 image 加上版本 tag，所以版本 tag 存在就代表 image 已簽署。CI 不重新建置，所以發行版的 image digest 與 `main` 上建置的相同。最後 CI 在發行版附上 SBOM 與參考部署的檔案，並公開發行版，標為 Pre-release。另一個 job 在沒有建置與簽署的 runner 上，以維運者的方式驗證簽章、SBOM 與 build provenance。
 8. Sigstore 暫時失敗時，例如 `rekor.sigstore.dev` 回 `500`，`release` job 在簽署或 attest 的步驟失敗。維護者先在 <https://status.sigstore.dev/> 確認事故，再於 CI run 的頁面重跑失敗的 job。重跑的 job 使用 `release-please` job 已有的輸出，所以不再打 tag 或建立發行版。重跑的 `release` job 跳過前一次 attempt 已完成的簽署與 attest，版本 tag 每次都指向同一個 digest。
 9. 每個 channel 的 image tag 見 [beta 與 stable](#beta-與-stable)。發行版附的 Compose 檔以 `X.Y.Z` 與 digest 釘選 image。本專案不提供 `latest` tag。

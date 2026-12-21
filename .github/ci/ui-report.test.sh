@@ -29,10 +29,18 @@ section_lists_each_kind_of_story() {
   result '{changed: ["button--primary", "button--ghost"], added: ["card--default"]}'
   local out
   out=$("$script" section "$work/result.json")
-  grep -qF -- '- 外觀改變（2）：`button--primary`、`button--ghost`' <<<"$out" || fail "changed: $out"
-  grep -qF -- '- 新增（1）：`card--default`' <<<"$out" || fail "added: $out"
+  [[ $out == *$'\n- 外觀改變（2）\n  - `button--primary`\n  - `button--ghost`\n- 新增（1）\n  - `card--default`\n'* ]] || fail "lists: $out"
   grep -qF -- '- 刪除（0）：無' <<<"$out" || fail "deleted: $out"
   grep -qF -- '比對 head `1111111` 與 merge-base `2222222` 的 2 個 story' <<<"$out" || fail "summary: $out"
+}
+
+section_links_the_stories_that_main_has() {
+  result '{changed: ["button--primary"], added: ["card--default"], deleted: ["icon--decorative"]}'
+  local out
+  out=$(STORYBOOK_URL=https://storybook.example/ "$script" section "$work/result.json")
+  grep -qxF -- '  - [button--primary](https://storybook.example/?path=/story/button--primary)' <<<"$out" || fail "changed: $out"
+  grep -qxF -- '  - [icon--decorative](https://storybook.example/?path=/story/icon--decorative)' <<<"$out" || fail "deleted: $out"
+  grep -qxF -- '  - `card--default`' <<<"$out" || fail "added: $out"
 }
 
 section_refuses_a_story_id_with_markdown() {
@@ -46,7 +54,7 @@ body_appends_the_section_after_the_report() {
   rm -f "$work/sent.md"
   "$script" body "$work/result.json" >/dev/null
   [ "$(head -3 "$work/sent.md")" = $'## Summary\n\nThe report.' ] || fail "report changed: $(cat "$work/sent.md")"
-  grep -qF -- '- 新增（1）：`card--default`' "$work/sent.md" || fail "no section: $(cat "$work/sent.md")"
+  grep -qxF -- '  - `card--default`' "$work/sent.md" || fail "no section: $(cat "$work/sent.md")"
 }
 
 body_replaces_the_old_section() {
@@ -56,7 +64,7 @@ body_replaces_the_old_section() {
   "$script" body "$work/result.json" >/dev/null
   grep -q '^old$' "$work/sent.md" && fail "kept the old section"
   [ "$(grep -cx '<!-- ui-changes -->' "$work/sent.md")" = 1 ] || fail "not one section: $(cat "$work/sent.md")"
-  grep -qF -- '- 刪除（1）：`icon--decorative`' "$work/sent.md" || fail "no new section"
+  grep -qxF -- '  - `icon--decorative`' "$work/sent.md" || fail "no new section"
   [ "$(tail -1 "$work/sent.md")" = After. ] || fail "lost the text after the section"
 }
 
@@ -77,6 +85,7 @@ body_keeps_the_text_after_a_start_marker_without_an_end() {
 }
 
 section_lists_each_kind_of_story
+section_links_the_stories_that_main_has
 section_refuses_a_story_id_with_markdown
 body_appends_the_section_after_the_report
 body_replaces_the_old_section

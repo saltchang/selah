@@ -45,7 +45,7 @@ check() {
   done
 }
 
-all_jobs=(quick backend frontend ui image security)
+all_jobs=(quick-check backend-check frontend-check ui-check image-check security-check)
 
 docs_only_push_runs_only_quick() {
   local first second
@@ -59,7 +59,7 @@ docs_only_push_runs_only_quick() {
 frontend_push_skips_backend_after_backend_passed() {
   local first second
   first=$(commit backend/src/main.rs)
-  passed "$first" quick backend
+  passed "$first" quick-check backend-check
   second=$(commit frontend/src/app.ts)
   check "backend=false frontend=true ui=true" HEAD_SHA="$second" DRAFT=true
 }
@@ -73,7 +73,7 @@ draft_skips_image_and_security() {
 ui_reruns_only_when_its_own_pass_is_older() {
   local first second
   first=$(commit frontend/packages/ui/src/Button.tsx)
-  passed "$first" quick frontend
+  passed "$first" quick-check frontend-check
   second=$(commit backend/src/after_ui.rs)
   check "frontend=false ui=true" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
@@ -109,7 +109,7 @@ a_pr_without_ui_change_skips_ui_without_frontend_changes() {
 ready_runs_image_and_sast_without_scans() {
   local head
   head=$(commit backend/src/ready.rs)
-  passed "$head" quick backend frontend
+  passed "$head" quick-check backend-check frontend-check
   check "quick=false backend=false image=true image_scan=false security=true dependencies=false workflows=false" \
     HEAD_SHA="$head" ACTION=ready_for_review
 }
@@ -155,7 +155,7 @@ workflow_change_runs_the_workflow_audit() {
 failed_backend_runs_again_after_docs_push() {
   local first second
   first=$(commit backend/src/broken.rs)
-  passed "$first" quick frontend image security
+  passed "$first" quick-check frontend-check image-check security-check
   second=$(commit docs/notes.md)
   check "backend=true frontend=false" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
@@ -281,8 +281,8 @@ moving_a_file_out_of_backend_runs_backend() {
 a_backend_job_of_another_workflow_is_not_a_pass() {
   local first second
   first=$(commit backend/src/elsewhere.rs)
-  passed "$first" quick
-  passed_elsewhere "$first" backend
+  passed "$first" quick-check
+  passed_elsewhere "$first" backend-check
   second=$(commit docs/elsewhere.md)
   check "backend=true" HEAD_SHA="$second" BEFORE_SHA="$first"
 }

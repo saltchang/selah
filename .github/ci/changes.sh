@@ -40,7 +40,7 @@ if [ -n "${BEFORE_SHA:-}" ]; then
 fi
 
 # Lines of "<job> <commit>", newest commit first, then the old head of a force push.
-# Only ci.yml counts: another workflow can name a job backend too.
+# Only ci.yml counts: another workflow can name a job backend-check too.
 # A fork reuses no pass: a listed input can run an unlisted file, which a later commit changes unseen.
 # A branch of this repo needs write access, which can change the workflows anyway.
 passed=
@@ -60,14 +60,14 @@ changed_since() { git diff --no-renames --name-only "$1" "$HEAD_SHA"; }
 has() { printf '%s' "$1" | grep -E "$2" >/dev/null; }
 lacks_only() { printf '%s' "$1" | grep -vE "$2" >/dev/null; }
 
-quick=$([ "$(last_pass quick)" = "$HEAD_SHA" ] && echo false || echo true)
+quick=$([ "$(last_pass quick-check)" = "$HEAD_SHA" ] && echo false || echo true)
 output quick "$quick"
 output secrets "$quick"
 
-backend=$(changed_since "$(last_pass backend)")
-frontend=$(changed_since "$(last_pass frontend)")
-# A pass of ui may come from a run while the PR had the label ui-change, so only a PR with the label reuses it.
-ui=$(changed_since "$([ "${UI_CHANGE:-false}" = true ] && last_pass ui || echo "$fork")")
+backend=$(changed_since "$(last_pass backend-check)")
+frontend=$(changed_since "$(last_pass frontend-check)")
+# A pass of ui-check may come from a run while the PR had the label ui-change, so only a PR with the label reuses it.
+ui=$(changed_since "$([ "${UI_CHANGE:-false}" = true ] && last_pass ui-check || echo "$fork")")
 output backend "$({ has "$backend" "$ci|$rust" || lacks_only "$backend" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
 output frontend "$({ has "$frontend" "$ci|$web" || lacks_only "$frontend" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
 output ui "$({ has "$ui" "$ci|$web" || lacks_only "$ui" "$rust|$web|$lockfiles|$others"; } && echo true || echo false)"
@@ -75,12 +75,12 @@ output ui "$({ has "$ui" "$ci|$web" || lacks_only "$ui" "$rust|$web|$lockfiles|$
 if [ "$DRAFT" = true ]; then
   for name in image image_scan app android security dependencies workflows; do output "$name" false; done
 else
-  image_files=$(changed_since "$(last_pass image)")
-  security_files=$(changed_since "$(last_pass security)")
+  image_files=$(changed_since "$(last_pass image-check)")
+  security_files=$(changed_since "$(last_pass security-check)")
   output image "$({ has "$image_files" "$ci" || lacks_only "$image_files" "$not_image"; } && echo true || echo false)"
   output image_scan "$(has "$image_files" "$ci|$image_layers" && echo true || echo false)"
   output app "$(has "$image_files" "$ci|$app" && echo true || echo false)"
-  output android "$(has "$(changed_since "$(last_pass android)")" "$ci|$app" && echo true || echo false)"
+  output android "$(has "$(changed_since "$(last_pass android-check)")" "$ci|$app" && echo true || echo false)"
   output security "$(lacks_only "$security_files" "$docs" && echo true || echo false)"
   output dependencies "$(has "$security_files" "$ci|$lockfiles" && echo true || echo false)"
   output workflows "$(has "$security_files" '^\.github/' && echo true || echo false)"

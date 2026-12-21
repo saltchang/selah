@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Writes the "外觀改變" section from the result of ui: docs/architecture/conventions/git.md#ci-的檢查
-#   ui-report.sh section <result.json>: prints the section, for the job summary of ui.
+# Writes the "外觀改變" section from the result of ui-check: docs/architecture/conventions/git.md#ci-的檢查
+#   ui-report.sh section <result.json>: prints the section, for the job summary of ui-check.
 #   ui-report.sh body <result.json>: replaces the section in the body of PR $PR, or appends it, while $HEAD_SHA is
 #   still the head of the PR.
-# Environment: HEAD_SHA, RUN_URL; for body also PR and GITHUB_REPOSITORY.
+# Environment: HEAD_SHA, RUN_URL; optional STORYBOOK_URL, the Storybook of main; for body also PR and
+# GITHUB_REPOSITORY.
 # The result comes from a run of the PR's code, so the script accepts only story IDs and a commit SHA from it.
 set -euo pipefail
 
@@ -19,13 +20,18 @@ valid() {
 
 section() {
   printf '%s\n## 外觀改變\n\n' "$start"
-  jq -r --arg head "$HEAD_SHA" --arg run "$RUN_URL" '
-    def ids: if length == 0 then "無" else map("`\(.)`") | join("、") end;
-    "`ui` 比對 head `\($head[0:7])` 與 merge-base `\(.base[0:7])` 的 \(.checked) 個 story，head 共有 \(.total) 個 story：[run](\($run))\n",
-    "- 外觀改變（\(.changed | length)）：\(.changed | ids)",
-    "- 新增（\(.added | length)）：\(.added | ids)",
-    "- 刪除（\(.deleted | length)）：\(.deleted | ids)",
-    if (.errors | length) > 0 then "- 無法截圖（\(.errors | length)）：\(.errors | ids)" else empty end
+  jq -r --arg head "$HEAD_SHA" --arg run "$RUN_URL" --arg storybook "${STORYBOOK_URL:-}" '
+    def plain: "`\(.)`";
+    def link: if $storybook == "" then plain else "[\(.)](\($storybook | rtrimstr("/"))/?path=/story/\(.))" end;
+    def list(title; item): "- \(title)（\(length)）" + (if length == 0 then "：無" else "" end), (.[] | "  - \(item)");
+    "`ui-check` 比對 head `\($head[0:7])` 與 merge-base `\(.base[0:7])` 的 \(.checked) 個 story，head 共有 \(.total) 個 story：[run](\($run))\n",
+    if $storybook != "" and (.changed + .deleted | length) > 0 then
+      "連結開啟 `main` 的 Storybook：PR 合併前顯示修改前的外觀。修改後的外觀在 run 的 artifact `ui-diff`。\n"
+    else empty end,
+    (.changed | list("外觀改變"; link)),
+    (.added | list("新增"; plain)),
+    (.deleted | list("刪除"; link)),
+    (.errors | select(length > 0) | list("無法截圖"; plain))
   ' "$1"
   printf '%s\n' "$end"
 }
@@ -43,7 +49,7 @@ replaced() {
 
 usage() { echo "usage: ui-report.sh section|body <result.json>" >&2; exit 2; }
 [ "$#" -eq 2 ] || usage
-valid "$2" || { echo "the result of ui is not valid: $2" >&2; exit 1; }
+valid "$2" || { echo "the result of ui-check is not valid: $2" >&2; exit 1; }
 case "$1" in
   section) section "$2" ;;
   body)

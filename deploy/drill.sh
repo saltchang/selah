@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The drill of docs/self-hosting/README.md: installs the stable release with the reference deployment as an operator
 # does, adds a music work with a score file, upgrades to the image of this commit, then backs up and restores. A restore
-# from a backup that lacks one score file must fail. CI runs it in the image job after the other scenarios of the
+# from a backup that lacks one score file must fail. CI runs it in the image-check job after the other scenarios of the
 # reference deployment.
 # Environment: SELAH_IMAGE, the image of this commit; GH_TOKEN and GITHUB_REPOSITORY, to download the release.
 # Usage: deploy/drill.sh <work directory>
