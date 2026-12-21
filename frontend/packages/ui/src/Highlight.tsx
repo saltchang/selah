@@ -25,10 +25,7 @@ export function Highlight({ text, match }: HighlightProps) {
     index % 2 === 0 ? (
       part
     ) : (
-      <span
-        key={index}
-        className="font-semibold text-ink underline decoration-hit decoration-2 underline-offset-4"
-      >
+      <span key={index} className="selah-highlight">
         {part}
       </span>
     ),

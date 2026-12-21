@@ -1,15 +1,9 @@
 import { Menu } from "lucide-react";
 import { useState } from "react";
-import {
-  DialogTrigger,
-  Link,
-  type LinkRenderProps,
-} from "react-aria-components";
-import { tv } from "tailwind-variants";
+import { DialogTrigger, Link } from "react-aria-components";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import type { Content } from "./content";
-import { focusRing } from "./focusRing";
 import { Icon, type IconProps } from "./Icon";
 import { Popover } from "./Popover";
 
@@ -37,14 +31,6 @@ export type ManageLayoutProps = Readonly<{
   children: Content;
 }>;
 
-const item = tv({
-  extend: focusRing,
-  base: "flex min-h-hit-min cursor-default items-center gap-3 rounded-md px-3 text-fs-xs font-medium text-ink-soft transition hover:bg-hover hover:text-ink pressed:bg-pressed disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
-  variants: {
-    isCurrent: { true: "bg-card text-ink shadow-card" },
-  },
-});
-
 function NavList({
   items,
   currentId,
@@ -55,7 +41,7 @@ function NavList({
   onNavigate?: () => void;
 }>) {
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="selah-manage-layout-nav">
       {items.map(({ id, label, href, icon, count, isDisabled }) => (
         <li key={id}>
           <Link
@@ -63,12 +49,10 @@ function NavList({
             isDisabled={isDisabled}
             aria-current={id === currentId ? "page" : undefined}
             onPress={onNavigate}
-            className={(renderProps: Readonly<LinkRenderProps>) =>
-              item({ ...renderProps, isCurrent: id === currentId })
-            }
+            className="selah-manage-layout-link"
           >
             <Icon icon={icon} />
-            <span className="min-w-0 flex-1">{label}</span>
+            <span className="selah-manage-layout-link-label">{label}</span>
             {count === undefined ? null : <Badge tone="gold">{count}</Badge>}
           </Link>
         </li>
@@ -91,16 +75,13 @@ export function ManageLayout({
 }: ManageLayoutProps) {
   const [isMenuOpen, setMenuOpen] = useState(false);
   return (
-    <div className="flex min-h-full bg-paper font-sans text-ink">
-      <nav
-        aria-label={navigationLabel}
-        className="hidden w-60 shrink-0 border-e border-line bg-paper-soft p-3 xl:block"
-      >
+    <div className="selah-manage-layout">
+      <nav aria-label={navigationLabel} className="selah-manage-layout-rail">
         <NavList items={items} currentId={currentId} />
       </nav>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-hit-min items-center gap-3 border-b border-line px-4 py-2 sm:px-8">
-          <div className="xl:hidden">
+      <div className="selah-manage-layout-content">
+        <header className="selah-manage-layout-bar">
+          <div className="selah-manage-layout-menu">
             <DialogTrigger isOpen={isMenuOpen} onOpenChange={setMenuOpen}>
               <Button variant="ghost">
                 <>
@@ -109,7 +90,10 @@ export function ManageLayout({
                 </>
               </Button>
               <Popover aria-label={navigationLabel} placement="bottom start">
-                <nav aria-label={navigationLabel} className="w-60">
+                <nav
+                  aria-label={navigationLabel}
+                  className="selah-manage-layout-popover"
+                >
                   <NavList
                     items={items}
                     currentId={currentId}
@@ -119,13 +103,9 @@ export function ManageLayout({
               </Popover>
             </DialogTrigger>
           </div>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
-            {header}
-          </div>
+          <div className="selah-manage-layout-header">{header}</div>
         </header>
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
-          {children}
-        </main>
+        <main className="selah-manage-layout-main">{children}</main>
       </div>
     </div>
   );

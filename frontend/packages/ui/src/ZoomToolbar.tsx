@@ -52,10 +52,7 @@ export function ZoomToolbar({
   );
   const preset = available.find((value) => value === zoom);
   return (
-    <Group
-      aria-label={label}
-      className="inline-flex items-center gap-1 rounded-full border border-line bg-card px-1 text-ink shadow-popover"
-    >
+    <Group aria-label={label} className="selah-zoom-toolbar">
       <Button
         variant="icon"
         aria-label={fitWidthLabel}

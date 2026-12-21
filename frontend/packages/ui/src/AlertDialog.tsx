@@ -40,8 +40,8 @@ export function AlertDialog({
 }: Readonly<AlertDialogProps>) {
   return (
     <Dialog {...props} role="alertdialog" isDismissable={false} title={title}>
-      <p className="text-fs-sm text-ink-soft">{children}</p>
-      <div className="flex flex-wrap justify-end gap-2">
+      <p className="selah-dialog-text">{children}</p>
+      <div className="selah-dialog-actions">
         <Button variant="ghost" slot="close">
           {cancelLabel}
         </Button>

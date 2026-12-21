@@ -1,0 +1,30 @@
+.selah-detail-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+.selah-detail-layout-page {
+  flex: 1;
+  width: 100%;
+  max-width: calc(var(--spacing) * 230);
+  margin-inline: auto;
+
+  @media (width >= 768px) {
+    padding: calc(var(--spacing) * 6);
+  }
+}
+
+.selah-detail-layout-frame {
+  @media (width >= 768px) {
+    border: var(--border-width-thin) solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+}
+
+.selah-detail-layout-panel {
+  flex: 1;
+}

@@ -1,0 +1,43 @@
+.selah-service-progress {
+  display: flex;
+  gap: calc(var(--spacing) * 3);
+  align-items: center;
+  width: 100%;
+  color: var(--color-ink-mute);
+  font-family: var(--font-mono);
+  font-size: var(--text-fs-2xs);
+}
+
+.selah-service-progress-segments {
+  display: flex;
+  flex: 1;
+  gap: calc(var(--spacing) * 0.5);
+  height: var(--spacing);
+}
+
+.selah-service-progress-segment {
+  flex: 1;
+  border-radius: var(--radius-full);
+  background-color: var(--color-line);
+
+  &[data-filled] {
+    background-color: var(--color-gold);
+  }
+
+  @media (forced-colors: active) {
+    background-color: GrayText;
+
+    &[data-filled] {
+      background-color: Highlight;
+    }
+  }
+}
+
+.selah-service-progress-counter {
+  flex-shrink: 0;
+}
+
+.selah-service-progress-position {
+  color: var(--color-ink);
+  font-weight: 500;
+}

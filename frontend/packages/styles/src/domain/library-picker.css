@@ -1,0 +1,39 @@
+.selah-library-picker-works {
+  height: calc(var(--spacing) * 80);
+}
+
+.selah-library-picker-versions {
+  overflow: auto;
+  max-height: calc(var(--spacing) * 80);
+}
+
+.selah-library-picker-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.selah-library-picker-title,
+.selah-library-picker-subtitle,
+.selah-library-picker-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selah-library-picker-subtitle {
+  color: var(--color-ink-mute);
+  font-size: var(--text-fs-2xs);
+  font-weight: 400;
+}
+
+.selah-library-picker-meta {
+  color: var(--color-ink-mute);
+  font-family: var(--font-mono);
+  font-size: var(--text-fs-3xs);
+}
+
+.selah-library-picker-actions {
+  display: flex;
+  justify-content: flex-end;
+}

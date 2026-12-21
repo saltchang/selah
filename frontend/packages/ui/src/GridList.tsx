@@ -13,10 +13,8 @@ import {
   type GridListProps as AriaGridListProps,
   type Key,
 } from "react-aria-components";
-import { tv } from "tailwind-variants";
 import { Button } from "./Button";
 import type { Content } from "./content";
-import { focusRing } from "./focusRing";
 import { Icon } from "./Icon";
 
 // The height of a row before the Virtualizer measures it: a row with a title and one line of secondary text.
@@ -45,24 +43,10 @@ export function GridList(props: Readonly<GridListProps>) {
       layout={ListLayout}
       layoutOptions={{ estimatedRowHeight: ESTIMATED_ROW_HEIGHT }}
     >
-      <AriaGridList
-        {...props}
-        className="relative h-full w-full overflow-auto rounded-sm border border-line bg-card font-sans"
-      />
+      <AriaGridList {...props} className="selah-grid-list" />
     </Virtualizer>
   );
 }
-
-const row = tv({
-  extend: focusRing,
-  base: "group flex min-h-hit-min w-full cursor-default items-center gap-3 border-b border-line px-4 py-2 text-fs-md text-ink -outline-offset-2 transition select-none disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
-  variants: {
-    isSelected: {
-      false: "hover:bg-hover pressed:bg-pressed",
-      true: "bg-selected forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]",
-    },
-  },
-});
 
 /** A row whose children are not text needs `textValue`, which typeahead and screen readers use. */
 export type GridListItemProps = Pick<
@@ -82,7 +66,7 @@ export function GridListItem({
     <AriaGridListItem
       textValue={typeof children === "string" ? children : undefined}
       {...props}
-      className={row}
+      className="selah-grid-list-item"
     >
       {({
         allowsDragging,
@@ -96,13 +80,11 @@ export function GridListItem({
               <Icon icon={GripVertical} />
             </Button>
           ) : null}
-          <span className="flex min-w-0 flex-1 items-center gap-3">
-            {children}
-          </span>
+          <span className="selah-grid-list-item-content">{children}</span>
           {selectionMode === "none" ? null : (
             <Check
               aria-hidden
-              className="invisible size-5 shrink-0 text-ink group-selected:visible"
+              className="selah-grid-list-item-check"
               strokeWidth={1.5}
             />
           )}

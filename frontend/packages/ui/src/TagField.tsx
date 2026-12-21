@@ -1,6 +1,7 @@
 // Based on starters/tailwind/src/TokenField.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md), and the tag field
 // example (TagFieldValue.ts) of React Aria's TokenField documentation.
 // Changed: design tokens only, a 44 px field, and a value of plain strings; no className or style.
+import { useState } from "react";
 import {
   Text,
   Token,
@@ -8,10 +9,9 @@ import {
   type TokenFieldProps,
   TokenFieldValue,
   TokenInput,
-  type TokenInputRenderProps,
 } from "react-aria-components";
 import type { TokenFieldSegment } from "react-aria-components/TokenField";
-import { ErrorText, Label, fieldStyles } from "./Field";
+import { ErrorText, Label } from "./Field";
 
 // A comma (also the Chinese ， and 、) or a new line ends a tag. A space does not, so a tag can have several words.
 const SEPARATOR = /[,，、\n]/u;
@@ -58,15 +58,6 @@ export type TagFieldProps = Omit<
     errorMessage?: string;
   }>;
 
-const input =
-  (isInvalid: boolean) => (renderProps: Readonly<TokenInputRenderProps>) =>
-    fieldStyles({
-      ...renderProps,
-      isInvalid,
-      isFocusVisible: renderProps.isFocused,
-      class: "flex min-h-hit-min w-full flex-wrap items-center gap-1 px-3 py-2",
-    });
-
 // Enter, a comma or a new line turns the text before it into a tag. Backspace after a tag removes it.
 export function TagField({
   label,
@@ -76,6 +67,7 @@ export function TagField({
   errorMessage,
   ...props
 }: Readonly<TagFieldProps>) {
+  const [isHovered, setIsHovered] = useState(false);
   return (
     <TokenField
       {...props}
@@ -84,23 +76,25 @@ export function TagField({
         new TagValue(defaultTags.map((text) => ({ type: "token", text })))
       }
       onChange={(value: Segments) => onChange?.(tagsOf(value))}
-      className="flex flex-col gap-1 font-sans"
+      className="selah-field"
     >
       <Label>{label}</Label>
-      <TokenInput className={input(errorMessage !== undefined)}>
+      <TokenInput
+        className="selah-tag-input"
+        // TokenInput tracks the hover but, unlike the other inputs, renders no data-hovered.
+        onHoverChange={setIsHovered}
+        data-hovered={isHovered || undefined}
+        data-invalid={errorMessage !== undefined || undefined}
+      >
         {(segment: Readonly<TokenFieldSegment>) => (
-          <Token className="inline-flex h-7 items-center rounded-full border border-ink-faint bg-paper-soft px-2 text-fs-2xs text-ink-soft selected:bg-selected selected:font-semibold">
-            {segment.text}
-          </Token>
+          <Token className="selah-tag">{segment.text}</Token>
         )}
       </TokenInput>
       {/* TokenField has one description slot, so the error message shares it and a screen reader reads both. */}
       {description === undefined && errorMessage === undefined ? null : (
-        <Text slot="description" className="flex flex-col gap-1">
+        <Text slot="description" className="selah-field-messages">
           {description === undefined ? null : (
-            <span className="font-sans text-fs-2xs text-ink-mute">
-              {description}
-            </span>
+            <span className="selah-description">{description}</span>
           )}
           {errorMessage === undefined ? null : (
             <ErrorText>{errorMessage}</ErrorText>

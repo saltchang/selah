@@ -9,10 +9,8 @@ import {
   type Key,
   type ListBoxItemRenderProps,
 } from "react-aria-components";
-import { tv } from "tailwind-variants";
 import type { Content } from "./content";
 import { Icon } from "./Icon";
-import { popoverStyles } from "./popoverStyles";
 
 export type OptionProps = Readonly<{
   /** The value that `onSelectionChange` gives when the option is chosen. */
@@ -24,31 +22,13 @@ export type OptionProps = Readonly<{
   lang?: string;
 }>;
 
-const option = tv({
-  base: "flex min-h-hit-min cursor-default items-center gap-2 rounded-sm px-3 font-sans text-fs-md text-ink outline-0 select-none forced-color-adjust-none",
-  variants: {
-    isFocused: {
-      true: "bg-hover forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]",
-    },
-    isPressed: { true: "bg-pressed" },
-    isSelected: { true: "font-semibold" },
-    isDisabled: { true: "opacity-50 forced-colors:text-[GrayText]" },
-  },
-});
-
 /** An option of a ComboBox or a Select. */
 export function Option({ children, lang, ...props }: Readonly<OptionProps>) {
   return (
-    <ListBoxItem
-      {...props}
-      textValue={children}
-      className={(renderProps: Readonly<ListBoxItemRenderProps>) =>
-        option(renderProps)
-      }
-    >
+    <ListBoxItem {...props} textValue={children} className="selah-option">
       {({ isSelected }: Readonly<ListBoxItemRenderProps>) => (
         <>
-          <span lang={lang} className="flex-1 truncate">
+          <span lang={lang} className="selah-option-label">
             {children}
           </span>
           {isSelected ? <Icon icon={Check} /> : null}
@@ -64,13 +44,11 @@ export type Options<T extends object> = Readonly<{
   children: Content | ((item: Readonly<T>) => Readonly<ReactElement>);
 }>;
 
-// At least 256 px wide instead of the width of the trigger, because the lint allows no arbitrary value such as
-// min-w-(--trigger-width).
 /** The popover that a ComboBox or a Select opens with its options. */
 export function OptionList<T extends object>(props: Options<T>) {
   return (
-    <Popover offset={4} className={`min-w-64 overflow-auto ${popoverStyles}`}>
-      <ListBox {...props} className="p-1 outline-0" />
+    <Popover offset={4} className="selah-popover selah-option-popover">
+      <ListBox {...props} className="selah-option-list" />
     </Popover>
   );
 }

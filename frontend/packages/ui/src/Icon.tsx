@@ -20,8 +20,10 @@ export type IconProps = Readonly<{
 export function Icon({ icon: Glyph, label }: IconProps) {
   return (
     <>
-      <Glyph aria-hidden className="size-5 shrink-0" strokeWidth={1.5} />
-      {label === undefined ? null : <span className="sr-only">{label}</span>}
+      <Glyph aria-hidden className="selah-icon" strokeWidth={1.5} />
+      {label === undefined ? null : (
+        <span className="selah-visually-hidden">{label}</span>
+      )}
     </>
   );
 }

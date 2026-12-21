@@ -1,6 +1,6 @@
 // Based on starters/tailwind/src/Sheet.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
 // Changed: the positions of the design system's component list and a title, with design tokens only; no snap points,
-// swipe or stack animations, because they need CSS keyframes. React Aria Components slides the sheet in without
+// swipe or stack animations. React Aria Components slides the sheet in without
 // motion when the device reduces motion.
 import type { Content } from "./content";
 import {
@@ -12,7 +12,6 @@ import {
   type SheetOverlayProps,
   SheetTrigger,
 } from "react-aria-components";
-import { tv } from "tailwind-variants";
 
 export { SheetTrigger };
 
@@ -32,27 +31,6 @@ export type SheetProps = Pick<SheetOverlayProps, "isOpen" | "onOpenChange"> &
     position?: "bottom" | "right" | "panel";
   }>;
 
-const sheet = tv({
-  slots: {
-    root: "font-sans text-ink shadow-sheet outline-0 forced-colors:border forced-colors:bg-[Canvas]",
-    content: "flex h-full flex-col overflow-auto overscroll-contain outline-0",
-    heading: "text-fs-xl font-semibold",
-  },
-  variants: {
-    position: {
-      bottom: {
-        root: "max-h-11/12 w-full rounded-t-xl bg-card",
-        content: "gap-4 p-6",
-      },
-      right: { root: "h-full w-full max-w-sm bg-card", content: "gap-4 p-6" },
-      panel: {
-        root: "h-full w-full bg-paper sm:w-4/5 sm:max-w-140 xl:w-135",
-        heading: "sr-only",
-      },
-    },
-  },
-});
-
 /** A panel that slides in from an edge of the screen. Open it with a SheetTrigger, or with `isOpen` and `onOpenChange`. */
 export function Sheet({
   title,
@@ -60,23 +38,26 @@ export function Sheet({
   position = "bottom",
   ...props
 }: Readonly<SheetProps>) {
-  const { root, content, heading } = sheet({ position });
   return (
     <SheetOverlay
       {...props}
       position={position === "panel" ? "right" : position}
-      className="fixed inset-0"
+      className="selah-sheet-overlay"
     >
-      <SheetBackdrop className="bg-scrim" />
-      <AriaSheet className={root()}>
-        <SheetContent className={content()}>
+      <SheetBackdrop className="selah-sheet-backdrop" />
+      <AriaSheet className="selah-sheet" data-variant={position}>
+        <SheetContent className="selah-sheet-content">
           {position === "bottom" ? (
-            <div
-              aria-hidden
-              className="mx-auto -mt-3 h-1 w-10 shrink-0 rounded-full bg-line"
-            />
+            <div aria-hidden className="selah-sheet-handle" />
           ) : null}
-          <Heading slot="title" className={heading()}>
+          <Heading
+            slot="title"
+            className={
+              position === "panel"
+                ? "selah-visually-hidden"
+                : "selah-sheet-heading"
+            }
+          >
             {title}
           </Heading>
           {children}

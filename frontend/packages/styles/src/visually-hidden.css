@@ -1,0 +1,10 @@
+/* Text for screen readers only. */
+.selah-visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: var(--border-width-thin);
+  height: var(--border-width-thin);
+  margin: calc(var(--border-width-thin) * -1);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

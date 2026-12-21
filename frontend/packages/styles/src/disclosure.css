@@ -1,0 +1,51 @@
+.selah-disclosure-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.selah-disclosure {
+  border-bottom: var(--border-width-thin) solid var(--color-line);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+.selah-disclosure-trigger {
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+  align-items: center;
+  width: 100%;
+  min-height: var(--spacing-hit-min);
+  padding-inline: calc(var(--spacing) * 2);
+  color: var(--color-ink);
+  font-weight: 500;
+  text-align: start;
+  cursor: default;
+
+  &[data-hovered] {
+    background-color: var(--color-hover);
+  }
+
+  &[data-pressed] {
+    background-color: var(--color-pressed);
+  }
+}
+
+.selah-disclosure-chevron {
+  flex-shrink: 0;
+  width: calc(var(--spacing) * 5);
+  height: calc(var(--spacing) * 5);
+  color: var(--color-ink-mute);
+
+  .selah-disclosure[data-expanded] & {
+    rotate: 90deg;
+  }
+}
+
+.selah-disclosure-panel {
+  overflow: clip;
+}
+
+.selah-disclosure-content {
+  padding: 0 calc(var(--spacing) * 2) calc(var(--spacing) * 3)
+    calc(var(--spacing) * 9);
+}

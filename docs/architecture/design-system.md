@@ -2,15 +2,18 @@
 
 本文件定義 selah 的設計系統：元件清單、design token 與 client 的 route。來源是 selah-design（selah 的介面設計，不在本 repo）的原型。本 repo 不複製原型的檔案與資料。
 
-設計系統以「之後能抽出成獨立的 library，給 selah 以外的產品使用」為前提，分成三個套件：
+設計系統以「之後能抽出成獨立的 library，給 selah 以外的產品使用」為前提，分成四個套件：
 
 | 套件 | 位置 | 內容 | 可匯入 |
 | --- | --- | --- | --- |
 | `@selah/tokens` | `frontend/packages/tokens` | Design token 的 DTCG JSON、由它產生的 CSS，以及字型檔 | 無；產生 CSS 的程式只匯入 Node.js 與 Style Dictionary |
+| `@selah/styles` | `frontend/packages/styles` | 元件的 CSS。`index.css` 是 `@selah/ui` 的元件的樣式，`domain.css` 是 `@selah/ui-domain` 的元件的樣式 | 無；CSS 讀 `@selah/tokens` 的 `tokens.css` 設定的變數，由使用它的頁面先載入 `tokens.css` |
 | `@selah/ui` | `frontend/packages/ui` | 不屬於 selah 的 domain 的元件 | `@selah/tokens` 與 npm 上的外部套件，如 React Aria Components 與 starter 用到的套件；TanStack Router 與 Lingui 除外 |
 | `@selah/ui-domain` | `frontend/packages/ui-domain` | 只對 selah 有意義的元件，如服事模式與曲庫 | `@selah/ui`、`@selah/tokens`、前端的 `domain` 與 npm 上的外部套件；TanStack Router 與 Lingui 除外 |
 
-`@selah/tokens` 與 `@selah/ui` 不匯入 selah 的其他套件。抽出設計系統時，這兩個套件移到新的 repo 並發布，`@selah/ui-domain` 留在 selah。
+`@selah/tokens`、`@selah/styles` 與 `@selah/ui` 不匯入 selah 的其他套件。抽出設計系統時，這三個套件移到新的 repo 並發布。`@selah/ui-domain` 與 `@selah/styles` 的 `domain.css` 留在 selah。
+
+不使用 React 的頁面載入 `tokens.css` 與 `index.css`，再寫上元件的 class 與 `data-*` 屬性，就顯示相同的元件。
 
 ## 規則
 
@@ -18,7 +21,11 @@
 2. 一種互動模式只有一個元件。外觀的差異以元件的 variant 表示。
 3. 只有一個畫面使用的組合留在該畫面的程式碼，不進 `@selah/ui` 或 `@selah/ui-domain`。[原型樣式的對照](#原型樣式的對照)標出這些組合屬於哪一個畫面。
 4. 需要元件清單沒有的元件時，同一個 PR 把它加進元件清單、加上 story，並改本文件。
-5. 元件的顏色、字級、間距、圓角、陰影與動態效果只用 [design token](#design-token)。元件以 design token 的 class 設定樣式，不寫 CSS 檔或 `style` prop，`pnpm lint` 檢查這一條。
+5. 元件的樣式只寫在 `@selah/styles`。它的 CSS 只用 [design token](#design-token) 設定顏色、字級、間距、圓角、陰影與動態效果。`pnpm lint` 檢查這一條：
+   - `@selah/styles` 的 CSS 寫死顏色、長度或時間時，lint 失敗。`letter-spacing` 的 `em`、百分比與 viewport 的單位除外。CSS 的系統色只用在 `forced-colors`。
+   - `@media` 的寬度與每個 `breakpoint` token 的值都不同時，lint 失敗。CSS 的 `@media` 不能讀變數，所以寫出 token 的值。
+   - `@selah/ui` 與 `@selah/ui-domain` 的元件寫 `selah-` 以外的 class、CSS 檔或 `style` prop 時，lint 失敗。
+   - 元件以 class 指定它是哪個元件，以 `data-*` 屬性指定 variant 與狀態，如 `<button class="selah-button" data-variant="primary">`。React Aria Components 設定狀態的屬性，如 `data-hovered`。
 6. 每個互動元件的觸控目標至少 44 × 44 CSS pixel。外觀小於 44 px 的元件以透明的點擊範圍補足。
 7. 元件不含資料存取與 route。`@selah/ui` 的連結經 React Aria Components 的 `RouterProvider` 導覽，不匯入 TanStack Router。
 8. `@selah/ui` 與 `@selah/ui-domain` 的元件不含要翻譯的文字：標籤與訊息由使用它的畫面以 props 傳入。React Aria Components 內建的螢幕報讀文字依 `@selah/ui` 的 `I18nProvider` 的語系顯示，畫面不直接使用 React Aria Components 的 `I18nProvider`。
@@ -153,7 +160,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 
 下列原型樣式不屬於任何畫面：
 
-- `selah-sr-only` 改用 Tailwind 的 `sr-only`。
+- `selah-sr-only` 改用 `@selah/styles` 的 `selah-visually-hidden`。
 - `selah-scroll` 改成 AppShell 的全域樣式。
 - `selah-fade-in`、`selah-slide-up` 與 `selah-overlay-in` 改成 Dialog、Sheet、Popover 與 Toast 的進場效果，以[動態效果](#動態效果)的 token 定義。
 - `selah-staff` 以五線譜畫出以文字儲存的和弦。這項功能不做，見[原型有而 domain model 沒有的功能](#原型有而-domain-model-沒有的功能)。
@@ -291,6 +298,11 @@ Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Token
 | `spacing` | 4 px（Tailwind 的基本單位） | 內距、間距 |
 | `hit-min` | 44 px | 觸控目標的最小邊長 |
 | `shell-pad` | 360 px 以下 14 px；640 px 以下 20 px；768 px 以上 36 px；1,200 px 以上 56 px | 畫面左右的留白 |
+| `border-width-thin` | 1 px | 一般的邊框與分隔線 |
+| `border-width-thick` | 2 px | Focus 外框、選取狀態與控制項的粗邊框 |
+| `container-xs` | 20 rem | Popover 的最大寬度 |
+| `container-sm` | 24 rem | 右側 Sheet 的最大寬度 |
+| `container-md` | 28 rem | Dialog 的最大寬度 |
 | `breakpoint-sm` | 640 px | 手機與平板的分界；DetailLayout 從這個寬度起使用 side panel |
 | `breakpoint-md` | 768 px | 平板，主要的使用情境 |
 | `breakpoint-xl` | 1,200 px | 桌面；ManageLayout 從這個寬度起顯示側邊的導覽 |
@@ -314,6 +326,8 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 | `shadow-popover` | `0 8px 24px rgb(26 44 91 / 0.15)` | `0 8px 24px rgb(0 0 0 / 0.5)` | 選單、popover |
 | `shadow-sheet` | `0 -12px 32px rgb(26 44 91 / 0.14)` | `0 -12px 32px rgb(0 0 0 / 0.5)` | Sheet、side panel、EditBar |
 | `shadow-dialog` | `0 20px 60px rgb(26 44 91 / 0.24)` | `0 20px 60px rgb(0 0 0 / 0.6)` | Dialog |
+
+「深色」欄是目標值。元件目前在兩種主題都顯示淺色的陰影，因為 Tailwind 的 `shadow-*` class 只含淺色的值。`dark.json` 因此沒有陰影的值，讓元件的 CSS 保留相同的外觀。[issue #159](https://github.com/saltchang/selah/issues/159) 把深色的值加入 `dark.json`。
 
 ### 動態效果
 

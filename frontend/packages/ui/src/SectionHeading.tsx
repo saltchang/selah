@@ -17,20 +17,11 @@ export function SectionHeading({
   level = 2,
 }: SectionHeadingProps) {
   return (
-    <div className="flex flex-col gap-1.5 font-sans">
+    <div className="selah-section-heading">
       {eyebrow === undefined ? null : (
-        <p className="text-fs-3xs leading-none font-medium tracking-widest text-ink-mute uppercase">
-          {eyebrow}
-        </p>
+        <p className="selah-section-heading-eyebrow">{eyebrow}</p>
       )}
-      <Heading
-        level={level}
-        className={
-          level === 2
-            ? "text-fs-xl font-semibold text-ink"
-            : "text-fs-lg font-semibold text-ink"
-        }
-      >
+      <Heading level={level} className="selah-section-heading-title">
         {title}
       </Heading>
     </div>

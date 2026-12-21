@@ -11,17 +11,11 @@ const firstCharacter = (name: string): string =>
 
 export function Avatar({ name, src }: AvatarProps) {
   if (src !== undefined)
-    return (
-      <img
-        src={src}
-        alt={name}
-        className="size-9 shrink-0 rounded-full border border-line object-cover"
-      />
-    );
+    return <img src={src} alt={name} className="selah-avatar" />;
   return (
-    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-paper-soft font-sans text-fs-xs font-semibold text-ink-soft">
+    <span className="selah-avatar">
       <span aria-hidden>{firstCharacter(name)}</span>
-      <span className="sr-only">{name}</span>
+      <span className="selah-visually-hidden">{name}</span>
     </span>
   );
 }

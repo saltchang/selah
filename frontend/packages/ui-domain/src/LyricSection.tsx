@@ -1,6 +1,5 @@
 import { useId } from "react";
 import { Group } from "react-aria-components";
-import { tv } from "tailwind-variants";
 
 export type LyricLine = Readonly<{
   lyric: string;
@@ -27,51 +26,31 @@ export type LyricSectionProps = Readonly<{
   size?: "page" | "service";
 }>;
 
-const section = tv({
-  slots: {
-    root: "py-4 font-sans",
-    label: "mb-2 text-fs-3xs font-medium tracking-widest uppercase",
-    chords: "font-mono font-medium tracking-wide whitespace-pre text-gold-text",
-    lyric: "tracking-wide text-ink",
-  },
-  variants: {
-    kind: {
-      verse: { label: "text-gold-text" },
-      chorus: { label: "text-ink", lyric: "font-medium" },
-      bridge: { label: "text-ink-soft italic", lyric: "text-ink-soft italic" },
-    },
-    size: {
-      page: { chords: "text-fs-sm", lyric: "text-fs-lg leading-loose" },
-      service: {
-        root: "text-center",
-        label: "mb-4 text-fs-2xs",
-        chords: "text-fs-xl",
-        lyric: "text-fs-display leading-normal",
-      },
-    },
-  },
-  compoundVariants: [
-    { kind: "chorus", size: "service", class: { lyric: "text-gold-text" } },
-  ],
-  defaultVariants: { kind: "verse", size: "page" },
-});
-
 /** A section of lyrics, such as a verse or the chorus: its label and its lines, with chords above them when given. */
-export function LyricSection({ label, lines, kind, size }: LyricSectionProps) {
+export function LyricSection({
+  label,
+  lines,
+  kind = "verse",
+  size = "page",
+}: LyricSectionProps) {
   const id = useId();
-  const styles = section({ kind, size });
   return (
-    <Group aria-labelledby={id} className={styles.root()}>
-      <p id={id} className={styles.label()}>
+    <Group
+      aria-labelledby={id}
+      className="selah-lyric-section"
+      data-kind={kind}
+      data-size={size}
+    >
+      <p id={id} className="selah-lyric-section-label">
         {label}
       </p>
       {lines.map(({ lyric, chords }, index) => (
         // The lines of a section have no id, and the same line can appear twice.
-        <p key={index}>
+        <p key={index} className="selah-lyric-section-line">
           {chords === undefined ? null : (
-            <span className={`block ${styles.chords()}`}>{chords}</span>
+            <span className="selah-lyric-section-chords">{chords}</span>
           )}
-          <span className={`block ${styles.lyric()}`}>{lyric}</span>
+          <span className="selah-lyric-section-lyric">{lyric}</span>
         </p>
       ))}
     </Group>

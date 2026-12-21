@@ -8,6 +8,7 @@ RUN npm ci --prefix /opt/pnpm --no-audit --no-fund
 ENV PATH=/opt/pnpm/node_modules/.bin:$PATH
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY frontend/apps/storybook/package.json frontend/apps/storybook/
+COPY frontend/packages/styles/package.json frontend/packages/styles/
 COPY frontend/packages/tokens/package.json frontend/packages/tokens/
 COPY frontend/packages/ui/package.json frontend/packages/ui/
 COPY frontend/packages/ui-domain/package.json frontend/packages/ui-domain/

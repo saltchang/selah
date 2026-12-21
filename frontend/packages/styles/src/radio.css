@@ -1,0 +1,93 @@
+.selah-radio-options {
+  display: flex;
+
+  &[data-variant="list"] {
+    flex-direction: column;
+  }
+
+  &[data-variant="segmented"] {
+    gap: var(--spacing);
+    width: fit-content;
+    padding: var(--spacing);
+    border-radius: var(--radius-md);
+    background-color: var(--color-paper-soft);
+  }
+}
+
+.selah-radio {
+  display: flex;
+  gap: calc(var(--spacing) * 3);
+  align-items: center;
+  min-width: var(--spacing-hit-min);
+  min-height: var(--spacing-hit-min);
+  font-family: var(--font-sans);
+  cursor: default;
+
+  &[data-variant="list"] {
+    font-size: var(--text-fs-md);
+  }
+
+  &[data-variant="segmented"] {
+    justify-content: center;
+    padding-inline: calc(var(--spacing) * 4);
+    border-radius: var(--radius-sm);
+
+    &:not([data-selected]) {
+      color: var(--color-ink-soft);
+
+      &[data-hovered] {
+        background-color: var(--color-hover);
+      }
+
+      &[data-pressed] {
+        background-color: var(--color-pressed);
+      }
+    }
+
+    &[data-selected] {
+      background-color: var(--color-card);
+      box-shadow: var(--shadow-card);
+      font-size: var(--text-fs-xs);
+      font-weight: 600;
+    }
+  }
+}
+
+.selah-radio-mark {
+  flex-shrink: 0;
+  width: calc(var(--spacing) * 5);
+  height: calc(var(--spacing) * 5);
+  border: var(--border-width-thick) solid var(--color-ink-faint);
+  border-radius: var(--radius-full);
+  background-color: var(--color-card);
+
+  .selah-radio[data-invalid] & {
+    border-color: var(--color-danger);
+  }
+
+  .selah-radio[data-hovered] & {
+    border-color: var(--color-ink-mute);
+  }
+
+  /* The selected mark is a filled dot, so the state shows by more than a color. */
+  .selah-radio[data-selected] & {
+    border-width: calc(var(--spacing) * 1.5);
+    border-color: var(--color-primary);
+  }
+
+  .selah-radio[data-selected][data-invalid] & {
+    border-color: var(--color-danger);
+  }
+
+  @media (forced-colors: active) {
+    background-color: Field;
+
+    .selah-radio[data-selected] & {
+      border-color: Highlight;
+    }
+
+    .selah-radio[data-invalid][data-invalid] & {
+      border-color: Mark;
+    }
+  }
+}

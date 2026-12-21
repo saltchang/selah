@@ -1,0 +1,32 @@
+.selah-select-trigger {
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+  align-items: center;
+  width: 100%;
+  height: var(--spacing-hit-min);
+  padding-inline: calc(var(--spacing) * 3) calc(var(--spacing) * 2);
+  text-align: start;
+  cursor: default;
+
+  &[data-hovered] {
+    background-color: var(--color-hover);
+  }
+
+  &[data-pressed] {
+    background-color: var(--color-pressed);
+  }
+
+  @media (forced-colors: active) {
+    &[data-hovered]:not([data-pressed]) {
+      background-color: Field;
+    }
+  }
+}
+
+.selah-select-value {
+  flex: 1;
+
+  &[data-placeholder] {
+    color: var(--color-ink-mute);
+  }
+}

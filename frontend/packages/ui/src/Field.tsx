@@ -7,13 +7,10 @@ import {
   type ButtonProps as AriaButtonProps,
   FieldError as AriaFieldError,
   Group,
-  type GroupRenderProps,
   Label as AriaLabel,
   Text,
 } from "react-aria-components";
-import { tv } from "tailwind-variants";
 import type { Content } from "./content";
-import { focusRing } from "./focusRing";
 import { Icon } from "./Icon";
 
 type Validation = Readonly<{
@@ -36,10 +33,10 @@ export function Label({
   isRequired = false,
 }: Readonly<{ children: string; isRequired?: boolean | undefined }>) {
   return (
-    <AriaLabel className="w-fit cursor-default font-sans text-fs-xs font-medium text-ink-soft">
+    <AriaLabel className="selah-label">
       {children}
       {isRequired ? (
-        <span aria-hidden className="ms-1 text-danger">
+        <span aria-hidden className="selah-label-required">
           *
         </span>
       ) : null}
@@ -49,14 +46,11 @@ export function Label({
 
 export function Description({ children }: Readonly<{ children: string }>) {
   return (
-    <Text slot="description" className="font-sans text-fs-2xs text-ink-mute">
+    <Text slot="description" className="selah-description">
       {children}
     </Text>
   );
 }
-
-const errorText =
-  "flex items-start gap-1 font-sans text-fs-xs text-danger forced-colors:text-[Mark]";
 
 /** An error message for a field without React Aria's validation, such as TagField and DropZone. */
 export function ErrorText({
@@ -64,7 +58,7 @@ export function ErrorText({
   children,
 }: Readonly<{ id?: string; children: string }>) {
   return (
-    <span id={id} className={errorText}>
+    <span id={id} className="selah-error-text">
       <Icon icon={CircleAlert} />
       {children}
     </span>
@@ -75,7 +69,7 @@ export function FieldError({
   children,
 }: Readonly<{ children: FieldText["errorMessage"] }>) {
   return (
-    <AriaFieldError className={errorText}>
+    <AriaFieldError className="selah-error-text">
       {(validation: Validation) => (
         <>
           <Icon icon={CircleAlert} />
@@ -102,21 +96,6 @@ export function FieldParts({
   );
 }
 
-// The border and background of a text box. A text box shows the focus ring whenever it has focus, because typing
-// needs the caret's position, whether the focus came from the keyboard or a pointer.
-export const fieldStyles = tv({
-  extend: focusRing,
-  base: "box-border min-w-0 rounded-sm border border-ink-faint bg-card font-sans text-fs-md text-ink transition forced-colors:bg-[Field]",
-  variants: {
-    isHovered: { true: "border-ink-mute" },
-    isInvalid: { true: "border-danger forced-colors:border-[Mark]" },
-    isDisabled: { true: "opacity-50" },
-  },
-});
-
-export const inputStyles =
-  "min-w-0 flex-1 bg-transparent font-sans text-fs-md text-ink outline-0 placeholder:text-ink-mute";
-
 export function FieldGroup({
   children,
   variant = "box",
@@ -126,31 +105,11 @@ export function FieldGroup({
   variant?: "box" | "pill" | "hero";
 }>) {
   return (
-    <Group
-      className={(renderProps: Readonly<GroupRenderProps>) =>
-        fieldGroupStyles({
-          ...renderProps,
-          isFocusVisible: renderProps.isFocusWithin,
-          variant,
-        })
-      }
-    >
+    <Group className="selah-field-group" data-variant={variant}>
       {children}
     </Group>
   );
 }
-
-const fieldGroupStyles = tv({
-  extend: fieldStyles,
-  base: "flex items-center gap-1",
-  variants: {
-    variant: {
-      box: "h-hit-min ps-3 pe-1",
-      pill: "h-hit-min rounded-full ps-3 pe-1",
-      hero: "h-14 rounded-full ps-5 pe-2 text-fs-lg shadow-card",
-    },
-  },
-});
 
 // A round button inside a field. A transparent area makes its hit target 44 px.
 export function FieldButton(
@@ -160,10 +119,5 @@ export function FieldButton(
     }
   >,
 ) {
-  return <AriaButton {...props} className={fieldButtonStyles} />;
+  return <AriaButton {...props} className="selah-field-button" />;
 }
-
-const fieldButtonStyles = tv({
-  extend: focusRing,
-  base: "relative flex size-9 shrink-0 cursor-default items-center justify-center rounded-full text-ink-mute transition before:absolute before:-inset-1 hover:bg-hover pressed:bg-pressed disabled:opacity-50",
-});

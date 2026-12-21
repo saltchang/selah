@@ -1,0 +1,39 @@
+.selah-separator {
+  width: 100%;
+  height: var(--border-width-thin);
+  border-style: none;
+  background-color: var(--color-line);
+
+  &[data-orientation="vertical"] {
+    width: var(--border-width-thin);
+    height: 100%;
+    min-height: calc(var(--spacing) * 8);
+  }
+
+  @media (forced-colors: active) {
+    background-color: ButtonBorder;
+  }
+}
+
+.selah-ornament {
+  display: flex;
+  gap: calc(var(--spacing) * 3.5);
+  align-items: center;
+  width: 100%;
+
+  > .selah-separator {
+    flex: 1;
+  }
+}
+
+.selah-ornament-dot {
+  flex-shrink: 0;
+  width: var(--spacing);
+  height: var(--spacing);
+  border-radius: var(--radius-full);
+  background-color: var(--color-ink-faint);
+
+  @media (forced-colors: active) {
+    background-color: ButtonBorder;
+  }
+}

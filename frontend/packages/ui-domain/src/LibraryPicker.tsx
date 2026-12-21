@@ -86,7 +86,7 @@ function WorkList({
   title,
 }: ListProps & Pick<LibraryPickerProps, "title">) {
   return (
-    <div className="h-80">
+    <div className="selah-library-picker-works">
       <GridList
         aria-label={title}
         selectionMode="multiple"
@@ -98,10 +98,10 @@ function WorkList({
       >
         {works.map(({ id, title: workTitle, subtitle }) => (
           <GridListItem key={id} id={id} textValue={workTitle}>
-            <span className="flex min-w-0 flex-col">
-              <span className="truncate">{workTitle}</span>
+            <span className="selah-library-picker-item">
+              <span className="selah-library-picker-title">{workTitle}</span>
               {subtitle === undefined ? null : (
-                <span className="truncate text-fs-2xs text-ink-mute">
+                <span className="selah-library-picker-subtitle">
                   {subtitle}
                 </span>
               )}
@@ -120,7 +120,7 @@ function VersionList({
   disabledKeys,
 }: ListProps) {
   return (
-    <div className="max-h-80 overflow-auto">
+    <div className="selah-library-picker-versions">
       <DisclosureGroup allowsMultipleExpanded>
         {works.map(({ id, title, subtitle, versions }) => {
           const versionIds: readonly Key[] = versions.map(
@@ -132,10 +132,10 @@ function VersionList({
           return (
             <Disclosure key={id} id={id}>
               <DisclosureHeader>
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate">{title}</span>
+                <span className="selah-library-picker-item">
+                  <span className="selah-library-picker-title">{title}</span>
                   {subtitle === undefined ? null : (
-                    <span className="truncate text-fs-2xs font-normal text-ink-mute">
+                    <span className="selah-library-picker-subtitle">
                       {subtitle}
                     </span>
                   )}
@@ -162,10 +162,12 @@ function VersionList({
                       id={versionId}
                       textValue={label}
                     >
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate">{label}</span>
+                      <span className="selah-library-picker-item">
+                        <span className="selah-library-picker-title">
+                          {label}
+                        </span>
                         {meta === undefined ? null : (
-                          <span className="truncate font-mono text-fs-3xs text-ink-mute">
+                          <span className="selah-library-picker-meta">
                             {meta}
                           </span>
                         )}
@@ -211,7 +213,7 @@ export function LibraryPicker({
       ) : (
         <VersionList {...list} />
       )}
-      <div className="flex justify-end">
+      <div className="selah-library-picker-actions">
         <Button slot="close">{doneLabel}</Button>
       </div>
     </>

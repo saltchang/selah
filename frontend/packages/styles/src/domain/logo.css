@@ -1,0 +1,19 @@
+.selah-logo {
+  display: inline-flex;
+
+  &[data-variant="wordmark"] {
+    gap: calc(var(--spacing) * 2.5);
+    align-items: center;
+    font-family: var(--font-sans);
+    font-size: var(--text-fs-md);
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+}
+
+.selah-logo-mark {
+  flex-shrink: 0;
+  width: calc(var(--spacing) * 7);
+  height: calc(var(--spacing) * 7);
+}

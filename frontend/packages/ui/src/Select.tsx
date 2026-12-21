@@ -3,12 +3,11 @@
 import { ChevronDown } from "lucide-react";
 import {
   Button,
-  type ButtonRenderProps,
   Select as AriaSelect,
   type SelectProps as AriaSelectProps,
   SelectValue,
 } from "react-aria-components";
-import { type FieldText, FieldParts, Label, fieldStyles } from "./Field";
+import { type FieldText, FieldParts, Label } from "./Field";
 import { Icon } from "./Icon";
 import { OptionList, type Options } from "./Option";
 
@@ -28,13 +27,6 @@ export type SelectProps<T extends object> = Pick<
   FieldText &
   Options<T>;
 
-const trigger = (renderProps: Readonly<ButtonRenderProps>) =>
-  fieldStyles({
-    ...renderProps,
-    class:
-      "flex h-hit-min w-full cursor-default items-center gap-2 ps-3 pe-2 text-start hover:bg-hover pressed:bg-pressed",
-  });
-
 export function Select<T extends object>({
   label,
   description,
@@ -44,10 +36,10 @@ export function Select<T extends object>({
   ...props
 }: Readonly<SelectProps<T>>) {
   return (
-    <AriaSelect {...props} className="group flex flex-col gap-1 font-sans">
+    <AriaSelect {...props} className="selah-field">
       <Label isRequired={props.isRequired}>{label}</Label>
-      <Button className={trigger}>
-        <SelectValue className="flex-1 truncate placeholder-shown:text-ink-mute" />
+      <Button className="selah-select-trigger">
+        <SelectValue className="selah-select-value" />
         <Icon icon={ChevronDown} />
       </Button>
       <FieldParts description={description} errorMessage={errorMessage} />

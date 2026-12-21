@@ -1,0 +1,66 @@
+.selah-checkbox-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.selah-checkbox {
+  display: flex;
+  gap: calc(var(--spacing) * 3);
+  align-items: center;
+  min-width: var(--spacing-hit-min);
+  min-height: var(--spacing-hit-min);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-fs-md);
+  cursor: default;
+  forced-color-adjust: none;
+}
+
+.selah-checkbox-box {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--spacing) * 5);
+  height: calc(var(--spacing) * 5);
+  border: var(--border-width-thick) solid var(--color-ink-faint);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-card);
+
+  .selah-checkbox[data-invalid] & {
+    border-color: var(--color-danger);
+  }
+
+  .selah-checkbox[data-hovered] & {
+    border-color: var(--color-ink-mute);
+  }
+
+  .selah-checkbox[data-pressed] & {
+    border-color: var(--color-ink-soft);
+  }
+
+  /* A checked box is filled and shows a check mark, so the state shows by more than a color. */
+  .selah-checkbox[data-selected] & {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+
+  .selah-checkbox[data-selected][data-invalid] & {
+    border-color: var(--color-danger);
+  }
+
+  @media (forced-colors: active) {
+    background-color: Field;
+
+    .selah-checkbox[data-selected] & {
+      border-color: Highlight;
+      background-color: Highlight;
+      color: HighlightText;
+    }
+
+    .selah-checkbox[data-invalid][data-invalid] & {
+      border-color: Mark;
+    }
+  }
+}

@@ -1,0 +1,56 @@
+.selah-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--spacing) * 4);
+  background-color: var(--color-scrim);
+}
+
+.selah-dialog-box {
+  overflow: auto;
+  width: 100%;
+  max-width: var(--container-md);
+  max-height: 100%;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-card);
+  box-shadow: var(--shadow-dialog);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  overscroll-behavior: contain;
+
+  &:is([data-entering], [data-exiting]) {
+    scale: 95%;
+  }
+
+  @media (forced-colors: active) {
+    border-width: var(--border-width-thin);
+    background-color: Canvas;
+  }
+}
+
+.selah-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 4);
+  padding: calc(var(--spacing) * 6);
+  outline: 0;
+}
+
+.selah-dialog-heading {
+  font-size: var(--text-fs-xl);
+  font-weight: 600;
+}
+
+.selah-dialog-text {
+  color: var(--color-ink-soft);
+  font-size: var(--text-fs-sm);
+}
+
+.selah-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+  justify-content: flex-end;
+}

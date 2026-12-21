@@ -52,20 +52,14 @@ const useIdle = (ms: number): boolean => {
   return idle;
 };
 
-// The bars come before and after the content in the DOM, so the focus order follows the screen from top to bottom.
-// A hidden bar stays focusable and in the accessibility tree, so a keyboard or screen reader user never loses focus.
-const bar = (hidden: boolean): string =>
-  `flex px-4 transition-opacity duration-base ${hidden ? "opacity-0 pointer-events-none" : ""}`;
-
-// The top bar's padding fades the lyrics under it but lets taps through to them; only the bar's controls take taps.
-const overlay = (hidden: boolean): string =>
-  `pointer-events-none absolute inset-x-0 top-0 z-10 ${hidden ? "" : "*:pointer-events-auto"}`;
-
 /**
  * The frame of service mode: a bar at the top with the title over the lyrics or the score, and a bar at the bottom
  * under them, which keeps its space when hidden so that it never covers the content's own controls.
  * The bars hide after 4 seconds without a key press, a tap or a mouse move, and show again on the next one. Give the
  * container a height.
+ *
+ * The bars come before and after the content in the DOM, so the focus order follows the screen from top to bottom. A
+ * hidden bar stays focusable and in the accessibility tree, so a keyboard or screen reader user never loses focus.
  */
 export function ServiceChrome({
   title,
@@ -76,31 +70,25 @@ export function ServiceChrome({
   footer,
   children,
 }: ServiceChromeProps) {
-  const hidden = useIdle(HIDE_AFTER_MS);
+  const idle = useIdle(HIDE_AFTER_MS);
   return (
-    <div className="relative isolate flex size-full flex-col overflow-hidden bg-paper font-sans text-ink">
-      <div
-        className={`${bar(hidden)} ${overlay(hidden)} items-center gap-3 bg-linear-to-b from-paper from-40% to-transparent pt-4 pb-12`}
-      >
+    <div className="selah-service-chrome" data-idle={idle || undefined}>
+      <div className="selah-service-chrome-header">
         {start}
-        <div className="min-w-0 flex-1 text-center">
+        <div className="selah-service-chrome-heading">
           {eyebrow === undefined ? null : (
-            <p className="text-fs-3xs tracking-widest text-ink-mute uppercase">
-              {eyebrow}
-            </p>
+            <p className="selah-service-chrome-eyebrow">{eyebrow}</p>
           )}
-          <h1 className="truncate text-fs-lg font-medium">{title}</h1>
+          <h1 className="selah-service-chrome-title">{title}</h1>
           {subtitle === undefined ? null : (
-            <p className="font-mono text-fs-3xs text-ink-mute">{subtitle}</p>
+            <p className="selah-service-chrome-subtitle">{subtitle}</p>
           )}
         </div>
         {end}
       </div>
-      <div className="min-h-0 flex-1">{children}</div>
+      <div className="selah-service-chrome-content">{children}</div>
       {footer === undefined ? null : (
-        <div className={`${bar(hidden)} flex-col gap-2 pt-2 pb-4`}>
-          {footer}
-        </div>
+        <div className="selah-service-chrome-footer">{footer}</div>
       )}
     </div>
   );
