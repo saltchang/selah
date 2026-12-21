@@ -1,5 +1,5 @@
 // The six screens of docs/architecture/design-system.md#六種畫面, and the screenshots that ui-check takes of a story.
-type Size = Readonly<{ width: number; height: number }>;
+export type Size = Readonly<{ width: number; height: number }>;
 type Screen = Readonly<{
   name: string;
   /** The size of a Board frame. */

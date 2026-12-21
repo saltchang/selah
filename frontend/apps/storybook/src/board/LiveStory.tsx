@@ -1,9 +1,9 @@
 import { useRef } from "react";
+import type { Size } from "../../scripts/screens.ts";
 import { storyViewport } from "../../scripts/story.ts";
 
-export type Size = Readonly<{ width: number; height: number }>;
 type FindFrame = () => HTMLIFrameElement;
-type Wheel = Readonly<
+export type Wheel = Readonly<
   Pick<
     WheelEvent,
     "clientX" | "clientY" | "ctrlKey" | "deltaX" | "deltaY" | "metaKey"

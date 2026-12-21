@@ -1,8 +1,8 @@
 import { Badge } from "@selah/ui/Badge";
 import { use, useEffect, useRef, useState } from "react";
-import type { Shot } from "../../scripts/screens.ts";
+import type { Shot, Size } from "../../scripts/screens.ts";
 import { DetailContext } from "./Canvas";
-import { LiveStory, type Size } from "./LiveStory";
+import { LiveStory } from "./LiveStory";
 
 export type View = "live" | "before" | "after";
 
@@ -29,6 +29,7 @@ const Images = ({
       <img
         src={`ui-changes/${name}-${view}.png`}
         alt={`${view === "before" ? "修改前" : "修改後"} ${name}`}
+        loading="lazy"
         className="max-w-full"
       />
       {caption === "" ? null : (

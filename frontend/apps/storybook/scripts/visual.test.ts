@@ -1,5 +1,21 @@
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { problemsOf, resultOf, storiesToCheck } from "./visual.ts";
+import {
+  outcomesOf,
+  problemsOf,
+  publishChanges,
+  resultOf,
+  storiesToCheck,
+} from "./visual.ts";
 
 const stories = [
   {
@@ -65,6 +81,70 @@ describe("resultOf", () => {
 
   it("counts the checked stories of all the head's stories", () => {
     expect([result.checked, result.total]).toEqual([3, 3]);
+  });
+});
+
+describe("outcomesOf", () => {
+  const reportOf = (status: string) => ({
+    suites: [
+      {
+        specs: [
+          {
+            title: "pages-signin--default dark",
+            ok: false,
+            tests: [
+              {
+                results: [
+                  {
+                    status,
+                    attachments: [{ name: "a-actual.png", path: "a.png" }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+  it("lists the screenshots of a story that differs", () => {
+    expect(outcomesOf(reportOf("failed"))).toEqual([
+      { id: "pages-signin--default", shots: [{ name: "a", actual: "a.png" }] },
+    ]);
+  });
+
+  it("lists no screenshot of a story that ran out of time after a difference", () => {
+    expect(outcomesOf(reportOf("timedOut"))).toEqual([
+      { id: "pages-signin--default", shots: [] },
+    ]);
+  });
+});
+
+describe("publishChanges", () => {
+  it("leaves out a new story, which has no image before the change", () => {
+    const dir = mkdtempSync(join(tmpdir(), "selah-visual-"));
+    try {
+      const expected = join(dir, "expected");
+      const actual = join(dir, "actual.png");
+      mkdirSync(expected);
+      writeFileSync(join(expected, "old.png"), "before");
+      writeFileSync(actual, "after");
+      publishChanges(
+        ["old", "new"].map((name) => ({ id: name, shots: [{ name, actual }] })),
+        dir,
+        expected,
+      );
+      expect(
+        JSON.parse(readFileSync(join(dir, "ui-changes.json"), "utf8")),
+      ).toEqual(["old"]);
+      expect(readdirSync(join(dir, "ui-changes")).toSorted()).toEqual([
+        "old-after.png",
+        "old-before.png",
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 });
 

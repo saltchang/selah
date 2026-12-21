@@ -143,19 +143,40 @@ const affectedStoryFiles = (base: string): readonly string[] => {
   return files.map(({ file }) => fromRepo(file));
 };
 
-type Report = Readonly<{
+export type Report = Readonly<{
   suites: readonly Readonly<{
     specs: readonly Readonly<{
       title: string;
       ok: boolean;
       tests: readonly Readonly<{
         results: readonly Readonly<{
+          status: string;
           attachments: readonly Readonly<{ name: string; path?: string }>[];
         }>[];
       }>[];
     }>[];
   }>[];
 }>;
+
+/** The failed stories of a run. A test that ran out of time shows no difference to trust, so it has no shots. */
+export const outcomesOf = (report: Report): readonly Outcome[] =>
+  report.suites
+    .flatMap(({ specs }) => specs)
+    .filter(({ ok }) => !ok)
+    .map(({ title, tests }) => {
+      const results = tests.flatMap((run) => run.results);
+      const isTimedOut = results.some(({ status }) => status === "timedOut");
+      return {
+        id: title.split(" ")[0] ?? title,
+        shots: (isTimedOut ? [] : results)
+          .flatMap(({ attachments }) => attachments)
+          .filter(({ name }) => name.endsWith(ACTUAL))
+          .map(({ name, path = "" }) => ({
+            name: name.slice(0, -ACTUAL.length),
+            actual: path,
+          })),
+      };
+    });
 
 // Takes a screenshot of each story into the folder of expected screenshots that has none, and returns the failed ones.
 const screenshot = (
@@ -176,23 +197,9 @@ const screenshot = (
       VISUAL_OUTPUT: output,
     },
   });
-  const report: Report = JSON.parse(
-    readFileSync(join(output, "report.json"), "utf8"),
+  return outcomesOf(
+    JSON.parse(readFileSync(join(output, "report.json"), "utf8")),
   );
-  return report.suites
-    .flatMap(({ specs }) => specs)
-    .filter(({ ok }) => !ok)
-    .map(({ title, tests }) => ({
-      id: title.split(" ")[0] ?? title,
-      shots: tests
-        .flatMap(({ results }) => results)
-        .flatMap(({ attachments }) => attachments)
-        .filter(({ name }) => name.endsWith(ACTUAL))
-        .map(({ name, path = "" }) => ({
-          name: name.slice(0, -ACTUAL.length),
-          actual: path,
-        })),
-    }));
 };
 
 const run = (command: string, args: readonly string[], cwd: string): void => {
@@ -205,13 +212,16 @@ const shotFiles = (id: string): readonly string[] =>
 const hasBase = (id: string): boolean => shotFiles(id).every(existsSync);
 
 // The Board of the built Storybook shows these images: src/board/StoryFrame.tsx.
-const publishChanges = (
+// A new story that never renders the same way twice also fails, and it has no image before the change.
+export const publishChanges = (
   failed: readonly Outcome[],
   storybookStatic: string,
   expected: string,
 ): void => {
   const images = join(storybookStatic, "ui-changes");
-  const shots = failed.flatMap((outcome) => outcome.shots);
+  const shots = failed
+    .flatMap((outcome) => outcome.shots)
+    .filter(({ name }) => existsSync(join(expected, `${name}.png`)));
   mkdirSync(images, { recursive: true });
   shots.forEach(({ name, actual }) => {
     cpSync(join(expected, `${name}.png`), join(images, `${name}-before.png`));

@@ -1,7 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
-import type { Theme } from "./screens.ts";
+import type { Size, Theme } from "./screens.ts";
 
-type Size = Readonly<{ width: number; height: number }>;
 type Styles = Readonly<{ width: string; height: string }>;
 type Preview = Readonly<{
   currentRender?: Readonly<{

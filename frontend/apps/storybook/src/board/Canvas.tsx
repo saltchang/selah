@@ -1,23 +1,11 @@
 import { ZoomToolbar } from "@selah/ui/ZoomToolbar";
 import type { Content } from "@selah/ui/content";
-import {
-  createContext,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type WheelEvent as ReactWheelEvent,
-} from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { Group } from "react-aria-components";
+import type { Wheel } from "./LiveStory";
 
 type View = Readonly<{ x: number; y: number; scale: number }>;
 type Point = Readonly<{ x: number; y: number }>;
-type Wheel = Readonly<
-  Pick<
-    ReactWheelEvent,
-    "clientX" | "clientY" | "ctrlKey" | "deltaX" | "deltaY" | "metaKey"
-  > & { preventDefault: () => void }
->;
 type Drag = Readonly<{
   pointerId: number;
   buttons: number;
@@ -121,7 +109,7 @@ export function Canvas({
     <div className="relative h-dvh overflow-clip bg-paper-soft font-sans text-ink">
       <Group
         ref={viewport}
-        aria-label="畫布：方向鍵、滾輪或拖曳平移，Ctrl 或 ⌘ 加滾輪縮放"
+        aria-label="畫布：方向鍵、滾輪或拖曳空白處平移，Ctrl 或 ⌘ 加滾輪縮放"
         tabIndex={0}
         className="absolute inset-0 cursor-grab touch-none overflow-clip outline-focus select-none focus-visible:outline-2 focus-visible:-outline-offset-2 active:cursor-grabbing"
         {...pan}

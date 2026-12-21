@@ -37,13 +37,13 @@
 | 桌機小 | 寬 1200–1599 px | 1440 × 900 |
 | 桌機大 | 寬 1600–2560 px | 2560 × 1440 |
 
-`frontend/apps/storybook/scripts/screens.ts` 定義這六種畫面。下列三處使用它：
+下列三處使用這六種畫面：
 
 - Storybook 的 Board 頁面在一張畫布上以代表尺寸排出每個頁面的 story，也排出每個元件的 story。
 - `ui-check` 在每種畫面最窄與最寬的尺寸，以淺色與深色主題對每個頁面的 story 截圖。手機橫放的範圍只限制高度，所以它的截圖用 568 × 320 與 956 × 440。
 - CI 另外在 320 px 到 2560 px 之間每 16 px 檢查每個頁面的 story。頁面需要左右捲動時，檢查失敗。
 
-`apps/web` 的每個 route 在 `frontend/apps/storybook/src/pages/routes.ts` 對應一個頁面的 story。新增 route 而沒有加上 story 時，`pnpm typecheck` 失敗。
+`apps/web` 的每個 route 對應一個頁面的 story。新增 route 而沒有加上 story 時，型別檢查失敗。
 
 ## 元件清單
 
