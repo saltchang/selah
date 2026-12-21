@@ -6,8 +6,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [tailwindcss()],
   test: {
-    // With --changed, a change to these files runs every story: the design tokens and the components' CSS reach every story through CSS,
-    // which Vitest's module graph does not follow.
+    // With --changed, a change to these files runs every story: Vitest's module graph does not follow the CSS that
+    // brings the design tokens and the components' styles to every story.
     forceRerunTriggers: [
       "**/packages/tokens/tokens/**",
       "**/packages/tokens/scripts/**",

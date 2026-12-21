@@ -40,11 +40,11 @@
   }
 
   @media (forced-colors: active) {
-    &:not([data-selected])::after {
+    &:not([data-selected], [data-hovered])::after {
       background-color: ButtonText;
     }
 
-    &[data-selected]::after {
+    &[data-selected]:not([data-hovered])::after {
       background-color: Highlight;
     }
   }

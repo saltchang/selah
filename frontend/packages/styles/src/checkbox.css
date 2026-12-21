@@ -59,7 +59,8 @@
       color: HighlightText;
     }
 
-    .selah-checkbox[data-invalid][data-invalid] & {
+    .selah-checkbox[data-invalid]:not([data-hovered], [data-pressed]) &,
+    .selah-checkbox[data-selected][data-invalid] & {
       border-color: Mark;
     }
   }

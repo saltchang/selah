@@ -86,7 +86,8 @@
       border-color: Highlight;
     }
 
-    .selah-radio[data-invalid][data-invalid] & {
+    .selah-radio[data-invalid]:not([data-hovered]) &,
+    .selah-radio[data-selected][data-invalid] & {
       border-color: Mark;
     }
   }

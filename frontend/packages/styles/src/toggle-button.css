@@ -37,13 +37,16 @@
   @media (forced-colors: active) {
     color: ButtonText;
 
-    &:not([data-pressed]) {
+    &:not([data-hovered], [data-pressed]) {
       background-color: ButtonFace;
     }
 
-    &[data-selected][data-selected] {
-      background-color: Highlight;
+    &[data-selected] {
       color: HighlightText;
+
+      &:not([data-hovered]) {
+        background-color: Highlight;
+      }
     }
   }
 }

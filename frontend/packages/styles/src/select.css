@@ -15,12 +15,6 @@
   &[data-pressed] {
     background-color: var(--color-pressed);
   }
-
-  @media (forced-colors: active) {
-    &[data-hovered]:not([data-pressed]) {
-      background-color: Field;
-    }
-  }
 }
 
 .selah-select-value {

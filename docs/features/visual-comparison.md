@@ -10,7 +10,7 @@
 - `visual.report`：`ui-check` 把外觀改變、新增與刪除的 story ID 寫進 job summary。Workflow `UI report` 把同樣的清單寫進 PR body 的「外觀改變」區塊。
 - `visual.links`：清單中外觀改變與刪除的 story 連到 dev 環境的 Storybook。它是 `main` 的 Storybook，所以 PR 合併前顯示修改前的外觀。新增的 story 還不在其中，所以沒有連結。
 - `visual.added-deleted`：新增或刪除 story 不使 `ui-check` 失敗，`ui-check` 把它列為新增或刪除。
-- `visual.scope`：PR 修改 design token、Storybook 的設定或 `pnpm-lock.yaml` 時，`ui-check` 比對每個 story。PR 修改 Playwright container 或比對的 script 時，`ui-check` 只比對 PR 影響的 story。PR 沒有修改前端的檔案時，`ui-check` skipped，不擋下合併。
+- `visual.scope`：PR 修改 design token、`@selah/styles` 的 CSS、Storybook 的設定或 `pnpm-lock.yaml` 時，`ui-check` 比對每個 story。PR 修改 Playwright container 或比對的 script 時，`ui-check` 只比對 PR 影響的 story。PR 沒有修改前端的檔案時，`ui-check` skipped，不擋下合併。
 - `visual.cache`：`ui-check` 把 merge-base 的截圖存進 Actions cache。同一個 PR 之後以同一個 merge-base 執行時，`ui-check` 從 cache 讀取 merge-base 的截圖，不建置 merge-base 的 Storybook。
 
 ## How to get to it (user POV)

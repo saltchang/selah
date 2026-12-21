@@ -1,7 +1,6 @@
 // Based on starters/tailwind/src/Sheet.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
 // Changed: the positions of the design system's component list and a title, with design tokens only; no snap points,
-// swipe or stack animations. React Aria Components slides the sheet in without
-// motion when the device reduces motion.
+// swipe or stack animations. React Aria Components slides the sheet in without motion when the device reduces motion.
 import type { Content } from "./content";
 import {
   Heading,

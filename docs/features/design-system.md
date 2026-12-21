@@ -41,6 +41,7 @@ Scenario：
 - **Token 的 alias**：把 `frontend/packages/tokens/tokens/semantic.json` 中一個 semantic token 的 alias 改指另一個 base token，再執行 `pnpm --filter @selah/tokens build`。`frontend/packages/tokens/dist/tokens.css` 的 CSS 變數與 `dist/tailwind.css` 的 `@theme` 改成新的值。
 - **對比檢查**：把 `ink-faint` 的深色值改成接近 `card` 的顏色，再執行 `pnpm --filter @selah/tokens check; echo "exit $?"`。輸出有一列 `ink-faint on card (dark theme): <比值>:1, needs at least 3:1`，`exit` 後的數字是 1。還原後輸出沒有任何一列，數字是 0。
 - **Lint 擋下 token 以外的值**：做下列任一項修改：在 `frontend/packages/styles/src/button.css` 寫 `color: #ff0000` 或 `font-size: 13px`；在 `frontend/packages/ui/src/Button.tsx` 的 `className` 加上 `bg-primary`；在 `frontend/apps/web/src` 的 CSS 寫 `--color-ink: #000`。再在 repo 的根目錄執行 `pnpm lint`。它失敗，並寫出檔案、行號與該值、class 或變數。在 `frontend/apps/web/src/ui` 的元件寫 `<button>`、`<input>`、`<select>` 或 `<dialog>`，或寫 class `w-[13px]` 時，`pnpm lint` 失敗，並寫出檔案、行號與該元素或 class。
+- **純 HTML 頁面的 Button**：在 `frontend/apps/storybook` 執行 `pnpm build && pnpm exec playwright test visual/plain-html.spec.ts`。它開啟只載入 `tokens.css` 與 `index.css` 的 HTML 頁面，再比對頁面的 Button 與 story 的 Button 的截圖。輸出是 `11 passed`。
 - **導覽與資料顯示的元件**：在 `frontend/apps/storybook` 執行 `pnpm components`。它列出 Tabs、ChipGroup、Badge、Card、GridList、Disclosure、Breadcrumbs、Highlight、Avatar、Thumbnail、Separator、SectionHeading、Kbd 與 Logo，與[設計系統](../architecture/design-system.md)元件清單的「導覽與資料顯示」一組相同。以瀏覽器開啟 `storybook-static/index.html`，再做下列檢查：
   - GridList 的 `FiveThousandRows` story 的 DOM 中，`role="row"` 的元素不超過 100 個。按 `End` 後，focus 在第 5,000 列。
   - Highlight 的 story 以金色細底線與粗體標出符合的文字，標示的元素沒有 `role`。
