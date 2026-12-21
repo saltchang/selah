@@ -23,6 +23,10 @@ export const SecondaryDark: Story = { ...Secondary, ...dark };
 export const Ghost: Story = { args: { variant: "ghost", children: "Cancel" } };
 export const GhostDark: Story = { ...Ghost, ...dark };
 
+export const GhostLong: Story = {
+  args: { variant: "ghost", children: "Cancel the invitation" },
+};
+
 export const Danger: Story = {
   args: { variant: "danger", children: "Delete" },
 };
