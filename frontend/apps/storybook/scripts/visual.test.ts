@@ -41,8 +41,18 @@ describe("storiesToCheck", () => {
 describe("resultOf", () => {
   const result = resultOf({
     base: "abc",
-    head: ["button--primary", "button--ghost", "card--default"],
-    baseIds: ["button--primary", "button--ghost", "icon--decorative"],
+    head: [
+      "button--primary",
+      "button--ghost",
+      "card--default",
+      "pages-signin--default",
+    ],
+    baseIds: [
+      "button--primary",
+      "button--ghost",
+      "icon--decorative",
+      "pages-signin--default",
+    ],
     checked: 3,
     failed: [
       {
@@ -50,6 +60,10 @@ describe("resultOf", () => {
         shots: [{ name: "button--primary", actual: "a.png" }],
       },
       { id: "button--ghost", shots: [] },
+      {
+        id: "card--default",
+        shots: [{ name: "card--default", actual: "a.png" }],
+      },
       ...["light", "dark"].map((theme) => ({
         id: "pages-signin--default",
         shots: [
@@ -67,8 +81,12 @@ describe("resultOf", () => {
     ]);
   });
 
-  it("lists a story without a screenshot of the base or the head as an error", () => {
-    expect(result.errors).toEqual(["card--disabled", "button--ghost"]);
+  it("lists a story without a screenshot of the base or the head, and a new story that never renders the same way twice, as an error", () => {
+    expect(result.errors).toEqual([
+      "card--disabled",
+      "button--ghost",
+      "card--default",
+    ]);
   });
 
   it("lists the stories that only the head has as added", () => {
@@ -80,12 +98,12 @@ describe("resultOf", () => {
   });
 
   it("counts the checked stories of all the head's stories", () => {
-    expect([result.checked, result.total]).toEqual([3, 3]);
+    expect([result.checked, result.total]).toEqual([3, 4]);
   });
 });
 
 describe("outcomesOf", () => {
-  const reportOf = (status: string) => ({
+  const reportOf = (...errors: readonly string[]) => ({
     suites: [
       {
         specs: [
@@ -96,8 +114,11 @@ describe("outcomesOf", () => {
               {
                 results: [
                   {
-                    status,
-                    attachments: [{ name: "a-actual.png", path: "a.png" }],
+                    errors,
+                    attachments: [
+                      { name: "a-actual.png", path: "a.png" },
+                      { name: "a-diff.png", path: "d.png" },
+                    ],
                   },
                 ],
               },
@@ -109,13 +130,13 @@ describe("outcomesOf", () => {
   });
 
   it("lists the screenshots of a story that differs", () => {
-    expect(outcomesOf(reportOf("failed"))).toEqual([
+    expect(outcomesOf(reportOf("a differs"))).toEqual([
       { id: "pages-signin--default", shots: [{ name: "a", actual: "a.png" }] },
     ]);
   });
 
-  it("lists no screenshot of a story that ran out of time after a difference", () => {
-    expect(outcomesOf(reportOf("timedOut"))).toEqual([
+  it("lists no screenshot of a story that stopped after a difference", () => {
+    expect(outcomesOf(reportOf("a differs", "timeout"))).toEqual([
       { id: "pages-signin--default", shots: [] },
     ]);
   });

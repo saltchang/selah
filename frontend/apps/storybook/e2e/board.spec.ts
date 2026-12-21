@@ -119,10 +119,26 @@ test("shows the screenshots before and after a change", async ({
     "**/ui-changes.json",
     async (route: Pick<Route, "fulfill">) => route.fulfill({ json: [shot] }),
   );
+  await page.route(
+    "**/ui-changes/*.png",
+    async (route: Pick<Route, "fulfill">) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="568"/>',
+      }),
+  );
   await openBoard(page);
+  await setZoom(page, "100%");
   const image = frameOf(page, HOME).getByRole("img");
   await page.getByText("修改前").click();
   await expect(image).toHaveAttribute("src", `ui-changes/${shot}-before.png`);
+  await panTo(page, HOME);
+  const { x = 0, y = 0 } = (await image.boundingBox()) ?? {};
+  await page.mouse.move(x + 100, y + 200);
+  await page.mouse.down();
+  await page.mouse.move(x + 140, y + 200, { steps: 8 });
+  await page.mouse.up();
+  expect((await image.boundingBox())?.x).toBeCloseTo(x + 40, 0);
   await page.getByText("修改後").click();
   await expect(image).toHaveAttribute("src", `ui-changes/${shot}-after.png`);
   await page.getByText("即時").click();

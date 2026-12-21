@@ -42,6 +42,7 @@ const BASE_DIR = join(RESULTS, "base");
 const BASE_STORIES = join(BASE_DIR, "stories.json");
 const LABEL = "ui-change";
 const ACTUAL = "-actual.png";
+const DIFF = "-diff.png";
 
 export const storiesToCheck = (
   stories: readonly Story[],
@@ -52,7 +53,8 @@ export const storiesToCheck = (
 const unique = (ids: readonly string[]): readonly string[] => [...new Set(ids)];
 
 // A failed test with a screenshot differs from the base; a failed test without one could not render its story, nor
-// could a story of the base without a screenshot.
+// could a story of the base without a screenshot. A new story has no base to differ from: it fails when it never
+// renders the same way twice.
 export const resultOf = ({
   base,
   head,
@@ -67,21 +69,23 @@ export const resultOf = ({
   checked: number;
   failed: readonly Outcome[];
   baseFailed: readonly string[];
-}>): Result => ({
-  base,
-  checked,
-  total: head.length,
-  // A page has one test for each theme, so its ID can come twice.
-  changed: unique(
-    failed.filter(({ shots }) => shots.length > 0).map(({ id }) => id),
-  ),
-  added: head.filter((id) => !baseIds.includes(id)),
-  deleted: baseIds.filter((id) => !head.includes(id)),
-  errors: unique([
-    ...baseFailed,
-    ...failed.filter(({ shots }) => shots.length === 0).map(({ id }) => id),
-  ]),
-});
+}>): Result => {
+  const isChanged = ({ id, shots }: Outcome): boolean =>
+    shots.length > 0 && baseIds.includes(id);
+  return {
+    base,
+    checked,
+    total: head.length,
+    // A page has one test for each theme, so its ID can come twice.
+    changed: unique(failed.filter(isChanged).map(({ id }) => id)),
+    added: head.filter((id) => !baseIds.includes(id)),
+    deleted: baseIds.filter((id) => !head.includes(id)),
+    errors: unique([
+      ...baseFailed,
+      ...failed.filter((outcome) => !isChanged(outcome)).map(({ id }) => id),
+    ]),
+  };
+};
 
 export const problemsOf = (result: Result, labeled: boolean): string[] => [
   ...result.errors.map((id) => `the story could not be screenshotted: ${id}`),
@@ -143,14 +147,14 @@ const affectedStoryFiles = (base: string): readonly string[] => {
   return files.map(({ file }) => fromRepo(file));
 };
 
-export type Report = Readonly<{
+type Report = Readonly<{
   suites: readonly Readonly<{
     specs: readonly Readonly<{
       title: string;
       ok: boolean;
       tests: readonly Readonly<{
         results: readonly Readonly<{
-          status: string;
+          errors: readonly unknown[];
           attachments: readonly Readonly<{ name: string; path?: string }>[];
         }>[];
       }>[];
@@ -158,17 +162,25 @@ export type Report = Readonly<{
   }>[];
 }>;
 
-/** The failed stories of a run. A test that ran out of time shows no difference to trust, so it has no shots. */
+/**
+ * The failed stories of a run. A test that stopped early, such as by a timeout, left sizes unchecked, so it has no
+ * shots. Playwright gives it the status of a difference, but each difference has one error and one -diff image, and
+ * the stop adds an error without an image.
+ */
 export const outcomesOf = (report: Report): readonly Outcome[] =>
   report.suites
     .flatMap(({ specs }) => specs)
     .filter(({ ok }) => !ok)
     .map(({ title, tests }) => {
       const results = tests.flatMap((run) => run.results);
-      const isTimedOut = results.some(({ status }) => status === "timedOut");
+      const hasStopped = results.some(
+        ({ errors, attachments }) =>
+          errors.length !==
+          attachments.filter(({ name }) => name.endsWith(DIFF)).length,
+      );
       return {
         id: title.split(" ")[0] ?? title,
-        shots: (isTimedOut ? [] : results)
+        shots: (hasStopped ? [] : results)
           .flatMap(({ attachments }) => attachments)
           .filter(({ name }) => name.endsWith(ACTUAL))
           .map(({ name, path = "" }) => ({

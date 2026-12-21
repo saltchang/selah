@@ -30,6 +30,7 @@ const Images = ({
         src={`ui-changes/${name}-${view}.png`}
         alt={`${view === "before" ? "修改前" : "修改後"} ${name}`}
         loading="lazy"
+        draggable={false}
         className="max-w-full"
       />
       {caption === "" ? null : (
