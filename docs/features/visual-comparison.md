@@ -8,7 +8,7 @@
 - `visual.label`：PR 加上 label `ui-change` 時，`ui-check` 再執行一次，外觀改變不使它失敗。
 - `visual.diff`：`ui-check` 上傳 artifact `ui-diff`，其中有外觀改變的 story 修改前、修改後與差異的圖，以及新增的 story 的圖。
 - `visual.report`：`ui-check` 把外觀改變、新增與刪除的 story ID 寫進 job summary。Workflow `UI report` 把同樣的清單寫進 PR body 的「外觀改變」區塊。
-- `visual.links`：清單中外觀改變與刪除的 story 連到 dev 環境的 Storybook。它是 `main` 的 Storybook，所以 PR 合併前顯示修改前的外觀，也沒有新增的 story。新增的 story 沒有連結。
+- `visual.links`：清單中外觀改變與刪除的 story 連到 dev 環境的 Storybook。它是 `main` 的 Storybook，所以 PR 合併前顯示修改前的外觀。新增的 story 還不在其中，所以沒有連結。
 - `visual.added-deleted`：新增或刪除 story 不使 `ui-check` 失敗，`ui-check` 把它列為新增或刪除。
 - `visual.scope`：PR 修改 design token、Storybook 的設定或 `pnpm-lock.yaml` 時，`ui-check` 比對每個 story。PR 修改 Playwright container 或比對的 script 時，`ui-check` 只比對 PR 影響的 story。PR 沒有修改前端的檔案時，`ui-check` skipped，不擋下合併。
 - `visual.cache`：`ui-check` 把 merge-base 的截圖存進 Actions cache。同一個 PR 之後以同一個 merge-base 執行時，`ui-check` 從 cache 讀取 merge-base 的截圖，不建置 merge-base 的 Storybook。
@@ -38,7 +38,7 @@ Scenario：
 
 - `ui-check` 只在 CI 的 Playwright container 截圖。本機執行 `MERGE_BASE=<commit> pnpm visual` 時，兩邊的截圖都在本機截，但 Chromium 與字型與 CI 不同。
 - `workflow_run` 只執行 `main` 上的 workflow，所以「PR body 的區塊」在這個 workflow 合併進 `main` 之後才成立。來自 fork 的 PR 沒有這個區塊。
-- Repo 沒有 Actions 變數 `STORYBOOK_URL` 時，清單沒有連結。來自 fork 的 PR 的 job summary 也讀不到這個變數。
+- 來自 fork 的 PR 的 job summary 沒有連結，因為它讀不到 Actions 變數 [`STORYBOOK_URL`](../architecture/operations.md#storybook-的-image)。
 - 有人改寫整個 PR body 時，例如 s10x 寫交付報告，這個區塊消失。編輯 PR 觸發的 CI run 結束後，`UI report` 以同一個 head 最新的 `ui-result` 寫回這個區塊。
 - Actions cache 中 PR 寫入的 cache 只有同一個 PR 讀得到，所以另一個 PR 以同一個 merge-base 執行時，`ui-check` 仍然建置 merge-base 的 Storybook。
 - PR 有 label `ui-change`，`ui-check` 在同一個 PR 較早的 commit 通過，而之後的 commit 沒有修改它的輸入時，`ui-check` 顯示 skipped。PR 沒有這個 label 時，`ui-check` 不沿用先前的通過。這時重跑要選 `ui-check` 實際執行的 run。

@@ -18,6 +18,8 @@ valid() {
   ' "$1" >/dev/null
 }
 
+# shortcut: about 100 characters per linked story, so near 530 stories the section passes the 65,536 characters that a
+# PR body can hold; leave the links out when it gets that long.
 section() {
   printf '%s\n## 外觀改變\n\n' "$start"
   jq -r --arg head "$HEAD_SHA" --arg run "$RUN_URL" --arg storybook "${STORYBOOK_URL:-}" '

@@ -725,7 +725,7 @@ jobs:
           output-format: table
 
   # k6 runs on the push that changes its inputs; perf.yml also runs it daily on the image of main.
-  perf:
+  perf-check:
     needs: quick-check
     if: needs.quick-check.outputs.perf == 'true'
     uses: $/.github/workflows/perf.yml

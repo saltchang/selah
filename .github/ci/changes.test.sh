@@ -180,7 +180,7 @@ perf_runs_only_on_the_push_that_changes_its_inputs() {
   local first second
   first=$(commit deploy/perf/load.js)
   check "perf=true image=true" HEAD_SHA="$first" ACTION=opened
-  passed "$first" "perf / k6"
+  passed "$first" "perf-check / k6"
   second=$(commit backend/src/after_perf.rs)
   check "perf=false" HEAD_SHA="$second" BEFORE_SHA="$first"
 }
@@ -190,7 +190,7 @@ perf_skips_a_force_push_that_changes_no_perf_input() {
   first=$(commit deploy/perf/load.js)
   git clone --quiet --no-checkout "$PWD" "$work/remote" && git -C "$work/remote" checkout --quiet --detach "$first"
   old=$(cd "$work/remote" && commit backend/src/reworded.rs)
-  passed "$old" "perf / k6"
+  passed "$old" "perf-check / k6"
   git remote add origin "$work/remote"
   new=$(commit backend/src/reworded.rs)
   check "perf=false" HEAD_SHA="$new" BEFORE_SHA="$old"

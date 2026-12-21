@@ -52,7 +52,7 @@ passed=
     done | sed "s/\$/ $sha/"
 done)
 
-# A called workflow reports its jobs as "perf / k6", so the commit is the last field.
+# A called workflow reports its jobs as "perf-check / k6", so the commit is the last field.
 last_pass() { awk -v job="$1" '$1 == job { print $NF; exit }' <<<"$passed" | grep . || echo "$fork"; }
 # Without renames, a file moved out of a job's inputs still lists its old path.
 changed_since() { git diff --no-renames --name-only "$1" "$HEAD_SHA"; }
@@ -88,5 +88,5 @@ fi
 output image_scan_main false
 
 # Only the PR's own changes count: a merge of the base branch brings in the base's changes too.
-perf_files=$(grep -Fx -f <(changed_since "$fork") <<<"$(changed_since "$(last_pass perf)")" || true)
+perf_files=$(grep -Fx -f <(changed_since "$fork") <<<"$(changed_since "$(last_pass perf-check)")" || true)
 output perf "$(has "$perf_files" "$perf" && echo true || echo false)"

@@ -29,4 +29,4 @@ CI 的 [`ui-check`](docs/architecture/conventions/git.md#ci-的檢查) 比對 PR
 
 - 修改 UI、CSS 或 client 端的 JavaScript 之前，執行 `modern-web-guidance` skill，並依[設計系統](docs/architecture/design-system.md)使用元件與 design token。分工見[決定總表](docs/architecture/decisions.md#前端)的「modern-web-guidance 與 React Aria Components 的分工」。
 - 執行 `s10x:review` 之前，以 `gh pr ready` 把 PR 轉成 ready，讓 `image-check` 與 `security-check` 執行。
-- Gate 卡片列出 PR head 的六個 required check（`quick-check`、`backend-check`、`frontend-check`、`ui-check`、`image-check` 與 `security-check`）各自的結果：通過、失敗或 skipped。規則見 [CI 的檢查](docs/architecture/conventions/git.md#ci-的檢查)。
+- Gate 卡片列出 PR head 的每個 required check 各自的結果：通過、失敗或 skipped。規則見 [CI 的檢查](docs/architecture/conventions/git.md#ci-的檢查)。
