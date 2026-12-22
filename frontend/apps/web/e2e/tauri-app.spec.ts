@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { setPassword, setupLink, signIn } from "./admin";
+import { invitationPath } from "./membership";
 
 // The Linux build of the Tauri App, which tauri-driver starts. Without it, as in `pnpm e2e`, this test is skipped.
 const application = process.env["SELAH_APP"];
@@ -70,6 +71,15 @@ const startApp = async () => {
   };
   return {
     find,
+    /** Opens a path of the App's own webview, which has no address bar. */
+    open: async (path: string) => {
+      const url = (await webDriver("GET", `${session}/url`)) as string;
+      await webDriver("POST", `${session}/url`, {
+        url: new URL(path, url).href,
+      });
+    },
+    valueOf: async (css: string) =>
+      webDriver("GET", `${await one(css)}/property/value`),
     type: async (css: string, text: string) =>
       webDriver("POST", `${await one(css)}/value`, { text }),
     click: async (css: string) =>
@@ -117,7 +127,7 @@ test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs in to the Tauri App in the system browser after the App's process ended, and signs out", async ({
+test("signs in to the Tauri App in the system browser after the App's process ended, opens the membership pages, and signs out", async ({
   page,
 }: {
   readonly page: Page;
@@ -149,6 +159,8 @@ test("signs in to the Tauri App in the system browser after the App's process en
     (await page
       .getByRole("link", { name: "開啟 selah App" })
       .getAttribute("href")) ?? "";
+  const invited = `e2e-app-invited-${Date.now()}@selah.test`;
+  const invitation = await invitationPath(page, invited);
 
   const app = await startApp();
   try {
@@ -158,6 +170,17 @@ test("signs in to the Tauri App in the system browser after the App's process en
 
     expect(handOver.status).toBe(0);
     await expect.poll(async () => (await app.find("main li")).length).toBe(50);
+
+    await app.click('header a[href="/admin/members"]');
+    // The members and the invitations each have a table with at least one row.
+    await expect
+      .poll(async () => (await app.find("table:has(tbody tr)")).length, {
+        timeout: 30_000,
+      })
+      .toBe(2);
+    await app.open(invitation);
+    expect(await app.valueOf("input[name=email]")).toBe(invited);
+    await app.open("/");
 
     await app.click("header form button");
     await atSignIn(app);

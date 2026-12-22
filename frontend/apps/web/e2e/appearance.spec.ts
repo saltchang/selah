@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { appSignInRequest } from "./app";
 import { createWorkWithScore } from "./fields";
+import { invitationPath } from "./membership";
 
 const widths = [360, 768, 1200] as const;
 const schemes = ["light", "dark"] as const;
@@ -46,6 +47,27 @@ const screens: readonly Screen[] = [
     open: async (page) => {
       await page.goto("/setup-password#token=appearance");
       await expect(page.getByLabel("新密碼")).toBeVisible();
+    },
+  },
+  {
+    name: "accept-invitation",
+    visitor: false,
+    open: async (page) => {
+      const email = `e2e-appearance-${test.info().testId}@selah.test`;
+      await page.goto(await invitationPath(page, email));
+      await expect(page.getByLabel("姓名")).toBeVisible();
+    },
+  },
+  {
+    name: "members",
+    visitor: false,
+    open: async (page) => {
+      await invitationPath(
+        page,
+        `e2e-appearance-${test.info().testId}@selah.test`,
+      );
+      await page.goto("/admin/members");
+      await expect(page.getByRole("grid")).toHaveCount(2);
     },
   },
   {
