@@ -12,7 +12,7 @@
 - `membership.revoke`：管理者撤銷邀請後，連結失效，邀請變成 `revoked`。
 - `membership.resend`：管理者重新寄出 `pending` 或 `expired` 的邀請後，舊連結失效，新連結的期限是 7 天。
 - `membership.not-sent`：沒有 SMTP 設定，或寄信工作失敗時，成員頁在這筆邀請顯示「信沒有寄出」與「產生連結」。`POST /api/v1/invitations/<id>/link` 回新連結的 token，舊連結失效，期限不變。SMTP 服務暫時失敗時，寄信工作在約 2 小時內重試，重試成功後「信沒有寄出」消失。
-- `membership.permissions`：編輯者、`contributor` 與 `viewer` 看不到後台的入口。他們讀取邀請時得到 `404`，建立邀請時得到 `403`。
+- `membership.permissions`：編輯者、`contributor` 與 `viewer` 看不到後台的入口。他們讀取邀請時得到 `404`，建立邀請時得到 `403`。管理者的 session 失效後，另一位成員在同一個分頁登入時，client 先清除管理者載入的資料。
 - `membership.client-limit`：同一個 client IP 在 1 分鐘內第 21 次讀取邀請的連結，或第 21 次接受邀請時，server 回 `429` 與 `Retry-After`。兩者的次數分開計算。
 - `membership.audit`：建立、撤銷、重新寄出、產生連結與接受邀請，各在活動紀錄寫一筆，對象是這筆邀請。資料庫只存 token 的 hash。
 
@@ -32,10 +32,10 @@ Preconditions:
 
 Scenario：
 
-- **邀請、接受、過期、重新寄出、撤銷與產生連結**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e membership.spec.ts`。4 個測試都通過：
-  - 受邀者以信中的連結設定姓名與密碼並登入，邀請顯示「已接受」。再開一次連結，頁面寫 `這個邀請連結已使用過。`。邀請已是成員的 email 時，dialog 寫 `這個 email 已是成員。`。把他改成編輯者、`contributor` 與 `viewer` 時，畫面沒有「後台」，API 依 `membership.permissions` 回應。
-  - 逾期的邀請顯示「已過期」，它的連結寫 `這個邀請連結已過期。`。重新寄出後，只有新連結能使用。撤銷後，新連結寫 `這個邀請連結已失效。`。
-  - 沒有寄出的邀請顯示「信沒有寄出」。管理者產生連結並複製，受邀者能以它開啟接受邀請頁。
+- **邀請、接受、過期、重新寄出、撤銷與產生連結**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e membership.spec.ts`。4 個測試都通過。它們依序檢查：
+  - `membership.members`、`membership.invite`、`membership.accept` 與 `membership.permissions`。
+  - `membership.closed-link`、`membership.resend` 與 `membership.revoke`。
+  - `membership.not-sent` 的「信沒有寄出」與「產生連結」。
   - API 延遲、回錯誤與沒有資料時，成員頁與接受邀請頁顯示載入中、錯誤與空狀態。
 - **SMTP 服務失敗**：以 verify-selah 的「Make the SMTP service fail, then recover」停止 Mailpit。在成員頁邀請一個新的 email，等待 5 秒後重新載入頁面。這筆邀請顯示「等待回覆」、「信沒有寄出」與「產生連結」。再啟動 Mailpit，等待 40 秒後重新載入。「信沒有寄出」消失，Mailpit 有一封給這個 email 的 `selah 邀請`。
 - **沒有 SMTP 設定**：以 [sign-in-link.md](sign-in-link.md) 的「沒有 SMTP 設定」在 port `18081` 啟動 `selah serve`，再執行 `curl -sS -H "Cookie: $(cat "$STATE/cookie")" -H 'Content-Type: application/json' -d '{"email":"no-smtp@selah.test","role":"viewer"}' http://127.0.0.1:18081/api/v1/invitations`。回應的 `mail` 是 `not_sent`。以回應的 `id` 執行 `curl -sS -X POST -H "Cookie: $(cat "$STATE/cookie")" http://127.0.0.1:18081/api/v1/invitations/<id>/link`。回應有 `token`。
