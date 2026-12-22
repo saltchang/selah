@@ -300,9 +300,6 @@ importers:
 
   frontend/apps/storybook:
     dependencies:
-      '@selah/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@selah/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

@@ -16,7 +16,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@selah/core": "workspace:*",
     "@selah/i18n": "workspace:*",
     "@selah/styles": "workspace:*",
     "@selah/tokens": "workspace:*",

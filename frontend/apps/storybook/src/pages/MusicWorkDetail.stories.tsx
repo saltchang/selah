@@ -1,5 +1,3 @@
-import type { AppErrorKind } from "@selah/core/application/result";
-import type { MusicWork } from "@selah/core/domain/library";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
@@ -7,6 +5,10 @@ import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { fails, page, succeeds } from "./page";
+
+type Read = Awaited<ReturnType<LibraryActions["get"]>>;
+type MusicWork = Extract<Read, { ok: true }>["value"];
+type AppErrorKind = Extract<Read, { ok: false }>["error"]["kind"];
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failsAs = (kind: AppErrorKind) => () =>
