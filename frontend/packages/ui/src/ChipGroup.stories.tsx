@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
 import { Chip, ChipGroup, type ChipGroupProps } from "./ChipGroup";
 import { dark } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 
 const meta = {
   component: ChipGroup,
@@ -99,5 +99,13 @@ export const OneLetterKeyboard: Story = {
     await userEvent.tab();
     await expect(screen.getByRole("row", { name: "C" })).toHaveFocus();
     await expectFocusTarget();
+  },
+};
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  play: async () => {
+    const chip = await screen.findByRole("row", { name: "English" });
+    await expectMeasures(() => chip, { fontSize: 13 });
   },
 };

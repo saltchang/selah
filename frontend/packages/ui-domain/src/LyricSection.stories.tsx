@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { dark } from "@selah/ui/play";
+import { expectMeasures } from "@selah/ui/storyChecks";
+import { screen } from "storybook/test";
 import { LyricSection } from "./LyricSection";
 
 const meta = {
@@ -50,3 +52,23 @@ export const ServiceChorus: Story = {
   args: { label: "Chorus", kind: "chorus", size: "service" },
 };
 export const ServiceChorusDark: Story = { ...ServiceChorus, ...dark };
+
+// Regression for issue #159: the label lost its size and color, and the chords lost their gold.
+export const Issue159LabelAndChords: Story = {
+  args: chords,
+  play: async () => {
+    const label = await screen.findByText("Verse 1");
+    await expectMeasures(() => label, { fontSize: 12, color: "gold-text" });
+    const chord = screen.getByText(/^G {8}G7/);
+    await expectMeasures(() => chord, { color: "gold-text" });
+  },
+};
+
+// Regression for issue #159: in service mode the label of a verse was in ink, not gold.
+export const Issue159ServiceLabel: Story = {
+  args: { ...chords, size: "service" },
+  play: async () => {
+    const label = await screen.findByText("Verse 1");
+    await expectMeasures(() => label, { fontSize: 13, color: "gold-text" });
+  },
+};

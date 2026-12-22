@@ -7,7 +7,7 @@ import {
   DisclosurePanel,
 } from "./Disclosure";
 import { dark } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 
 const meta = {
   component: Disclosure,
@@ -74,5 +74,15 @@ export const Keyboard: Story = {
     await userEvent.keyboard("{Enter}");
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await expect(screen.getByText("Piano version, Band version")).toBeVisible();
+  },
+};
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  play: async () => {
+    const header = await screen.findByRole("button", {
+      name: "Chinese · 2 versions",
+    });
+    await expectMeasures(() => header, { fontSize: "fs-md" });
   },
 };

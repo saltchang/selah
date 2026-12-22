@@ -4,6 +4,7 @@ import { Option } from "./Option";
 import { Select } from "./Select";
 import {
   expectFocusRing,
+  expectMeasures,
   expectTarget,
   holdPress,
   hover,
@@ -87,5 +88,14 @@ export const English: Story = {
     await expect(screen.getByRole("button")).toHaveTextContent(
       "Select an item",
     );
+  },
+};
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  args: { defaultValue: "D" },
+  play: async () => {
+    await userEvent.click(await screen.findByRole("button", { name: /調性/ }));
+    await expectMeasures(firstOption, { fontSize: "fs-md" });
   },
 };

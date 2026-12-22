@@ -3,7 +3,7 @@ import { Plus, Search } from "lucide-react";
 import { Button, type ButtonProps } from "./Button";
 import { Icon } from "./Icon";
 import { dark } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 import { expect, screen, userEvent } from "storybook/test";
 
 const meta = {
@@ -71,3 +71,19 @@ export const ChipKeyboard: Story = {
 };
 
 export const Disabled: Story = { args: { isDisabled: true } };
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  render: () => (
+    <div className="flex gap-2 p-2">
+      <Button variant="primary">Save</Button>
+      <Button variant="chip">PDF</Button>
+    </div>
+  ),
+  play: async () => {
+    const save = await screen.findByRole("button", { name: "Save" });
+    await expectMeasures(() => save, { fontSize: 14 });
+    const pdf = screen.getByRole("button", { name: "PDF" });
+    await expectMeasures(() => pdf, { fontSize: 13 });
+  },
+};

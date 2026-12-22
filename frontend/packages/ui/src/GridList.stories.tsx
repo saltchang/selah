@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { GridList, GridListItem, type GridListProps } from "./GridList";
 import { dark } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 
 const works = (count: number) =>
   Array.from({ length: count }, (_, index) => (
@@ -81,5 +81,13 @@ export const FiveThousandRows: Story = {
     // Right after End, a hit test at the last row finds the grid until the grid stops scrolling.
     await waitFor(expectFocusTarget);
     await expect(screen.getAllByRole("row").length).toBeLessThanOrEqual(100);
+  },
+};
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  play: async () => {
+    const row = await screen.findByRole("row", { name: "Work 1" });
+    await expectMeasures(() => row, { fontSize: "fs-md" });
   },
 };

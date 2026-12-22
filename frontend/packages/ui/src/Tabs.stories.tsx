@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
 import { dark } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 import { Tab, TabList, TabPanel, Tabs } from "./Tabs";
 
 const meta = {
@@ -76,4 +76,15 @@ export const Keyboard: Story = {
 export const UnderlineKeyboard: Story = {
   ...Keyboard,
   args: { variant: "underline" },
+};
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  args: { variant: "segmented" },
+  play: async () => {
+    const tab = await screen.findByRole("tab", { name: "Lyrics" });
+    await expectMeasures(() => tab, { fontSize: 15 });
+    const panel = screen.getByRole("tabpanel");
+    await expectMeasures(() => panel, { fontSize: "fs-md" });
+  },
 };

@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { screen } from "storybook/test";
 import { dark } from "./play";
+import { expectMeasures } from "./storyChecks";
 import { Badge } from "./Badge";
 
 const meta = {
@@ -21,3 +23,12 @@ export const SuccessDark: Story = { ...Success, ...dark };
 
 export const Danger: Story = { args: { tone: "danger", children: "Open" } };
 export const DangerDark: Story = { ...Danger, ...dark };
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  args: { tone: "gold", children: "Lyrics" },
+  play: async () => {
+    const badge = await screen.findByText("Lyrics");
+    await expectMeasures(() => badge, { fontSize: 12, color: "gold-text" });
+  },
+};

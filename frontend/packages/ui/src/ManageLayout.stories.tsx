@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { Breadcrumb, Breadcrumbs } from "./Breadcrumbs";
 import { ManageLayout, type ManageNavItem } from "./ManageLayout";
 import { dark, expectFocusedTarget, viewport } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 
 const meta = {
   component: ManageLayout,
@@ -135,5 +135,13 @@ export const NarrowKeyboard: Story = {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(navigation).not.toBeInTheDocument());
     await expectFocusedTarget("button", "Menu");
+  },
+};
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  ...viewport(1200),
+  play: async () => {
+    await expectMeasures(() => link("Members"), { fontSize: 14 });
   },
 };

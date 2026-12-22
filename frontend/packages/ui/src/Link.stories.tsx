@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent } from "storybook/test";
 import { Link } from "./Link";
+import { expectMeasures } from "./storyChecks";
 import {
   expectFocusRing,
   expectTarget,
@@ -61,5 +62,14 @@ export const InlineKeyboard: Story = {
     await expectFocusRing(link);
     await userEvent.keyboard("{Enter}");
     await expect(onPress).toHaveBeenCalledOnce();
+  },
+};
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  ...chip,
+  play: async () => {
+    const link = await screen.findByRole("link", { name: "第 2 版" });
+    await expectMeasures(() => link, { fontSize: 13 });
   },
 };

@@ -9,6 +9,7 @@ import {
   hover,
   tabTo,
 } from "./storyChecks";
+import { expectMeasures } from "./storyChecks";
 import { ToggleButton } from "./ToggleButton";
 
 const meta = {
@@ -50,5 +51,14 @@ export const Keyboard: Story = {
     await expectTarget(button);
     await userEvent.keyboard(" ");
     await expect(button()).toHaveAttribute("aria-pressed", "true");
+  },
+};
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  args: { "aria-label": undefined, children: "服事模式：暗" },
+  play: async () => {
+    const toggle = await screen.findByRole("button", { name: "服事模式：暗" });
+    await expectMeasures(() => toggle, { fontSize: 14 });
   },
 };

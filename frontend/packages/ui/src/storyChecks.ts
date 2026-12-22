@@ -101,12 +101,15 @@ export const hover = async (find: Find): Promise<void> => {
   await userEvent.hover(find());
 };
 
-/** The computed values that a story compares with the prototype. Colors are the names of color tokens, as `ink`. */
+/**
+ * The computed values that a story compares with the prototype. Colors are the names of color tokens, as `ink`. A
+ * font size is a number of pixels or the name of a font size token, as `fs-md`, whose value changes with the viewport.
+ */
 export type Measures = Readonly<
   Partial<{
     height: number;
     width: number;
-    fontSize: number;
+    fontSize: number | string;
     fontWeight: number;
     color: string;
     backgroundColor: string;
@@ -148,14 +151,25 @@ const COLORS = new Set<keyof Measures>([
   "borderColor",
 ]);
 
-// The browser resolves a token to the same rgb() string that getComputedStyle returns for an element that uses it.
-const tokenColor = (token: string): string => {
+// The browser resolves a token to the same value that getComputedStyle returns for an element that uses it.
+const resolve = (property: "color" | "fontSize", value: string): string => {
   const probe = document.createElement("span");
-  probe.style.color = `var(--color-${token})`;
+  probe.style[property] = value;
   document.body.append(probe);
-  const { color } = getComputedStyle(probe);
+  const resolved = getComputedStyle(probe)[property];
   probe.remove();
-  return color;
+  return resolved;
+};
+
+const expectedOf = (
+  key: keyof Measures,
+  value: number | string | undefined,
+): number | string | undefined => {
+  if (typeof value !== "string") return value;
+  if (COLORS.has(key)) return resolve("color", `var(--color-${value})`);
+  if (key === "fontSize")
+    return px(resolve("fontSize", `var(--text-${value})`));
+  return value;
 };
 
 /** The element's computed height, font, color tokens, radius and spacing are the values the prototype uses. */
@@ -168,15 +182,7 @@ export const expectMeasures = async (
     keys.map((key) => [key, readers[key](find)]),
   );
   const expected = Object.fromEntries(
-    keys.map((key) => {
-      const value = measures[key];
-      return [
-        key,
-        COLORS.has(key) && typeof value === "string"
-          ? tokenColor(value)
-          : value,
-      ];
-    }),
+    keys.map((key) => [key, expectedOf(key, measures[key])]),
   );
   await expect(actual).toEqual(expected);
 };
