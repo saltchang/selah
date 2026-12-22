@@ -77,7 +77,7 @@ function useColumns(): readonly DataTableColumn<Member>[] {
       cell: ({ displayName, email }) => {
         const name = displayName ?? _(messages.noName);
         return (
-          <span className="flex items-center gap-3">
+          <span className="flex items-center gap-3 wrap-anywhere">
             <span aria-hidden>
               <Avatar name={displayName ?? email ?? name} size="sm" />
             </span>
@@ -89,7 +89,7 @@ function useColumns(): readonly DataTableColumn<Member>[] {
     {
       id: "email",
       name: _(messages.email),
-      cell: ({ email }) => email ?? "",
+      cell: ({ email }) => <span className="wrap-anywhere">{email ?? ""}</span>,
     },
     {
       id: "role",

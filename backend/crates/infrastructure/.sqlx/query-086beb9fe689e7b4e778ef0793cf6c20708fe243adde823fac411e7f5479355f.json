@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, email, role, status, expires_at,\n                       CASE WHEN mail = 'queued' AND NOT EXISTS (\n                           SELECT FROM job WHERE job.invitation_id = invitation.id AND job.status = 'pending'\n                       ) THEN 'not_sent' ELSE mail END AS \"mail!\"\n                   FROM invitation WHERE $1::uuid IS NULL OR id < $1 ORDER BY id DESC LIMIT $2",
+  "query": "SELECT id, email, role, status, expires_at,\n                       CASE WHEN mail = 'queued' AND NOT EXISTS (\n                           SELECT FROM job\n                           WHERE job.invitation_id = invitation.id AND job.status = 'pending' AND job.last_error IS NULL\n                       ) THEN 'not_sent' ELSE mail END AS \"mail!\"\n                   FROM invitation WHERE $1::uuid IS NULL OR id < $1 ORDER BY id DESC LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -80,5 +80,5 @@
       null
     ]
   },
-  "hash": "feaac748bf86d4f1778ac26c8be2e6cda7a81b2c46fb14262914736d13052efe"
+  "hash": "086beb9fe689e7b4e778ef0793cf6c20708fe243adde823fac411e7f5479355f"
 }

@@ -589,7 +589,7 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
             /**
-             * @description Whether the server mailed the current link. `not_sent` means that SMTP is not configured, that the server stopped trying, or that an administrator created the link to hand over.
+             * @description Whether the server mailed the current link. `not_sent` means that SMTP is not configured, that the last try to send the mail failed, or that an administrator created the link to hand over. The server can still send a mail that failed.
              * @enum {string}
              */
             mail: "queued" | "sent" | "not_sent";

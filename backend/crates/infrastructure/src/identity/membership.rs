@@ -65,7 +65,8 @@ impl PgMemberStore {
                 InvitationRow,
                 r#"SELECT id, email, role, status, expires_at,
                        CASE WHEN mail = 'queued' AND NOT EXISTS (
-                           SELECT FROM job WHERE job.invitation_id = invitation.id AND job.status = 'pending'
+                           SELECT FROM job
+                           WHERE job.invitation_id = invitation.id AND job.status = 'pending' AND job.last_error IS NULL
                        ) THEN 'not_sent' ELSE mail END AS "mail!"
                    FROM invitation WHERE $1::uuid IS NULL OR id < $1 ORDER BY id DESC LIMIT $2"#,
                 after.map(InvitationId::as_uuid),

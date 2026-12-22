@@ -21,7 +21,7 @@ export interface Invitation {
   readonly status: InvitationStatus;
   /** An RFC 3339 time. */
   readonly expiresAt: string;
-  /** `notSent`: SMTP is not configured, or the server stopped trying to send the mail. */
+  /** `notSent`: SMTP is not configured, or the last try to send the mail failed. */
   readonly mail: "queued" | "sent" | "notSent";
 }
 

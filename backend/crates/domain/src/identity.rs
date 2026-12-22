@@ -131,7 +131,7 @@ impl InvitationStatus {
 pub enum MailStatus {
     Queued,
     Sent,
-    /// SMTP is not configured, the server stopped trying, or an administrator hands the link over.
+    /// SMTP is not configured, the last try to send the mail failed, or an administrator hands the link over.
     NotSent,
 }
 

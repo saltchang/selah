@@ -296,6 +296,22 @@ async fn a_queued_mail_whose_job_failed_shows_as_not_sent(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_mail_that_failed_shows_as_not_sent_until_a_retry_sends_it(pool: PgPool) {
+    let (store, _, id) = with_invitation(&pool).await;
+    let queue = PgJobQueue::new(pool.clone());
+    let job = queue.claim(NOW, NOW + DAY).await.unwrap().unwrap();
+    store.prepare_mail(id, LINK, NOW).await.unwrap();
+
+    queue.retry(job.id, NOW + DAY, "smtp down").await.unwrap();
+    assert_eq!(stored(&store, id).await.mail, MailStatus::NotSent);
+
+    assert!(queue.claim(NOW + DAY, NOW + 2 * DAY).await.unwrap().is_some());
+    store.prepare_mail(id, NEXT_LINK, NOW + DAY).await.unwrap();
+    store.mark_mailed(id, NEXT_LINK).await.unwrap();
+    assert_eq!(stored(&store, id).await.mail, MailStatus::Sent);
+}
+
+#[sqlx::test]
 async fn a_link_is_accepted_once_and_creates_the_member(pool: PgPool) {
     let (store, _, id) = with_invitation(&pool).await;
     store.prepare_mail(id, LINK, NOW).await.unwrap();
