@@ -12,7 +12,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { IdentityActions, Membership } from "./routes";
 
@@ -126,6 +126,11 @@ afterEach(() => {
   cleanup();
   clearToasts();
 });
+
+// The first import of a lazy page can take longer than the 1 second that findBy waits.
+beforeAll(() =>
+  Promise.all([import("./AdminMembers"), import("./AcceptInvitation")]),
+);
 
 test("an administrator opens the members' page from the home page", async () => {
   await open("/");
