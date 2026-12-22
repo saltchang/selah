@@ -1,22 +1,25 @@
 import type { Locator, Page } from "@playwright/test";
+import type { Size, Theme } from "./screens.ts";
 
-type Size = Readonly<{ width: number; height: number }>;
 type Styles = Readonly<{ width: string; height: string }>;
+type Preview = Readonly<{
+  currentRender?: Readonly<{
+    phase?: string;
+    // .storybook/preview.tsx sets the viewport options of every story.
+    story?: Readonly<{
+      storyGlobals: Readonly<{ viewport?: Readonly<{ value: string }> }>;
+      parameters: Readonly<{
+        viewport: Readonly<{
+          options: Readonly<Record<string, Readonly<{ styles: Styles }>>>;
+        }>;
+      }>;
+    }>;
+  }>;
+}>;
 
 declare global {
   interface Window {
-    __STORYBOOK_PREVIEW__?: {
-      currentRender?: {
-        phase?: string;
-        // .storybook/preview.tsx sets the viewport options of every story.
-        story?: {
-          storyGlobals: { viewport?: { value: string } };
-          parameters: {
-            viewport: { options: Record<string, { styles: Styles }> };
-          };
-        };
-      };
-    };
+    __STORYBOOK_PREVIEW__?: Preview;
   }
 }
 
@@ -53,25 +56,32 @@ const stillPage = () => {
   document.addEventListener("DOMContentLoaded", hide);
 };
 
-// The size of the viewport that the story's globals pick, such as `w639` in .storybook/preview.tsx.
-const viewportOf = async (page: Page): Promise<Size | null> =>
-  page.evaluate(() => {
-    const story = window.__STORYBOOK_PREVIEW__?.currentRender?.story;
-    const value = story?.storyGlobals.viewport?.value;
-    const styles =
-      value === undefined
-        ? undefined
-        : story?.parameters.viewport.options[value]?.styles;
-    return styles === undefined
-      ? null
-      : {
-          width: Number.parseInt(styles.width, 10),
-          height: Number.parseInt(styles.height, 10),
-        };
-  });
+/** The size of the viewport that the globals of the story on a page pick, such as `w639` in .storybook/preview.tsx. */
+export const storyViewport = (
+  preview: Preview | undefined = window.__STORYBOOK_PREVIEW__,
+): Size | null => {
+  const story = preview?.currentRender?.story;
+  const value = story?.storyGlobals.viewport?.value;
+  const styles =
+    value === undefined
+      ? undefined
+      : story?.parameters.viewport.options[value]?.styles;
+  return styles === undefined
+    ? null
+    : {
+        width: Number.parseInt(styles.width, 10),
+        height: Number.parseInt(styles.height, 10),
+      };
+};
 
-const render = async (page: Page, id: string): Promise<Locator> => {
-  await page.goto(`/iframe.html?id=${id}&viewMode=story`);
+const render = async (
+  page: Page,
+  id: string,
+  theme: Theme,
+): Promise<Locator> => {
+  await page.goto(
+    `/iframe.html?id=${id}&viewMode=story&globals=theme:${theme}`,
+  );
   const root = page.locator("#storybook-root");
   // React Aria Components puts a hidden <template> first in a component with a collection, such as Select.
   await root.locator("> :not(template)").first().waitFor({ timeout: 10_000 });
@@ -89,14 +99,16 @@ const render = async (page: Page, id: string): Promise<Locator> => {
 export const openStory = async (
   page: Page,
   id: string,
+  theme: Theme = "light",
 ): Promise<Locator | Page> => {
   await page.addInitScript(stillPage);
   await page.addInitScript(KEEP_PLAY_ERROR);
   // A story renders once at the default size to read its viewport, and again at that viewport's size.
-  const first = await render(page, id);
-  const size = await viewportOf(page);
+  const first = await render(page, id, theme);
+  // Playwright sends the function to the page, where it reads the page's own preview.
+  const size = await page.evaluate(storyViewport, undefined);
   if (size !== null) await page.setViewportSize(size);
-  const root = size === null ? first : await render(page, id);
+  const root = size === null ? first : await render(page, id, theme);
   const playError: unknown = await page.evaluate("window.__PLAY_ERROR__");
   if (typeof playError === "string")
     throw new Error(`the play function of ${id} failed: ${playError}`);

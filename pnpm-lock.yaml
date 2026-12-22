@@ -300,6 +300,9 @@ importers:
 
   frontend/apps/storybook:
     dependencies:
+      '@selah/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@selah/styles':
         specifier: workspace:*
         version: link:../../packages/styles
@@ -315,10 +318,19 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      react-aria-components:
+        specifier: 1.23.0
+        version: 1.23.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+      web:
+        specifier: workspace:*
+        version: link:../web
     devDependencies:
+      '@lingui/vite-plugin':
+        specifier: 6.12.0
+        version: 6.12.0(@babel/core@7.29.17(supports-color@10.2.2))(@lingui/babel-plugin-lingui-macro@6.12.0(@babel/core@7.29.17(supports-color@10.2.2)))(esbuild@0.28.2)(rolldown@1.4.0)(supports-color@10.2.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2

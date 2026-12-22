@@ -7,6 +7,7 @@ const INFRASTRUCTURE = [
   "^frontend/packages/offline/",
 ];
 const UI = `${CLIENT}/ui/`;
+const WEB_UI = "^frontend/apps/web/src/ui/";
 const TOKENS = "^frontend/packages/tokens/";
 const DS_UI = "^frontend/packages/ui/";
 const UI_DOMAIN = "^frontend/packages/ui-domain/";
@@ -62,7 +63,14 @@ module.exports = {
     { from: { path: DS_UI }, to: NPM_FOR_DESIGN_SYSTEM },
     allow(UI_DOMAIN, [UI_DOMAIN, DS_UI, TOKENS, DOMAIN]),
     { from: { path: UI_DOMAIN }, to: NPM_FOR_DESIGN_SYSTEM },
-    allow(STORYBOOK, [STORYBOOK, ...DESIGN_SYSTEM, "node_modules/"]),
+    // The page stories render the pages of the web client's ui.
+    allow(STORYBOOK, [
+      STORYBOOK,
+      WEB_UI,
+      I18N,
+      ...DESIGN_SYSTEM,
+      "node_modules/",
+    ]),
     { from: { path: STORYBOOK }, to: { dependencyTypes: ["core"] } },
     allow(API_CLIENT, [API_CLIENT, npm("openapi-fetch")]),
     allow(I18N, [I18N, npm("@lingui/[^/]+")]),
