@@ -14,6 +14,7 @@ import { text } from "./storyText";
 
 const meta = {
   component: NumberField,
+  tags: ["untranslated"],
   args: { label: "BPM", defaultValue: 72, minValue: 20, maxValue: 300 },
 } satisfies Meta<typeof NumberField>;
 
@@ -42,6 +43,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Invalid: Story = {
+  tags: ["!untranslated"],
   args: {
     isInvalid: true,
     errorMessage: text(
@@ -50,7 +52,11 @@ export const Invalid: Story = {
     ),
   },
 };
-export const InvalidDark: Story = { ...Invalid, ...dark };
+export const InvalidDark: Story = {
+  tags: ["!untranslated"],
+  ...Invalid,
+  ...dark,
+};
 
 // The minus and plus buttons are not in the tab order; the arrow keys change the value.
 export const Keyboard: Story = {
@@ -73,7 +79,7 @@ export const Keyboard: Story = {
 
 // The buttons' names come from React Aria Components in the locale of the Storybook toolbar.
 export const TraditionalChinese: Story = {
-  tags: ["!dev", "untranslated"],
+  tags: ["!dev"],
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
     await expect(
@@ -86,7 +92,7 @@ export const TraditionalChinese: Story = {
 };
 
 export const English: Story = {
-  tags: ["!dev", "untranslated"],
+  tags: ["!dev"],
   globals: { locale: "en" },
   play: async () => {
     await expect(
@@ -100,6 +106,7 @@ export const English: Story = {
 
 // Issue #159: a year has no thousands separator and no minus and plus buttons.
 export const Year: Story = {
+  tags: ["!untranslated"],
   args: {
     label: text("年份", "Year"),
     defaultValue: 2023,

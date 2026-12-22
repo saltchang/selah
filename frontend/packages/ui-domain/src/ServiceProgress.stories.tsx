@@ -52,6 +52,7 @@ const segment = (index: number) => () => {
 
 // Regression for issue #159: the counter was always at the end of the bar.
 export const BarWithCounter: Story = {
+  tags: ["untranslated"],
   render: (args) => (
     <div className="flex max-w-md flex-col items-center gap-2">
       <ServiceCounter position={args.position} count={args.count} />
@@ -80,7 +81,11 @@ export const BarWithCounter: Story = {
     });
   },
 };
-export const BarWithCounterDark: Story = { ...BarWithCounter, ...dark };
+export const BarWithCounterDark: Story = {
+  tags: ["untranslated"],
+  ...BarWithCounter,
+  ...dark,
+};
 
 // Regression for issue #159: the sections of a single version had a counter and touching segments.
 export const Segments: Story = {

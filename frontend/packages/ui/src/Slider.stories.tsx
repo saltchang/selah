@@ -35,6 +35,7 @@ export const Default: Story = {};
 export const DefaultDark: Story = { ...Default, ...dark };
 
 export const Compact: Story = {
+  tags: ["untranslated"],
   args: {
     variant: "compact",
     defaultValue: 1.2,
@@ -44,7 +45,11 @@ export const Compact: Story = {
     formatOptions: { style: "percent" },
   },
 };
-export const CompactDark: Story = { ...Compact, ...dark };
+export const CompactDark: Story = {
+  tags: ["untranslated"],
+  ...Compact,
+  ...dark,
+};
 
 export const Hover: Story = {
   play: () => hover(thumbOf(() => screen.getByRole("slider"))),

@@ -60,7 +60,7 @@ export const Keyboard: Story = {
   },
 };
 
-// Issue #159: the prototype's value is 28 px, and only a change that the member should notice is gold.
+// Issue #159: the prototype's value is 28 px, and its change is not gold.
 export const Wide: Story = {
   ...viewport(1200),
   play: async () => {
@@ -87,6 +87,7 @@ export const WideDark: Story = {
   ...Wide,
   globals: { ...Wide.globals, ...dark.globals },
 };
+// Issue #159: a change that the member should notice is gold.
 export const GoldChange: Story = {
   args: { changeTone: "gold" },
   play: async () => {

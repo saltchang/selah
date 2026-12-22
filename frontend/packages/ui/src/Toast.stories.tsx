@@ -85,7 +85,6 @@ export const LocaleChinese: Story = {
   play: () => expectBuiltInText("2 個通知。", "關閉"),
 };
 
-// Regression for issue #159: the scrim of an open dialog or sheet covered a toast.
 const expectToastOnTop = async () => {
   await screen.findByRole("dialog");
   showToast({ title: text("尚未儲存修改。", "The changes are not saved.") });
@@ -97,6 +96,7 @@ const expectToastOnTop = async () => {
   await expect(hit?.closest(".selah-toast-region")).not.toBeNull();
 };
 
+// Regression for issue #159: the scrim of an open dialog covered a toast.
 export const OverDialog: Story = {
   beforeEach: clearToasts,
   render: () => (
@@ -113,6 +113,7 @@ export const OverDialog: Story = {
   play: expectToastOnTop,
 };
 
+// Regression for issue #159: the scrim of an open sheet covered a toast.
 export const OverSheet: Story = {
   beforeEach: clearToasts,
   render: () => (

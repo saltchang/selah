@@ -277,6 +277,7 @@ export const WideDark: Story = {
   globals: { ...Wide.globals, ...dark.globals },
 };
 
+// Issue #159: a table in a card has no frame of its own, and its text lines up with the text of the card.
 export const PlainInCard: Story = {
   ...viewport(1200),
   args: { variant: "plain" },

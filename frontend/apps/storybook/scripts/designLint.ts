@@ -351,7 +351,7 @@ export const componentClassProblems = ({
 const STORY_NAME =
   /^export const (\w+)|\b(?:name|title):\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/gmu;
 // "#" after a note name is a sharp, as in the chord C#7.
-const ISSUE_NUMBER = /issue[\s_#-]*\d|(?<![A-G])#\d/iu;
+const ISSUE_NUMBER = /issue[\s_#-]*\d|(?<!\b[A-G])#\d/iu;
 
 export const storyNameProblems = ({
   file,

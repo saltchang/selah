@@ -10,7 +10,7 @@
 - `ds.forms`：`@selah/ui` 的「動作與表單」元件（Link、ToggleButton、TextField、SearchField、NumberField、Select、ComboBox、CheckboxGroup、RadioGroup、Slider、TagField、DropZone、Form 與 EditBar）只用鍵盤就能操作，有看得見的 focus 外框與至少 44 × 44 CSS pixel 的觸控目標。
 - `ds.overlays`：Dialog、AlertDialog、Sheet、Popover、Menu、Toast、Banner 與 StateView 顯示 dialog、sheet、選單、提示與狀態。浮層以 Esc 關閉，關閉後 focus 回到開啟它的元件；Toast 出現時螢幕報讀讀出它，focus 不移動。
 - `ds.locale`：`@selah/ui` 的 `I18nProvider` 依語系顯示 React Aria Components 內建的文字，包括螢幕報讀的文字；`zh-Hant-TW` 顯示正體中文。
-- `ds.story-language`：Storybook 工具列的語系切換元件 story 的範例文字與 React Aria Components 內建的文字。預設是正體中文。Board 裡的元件 story 也依工具列的語系切換。
+- `ds.story-language`：Storybook 工具列的語系切換元件 story 的範例文字。預設是正體中文。Board 裡的元件 story 也依工具列的語系切換。
 - `ds.service`：「歌單與服事模式」的元件（SortableList、SwipePager、ZoomToolbar、ServiceChrome、ServiceProgress 與 LyricSection）顯示歌單與服事模式。SortableList 以拖曳或鍵盤調整順序，並由螢幕報讀讀出新的位置；SwipePager 以滑動或方向鍵切換項目；ServiceChrome 的控制列浮在歌詞上，在 4 秒不操作後隱藏。
 - `ds.layout`：「版面」的元件 AppShell、PageBar 與 DetailLayout 組成每個畫面的外框。AppShell 在離線時顯示狀態列。DetailLayout 以 side panel 或全頁顯示一筆資料；成員修改欄位後按取消或關閉 side panel 時，它先請成員確認才放棄修改。
 - `ds.manage`：「管理與回饋」的元件（ManageLayout、DataTable、CommentThread、ActivityList、StatCard 與 LibraryPicker）只用鍵盤就能操作。DataTable 在 639 px 以下以列表顯示，ManageLayout 在 1,200 px 以下把導覽收進選單，LibraryPicker 在 768 px 以下以 Sheet 顯示。
@@ -41,7 +41,7 @@ Preconditions:
 Scenario：
 
 - **Storybook 與主題**：在 `frontend/apps/storybook` 執行 `pnpm build` 與 `pnpm screenshot <story id>`，以 `pnpm components` 輸出的 Button 與 design token 頁面的 story ID 各取一張截圖。Button 的 `primary`、`secondary`、`ghost`、`danger`、`icon`、`floating` 與 `chip` 七個 variant 各有淺色與深色的 story。其他的 variant 在 `button--variants` 與 `button--variants-dark`。Design token 的頁面以 Inter、Noto Sans TC 與 JetBrains Mono 顯示文字，截圖時沒有向其他 origin 發出請求。
-- **範例文字的語言**：在 `frontend/apps/storybook` 執行 `pnpm build`，再執行 `pnpm exec playwright test --project=e2e languages.spec.ts`。它以正體中文與英文開啟每個元件 story，全部的測試通過。以瀏覽器開啟 `storybook-static/index.html` 的 `AlertDialog` 的 `Default`，標題是「發布這個版本？」。在工具列把語系切到 `English` 後，標題是 `Publish the version?`。開啟 Board，再切換語系時，Board 裡的元件 story 也切換。從一個 story 移除 `text()`，讓兩種語言的文字相同，再重新執行 `pnpm build` 與這個測試時，它失敗並列出 story ID。
+- **範例文字的語言**：在 `frontend/apps/storybook` 執行 `pnpm build`，再執行 `pnpm exec playwright test --project=e2e languages.spec.ts`。它以正體中文與英文開啟每個元件 story，也在工具列與 Board 切換語系。全部的測試通過。從一個 story 移除 `text()`，讓兩種語言的文字相同，再重新執行 `pnpm build` 與這個測試時，它失敗並列出 story ID。
 - **Storybook 的 image**：在 repo 的根目錄執行 `docker buildx build --file deploy/storybook.Dockerfile --tag selah-storybook:dev --load .`，再執行 `docker run --detach --name selah-storybook --read-only --tmpfs /tmp --publish 127.0.0.1:18081:8080 selah-storybook:dev`。以瀏覽器開啟 `http://127.0.0.1:18081/`，它顯示 Storybook，側欄有 Button、Icon 與 design token 的頁面；`/iframe.html` 與 `/index.json` 回 `200`。結束後執行 `docker rm --force selah-storybook`。
 - **Token 的 alias**：把 `frontend/packages/tokens/tokens/semantic.json` 中一個 semantic token 的 alias 改指另一個 base token，再執行 `pnpm --filter @selah/tokens build`。`frontend/packages/tokens/dist/tokens.css` 的 CSS 變數與 `dist/tailwind.css` 的 `@theme` 改成新的值。
 - **對比檢查**：把 `ink-faint` 的深色值改成接近 `card` 的顏色，再執行 `pnpm --filter @selah/tokens check; echo "exit $?"`。輸出有一列 `ink-faint on card (dark theme): <比值>:1, needs at least 3:1`，`exit` 後的數字是 1。還原後輸出沒有任何一列，數字是 0。

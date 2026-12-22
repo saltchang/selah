@@ -259,6 +259,7 @@ const isWide = () =>
 
 // Regression for issue #159: the title of a single version could not follow the Buttons before it.
 export const TitleStart: Story = {
+  tags: ["untranslated"],
   render: () => (
     <div className="h-80">
       <ServiceChrome

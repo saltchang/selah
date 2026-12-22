@@ -151,6 +151,7 @@ export const ScoreDark: Story = { ...Score, ...dark };
 
 const wide = () => innerWidth >= 1200;
 
+// Regression for issue #159: the large text of service mode had no size of its own.
 export const ServiceLarge: Story = {
   args: {
     size: "service",
@@ -172,6 +173,7 @@ export const ServiceLarge: Story = {
   },
 };
 
+// Regression for issue #159: the extra large text of service mode had no size of its own.
 export const ServiceExtraLarge: Story = {
   args: { size: "service", textSize: "xl", kind: "bridge" },
   play: async () => {

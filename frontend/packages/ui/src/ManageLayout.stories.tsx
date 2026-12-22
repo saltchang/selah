@@ -175,8 +175,7 @@ export const NarrowKeyboard: Story = {
   },
 };
 
-// Issue #159: the prototype's rail holds the logo at the top and the way back at the bottom. It marks the current page
-// with a gold icon and a gold line at the start.
+// Issue #159: the prototype's rail holds the logo at the top and the way back at the bottom.
 const railSlots = {
   railHeader: (
     <span className="text-fs-3xs text-ink-mute">
@@ -189,6 +188,7 @@ const railSlots = {
     </Link>
   ),
 } as const;
+// Issue #159: the prototype's rail marks the current page with a gold icon and a gold line at the start.
 export const WithHeaderAndFooter: Story = {
   ...viewport(1200),
   parameters: { layout: "fullscreen" },
@@ -239,7 +239,7 @@ export const WithHeaderAndFooterDark: Story = {
   globals: { ...WithHeaderAndFooter.globals, ...dark.globals },
 };
 
-// Below the xl breakpoint, the popover of the menu holds the same header and footer.
+// Issue #159: below the xl breakpoint, the popover of the menu holds the same header and footer.
 export const NarrowWithHeaderAndFooter: Story = {
   ...viewport(1199),
   args: railSlots,

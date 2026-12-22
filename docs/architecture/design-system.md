@@ -28,7 +28,7 @@
    - 元件以 class 指定它是哪個元件，以 `data-*` 屬性指定 variant 與狀態，如 `<button class="selah-button" data-variant="primary">`。React Aria Components 設定狀態的屬性，如 `data-hovered`。
 6. 每個互動元件的觸控目標至少 44 × 44 CSS pixel。外觀小於 44 px 的元件以透明的點擊範圍補足。
 7. 元件不含資料存取與 route。`@selah/ui` 的連結經 React Aria Components 的 `RouterProvider` 導覽，不匯入 TanStack Router。
-8. `@selah/ui` 與 `@selah/ui-domain` 的元件不含要翻譯的文字：標籤與訊息由使用它的畫面以 props 傳入。React Aria Components 內建的螢幕報讀文字依 `@selah/ui` 的 `I18nProvider` 的語系顯示，畫面不直接使用 React Aria Components 的 `I18nProvider`。元件 story 的範例文字以 `@selah/ui/storyText` 的 `text(正體中文, 英文)` 寫出兩種語言。Story 只有歌名、人名、和弦或數字等不翻譯的內容時，直接在該 story 的 `tags` 寫 `untranslated`，因為 Storybook 的 index 不讀展開語法帶入的 tag。
+8. `@selah/ui` 與 `@selah/ui-domain` 的元件不含要翻譯的文字：標籤與訊息由使用它的畫面以 props 傳入。React Aria Components 內建的螢幕報讀文字依 `@selah/ui` 的 `I18nProvider` 的語系顯示，畫面不直接使用 React Aria Components 的 `I18nProvider`。元件 story 的範例文字以 `@selah/ui/storyText` 的 `text(正體中文, 英文)` 寫出兩種語言。Story 的畫面只有歌名、人名、和弦或數字等不翻譯的文字時，在該 story 或 `meta` 的 `tags` 直接寫 `untranslated`，因為 Storybook 的 index 不讀展開語法帶入的 tag。
 9. 每個套件在自己的 `package.json` 宣告它匯入的套件，並只以 `exports` 讓其他套件匯入。套件不以相對路徑匯入套件外的檔案。
 
 ## 六種畫面

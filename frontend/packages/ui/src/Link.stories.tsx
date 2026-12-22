@@ -79,7 +79,7 @@ export const InlineKeyboard: Story = {
   },
 };
 
-// Regression for issue #159: each text link had an underline, and a chip did not show that it is the current one.
+// Regression for issue #159: each text link had an underline.
 export const Plain: Story = {
   args: { variant: "plain", children: text("所有歌單", "All playlists") },
   play: async () => {
@@ -93,6 +93,7 @@ export const Plain: Story = {
 };
 export const PlainDark: Story = { ...Plain, ...dark };
 
+// Regression for issue #159: a chip did not show that it is the current one.
 export const CurrentChip: Story = {
   args: { variant: "chip", "aria-current": "true" },
   play: async () => {

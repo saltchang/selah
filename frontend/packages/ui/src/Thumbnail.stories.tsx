@@ -53,6 +53,7 @@ const iconOf =
 
 // Issue #159: the sizes of the prototype's shortcuts, versions, albums and pending invitations.
 export const Sizes: Story = {
+  tags: ["untranslated"],
   ...viewport(1200),
   render: () => (
     <div className="flex items-start gap-4">
@@ -126,10 +127,12 @@ export const Sizes: Story = {
   },
 };
 export const SizesDark: Story = {
+  tags: ["untranslated"],
   ...Sizes,
   globals: { ...Sizes.globals, ...dark.globals },
 };
 
+// Issue #159: the prototype's cover is 132 px wide below the sm breakpoint.
 export const CoverNarrow: Story = {
   ...viewport(639),
   args: {
@@ -146,6 +149,7 @@ export const CoverNarrow: Story = {
   },
 };
 
+// Issue #159: the prototype's cover is 156 px wide below the md breakpoint.
 export const CoverMedium: Story = {
   ...CoverNarrow,
   ...viewport(767),

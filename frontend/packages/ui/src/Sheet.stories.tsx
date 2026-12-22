@@ -74,8 +74,7 @@ export const Keyboard: Story = {
   },
 };
 
-// Issue #159: the drawer of the prototype's member menu has no visible title. It is 320 px wide, and 360 px from the xl
-// breakpoint.
+// Issue #159: the drawer of the prototype's member menu has no visible title.
 const drawer = {
   isOpen: true,
   position: "right",
@@ -92,6 +91,7 @@ const expectDrawer = async (width: number) => {
     "selah-visually-hidden",
   );
 };
+// Issue #159: the drawer is 320 px wide below the xl breakpoint.
 export const Drawer: Story = {
   ...viewport(1199),
   args: drawer,
@@ -101,6 +101,7 @@ export const DrawerDark: Story = {
   ...Drawer,
   globals: { ...Drawer.globals, ...dark.globals },
 };
+// Issue #159: the drawer is 360 px wide from the xl breakpoint.
 export const DrawerWide: Story = {
   ...viewport(1200),
   args: drawer,

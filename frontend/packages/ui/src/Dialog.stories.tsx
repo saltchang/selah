@@ -126,7 +126,7 @@ export const Large: Story = {
 };
 export const LargeDark: Story = { ...Large, ...dark };
 
-// Issue #159: the title of the prototype's new playlist is 28 px, and that of its version report is 19 px.
+// Issue #159: the title of the prototype's new playlist is 28 px.
 export const TitleLarge: Story = {
   args: {
     isOpen: true,
@@ -141,6 +141,7 @@ export const TitleLarge: Story = {
     });
   },
 };
+// Issue #159: the title of the prototype's version report is 19 px.
 export const TitleSmall: Story = {
   args: { isOpen: true, titleSize: "sm" },
   play: async () => {

@@ -95,7 +95,7 @@ export const Keyboard: Story = {
 };
 
 export const OneLetterKeyboard: Story = {
-  tags: ["!dev"],
+  tags: ["!dev", "untranslated"],
   args: {
     "aria-label": text("調性", "Key"),
     defaultSelectedKeys: [],

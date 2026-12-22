@@ -24,6 +24,7 @@ function Zoomable(args: Readonly<ZoomToolbarProps>) {
 
 const meta = {
   component: ZoomToolbar,
+  tags: ["untranslated"],
   args: {
     label: text("縮放", "Zoom"),
     zoom: 1.2,

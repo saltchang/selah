@@ -85,7 +85,7 @@ export const TraditionalChinese: Story = {
 };
 
 export const English: Story = {
-  tags: ["!dev"],
+  tags: ["!dev", "untranslated"],
   args: { label: "Key" },
   globals: { locale: "en" },
   play: async () => {

@@ -119,7 +119,7 @@ const versions = [
 const rowOf = (name: string) => () => screen.getByRole("row", { name });
 const list = () => screen.getByRole("grid");
 
-// Regression for issue #159: every list had the frame, the white background and the solid lines of a card.
+// Regression for issue #159: a dashed list had the frame, the white background and the solid lines of a card.
 export const Dashed: Story = {
   args: { variant: "dashed", selectionMode: "none", children: versions },
   play: async () => {
@@ -150,6 +150,7 @@ export const Dashed: Story = {
 };
 export const DashedDark: Story = { ...Dashed, ...dark };
 
+// Regression for issue #159: a plain list had the frame and the lines of a card.
 export const Plain: Story = {
   args: { variant: "plain", selectionMode: "none", children: versions },
   play: async () => {
@@ -172,6 +173,7 @@ export const Plain: Story = {
 };
 export const PlainDark: Story = { ...Plain, ...dark };
 
+// Regression for issue #159: an inset list had the frame and the solid lines of a card.
 export const Inset: Story = {
   args: { variant: "inset", selectionMode: "none", children: versions },
   play: async () => {

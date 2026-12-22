@@ -13,19 +13,37 @@ const stories = Object.values(index.entries).filter(
 );
 const components = Map.groupBy(stories, ({ id }) => id.split("--")[0] ?? id);
 
-// The text that a story shows and the text that it gives a screen reader.
+// The text on the screen. In a story without text, such as an icon, the names that a screen reader reads. The names do
+// not count in a story with text: React Aria Components translates its built-in names, which would hide sample text in
+// one language.
 const readText = () => {
-  const named = Array.from(
-    document.body.querySelectorAll("*"),
-    (element: Readonly<Pick<Element, "getAttribute">>) =>
-      [
-        ...["aria-label", "aria-valuetext", "placeholder", "alt"].map((name) =>
-          element.getAttribute(name),
-        ),
-        element instanceof HTMLInputElement ? element.value : null,
-      ].filter(Boolean),
-  );
-  return [document.body.innerText, ...named.flat()].join("\n");
+  const read = (attributes: readonly string[]): string =>
+    [
+      document.body.innerText.trim(),
+      ...Array.from(
+        document.body.querySelectorAll("*"),
+        (
+          element: Readonly<Pick<Element, "checkVisibility" | "getAttribute">>,
+        ) =>
+          element.checkVisibility()
+            ? [
+                ...attributes.map((name) => element.getAttribute(name)),
+                element instanceof HTMLInputElement ? element.value : null,
+              ]
+            : [],
+      ).flat(),
+    ]
+      .filter(Boolean)
+      .join("\n");
+  const withNames = read(["aria-label", "aria-valuetext", "alt"]);
+  const hideNames = Object.assign(document.createElement("style"), {
+    textContent:
+      '[style*="clip"], .selah-visually-hidden { display: none !important }',
+  });
+  document.head.append(hideNames);
+  const shown = read(["placeholder"]);
+  hideNames.remove();
+  return shown === "" ? withNames : shown;
 };
 
 const textsIn = async (
@@ -70,6 +88,9 @@ const pickLanguage = async (page: Page, language: string): Promise<void> => {
   await page.getByRole("option", { name: language }).click();
 };
 
+// The page of the story loads again after a switch.
+const LOADED = { timeout: 20_000 };
+
 test("the toolbar switches the sample text of a story and keeps the theme", async ({
   page,
 }: {
@@ -77,16 +98,16 @@ test("the toolbar switches the sample text of a story and keeps the theme", asyn
 }) => {
   await page.goto("/?path=/story/alertdialog--default&globals=theme:dark");
   const preview = page.frameLocator("#storybook-preview-iframe");
-  await expect(preview.getByText("發布這個版本？")).toBeVisible();
+  await expect(preview.getByText("發布這個版本？")).toBeVisible(LOADED);
   await pickLanguage(page, "English");
-  await expect(preview.getByText("Publish the version?")).toBeVisible();
+  await expect(preview.getByText("Publish the version?")).toBeVisible(LOADED);
   await expect(preview.locator("html")).toHaveAttribute("lang", "en");
   await expect(preview.locator('meta[name="color-scheme"]')).toHaveAttribute(
     "content",
     "dark",
   );
   await pickLanguage(page, "正體中文");
-  await expect(preview.getByText("發布這個版本？")).toBeVisible();
+  await expect(preview.getByText("發布這個版本？")).toBeVisible(LOADED);
 });
 
 test("the Board opens its component stories in the language of the toolbar", async ({

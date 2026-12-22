@@ -14,12 +14,15 @@ const songs: readonly Song[] = [
   { id: "faithful", title: "Great Is Thy Faithfulness" },
 ];
 
+const indexText = (index: number): string =>
+  text(`索引 ${index}`, `Index ${index}`);
+
 function Paged(args: Readonly<SwipePagerProps<Song>>) {
   const [index, setIndex] = useState(args.index);
   return (
     <div className="flex h-80 max-w-md flex-col gap-2">
       <SwipePager {...args} index={index} onIndexChange={setIndex} />
-      <p className="text-fs-xs text-ink-mute">Index {index}</p>
+      <p className="text-fs-xs text-ink-mute">{indexText(index)}</p>
     </div>
   );
 }
@@ -54,7 +57,7 @@ const track = (): HTMLElement => {
 
 const expectOn = async (index: number, label: string) =>
   waitFor(async () => {
-    await expect(screen.getByText(`Index ${index}`)).toBeInTheDocument();
+    await expect(screen.getByText(indexText(index))).toBeInTheDocument();
     await expect(screen.getByRole("status")).toHaveTextContent(label);
   });
 
@@ -81,7 +84,7 @@ export const Disabled: Story = {
     const element = track();
     element.scrollBy({ left: element.clientWidth, behavior: "instant" });
     await waitFor(async () => expect(element.scrollLeft).toBe(0));
-    await expect(screen.getByText("Index 0")).toBeInTheDocument();
+    await expect(screen.getByText(indexText(0))).toBeInTheDocument();
   },
 };
 

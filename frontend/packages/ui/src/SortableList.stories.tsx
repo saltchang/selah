@@ -33,6 +33,7 @@ function Reorderable(args: Readonly<SortableListProps<SortableItem>>) {
 
 const meta = {
   component: SortableList,
+  tags: ["untranslated"],
   args: {
     "aria-label": text("歌單", "Playlist"),
     items: songs,
