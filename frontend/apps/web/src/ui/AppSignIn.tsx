@@ -8,7 +8,7 @@ import { StateView } from "@selah/ui/StateView";
 import { useQuery } from "@tanstack/react-query";
 import { useActionState } from "react";
 import { endsSession, errors, LoadError } from "./errors";
-import type { ListMusicWorks } from "./MusicWorkList";
+import type { ListMusicWorks } from "./queries";
 import { PageTitle } from "./PageTitle";
 
 /** Authorizes the Tauri App and returns the deep link that hands the App authorization code to it. */

@@ -10,6 +10,7 @@ import { StateView } from "@selah/ui/StateView";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionState, useState } from "react";
 import { errors, LoadError } from "./errors";
+import { savedMusicWorksQuery } from "./queries";
 import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
 
 export interface OfflineActions {
@@ -18,8 +19,6 @@ export interface OfflineActions {
   /** Reads the versions and score files from the device. */
   readonly scoreFiles: ScoreFileActions;
 }
-
-const queryKey = ["saved-music-works"];
 
 const messages = {
   save: /*i18n*/ {
@@ -45,18 +44,18 @@ type Saving = "saved" | "notSaved" | null;
 
 export function SaveToDevice({
   work,
-  save,
+  offline,
 }: {
   readonly work: MusicWorkSummary;
-  readonly save: OfflineActions["save"];
+  readonly offline: OfflineActions;
 }) {
   const { _ } = useLingui();
   const queryClient = useQueryClient();
   const [saving, submit, pending] = useActionState(
     async (): Promise<Saving> => {
-      const result = await save(work);
+      const result = await offline.save(work);
       if (!result.ok) return "notSaved";
-      await queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries(savedMusicWorksQuery(offline.works));
       return "saved";
     },
     null,
@@ -124,16 +123,7 @@ export function SavedMusicWorks({
   readonly offline: OfflineActions;
 }) {
   const { _ } = useLingui();
-  const query = useQuery({
-    queryKey,
-    // Drops the list once the section unmounts, so it never shows works that sign-out deleted from the device.
-    gcTime: 0,
-    queryFn: async () => {
-      const result = await offline.works();
-      if (!result.ok) throw new LoadError(result.error);
-      return result.value;
-    },
-  });
+  const query = useQuery(savedMusicWorksQuery(offline.works));
   if (query.error instanceof LoadError)
     return (
       <StateView state="error" title={_(errors[query.error.appError.kind])} />

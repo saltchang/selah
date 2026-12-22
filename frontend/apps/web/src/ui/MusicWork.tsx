@@ -9,6 +9,7 @@ import { Banner } from "@selah/ui/Banner";
 import { Button } from "@selah/ui/Button";
 import { Card } from "@selah/ui/Card";
 import { Form } from "@selah/ui/Form";
+import { Link } from "@selah/ui/Link";
 import { SectionHeading } from "@selah/ui/SectionHeading";
 import { TextField } from "@selah/ui/TextField";
 import { useActionState, useState } from "react";
@@ -35,16 +36,10 @@ const messages = {
     id: "library.musicWorks.versions",
     message: "{count, plural, one {# version} other {# versions}}",
   },
-  edit: /*i18n*/ {
-    id: "library.updateMusicWork.edit",
-    message: "Edit “{title}”",
-  },
   scores: /*i18n*/ {
     id: "library.musicWork.scores",
     message: "Scores of “{title}”",
   },
-  save: /*i18n*/ { id: "library.updateMusicWork.save", message: "Save" },
-  cancel: /*i18n*/ { id: "common.cancel", message: "Cancel" },
   invalidTitle: /*i18n*/ {
     id: "library.musicWork.invalidTitle",
     message: "Enter a title of 1 to 200 characters.",
@@ -128,103 +123,36 @@ export function CreateMusicWorkForm({
   );
 }
 
-function EditTitleForm({
-  work,
-  update,
-  onDone,
-  onChanged,
-  onStale,
-}: {
-  readonly work: MusicWorkSummary;
-  readonly update: UpdateMusicWork;
-  readonly onDone: () => void;
-  readonly onChanged: (work: MusicWorkSummary) => void;
-  /** Reloads the work and resolves to the reason it could not, or `null`. */
-  readonly onStale: () => Promise<AppErrorKind | null>;
-}) {
-  const { _ } = useLingui();
-  const [attempt, submit, pending] = useActionState(
-    async (_previous: Attempt, form: Readonly<FormData>): Promise<Attempt> => {
-      const title = textOf(form, "title");
-      const result = await update(work, { title });
-      if (!result.ok && result.error.kind === "conflict")
-        return { title, failure: (await onStale()) ?? "conflict" };
-      if (!result.ok) return { title, failure: result.error.kind };
-      onChanged(result.value);
-      onDone();
-      return firstAttempt;
-    },
-    { title: work.title, failure: null },
-  );
-
-  return (
-    <Form
-      action={submit}
-      aria-label={_({ ...messages.edit, values: { title: work.title } })}
-    >
-      {attempt.failure && (
-        <Banner tone="danger">{_(failures[attempt.failure])}</Banner>
-      )}
-      <div className={formRow}>
-        <TitleField defaultValue={attempt.title} />
-        <div className="flex gap-2">
-          <Button type="submit" isDisabled={pending}>
-            {_(messages.save)}
-          </Button>
-          <Button variant="ghost" onPress={onDone}>
-            {_(messages.cancel)}
-          </Button>
-        </div>
-      </div>
-    </Form>
-  );
-}
-
 export function MusicWorkItem({
   work,
-  update,
   scoreFiles,
-  save,
-  onChanged,
-  onStale,
+  offline,
 }: {
   readonly work: MusicWorkSummary;
-  readonly update: UpdateMusicWork;
   readonly scoreFiles: ScoreFileActions;
-  readonly save: OfflineActions["save"];
-  readonly onChanged: (work: MusicWorkSummary) => void;
-  readonly onStale: () => Promise<AppErrorKind | null>;
+  readonly offline: OfflineActions;
 }) {
   const { _ } = useLingui();
-  const [editing, setEditing] = useState(false);
   const [showingScores, setShowingScores] = useState(false);
-  const { title, versionCount } = work;
+  const { id, title, versionCount } = work;
 
   return (
     <li>
       <Card>
         <div className="flex flex-col gap-3">
           <p className="font-sans text-fs-lg font-semibold text-ink">
-            {title}{" "}
+            <Link
+              variant="plain"
+              href={`/works/${id}`}
+              routerOptions={{ state: { panel: true }, resetScroll: false }}
+            >
+              {title}
+            </Link>{" "}
             <span className="text-fs-xs font-normal text-ink-mute">
               · {_({ ...messages.versions, values: { count: versionCount } })}
             </span>
           </p>
-          {editing ? (
-            <EditTitleForm
-              work={work}
-              update={update}
-              onDone={() => setEditing(false)}
-              onChanged={onChanged}
-              onStale={onStale}
-            />
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            {editing ? null : (
-              <Button variant="secondary" onPress={() => setEditing(true)}>
-                {_({ ...messages.edit, values: { title } })}
-              </Button>
-            )}
+          <div>
             <Button
               variant="secondary"
               aria-expanded={showingScores}
@@ -233,9 +161,9 @@ export function MusicWorkItem({
               {_({ ...messages.scores, values: { title } })}
             </Button>
           </div>
-          <SaveToDevice work={work} save={save} />
+          <SaveToDevice work={work} offline={offline} />
           {showingScores && (
-            <ScoreFiles musicWorkId={work.id} actions={scoreFiles} />
+            <ScoreFiles musicWorkId={id} actions={scoreFiles} />
           )}
         </div>
       </Card>

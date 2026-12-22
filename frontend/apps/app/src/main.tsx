@@ -1,4 +1,4 @@
-import { signOut } from "@selah/core/application/identity";
+import { currentRole, signOut } from "@selah/core/application/identity";
 import {
   createMusicWork,
   getMusicWork,
@@ -33,6 +33,7 @@ await activate(pickLocale(navigator.languages));
 const origin = window.location.origin;
 const storage = indexedDbStorage();
 const fetch = forgettingRevokedSession(appFetch(), storage.clear);
+const gateway = identityGateway(origin, fetch);
 const reader = musicWorkReader(origin, fetch);
 const writer = musicWorkWriter(origin, fetch);
 const versionReader = scoreFileReader(origin, fetch);
@@ -47,6 +48,7 @@ if (root) {
           get: getMusicWork(reader),
           create: createMusicWork(writer),
           update: updateMusicWork(writer),
+          role: currentRole(gateway),
           scoreFiles: {
             versions: listVersions(versionReader),
             upload: uploadScoreFile(scoreFileWriter(origin, fetch)),
@@ -63,7 +65,7 @@ if (root) {
           },
         }}
         connection={appConnection()}
-        signOut={signOut(appSignOut(identityGateway(origin, fetch)), storage)}
+        signOut={signOut(appSignOut(gateway), storage)}
       />
     </StrictMode>,
   );

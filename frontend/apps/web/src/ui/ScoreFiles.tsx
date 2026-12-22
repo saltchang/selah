@@ -1,5 +1,4 @@
 import { useLingui } from "@lingui/react";
-import type { listVersions } from "@selah/core/application/scoreFile";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
 import {
   isReadable,
@@ -20,8 +19,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { errors, LoadError, type Message } from "./errors";
 import { textOf } from "./form";
+import { versionsQuery, type ListVersions } from "./queries";
 
-export type ListVersions = ReturnType<typeof listVersions>;
 export type UploadScoreFile = (
   versionId: string,
   scoreType: ScoreType,
@@ -40,14 +39,15 @@ export interface ScoreFileActions {
   readonly read: ReadScoreFile;
 }
 
+export const versionName: Message = /*i18n*/ {
+  id: "library.scoreFiles.version",
+  message: "Catalog number {number}",
+};
+
 const messages = {
   loading: /*i18n*/ {
     id: "library.scoreFiles.loading",
     message: "Loading versions…",
-  },
-  version: /*i18n*/ {
-    id: "library.scoreFiles.version",
-    message: "Catalog number {number}",
   },
   none: /*i18n*/ {
     id: "library.scoreFiles.none",
@@ -239,7 +239,7 @@ function VersionScores({
     <li className="flex flex-col gap-3">
       <SectionHeading
         title={_({
-          ...messages.version,
+          ...versionName,
           values: { number: version.catalogNumber },
         })}
       />
@@ -286,15 +286,8 @@ export function ScoreFiles({
 }) {
   const { _ } = useLingui();
   const queryClient = useQueryClient();
-  const queryKey = ["versions", source, musicWorkId];
-  const query = useQuery({
-    queryKey,
-    queryFn: async () => {
-      const result = await actions.versions(musicWorkId);
-      if (!result.ok) throw new LoadError(result.error);
-      return result.value;
-    },
-  });
+  const versions = versionsQuery(actions.versions, musicWorkId, source);
+  const query = useQuery(versions);
 
   return (
     <div className="flex flex-col gap-4 border-t border-line pt-4">
@@ -310,7 +303,7 @@ export function ScoreFiles({
             key={version.id}
             version={version}
             actions={actions}
-            onUploaded={() => void queryClient.invalidateQueries({ queryKey })}
+            onUploaded={() => void queryClient.invalidateQueries(versions)}
           />
         ))}
       </ul>
