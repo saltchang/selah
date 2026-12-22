@@ -43,6 +43,7 @@
   height: var(--spacing-hit-min);
   padding-inline: calc(var(--spacing) * 4);
   color: var(--color-ink-mute);
+  font-size: var(--text-fs-sm);
   font-weight: 500;
   cursor: default;
   isolation: isolate;
@@ -85,5 +86,6 @@
 }
 
 .selah-tab-panel {
+  font-size: var(--text-fs-md);
   color: var(--color-ink);
 }

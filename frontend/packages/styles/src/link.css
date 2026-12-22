@@ -23,6 +23,7 @@
     border: var(--border-width-thin) solid var(--color-ink-faint);
     border-radius: var(--radius-full);
     color: var(--color-ink-soft);
+    font-size: var(--text-fs-2xs);
     text-decoration-line: none;
 
     /* Makes the hit target 44 px high. */

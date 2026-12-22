@@ -18,6 +18,7 @@
   outline: 0;
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: var(--text-fs-md);
   cursor: default;
   -webkit-user-select: none;
   user-select: none;

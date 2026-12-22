@@ -59,7 +59,7 @@ export const Issue159LabelAndChords: Story = {
   play: async () => {
     const label = await screen.findByText("Verse 1");
     await expectMeasures(() => label, { fontSize: 12, color: "gold-text" });
-    const chord = screen.getByText(/^G {8}G7/);
+    const chord = screen.getByText(/^G +G7/);
     await expectMeasures(() => chord, { color: "gold-text" });
   },
 };

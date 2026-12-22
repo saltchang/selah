@@ -9,6 +9,7 @@
 
 .selah-lyric-section-label {
   margin-bottom: calc(var(--spacing) * 2);
+  font-size: var(--text-fs-3xs);
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -28,13 +29,13 @@
 
   .selah-lyric-section[data-size="service"] > & {
     margin-bottom: calc(var(--spacing) * 4);
-    color: inherit;
     font-size: var(--text-fs-2xs);
   }
 }
 
 .selah-lyric-section-chords {
   display: block;
+  color: var(--color-gold-text);
   font-family: var(--font-mono);
   font-size: var(--text-fs-sm);
   font-weight: 500;
@@ -67,6 +68,5 @@
 
   .selah-lyric-section[data-size="service"][data-kind="chorus"] & {
     color: var(--color-gold-text);
-    font-size: inherit;
   }
 }

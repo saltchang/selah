@@ -7,6 +7,7 @@
   background-color: var(--color-paper-soft);
   color: var(--color-ink-soft);
   font-family: var(--font-sans);
+  font-size: var(--text-fs-xs);
 
   &[data-tone="warning"] {
     background-color: var(--color-selected);
