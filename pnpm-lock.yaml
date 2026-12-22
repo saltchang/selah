@@ -300,6 +300,9 @@ importers:
 
   frontend/apps/storybook:
     dependencies:
+      '@selah/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@selah/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -315,6 +318,9 @@ importers:
       '@selah/ui-domain':
         specifier: workspace:*
         version: link:../../packages/ui-domain
+      '@tanstack/react-router':
+        specifier: 1.171.0
+        version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1

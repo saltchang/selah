@@ -15,6 +15,11 @@ type Screen = Readonly<{
 const heading = (page: Page, name: string) =>
   expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 
+const firstWorkLink = async (page: Page) => {
+  await page.goto("/");
+  return page.getByRole("link", { name: "Music work 0001" });
+};
+
 const screens: readonly Screen[] = [
   {
     name: "sign-in",
@@ -70,14 +75,30 @@ const screens: readonly Screen[] = [
     },
   },
   {
-    name: "edit-and-scores",
+    name: "music-work",
+    visitor: false,
+    open: async (page) => {
+      const link = await firstWorkLink(page);
+      await page.goto((await link.getAttribute("href")) ?? "");
+      await heading(page, "Music work 0001");
+    },
+  },
+  {
+    name: "music-work-edit",
+    visitor: false,
+    open: async (page) => {
+      await (await firstWorkLink(page)).click();
+      const panel = page.getByRole("dialog", { name: "Music work 0001" });
+      await panel.getByRole("button", { name: "編輯" }).click();
+      await expect(panel.getByLabel("詮釋說明")).toBeVisible();
+    },
+  },
+  {
+    name: "scores",
     visitor: false,
     open: async (page) => {
       await page.goto("/");
       const first = page.getByRole("main").getByRole("listitem").first();
-      await first
-        .getByRole("button", { name: "修改「Music work 0001」" })
-        .click();
       await first
         .getByRole("button", { name: "「Music work 0001」的樂譜" })
         .click();

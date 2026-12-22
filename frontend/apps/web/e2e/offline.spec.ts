@@ -78,6 +78,33 @@ test("opens a saved work and its PDF score file offline", async ({
   await page.context().setOffline(false);
 });
 
+test("opens the detail of a saved work offline, without its background and without editing", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const title = `E2E offline detail ${Date.now()}`;
+  await saveToDevice(page, title);
+  await page
+    .getByRole("region", { name: "在這個頁面新增的作品" })
+    .getByRole("link", { name: title })
+    .click();
+  const panel = page.getByRole("dialog", { name: title });
+  await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
+
+  await page.context().setOffline(true);
+  await expect(panel.getByRole("button", { name: "編輯" })).toBeDisabled();
+  await page.reload();
+
+  await expect(panel.getByText("背景說明需要連線。")).toBeVisible();
+  await expect(panel.getByText("詮釋說明需要連線。")).toBeVisible();
+  await expect(panel.getByText(/^編號 \d+$/u)).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "編輯", disabled: false }),
+  ).toHaveCount(0);
+  await page.context().setOffline(false);
+});
+
 test("says that a work is not available offline when the device cannot store it", async ({
   page,
 }: {

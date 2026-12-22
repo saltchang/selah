@@ -186,7 +186,6 @@ export function MusicWorkFields({
           <Failure kind={failure} onReload={onReload} />
         )}
         <>
-          {" "}
           {fields.map(({ name, error, description, look }) => (
             <TextField
               key={name}
@@ -202,7 +201,7 @@ export function MusicWorkFields({
               errorMessage={_(error)}
             />
           ))}
-        </>{" "}
+        </>
       </Form>
     </div>
   );
