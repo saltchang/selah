@@ -1,12 +1,13 @@
 import { useLingui } from "@lingui/react";
 import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import type { Version } from "@selah/core/domain/scoreFile";
+import { Button } from "@selah/ui/Button";
 import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, type ReactElement } from "react";
 import { reasonOf, type Message } from "./errors";
-import { fieldLabels } from "./MusicWorkFields";
+import { fieldLabels } from "./musicWorkLabels";
 import { versionsQuery, type ListVersions } from "./queries";
 import { versionName } from "./ScoreFiles";
 
@@ -20,6 +21,7 @@ const messages = {
     id: "library.musicWork.noVersions",
     message: "No versions yet.",
   },
+  retry: /*i18n*/ { id: "common.retry", message: "Try again" },
   missing: /*i18n*/ {
     id: "library.musicWork.missing",
     message: "No {field} yet.",
@@ -71,7 +73,9 @@ export function ServerVersions({
   versions: ListVersions;
 }>) {
   const { _ } = useLingui();
-  const { data, error } = useQuery(versionsQuery(versions, musicWorkId));
+  const { data, error, refetch } = useQuery(
+    versionsQuery(versions, musicWorkId),
+  );
   if (data !== undefined) return <VersionList versions={data} />;
   return error === null ? (
     <StateView
@@ -80,7 +84,16 @@ export function ServerVersions({
       title={_(messages.loadingVersions)}
     />
   ) : (
-    <StateView state="error" variant="row" title={_(reasonOf(error))} />
+    <StateView
+      state="error"
+      variant="row"
+      title={_(reasonOf(error))}
+      action={
+        <Button variant="secondary" onPress={() => void refetch()}>
+          {_(messages.retry)}
+        </Button>
+      }
+    />
   );
 }
 

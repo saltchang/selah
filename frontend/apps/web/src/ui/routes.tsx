@@ -293,6 +293,8 @@ const homeRoute = createRoute({
 const workRoute = createRoute({
   getParentRoute: () => libraryRoute,
   path: "/works/$workId",
+  // While the code of the detail loads, the list stays in view and keeps the focus, which returns to it on close.
+  wrapInSuspense: true,
   // The router changes its location before its matches, so a screen that read the location would show the panel as a
   // page while it closes, and lose the list under it.
   beforeLoad: ({
@@ -502,7 +504,17 @@ const routeTree = rootRoute.addChildren([
 
 /** The router of a client's screens. The web client and the Tauri App share these routes. */
 export const clientRouter = (client: Client) =>
-  createRouter({ routeTree, context: client, scrollRestoration: true });
+  createRouter({
+    routeTree,
+    context: client,
+    // The side panel opens by scrolling itself into view and takes the focus once that scroll ends. Restoring its scroll
+    // position would skip the scroll, and the panel would never take the focus.
+    scrollRestoration: ({
+      location,
+    }: {
+      readonly location: { readonly state: { readonly panel?: boolean } };
+    }) => location.state.panel !== true,
+  });
 
 export type ClientRouter = ReturnType<typeof clientRouter>;
 

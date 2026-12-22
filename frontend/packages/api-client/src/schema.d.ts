@@ -424,10 +424,11 @@ export interface components {
             /** @enum {string} */
             role: "administrator" | "editor" | "contributor" | "viewer";
         };
+        Title: string;
         MusicWorkItem: {
             /** Format: uuid */
             id: string;
-            title: string;
+            title: components["schemas"]["Title"];
             version_count: number;
             /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
             revision: number;
@@ -438,7 +439,7 @@ export interface components {
             next_cursor: string | null;
         };
         NewMusicWork: {
-            title: string;
+            title: components["schemas"]["Title"];
         };
         /** @description The subtitle, such as the title in another language, or `null` without one. */
         Subtitle: string | null;
@@ -451,7 +452,7 @@ export interface components {
         MusicWork: {
             /** Format: uuid */
             id: string;
-            title: string;
+            title: components["schemas"]["Title"];
             version_count: number;
             /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
             revision: number;
@@ -461,7 +462,7 @@ export interface components {
             interpretation: components["schemas"]["Interpretation"];
         };
         MusicWorkChange: {
-            title?: string;
+            title?: components["schemas"]["Title"];
             subtitle?: components["schemas"]["Subtitle"];
             year?: components["schemas"]["Year"];
             background?: components["schemas"]["Background"];

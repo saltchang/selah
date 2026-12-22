@@ -59,7 +59,7 @@ export const errors: Record<AppErrorKind, Message> = {
   },
 };
 
-const kindOf = (error: Readonly<Error> | null): AppErrorKind | null =>
+export const kindOf = (error: Readonly<Error> | null): AppErrorKind | null =>
   error instanceof LoadError ? error.appError.kind : null;
 
 export const isKind = (

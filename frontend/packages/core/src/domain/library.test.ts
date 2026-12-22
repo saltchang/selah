@@ -40,12 +40,12 @@ test("trims a field, ends its lines with \\n and composes its characters", () =>
   const result = parseMusicWorkFields({
     ...typed,
     title: "  Cafe\u0301 ",
-    background: "one\r\ntwo\r\n",
+    background: "one\r\n\ttwo\tthree\r\n",
   });
 
   expect(result).toMatchObject({
     ok: true,
-    value: { title: "Caf\u00e9", background: "one\ntwo" },
+    value: { title: "Caf\u00e9", background: "one\n two three" },
   });
 });
 
@@ -64,7 +64,7 @@ test.each([
 test.each([
   ["title", ""],
   ["title", "a".repeat(201)],
-  ["title", "a\tb"],
+  ["title", "a\u0007b"],
   ["subtitle", "a".repeat(201)],
   ["subtitle", "a\nb"],
   ["year", "0"],
@@ -73,7 +73,7 @@ test.each([
   ["year", "1779.5"],
   ["year", "1e3"],
   ["background", "a".repeat(10_001)],
-  ["background", "a\tb"],
+  ["background", "a\u0007b"],
   ["interpretation", "a".repeat(10_001)],
 ])("refuses the %s %j", (field, text) => {
   expect(parseMusicWorkFields({ ...typed, [field]: text })).toEqual({

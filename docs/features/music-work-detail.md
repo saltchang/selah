@@ -4,14 +4,14 @@
 
 ## Sub-features
 
-- `music-work-detail.panel`：在作品列表按作品的標題後，side panel 在列表上方顯示作品詳情，網址變成 `/works/<id>`。關閉 side panel 後，列表與「在這個頁面新增的作品」保持原樣。
+- `music-work-detail.panel`：在作品列表按作品的標題後，side panel 在列表上方顯示作品詳情，網址變成 `/works/<id>`。Focus 移到 side panel，所以 Escape 可以關閉它。關閉 side panel 後，focus 回到作品的標題，列表與「在這個頁面新增的作品」保持原樣。以瀏覽器的「下一頁」重新開啟 side panel 時，focus 同樣移到 side panel。
 - `music-work-detail.page`：在新的分頁開啟 `/works/<id>` 時，client 以全頁顯示同一件作品。
 - `music-work-detail.record`：作品沒有副標題或年份時，畫面不顯示該欄位。沒有背景說明或詮釋說明時，畫面寫出「還沒有背景說明。」或「還沒有詮釋說明。」。背景說明與詮釋說明中的 HTML 標籤顯示為文字，段落保留。
-- `music-work-detail.edit`：管理者與編輯者按「編輯」後修改五個欄位，按「儲存」後畫面顯示新的值。修改後按「取消」、關閉 side panel 或離開網址時，畫面先請成員確認才放棄修改。
+- `music-work-detail.edit`：管理者與編輯者按「編輯」後修改五個欄位，按「儲存」後畫面顯示新的值。修改後按「取消」、關閉 side panel 或離開網址時，畫面先請成員確認才放棄修改。儲存期間欄位唯讀，「取消」與關閉按鈕停用；這時離開網址，client 等儲存成功後才離開。
 - `music-work-detail.validation`：標題是 1 到 200 個字元，副標題最多 200 個字元，年份是 1 到 9999 的整數，背景說明與詮釋說明各最多 10,000 個字元。不合法時，畫面在欄位旁顯示錯誤，並把 focus 移到第一個不合法的欄位。API 對同樣的值回 `422`。
-- `music-work-detail.conflict`：其他人在編輯期間修改了作品時，儲存失敗。表單上方寫出作品已被修改，並有「重新載入」按鈕。「重新載入」顯示最新的內容。
-- `music-work-detail.states`：作品詳情有載入中、讀取失敗與找不到作品的畫面。讀取失敗的畫面有「再試一次」按鈕。
-- `music-work-detail.offline`：裝置斷網時，「編輯」按鈕停用。作品只存在裝置上時，畫面顯示標題與版本，並寫出背景說明與詮釋說明需要連線。
+- `music-work-detail.conflict`：其他人在編輯期間修改了作品時，儲存失敗。表單上方寫出作品已被修改，並有「重新載入」按鈕。「重新載入」顯示最新的內容。讀不到最新的內容時，畫面在原本的內容上方寫出原因，並有「再試一次」按鈕。
+- `music-work-detail.states`：作品詳情有載入中、讀取失敗與找不到作品的畫面。讀取失敗的畫面有「再試一次」按鈕。只有版本讀取失敗時，版本區塊顯示原因與「再試一次」按鈕。
+- `music-work-detail.offline`：裝置斷網時，「編輯」按鈕停用。作品只存在裝置上時，畫面顯示標題與版本，並寫出背景說明與詮釋說明需要連線。成員從列表的「已存到裝置」開啟它。恢復連線後，畫面顯示全部欄位。
 - `music-work-detail.access`：`contributor` 與 `viewer` 看不到「編輯」按鈕，也看不到作品列表的「新增作品」表單。Client 以 `GET /api/v1/me` 讀權限角色，讀到之前不顯示這兩項操作。
 
 ## How to get to it (user POV)

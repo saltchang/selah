@@ -10,6 +10,7 @@ import { StateView } from "@selah/ui/StateView";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionState, useState } from "react";
 import { errors, LoadError } from "./errors";
+import { MusicWorkLink } from "./MusicWorkLink";
 import { savedMusicWorksQuery } from "./queries";
 import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
 
@@ -92,7 +93,7 @@ function SavedWork({
       <Card>
         <div className="flex flex-col gap-3">
           <p className="font-sans text-fs-lg font-semibold text-ink">
-            {work.title}
+            <MusicWorkLink work={work} />
           </p>
           <div>
             <Button

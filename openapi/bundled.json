@@ -1488,6 +1488,11 @@
           }
         }
       },
+      "Title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
       "MusicWorkItem": {
         "type": "object",
         "additionalProperties": false,
@@ -1503,9 +1508,7 @@
             "format": "uuid"
           },
           "title": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "$ref": "#/components/schemas/Title"
           },
           "version_count": {
             "type": "integer",
@@ -1550,9 +1553,7 @@
         ],
         "properties": {
           "title": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "$ref": "#/components/schemas/Title"
           }
         }
       },
@@ -1611,9 +1612,7 @@
             "format": "uuid"
           },
           "title": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "$ref": "#/components/schemas/Title"
           },
           "version_count": {
             "type": "integer",
@@ -1643,9 +1642,7 @@
         "additionalProperties": false,
         "properties": {
           "title": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "$ref": "#/components/schemas/Title"
           },
           "subtitle": {
             "$ref": "#/components/schemas/Subtitle"

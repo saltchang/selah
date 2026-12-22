@@ -222,15 +222,21 @@ test("says why a work could not load, and tries again", async () => {
   await recordTitle("Work 1");
 });
 
-test("says why the versions could not load", async () => {
+test("says why the versions could not load, and tries again", async () => {
+  const answers = [failing("unexpected"), () => ok(versions)];
   await show({
-    scoreFiles: { ...readable.scoreFiles, versions: failing("unexpected") },
+    scoreFiles: {
+      ...readable.scoreFiles,
+      versions: () => answers.shift()!(),
+    },
   });
 
   await recordTitle("Work 1");
   expect((await screen.findByRole("alert")).textContent).toContain(
     "伺服器發生錯誤",
   );
+  await press("再試一次");
+  expect(await screen.findByText("編號 101")).toBeDefined();
 });
 
 test.each<Role>(["contributor", "viewer"])(
@@ -345,6 +351,107 @@ test("asks the member to reload a work that someone else changed first", async (
 
   await press("重新載入");
   await recordTitle("Theirs");
+});
+
+test("says why the latest content did not load after a conflict, and tries again", async () => {
+  const theirs = { ...hymn, title: "Theirs", revision: 2 };
+  const reads = [() => ok(hymn), failing("unexpected"), () => ok(theirs)];
+  await show({ get: () => reads.shift()!(), update: failing("conflict") });
+
+  await press("編輯");
+  await fill("標題", "Mine");
+  await press("儲存");
+  await press("重新載入");
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "伺服器發生錯誤",
+  );
+  await press("再試一次");
+  await recordTitle("Theirs");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+const savingLater = () => {
+  const { promise, resolve } =
+    Promise.withResolvers<Awaited<ReturnType<LibraryActions["update"]>>>();
+  return { update: () => promise, resolve };
+};
+
+test("locks the edit while it saves", async () => {
+  const { update, resolve } = savingLater();
+  await show({ update }, "/");
+  await openFromList("Work 1");
+  await press("編輯");
+  await fill("標題", "Grace");
+  await press("儲存");
+
+  expect((await field("背景說明")).readOnly).toBe(true);
+  for (const name of ["取消", "儲存", "關閉"])
+    expect((await button(name)).hasAttribute("disabled")).toBe(true);
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+
+  resolve({ ok: true, value: { ...hymn, title: "Grace", revision: 2 } });
+  await recordTitle("Grace");
+});
+
+test("leaves the page once the changes are saved", async () => {
+  const { update, resolve } = savingLater();
+  await show({ update });
+  await press("編輯");
+  await fill("標題", "Grace");
+  await press("儲存");
+
+  await press("返回");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(window.location.pathname).toBe("/works/w1");
+
+  resolve({ ok: true, value: { ...hymn, title: "Grace", revision: 2 } });
+  await recordTitle("作品");
+});
+
+test("asks before it leaves the page when the save failed", async () => {
+  const { update, resolve } = savingLater();
+  await show({ update });
+  await press("編輯");
+  await fill("標題", "Grace");
+  await press("儲存");
+  await press("返回");
+
+  resolve({ ok: false, error: { kind: "unavailable" } });
+
+  await screen.findByRole("alertdialog", { name: "放棄修改？" });
+  expect(window.location.pathname).toBe("/works/w1");
+});
+
+test("sends only the changed field, and offers the edit on a server without roles", async () => {
+  const update = vi.fn<LibraryActions["update"]>((_target, change) =>
+    ok({ ...hymn, ...change, revision: 2 }),
+  );
+  await show({ role: failing("notFound"), update });
+
+  await press("編輯");
+  await fill("標題", "Grace");
+  await press("儲存");
+
+  await recordTitle("Grace");
+  expect(update.mock.calls[0]?.[1]).toEqual({ title: "Grace" });
+});
+
+test("opens a work saved on the device from its list", async () => {
+  await show(
+    {
+      list: failing("unavailable"),
+      offline: {
+        ...readable.offline,
+        works: () => ok([{ work: summary, versions }]),
+      },
+    },
+    "/",
+  );
+
+  const panel = await openFromList("Work 1");
+  expect(await within(panel).findByText("1779")).toBeDefined();
 });
 
 test("reads back a created work that someone else changed first (#15)", async () => {
@@ -463,10 +570,9 @@ test("asks once before closing the panel discards the changes", async () => {
 });
 
 test("shows a saved work offline without its prose, and turns editing off", async () => {
-  const answers = [failing("unavailable"), failing("unavailable")];
   goOffline();
   await show({
-    get: () => (answers.shift() ?? failing("unavailable"))(),
+    get: failing("unavailable"),
     offline: {
       ...readable.offline,
       works: () => ok([{ work: summary, versions }]),
@@ -479,6 +585,32 @@ test("shows a saved work offline without its prose, and turns editing off", asyn
   expect(screen.getByText("編號 101")).toBeDefined();
   expect(screen.getByText("目前離線。連線後才能修改作品。")).toBeDefined();
   expect((await button("編輯")).hasAttribute("disabled")).toBe(true);
+});
+
+test.each<[string, () => Promise<unknown>]>([
+  ["the member tries again", () => press("再試一次")],
+  [
+    "the device is online again",
+    async () => {
+      fireEvent(window, new Event("offline"));
+      fireEvent(window, new Event("online"));
+    },
+  ],
+])("reads the work from the server when %s", async (_, reconnect) => {
+  const answers = [failing("unavailable")];
+  await show({
+    get: () => (answers.shift() ?? (() => ok(hymn)))(),
+    offline: {
+      ...readable.offline,
+      works: () => ok([{ work: summary, versions }]),
+    },
+  });
+  await screen.findByText("背景說明需要連線。");
+
+  await reconnect();
+
+  expect(await screen.findByText("What it says.")).toBeDefined();
+  expect((await button("編輯")).hasAttribute("disabled")).toBe(false);
 });
 
 test("says that selah cannot be reached when the device has no copy of the work", async () => {

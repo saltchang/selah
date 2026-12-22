@@ -11,6 +11,7 @@ import { Form } from "@selah/ui/Form";
 import { TextField, type TextFieldProps } from "@selah/ui/TextField";
 import { useEffect, useRef } from "react";
 import { errors, type Message } from "./errors";
+import { fieldLabels, invalidTitle } from "./musicWorkLabels";
 
 type Typed = Readonly<Record<MusicWorkField, string>>;
 
@@ -81,21 +82,6 @@ const messages = {
   },
 };
 
-/** The names of a work's fields. */
-export const fieldLabels: Record<MusicWorkField, Message> = {
-  title: /*i18n*/ { id: "library.musicWork.title", message: "Title" },
-  subtitle: /*i18n*/ { id: "library.musicWork.subtitle", message: "Subtitle" },
-  year: /*i18n*/ { id: "library.musicWork.year", message: "Year" },
-  background: /*i18n*/ {
-    id: "library.musicWork.background",
-    message: "Background",
-  },
-  interpretation: /*i18n*/ {
-    id: "library.musicWork.interpretation",
-    message: "Interpretation",
-  },
-};
-
 const invalidProse: Message = /*i18n*/ {
   id: "library.musicWork.invalidProse",
   message: "Enter at most 10,000 characters.",
@@ -112,10 +98,7 @@ const fields: readonly Readonly<{
 }>[] = [
   {
     name: "title",
-    error: /*i18n*/ {
-      id: "library.musicWork.invalidTitle",
-      message: "Enter a title of 1 to 200 characters.",
-    },
+    error: invalidTitle,
     look: { variant: "title", isRequired: true },
   },
   {
@@ -164,10 +147,13 @@ function Failure({
 /** The form of the five fields. The screen saves the draft. */
 export function MusicWorkFields({
   draft,
+  isSaving,
   onChange,
   onReload,
 }: Readonly<{
   draft: Draft;
+  /** Locks the fields, so the save holds everything that the member typed. */
+  isSaving: boolean;
   onChange: (change: (draft: Draft) => Draft) => void;
   onReload: () => void;
 }>) {
@@ -194,6 +180,7 @@ export function MusicWorkFields({
               label={_(fieldLabels[name])}
               description={description && _(description)}
               value={typed[name]}
+              isReadOnly={isSaving}
               onChange={(value) =>
                 onChange((latest) => withTyped(latest, name, value))
               }

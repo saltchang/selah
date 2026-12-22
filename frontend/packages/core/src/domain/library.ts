@@ -49,7 +49,12 @@ const fieldsInOrder: readonly MusicWorkField[] = [
 ];
 
 const cleaned = (text: string): string =>
-  text.replaceAll("\r\n", "\n").normalize("NFC").trim();
+  text
+    .replaceAll("\r\n", "\n")
+    // The server refuses a tab, which pasted text can hold.
+    .replaceAll("\t", " ")
+    .normalize("NFC")
+    .trim();
 
 /** Checks what a member typed by the rules of the server. A blank field besides the title becomes `null`. */
 export const parseMusicWorkFields = (
@@ -72,3 +77,14 @@ export const parseMusicWorkFields = (
     },
   };
 };
+
+/** The fields whose value differs from the work. A server without the other fields still accepts the change. */
+export const changedFields = (
+  work: MusicWorkFields,
+  value: MusicWorkFields,
+): Partial<MusicWorkFields> =>
+  Object.fromEntries(
+    fieldsInOrder
+      .filter((field) => value[field] !== work[field])
+      .map((field) => [field, value[field]]),
+  );

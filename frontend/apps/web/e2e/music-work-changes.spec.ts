@@ -143,3 +143,30 @@ test("reads back a created work that someone else changed first (#15)", async ({
     `${title} mine · 1 個版本`,
   );
 });
+
+test.describe("with animations", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
+  test("moves the focus into the side panel, and back to the title when it closes", async ({
+    page,
+  }: {
+    readonly page: Page;
+  }) => {
+    const title = `E2E focus ${Date.now()}`;
+    const { created } = await createWork(page, title);
+    const link = created.getByRole("link", { name: title });
+    const panel = page.getByRole("dialog", { name: title });
+
+    await link.press("Enter");
+    await expect(panel).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(link).toBeFocused();
+
+    await page.goForward();
+    await expect(panel).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(link).toBeFocused();
+  });
+});

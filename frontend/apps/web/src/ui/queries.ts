@@ -8,7 +8,7 @@ import type { Result } from "@selah/core/application/result";
 import type { listVersions } from "@selah/core/application/scoreFile";
 import { canChangeMusicWorks } from "@selah/core/domain/role";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { LoadError } from "./errors";
+import { isKind, LoadError } from "./errors";
 
 export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
 export type GetMusicWork = ReturnType<typeof getMusicWork>;
@@ -33,6 +33,7 @@ export const musicWorkQuery = (get: GetMusicWork, id: string) =>
     queryKey: musicWorkKey(id),
     // Without a connection, the request fails at once instead of waiting, so the page shows the copy on the device.
     networkMode: "always",
+    refetchOnReconnect: true,
     queryFn: () => loaded(get(id)),
   });
 
@@ -59,9 +60,11 @@ export const savedMusicWorksQuery = (
 
 /** Whether the member may create and change works. False until the server answers. */
 export const useCanChangeMusicWorks = (role: CurrentRole): boolean => {
-  const { data } = useQuery({
+  const { data, error } = useQuery({
     queryKey: ["role"],
     queryFn: () => loaded(role()),
   });
+  // A server that is older than the App has no operation for the role, and refuses a change that the role forbids.
+  if (isKind(error, "notFound")) return true;
   return data !== undefined && canChangeMusicWorks(data);
 };

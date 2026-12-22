@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react";
 import {
+  changedFields,
   parseMusicWorkFields,
   type MusicWork,
 } from "@selah/core/domain/library";
@@ -69,17 +70,18 @@ export const useMusicWorkEdit = (update: UpdateMusicWork) => {
   const refreshList = () =>
     void queryClient.invalidateQueries({ queryKey: musicWorksKey });
   const save = (current: Draft) => {
-    if (!hasChanges(current)) {
-      stop();
-      return;
-    }
     const parsed = parseMusicWorkFields(current.typed);
     if (!parsed.ok) {
       setDraft(rejected(current, parsed.invalid));
       return;
     }
+    const changed = changedFields(current.work, parsed.value);
+    if (Object.keys(changed).length === 0) {
+      stop();
+      return;
+    }
     startSaving(async () => {
-      const result = await update(current.work, parsed.value);
+      const result = await update(current.work, changed);
       if (!result.ok) {
         change((latest) => ({ ...latest, failure: result.error.kind }));
         return;
@@ -95,7 +97,8 @@ export const useMusicWorkEdit = (update: UpdateMusicWork) => {
     cancelLabel: _(messages.cancel),
     doneLabel: _(messages.save),
     onDone: () => save(current),
-    isDoneDisabled: isSaving || current.failure === "conflict",
+    isSaving,
+    isDoneDisabled: current.failure === "conflict",
     hasChanges: isChanged,
     onDiscard: stop,
   });
@@ -104,6 +107,7 @@ export const useMusicWorkEdit = (update: UpdateMusicWork) => {
     draft,
     change,
     isChanged,
+    isSaving,
     /** True once the member left an edit. */
     edited,
     start: (work: MusicWork) => setDraft(draftOf(work)),

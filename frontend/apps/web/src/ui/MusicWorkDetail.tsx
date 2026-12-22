@@ -9,7 +9,8 @@ import { DetailLayout } from "@selah/ui/DetailLayout";
 import { StateView } from "@selah/ui/StateView";
 import { useQuery } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
-import { errors, isKind, reasonOf } from "./errors";
+import { useEffect } from "react";
+import { isKind, reasonOf } from "./errors";
 import { MusicWorkFields } from "./MusicWorkFields";
 import type { LibraryActions } from "./MusicWorkList";
 import {
@@ -90,12 +91,31 @@ const useMusicWork = (id: string, library: LibraryActions): FoundMusicWork => {
     details: query.data ?? null,
     saved: device.data?.find(({ work }) => work.id === id) ?? null,
     isPending: query.isPending || device.isLoading,
-    error: device.error ?? query.error,
+    error:
+      query.data === undefined ? (device.error ?? query.error) : query.error,
     online,
     isOffline: !online || unreachable,
     retry: () => void query.refetch(),
   };
 };
+
+/** Why the server did not send the work, above the copy that the client has. */
+function ReadFailure({
+  error,
+  onRetry,
+}: Readonly<{ error: Readonly<Error>; onRetry: () => void }>) {
+  const { _ } = useLingui();
+  return (
+    <Banner tone="danger">
+      <div className="flex flex-wrap items-center gap-3">
+        {_(reasonOf(error))}
+        <Button variant="secondary" onPress={onRetry}>
+          {_(messages.retry)}
+        </Button>
+      </div>
+    </Banner>
+  );
+}
 
 /** The record as far as the client has it: from the server, from the device, loading or failed. */
 function Found({
@@ -108,21 +128,29 @@ function Found({
   takesFocus: boolean;
 }>) {
   const { _ } = useLingui();
+  // Without a network, the page frame says that the device is offline.
+  const failure =
+    online && error !== null ? (
+      <ReadFailure error={error} onRetry={retry} />
+    ) : null;
   if (details !== null)
     return (
-      <MusicWorkRecord
-        work={details}
-        details={details}
-        takesFocus={takesFocus}
-        versions={
-          <ServerVersions musicWorkId={details.id} versions={versions} />
-        }
-      />
+      <>
+        {failure}
+        <MusicWorkRecord
+          work={details}
+          details={details}
+          takesFocus={takesFocus}
+          versions={
+            <ServerVersions musicWorkId={details.id} versions={versions} />
+          }
+        />
+      </>
     );
   if (saved !== null)
     return (
       <>
-        {online ? <Banner>{_(errors.unavailable)}</Banner> : null}
+        {failure}
         <MusicWorkRecord
           work={saved.work}
           details={null}
@@ -137,17 +165,26 @@ function Found({
   return <LoadFailure error={error} onRetry={retry} />;
 }
 
-/** Asks before a navigation, such as the browser's back, discards the changes. */
-function ConfirmLeave({ hasChanges }: Readonly<{ hasChanges: boolean }>) {
+/**
+ * Asks before a navigation, such as the browser's back, discards the changes. A navigation during a save waits: it
+ * goes on once the changes are saved, and asks when the save failed.
+ */
+function ConfirmLeave({
+  hasChanges,
+  isSaving,
+}: Readonly<{ hasChanges: boolean; isSaving: boolean }>) {
   const labels = useDiscardLabels();
   const leaving = useBlocker({
     shouldBlockFn: () => hasChanges,
     enableBeforeUnload: () => hasChanges,
     withResolver: true,
   });
+  useEffect(() => {
+    if (!hasChanges) leaving.proceed?.();
+  }, [hasChanges, leaving]);
   return (
     <AlertDialog
-      isOpen={leaving.status === "blocked"}
+      isOpen={leaving.status === "blocked" && !isSaving}
       // The dialog closes before it runs the action, and a reset before the action would keep the member here.
       onOpenChange={() => queueMicrotask(() => leaving.reset?.())}
       title={labels.discardTitle}
@@ -228,6 +265,7 @@ export default function MusicWorkDetail({
       ) : (
         <MusicWorkFields
           draft={edit.draft}
+          isSaving={edit.isSaving}
           onChange={edit.change}
           onReload={edit.reload}
         />
@@ -254,7 +292,7 @@ export default function MusicWorkDetail({
           closeLabel={_(messages.close)}
         />
       )}
-      <ConfirmLeave hasChanges={edit.isChanged} />
+      <ConfirmLeave hasChanges={edit.isChanged} isSaving={edit.isSaving} />
     </>
   );
 }

@@ -9,12 +9,13 @@ import { Banner } from "@selah/ui/Banner";
 import { Button } from "@selah/ui/Button";
 import { Card } from "@selah/ui/Card";
 import { Form } from "@selah/ui/Form";
-import { Link } from "@selah/ui/Link";
 import { SectionHeading } from "@selah/ui/SectionHeading";
 import { TextField } from "@selah/ui/TextField";
 import { useActionState, useState } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
+import { fieldLabels, invalidTitle } from "./musicWorkLabels";
+import { MusicWorkLink } from "./MusicWorkLink";
 import { SaveToDevice, type OfflineActions } from "./Offline";
 import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
 
@@ -26,7 +27,6 @@ const messages = {
     id: "library.createMusicWork.title",
     message: "New music work",
   },
-  title: /*i18n*/ { id: "library.musicWork.title", message: "Title" },
   create: /*i18n*/ { id: "library.createMusicWork.submit", message: "Create" },
   created: /*i18n*/ {
     id: "library.createMusicWork.created",
@@ -40,15 +40,11 @@ const messages = {
     id: "library.musicWork.scores",
     message: "Scores of “{title}”",
   },
-  invalidTitle: /*i18n*/ {
-    id: "library.musicWork.invalidTitle",
-    message: "Enter a title of 1 to 200 characters.",
-  },
 };
 
 const failures: Record<AppErrorKind, Message> = {
   ...errors,
-  invalid: messages.invalidTitle,
+  invalid: invalidTitle,
 };
 
 interface Attempt {
@@ -64,7 +60,7 @@ function TitleField({ defaultValue }: { readonly defaultValue: string }) {
   return (
     <div className="min-w-0 flex-1 basis-56">
       <TextField
-        label={_(messages.title)}
+        label={_(fieldLabels.title)}
         name="title"
         maxLength={200}
         defaultValue={defaultValue}
@@ -141,13 +137,7 @@ export function MusicWorkItem({
       <Card>
         <div className="flex flex-col gap-3">
           <p className="font-sans text-fs-lg font-semibold text-ink">
-            <Link
-              variant="plain"
-              href={`/works/${id}`}
-              routerOptions={{ state: { panel: true }, resetScroll: false }}
-            >
-              {title}
-            </Link>{" "}
+            <MusicWorkLink work={work} />{" "}
             <span className="text-fs-xs font-normal text-ink-mute">
               · {_({ ...messages.versions, values: { count: versionCount } })}
             </span>

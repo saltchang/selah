@@ -8,11 +8,8 @@ import {
 import { AppShell } from "@selah/ui/AppShell";
 import { Logo } from "@selah/ui-domain/Logo";
 import { useState, type ReactElement } from "react";
-import { endsSession, LoadError, type Message } from "./errors";
+import { endsSession, kindOf, type Message } from "./errors";
 import { LocalePicker } from "./LocalePicker";
-
-const kindOf = (error: Readonly<Error>) =>
-  error instanceof LoadError ? error.appError.kind : null;
 
 /** The page frame of a client. It calls `onUnauthenticated` when a query finds no signed-in member. */
 export function Shell({

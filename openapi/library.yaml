@@ -429,9 +429,7 @@ components:
           type: string
           format: uuid
         title:
-          type: string
-          minLength: 1
-          maxLength: 200
+          $ref: "#/components/schemas/Title"
         version_count:
           type: integer
           minimum: 0
@@ -458,9 +456,7 @@ components:
           type: string
           format: uuid
         title:
-          type: string
-          minLength: 1
-          maxLength: 200
+          $ref: "#/components/schemas/Title"
         version_count:
           type: integer
           minimum: 0
@@ -482,17 +478,13 @@ components:
       required: [title]
       properties:
         title:
-          type: string
-          minLength: 1
-          maxLength: 200
+          $ref: "#/components/schemas/Title"
     MusicWorkChange:
       type: object
       additionalProperties: false
       properties:
         title:
-          type: string
-          minLength: 1
-          maxLength: 200
+          $ref: "#/components/schemas/Title"
         subtitle:
           $ref: "#/components/schemas/Subtitle"
         year:
@@ -501,6 +493,10 @@ components:
           $ref: "#/components/schemas/Background"
         interpretation:
           $ref: "#/components/schemas/Interpretation"
+    Title:
+      type: string
+      minLength: 1
+      maxLength: 200
     Subtitle:
       description: The subtitle, such as the title in another language, or `null` without one.
       type: [string, "null"]

@@ -18,10 +18,11 @@ const toSummary = ({ id, title, version_count, revision }: Item) => ({
 
 const toWork = (work: Readonly<Schemas["MusicWork"]>): MusicWork => ({
   ...toSummary(work),
-  subtitle: work.subtitle,
-  year: work.year,
-  background: work.background,
-  interpretation: work.interpretation,
+  // A server that is older than the App sends no details.
+  subtitle: work.subtitle ?? null,
+  year: work.year ?? null,
+  background: work.background ?? null,
+  interpretation: work.interpretation ?? null,
 });
 
 const workOf = async <Body, Work>(
