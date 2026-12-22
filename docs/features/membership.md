@@ -28,10 +28,11 @@ Preconditions:
 - verify-selah 的 Launch 以 `MAILPIT_BIN` 啟動了 Mailpit。
 - Playwright 的 Chromium 已安裝。
 - [README](README.md#所有-scenario-需要的狀態) 的登入的測試成員已建立，cookie 存在 `$STATE/cookie`。它是管理者。
+- `SELAH_PSQL` 是以 superuser 連到 Launch 的 PostgreSQL 的 `psql` 指令，見 [offline.md](offline.md#driving-it-with-verify-selah)。
 
 Scenario：
 
-- **邀請、接受、過期、重新寄出、撤銷與產生連結**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e membership.spec.ts`。4 個測試都通過：
+- **邀請、接受、過期、重新寄出、撤銷與產生連結**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e membership.spec.ts`。4 個測試都通過：
   - 受邀者以信中的連結設定姓名與密碼並登入，邀請顯示「已接受」。再開一次連結，頁面寫 `這個邀請連結已使用過。`。邀請已是成員的 email 時，dialog 寫 `這個 email 已是成員。`。把他改成編輯者、`contributor` 與 `viewer` 時，畫面沒有「後台」，API 依 `membership.permissions` 回應。
   - 逾期的邀請顯示「已過期」，它的連結寫 `這個邀請連結已過期。`。重新寄出後，只有新連結能使用。撤銷後，新連結寫 `這個邀請連結已失效。`。
   - 沒有寄出的邀請顯示「信沒有寄出」。管理者產生連結並複製，受邀者能以它開啟接受邀請頁。
@@ -44,6 +45,7 @@ Scenario：
 ## Gotchas
 
 - 沒有以 `MAILPIT_BIN` 啟動時，`membership.spec.ts` 等不到邀請信而失敗，原因不在 feature。
+- 沒有設定 `SELAH_PSQL` 時，測試以 `deploy/compose.yaml` 的 PostgreSQL 執行 SQL；verify-selah 的 Launch 沒有那個 container，測試失敗，原因不在 feature。
 - 每個 client IP 的次數存在 `selah serve` 的記憶體。所有 scenario 從 `127.0.0.1` 送出，所以 1 分鐘內重跑 `membership.spec.ts` 數次時，接受邀請頁可能顯示次數過多的錯誤，原因不在 feature。
 - 寄信工作第一次失敗後 30 秒才重試。Mailpit 停止超過 30 秒時，下一次重試的間隔是 60 秒，「SMTP 服務失敗」等待 40 秒後還沒有信。
 - E2E 以 `UPDATE invitation` 建立逾期與沒有寄出的狀態，所以 `membership.spec.ts` 通過不代表寄信失敗的處理正確。「SMTP 服務失敗」檢查它。
