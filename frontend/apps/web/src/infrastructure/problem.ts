@@ -5,6 +5,7 @@ const kinds: Partial<Record<number, AppErrorKind>> = {
   401: "unauthenticated",
   403: "forbidden",
   404: "notFound",
+  409: "alreadyExists",
   412: "conflict",
   413: "invalid",
   422: "invalid",

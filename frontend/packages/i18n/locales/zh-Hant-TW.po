@@ -8,6 +8,166 @@ msgstr ""
 "Language: zh-Hant-TW\n"
 
 #. js-lingui-explicit-id
+msgid "admin.back"
+msgstr "返回 selah"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.actions"
+msgstr "操作"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.createLink"
+msgstr "產生連結"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.empty"
+msgstr "還沒有邀請。"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.expiresAt"
+msgstr "連結的期限"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.link.copied"
+msgstr "已複製邀請連結。"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.link.copy"
+msgstr "複製邀請連結"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.link.copyFailed"
+msgstr "瀏覽器沒有複製連結。請選取連結後自行複製。"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.link.hint"
+msgstr "只把這個連結交給受邀的人。selah 只顯示它一次，先前的連結已失效。"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.link.title"
+msgstr "邀請連結"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.loading"
+msgstr "正在載入邀請…"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.notSent"
+msgstr "信沒有寄出"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.resend"
+msgstr "重新寄出"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.resent"
+msgstr "邀請有了新的連結，先前的連結已失效。"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.revoke"
+msgstr "撤銷"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.revoke.body"
+msgstr "信中的連結會失效。你可以再次邀請這個人。"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.revoke.keep"
+msgstr "保留邀請"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.revoke.title"
+msgstr "撤銷這個邀請？"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.status.accepted"
+msgstr "已接受"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.status.expired"
+msgstr "已過期"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.status.pending"
+msgstr "等待回覆"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.status.revoked"
+msgstr "已撤銷"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.title"
+msgstr "邀請"
+
+#. js-lingui-explicit-id
+msgid "admin.invite.hint"
+msgstr "信中的連結只能用一次，7 天後過期。"
+
+#. js-lingui-explicit-id
+msgid "admin.invite.isMember"
+msgstr "這個 email 已是成員。"
+
+#. js-lingui-explicit-id
+msgid "admin.invite.open"
+msgstr "邀請成員"
+
+#. js-lingui-explicit-id
+msgid "admin.invite.submit"
+msgstr "寄送邀請"
+
+#. js-lingui-explicit-id
+msgid "admin.invite.title"
+msgstr "寄送邀請"
+
+#. js-lingui-explicit-id
+msgid "admin.members.empty"
+msgstr "還沒有成員。"
+
+#. js-lingui-explicit-id
+msgid "admin.members.list"
+msgstr "成員"
+
+#. js-lingui-explicit-id
+msgid "admin.members.loading"
+msgstr "正在載入成員…"
+
+#. js-lingui-explicit-id
+msgid "admin.members.noName"
+msgstr "還沒有姓名"
+
+#. js-lingui-explicit-id
+msgid "admin.members.role"
+msgstr "權限角色"
+
+#. js-lingui-explicit-id
+msgid "admin.members.status"
+msgstr "狀態"
+
+#. js-lingui-explicit-id
+msgid "admin.members.status.active"
+msgstr "使用中"
+
+#. js-lingui-explicit-id
+msgid "admin.members.status.pending"
+msgstr "等待核准"
+
+#. js-lingui-explicit-id
+msgid "admin.members.status.suspended"
+msgstr "已停權"
+
+#. js-lingui-explicit-id
+msgid "admin.members.title"
+msgstr "教會成員"
+
+#. js-lingui-explicit-id
+msgid "admin.menu"
+msgstr "選單"
+
+#. js-lingui-explicit-id
+msgid "admin.title"
+msgstr "後台"
+
+#. js-lingui-explicit-id
 msgid "app.appOutdated.body"
 msgstr "教會執行的 selah 發行版比這個 App 支援的新。請從 app store 更新 App。"
 
@@ -64,8 +224,20 @@ msgid "common.cancel"
 msgstr "取消"
 
 #. js-lingui-explicit-id
+msgid "common.close"
+msgstr "關閉"
+
+#. js-lingui-explicit-id
+msgid "common.loadMore"
+msgstr "載入更多"
+
+#. js-lingui-explicit-id
 msgid "common.retry"
 msgstr "再試一次"
+
+#. js-lingui-explicit-id
+msgid "error.alreadyExists"
+msgstr "selah 已有這筆資料。"
 
 #. js-lingui-explicit-id
 msgid "error.conflict"
@@ -128,8 +300,92 @@ msgid "identity.email"
 msgstr "Email"
 
 #. js-lingui-explicit-id
+msgid "identity.invitation.accepted"
+msgstr "這個邀請連結已使用過。"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.askForNew"
+msgstr "請向教會的管理者索取新的邀請。"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.expired"
+msgstr "這個邀請連結已過期。"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.googleHint"
+msgstr "請使用 email 與上面相同的 Google 帳號。"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.invalid"
+msgstr "請輸入 1 到 100 個字元的姓名與 12 到 128 個字元的密碼。"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.loading"
+msgstr "正在載入邀請…"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.name"
+msgstr "姓名"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.nameHint"
+msgstr "其他成員會看到這個姓名。"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.password"
+msgstr "密碼"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.revoked"
+msgstr "這個邀請連結已失效。"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.signIn"
+msgstr "前往登入頁"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.submit"
+msgstr "建立帳號"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.title"
+msgstr "接受邀請"
+
+#. js-lingui-explicit-id
 msgid "identity.password"
 msgstr "密碼"
+
+#. js-lingui-explicit-id
+msgid "identity.role.administrator"
+msgstr "管理者"
+
+#. js-lingui-explicit-id
+msgid "identity.role.administrator.hint"
+msgstr "管理成員，並能做編輯者能做的事"
+
+#. js-lingui-explicit-id
+msgid "identity.role.contributor"
+msgstr "貢獻者"
+
+#. js-lingui-explicit-id
+msgid "identity.role.contributor.hint"
+msgstr "建立歌單、評論與問題回報"
+
+#. js-lingui-explicit-id
+msgid "identity.role.editor"
+msgstr "編輯者"
+
+#. js-lingui-explicit-id
+msgid "identity.role.editor.hint"
+msgstr "新增與修改作品和樂譜檔"
+
+#. js-lingui-explicit-id
+msgid "identity.role.viewer"
+msgstr "觀察者"
+
+#. js-lingui-explicit-id
+msgid "identity.role.viewer.hint"
+msgstr "閱讀作品與樂譜檔"
 
 #. js-lingui-explicit-id
 msgid "identity.setPassword.linkUnusable"
