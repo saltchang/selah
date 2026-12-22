@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { Button } from "./Button";
 import { Dialog, DialogTrigger, type DialogProps } from "./Dialog";
+import { PageBar } from "./PageBar";
+import { closest, type Find } from "./storyChecks";
 import { dark, expectFocusedTarget, expectHidden } from "./play";
 
 const meta = {
@@ -53,5 +55,32 @@ export const Keyboard: Story = {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     await expectFocusedTarget("button", "Invite");
+  },
+};
+
+// Regression for issue #159: the PageBar stayed above the scrim of an open dialog. Both are in the page's root
+// stacking context, so the one higher in the stacking order paints on top. A hit test cannot show it: the open dialog makes
+// the rest of the page inert, and the browser's hit test skips inert elements.
+export const Issue159ScrimOverPageBar: Story = {
+  render: (args: Readonly<DialogProps>) => (
+    <>
+      <PageBar back={{ label: "Back", onPress: () => undefined }}>
+        <h1>Members</h1>
+      </PageBar>
+      <DialogTrigger defaultOpen>
+        <Button>Invite</Button>
+        <Dialog {...args} />
+      </DialogTrigger>
+    </>
+  ),
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    const overlay = closest(() => dialog, ".selah-dialog-overlay");
+    const bar = closest(
+      () => screen.getByRole("button", { name: "Back", hidden: true }),
+      ".selah-page-bar",
+    );
+    const zIndex = (find: Find) => Number(getComputedStyle(find()).zIndex) || 0;
+    await expect(zIndex(overlay)).toBeGreaterThan(zIndex(bar));
   },
 };

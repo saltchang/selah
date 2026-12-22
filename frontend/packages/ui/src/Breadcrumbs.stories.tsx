@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
 import { Breadcrumb, Breadcrumbs, type BreadcrumbsProps } from "./Breadcrumbs";
 import { dark } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 
 const meta = {
   component: Breadcrumbs,
@@ -83,5 +83,14 @@ export const TraditionalChinese: Story = {
     await expect(await screen.findByRole("list")).toHaveAccessibleName(
       "導覽列",
     );
+  },
+};
+
+// Regression for issue #159: React Aria marks the current page as disabled, and the disabled state made it half
+// transparent, fainter than the pages above it.
+export const Issue159CurrentPageOpaque: Story = {
+  play: async () => {
+    const current = await screen.findByRole("link", { name: "Piano version" });
+    await expectMeasures(() => current, { opacity: 1, color: "ink" });
   },
 };

@@ -8,7 +8,7 @@ import {
   type SortDescriptor,
 } from "./DataTable";
 import { dark, viewport } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 
 type Member = Readonly<{
   id: string;
@@ -206,5 +206,25 @@ export const TraditionalChinese: Story = {
     await expect(await header("Name")).toHaveAccessibleDescription(
       "可排序的欄",
     );
+  },
+};
+
+// Regression for issue #159: a column without align was centered, and no row drew a line under it.
+export const Issue159StartAlignAndRowLines: Story = {
+  ...viewport(1200),
+  play: async () => {
+    const email = await header("Email");
+    await expectMeasures(() => email, { textAlign: "start" });
+    const [, first, second, last] = screen.getAllByRole("row");
+    for (const row of [first, second]) {
+      const cell = within(row ?? document.body).getAllByRole("gridcell")[0];
+      await expectMeasures(() => cell ?? document.body, {
+        borderBottomWidth: 1,
+      });
+    }
+    const lastCell = within(last ?? document.body).getAllByRole("gridcell")[0];
+    await expectMeasures(() => lastCell ?? document.body, {
+      borderBottomWidth: 0,
+    });
   },
 };

@@ -100,3 +100,83 @@ export const holdPress = async (find: Find): Promise<void> => {
 export const hover = async (find: Find): Promise<void> => {
   await userEvent.hover(find());
 };
+
+/** The computed values that a story compares with the prototype. Colors are the names of color tokens, as `ink`. */
+export type Measures = Readonly<
+  Partial<{
+    height: number;
+    width: number;
+    fontSize: number;
+    fontWeight: number;
+    color: string;
+    backgroundColor: string;
+    borderColor: string;
+    borderRadius: number;
+    paddingInline: number;
+    gap: number;
+    opacity: number;
+    textAlign: string;
+    borderBottomWidth: number;
+  }>
+>;
+
+const px = (value: string): number => Number.parseFloat(value) || 0;
+const styleOf = (find: Find): CSSStyleDeclaration => getComputedStyle(find());
+const boxOf = (find: Find): DOMRect => find().getBoundingClientRect();
+
+const readers: Readonly<
+  Record<keyof Measures, (find: Find) => number | string>
+> = {
+  height: (find) => Math.round(boxOf(find).height),
+  width: (find) => Math.round(boxOf(find).width),
+  fontSize: (find) => px(styleOf(find).fontSize),
+  fontWeight: (find) => Number(styleOf(find).fontWeight),
+  color: (find) => styleOf(find).color,
+  backgroundColor: (find) => styleOf(find).backgroundColor,
+  borderColor: (find) => styleOf(find).borderTopColor,
+  borderRadius: (find) => px(styleOf(find).borderTopLeftRadius),
+  paddingInline: (find) => px(styleOf(find).paddingInlineStart),
+  gap: (find) => px(styleOf(find).columnGap),
+  opacity: (find) => Number(styleOf(find).opacity),
+  textAlign: (find) => styleOf(find).textAlign,
+  borderBottomWidth: (find) => px(styleOf(find).borderBottomWidth),
+};
+
+const COLORS = new Set<keyof Measures>([
+  "color",
+  "backgroundColor",
+  "borderColor",
+]);
+
+// The browser resolves a token to the same rgb() string that getComputedStyle returns for an element that uses it.
+const tokenColor = (token: string): string => {
+  const probe = document.createElement("span");
+  probe.style.color = `var(--color-${token})`;
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+};
+
+/** The element's computed height, font, color tokens, radius and spacing are the values the prototype uses. */
+export const expectMeasures = async (
+  find: Find,
+  measures: Measures,
+): Promise<void> => {
+  const keys = Object.keys(measures) as (keyof Measures)[];
+  const actual = Object.fromEntries(
+    keys.map((key) => [key, readers[key](find)]),
+  );
+  const expected = Object.fromEntries(
+    keys.map((key) => {
+      const value = measures[key];
+      return [
+        key,
+        COLORS.has(key) && typeof value === "string"
+          ? tokenColor(value)
+          : value,
+      ];
+    }),
+  );
+  await expect(actual).toEqual(expected);
+};
