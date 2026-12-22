@@ -1,6 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Response } from "@playwright/test";
 
+// Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 interface MusicWorkPage {
   readonly items: readonly { readonly title: string }[];
   readonly next_cursor: string | null;
@@ -62,7 +65,9 @@ test("creates a music work and changes its details in the side panel", async ({
   await created.getByRole("link", { name: title }).click();
   const panel = page.getByRole("dialog", { name: title });
   await panel.getByRole("button", { name: "編輯" }).click();
-  await panel.getByLabel("標題").fill(`${title} renamed`);
+  await panel
+    .getByRole("textbox", { name: "標題", exact: true })
+    .fill(`${title} renamed`);
   await panel.getByLabel("副標題").fill("E2E subtitle");
   await panel.getByLabel("年份").fill("1779");
   await panel
@@ -114,7 +119,9 @@ test("reads back a created work that someone else changed first (#15)", async ({
   });
   expect(theirs.status()).toBe(200);
 
-  await panel.getByLabel("標題").fill(`${title} mine`);
+  await panel
+    .getByRole("textbox", { name: "標題", exact: true })
+    .fill(`${title} mine`);
   await panel.getByRole("button", { name: "儲存" }).click();
   await expect(panel.getByRole("alert")).toContainText("這件作品已被修改");
   await expect(panel.getByRole("button", { name: "儲存" })).toBeDisabled();
@@ -124,7 +131,9 @@ test("reads back a created work that someone else changed first (#15)", async ({
   ).toBeVisible();
 
   await panel.getByRole("button", { name: "編輯" }).click();
-  await panel.getByLabel("標題").fill(`${title} mine`);
+  await panel
+    .getByRole("textbox", { name: "標題", exact: true })
+    .fill(`${title} mine`);
   await panel.getByRole("button", { name: "儲存" }).click();
   await expect(
     panel.getByRole("heading", { level: 1, name: `${title} mine` }),

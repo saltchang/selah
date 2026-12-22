@@ -3,6 +3,9 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 import { appSignInRequest } from "./app";
 import { createWorkWithScore } from "./fields";
 
+// Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 const widths = [360, 768, 1200] as const;
 const schemes = ["light", "dark"] as const;
 
