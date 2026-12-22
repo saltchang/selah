@@ -163,6 +163,17 @@ test("opens a work of the list in a side panel at its URL, and closes back to th
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
+test("keeps the list as it was while the side panel opens and closes", async () => {
+  await show({}, "/");
+  const list = await recordTitle("作品");
+
+  await openFromList("Work 1");
+  await press("關閉");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  expect(list.isConnected).toBe(true);
+});
+
 test("says that a work has no background, interpretation or versions", async () => {
   await show({
     get: () =>

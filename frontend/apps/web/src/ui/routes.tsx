@@ -264,9 +264,8 @@ const memberRoute = createRoute({
 /** How the URL shows a work: in the side panel over the list, as a full page, or not at all. */
 function useOpenedWork(): "panel" | "page" | null {
   const work = useMatch({ from: workRoute.id, shouldThrow: false });
-  const panel = useLocation().state.panel === true;
   if (work === undefined) return null;
-  return panel ? "panel" : "page";
+  return work.context.isPanel ? "panel" : "page";
 }
 
 // The list and a work share this route, so the list stays as it is under the side panel.
@@ -294,6 +293,13 @@ const homeRoute = createRoute({
 const workRoute = createRoute({
   getParentRoute: () => libraryRoute,
   path: "/works/$workId",
+  // The router changes its location before its matches, so a screen that read the location would show the panel as a
+  // page while it closes, and lose the list under it.
+  beforeLoad: ({
+    location,
+  }: {
+    readonly location: { readonly state: { readonly panel?: boolean } };
+  }) => ({ isPanel: location.state.panel === true }),
   component: function Work(): ReactElement {
     const { library } = workRoute.useRouteContext();
     const { workId } = workRoute.useParams();
