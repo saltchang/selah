@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `music-work-detail.panel`：在作品列表按作品的標題後，side panel 在列表上方顯示作品詳情，網址變成 `/works/<id>`。
+- `music-work-detail.panel`：在作品列表按作品的標題後，side panel 在列表上方顯示作品詳情，網址變成 `/works/<id>`。關閉 side panel 後，列表與「在這個頁面新增的作品」保持原樣。
 - `music-work-detail.page`：在新的分頁開啟 `/works/<id>` 時，client 以全頁顯示同一件作品。
 - `music-work-detail.record`：作品沒有副標題或年份時，畫面不顯示該欄位。沒有背景說明或詮釋說明時，畫面寫出「還沒有背景說明。」或「還沒有詮釋說明。」。背景說明與詮釋說明中的 HTML 標籤顯示為文字，段落保留。
 - `music-work-detail.edit`：管理者與編輯者按「編輯」後修改五個欄位，按「儲存」後畫面顯示新的值。修改後按「取消」、關閉 side panel 或離開網址時，畫面先請成員確認才放棄修改。
