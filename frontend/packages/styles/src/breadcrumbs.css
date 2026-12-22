@@ -22,6 +22,7 @@
   border-radius: var(--radius-sm);
   color: var(--color-ink-mute);
   font-weight: 500;
+  overflow-wrap: anywhere;
   text-underline-offset: var(--spacing);
   cursor: pointer;
 

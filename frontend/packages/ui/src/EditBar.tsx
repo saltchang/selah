@@ -11,8 +11,10 @@ export type EditBarProps = Readonly<{
   doneLabel: string;
   onCancel: () => void;
   onDone: () => void;
-  /** Disables Done, such as while the changes are being saved. */
+  /** Disables Done, such as while a change cannot be saved. */
   isDoneDisabled?: boolean;
+  /** Disables Cancel and Done while the changes are being saved. */
+  isSaving?: boolean;
   /**
    * - `sticky`: stays at the bottom of the screen, with a shadow over the content below it.
    * - `inline`: the last row of a page, with the padding of a page and without a shadow.
@@ -30,16 +32,17 @@ export function EditBar({
   onCancel,
   onDone,
   isDoneDisabled = false,
+  isSaving = false,
   variant = "sticky",
 }: EditBarProps) {
   return (
     <div className="selah-edit-bar" data-variant={variant}>
       <span className="selah-edit-bar-dot" />
       <output className="selah-edit-bar-status">{status}</output>
-      <Button variant="ghost" onPress={onCancel}>
+      <Button variant="ghost" onPress={onCancel} isDisabled={isSaving}>
         {cancelLabel}
       </Button>
-      <Button onPress={onDone} isDisabled={isDoneDisabled}>
+      <Button onPress={onDone} isDisabled={isDoneDisabled || isSaving}>
         {doneLabel}
       </Button>
     </div>

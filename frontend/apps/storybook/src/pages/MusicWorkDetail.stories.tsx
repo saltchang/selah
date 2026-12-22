@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
-import { screen, spyOn, userEvent } from "storybook/test";
+import { expect, screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { fails, page, succeeds } from "./page";
@@ -96,6 +96,33 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const Panel: Story = { args: { isPanel: true } };
+/** The longest title, without a place to break the line, over a record that is higher than the panel. */
+export const PanelLongTitle: Story = {
+  args: {
+    isPanel: true,
+    actions: {
+      get: () =>
+        ok({
+          ...work,
+          title: "🎵".repeat(200),
+          background: "這是示範的背景說明。".repeat(180),
+        }),
+    },
+  },
+  play: async () => {
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: /^🎵+$/u,
+    });
+    const library = screen.getByRole("link", { name: /^(曲庫|Library)$/u });
+    const current = screen.getAllByText(/^🎵+$/u, { selector: ":not(h1)" });
+    await expect(library.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+    for (const element of current)
+      await expect(element.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        heading.getBoundingClientRect().top,
+      );
+  },
+};
 export const Viewer: Story = {
   args: { actions: { role: () => ok("viewer" as const) } },
 };
