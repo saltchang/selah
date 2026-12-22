@@ -161,6 +161,26 @@ async fn inviting_the_email_again_revokes_the_pending_invitation(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn inviting_deletes_the_invitations_that_expired_more_than_30_days_ago(pool: PgPool) {
+    let (store, admin, first) = with_invitation(&pool).await;
+    let expired = NOW + 7 * DAY;
+    let other = address("other@example.org");
+    let last = address("last@example.org");
+
+    let second = invite_at(&store, admin, &other, None, expired + 30 * DAY)
+        .await
+        .unwrap()
+        .id;
+    let kept = store.invitations(None, 50).await.unwrap();
+    invite_at(&store, admin, &last, None, expired + 31 * DAY).await.unwrap();
+    let left = store.invitations(None, 50).await.unwrap();
+
+    assert!(kept.iter().any(|it| it.id == first));
+    assert!(left.iter().all(|it| it.id != first));
+    assert!(left.iter().any(|it| it.id == second));
+}
+
+#[sqlx::test]
 async fn an_email_of_a_member_gets_no_invitation(pool: PgPool) {
     let (store, admin) = with_administrator(&pool).await;
 

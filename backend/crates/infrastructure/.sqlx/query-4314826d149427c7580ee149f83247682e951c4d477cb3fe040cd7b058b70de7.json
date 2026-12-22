@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM invitation WHERE expires_at < $1::timestamptz - interval '30 days'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4314826d149427c7580ee149f83247682e951c4d477cb3fe040cd7b058b70de7"
+}

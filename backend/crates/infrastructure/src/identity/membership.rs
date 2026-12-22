@@ -94,6 +94,7 @@ impl PgMemberStore {
         }
         let stored = port(replace_pending(&mut transaction, &new, event).await)?;
         port(remember_key(&mut *transaction, key, stored.id, event).await)?;
+        port(delete_old(&mut *transaction, event.occurred_at).await)?;
         port(transaction.commit().await)?;
         invitation(&stored)
     }
@@ -308,6 +309,18 @@ async fn has_member(executor: impl PgExecutor<'_>, email: &Email) -> Result<bool
     )
     .fetch_one(executor)
     .await
+}
+
+/// Deletes the invitations whose retention ended (docs/architecture/security.md#個人資料).
+// shortcut: deletes them here instead of in a cleanup job; move it to that job when selah has one.
+async fn delete_old(executor: impl PgExecutor<'_>, now: SystemTime) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "DELETE FROM invitation WHERE expires_at < $1::timestamptz - interval '30 days'",
+        OffsetDateTime::from(now),
+    )
+    .execute(executor)
+    .await?;
+    Ok(())
 }
 
 /// Revokes the email's pending invitation, stores the new one and queues its mail.
