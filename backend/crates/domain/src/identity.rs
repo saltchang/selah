@@ -191,8 +191,8 @@ impl fmt::Debug for Password {
     }
 }
 
-/// The secret of a session, a setup link, a sign-in link, an
-/// invitation or a sign-in attempt: 256 random bits as 64 hex characters. `Debug` does not print it.
+/// The secret of a session, a setup link, a sign-in link, an invitation or a sign-in attempt: 256 random bits as 64 hex
+/// characters. `Debug` does not print it.
 #[derive(PartialEq, Eq)]
 pub struct Token(String);
 
