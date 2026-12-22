@@ -6,7 +6,7 @@ use domain::identity::{Email, SIGN_IN_ATTEMPT_LIFETIME, Token, TokenHash};
 use domain::shared::{MemberId, SignInAttemptId};
 
 use super::throttle::Throttle;
-use super::{TokenSource, event};
+use super::{FirstFactor, SignIn, TokenSource, event};
 use crate::clock::Clock;
 use crate::error::{AppError, PortFuture};
 
@@ -25,15 +25,15 @@ pub trait SignInLinkStore: Send + Sync {
     /// The member of the attempt that the browser started and the link belongs to, while it is unused and expires
     /// after `now`.
     fn link_member(&self, browser: TokenHash, link: TokenHash, now: SystemTime) -> PortFuture<'_, Option<MemberId>>;
-    /// Marks that attempt used and stores a session for the event's member, created at the time of the event.
-    /// Resolves to `false`, and changes nothing, when the attempt is used or expired at that time.
+    /// Marks that attempt used and does what `IdentityStore::sign_in` does for the event's member. Resolves to
+    /// `None`, and changes nothing, when the attempt is used or expired at that time.
     fn use_link(
         &self,
         browser: TokenHash,
         link: TokenHash,
-        session: TokenHash,
+        token: TokenHash,
         event: AuditEvent,
-    ) -> PortFuture<'_, bool>;
+    ) -> PortFuture<'_, Option<FirstFactor>>;
 }
 
 pub trait Mailer: Send + Sync {
@@ -97,13 +97,14 @@ impl SignInLinks {
         self.mailer.send_sign_in_link(&email, &link).await
     }
 
-    /// Returns the token of a new session when the link belongs to an open attempt that this browser started.
+    /// Starts a session, or a pending sign-in for a member who enabled TOTP, when the link belongs to an open attempt
+    /// that this browser started.
     ///
     /// # Errors
     ///
     /// Returns `AppError::NotFound` when the link is unknown, used, older than 10 minutes or from another browser,
     /// or the store's error.
-    pub async fn sign_in(&self, browser: &Token, link: &Token) -> Result<Token, AppError> {
+    pub async fn sign_in(&self, browser: &Token, link: &Token) -> Result<SignIn, AppError> {
         let now = self.clock.now();
         let (browser, link) = (self.tokens.hash(browser), self.tokens.hash(link));
         let member = self
@@ -111,13 +112,14 @@ impl SignInLinks {
             .link_member(browser, link, now)
             .await?
             .ok_or(AppError::NotFound)?;
-        let session = self.tokens.generate();
+        let token = self.tokens.generate();
         let event = event(Some(member), AuditAction::SignInSucceeded, now);
-        let used = self
+        let next = self
             .store
-            .use_link(browser, link, self.tokens.hash(&session), event)
-            .await?;
-        used.then_some(session).ok_or(AppError::NotFound)
+            .use_link(browser, link, self.tokens.hash(&token), event)
+            .await?
+            .ok_or(AppError::NotFound)?;
+        Ok(SignIn { token, next })
     }
 }
 

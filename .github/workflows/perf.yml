@@ -54,7 +54,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Start selah and PostgreSQL within the smallest self-hosting host
-        run: docker compose --file deploy/compose.yaml --file deploy/perf/compose.yaml up --detach --no-build --wait
+        run: |
+          SELAH_TOTP_KEY=$(openssl rand -hex 32)
+          export SELAH_TOTP_KEY
+          echo "SELAH_TOTP_KEY=$SELAH_TOTP_KEY" >> "$GITHUB_ENV"
+          docker compose --file deploy/compose.yaml --file deploy/perf/compose.yaml up --detach --no-build --wait
       - name: Fill the library up to its scale limits
         run: docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username postgres --dbname selah < deploy/seed.sql
       - name: Check the resource usage

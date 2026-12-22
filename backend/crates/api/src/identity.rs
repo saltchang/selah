@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use application::error::AppError;
+use application::identity::{self, FirstFactor};
 use axum::Json;
 use axum::extract::{Query, Request, State};
 use axum::http::header::{AUTHORIZATION, COOKIE, LOCATION, SET_COOKIE};
@@ -10,8 +11,8 @@ use axum::response::{AppendHeaders, IntoResponse, Response};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use domain::identity::{
-    Client, CodeChallenge, CodeVerifier, Email, IdentityError, Password, SESSION_ABSOLUTE_TIMEOUT,
-    SIGN_IN_ATTEMPT_LIFETIME, Token,
+    Client, CodeChallenge, CodeVerifier, Email, IdentityError, PENDING_SIGN_IN_LIFETIME, Password,
+    SESSION_ABSOLUTE_TIMEOUT, SIGN_IN_ATTEMPT_LIFETIME, Token,
 };
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +25,7 @@ const SELAH_VERSION: &str = "selah-version";
 const SIGN_IN_COOKIE: &str = "__Host-selah_sign_in";
 const ATTEMPT_COOKIE: &str = "__Host-selah_sign_in_attempt";
 const APP_SIGN_IN_COOKIE: &str = "__Host-selah_app_sign_in";
+const PENDING_SIGN_IN_COOKIE: &str = "__Host-selah_pending_sign_in";
 const SIGNED_IN: &str = "/";
 const SIGN_IN_FAILED: &str = "/sign-in-failed";
 
@@ -118,6 +120,22 @@ impl AppSignInRequest {
     }
 }
 
+/// The page that the browser goes to after the first factor.
+fn page_after(app: Option<&AppSignInRequest>, next: FirstFactor) -> String {
+    match (app, next) {
+        (None, FirstFactor::SignedIn) => SIGNED_IN.to_owned(),
+        (None, FirstFactor::NeedsCode) => format!("{SIGNED_IN}#totp"),
+        (Some(app), FirstFactor::SignedIn) => app.page(),
+        (Some(app), FirstFactor::NeedsCode) => format!("{}&totp", app.page()),
+    }
+}
+
+#[derive(Serialize)]
+struct PendingSignIn {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    app_sign_in: Option<AppSignInRequest>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SignInLinkUse {
@@ -156,8 +174,28 @@ fn cookie(name: &str, value: &str, max_age_seconds: u64) -> String {
     format!("{name}={value}; Path=/; Max-Age={max_age_seconds}; Secure; HttpOnly; SameSite=Lax")
 }
 
-fn session_cookie(value: &str, max_age_seconds: u64) -> String {
-    cookie(SESSION_COOKIE, value, max_age_seconds)
+pub(crate) fn session_cookie(session: &Token) -> String {
+    cookie(SESSION_COOKIE, session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs())
+}
+
+/// The cookie of the session, or of the sign-in that waits for a TOTP code.
+fn sign_in_cookie(sign_in: &identity::SignIn) -> String {
+    match sign_in.next {
+        FirstFactor::SignedIn => session_cookie(&sign_in.token),
+        FirstFactor::NeedsCode => cookie(
+            PENDING_SIGN_IN_COOKIE,
+            sign_in.token.expose(),
+            PENDING_SIGN_IN_LIFETIME.as_secs(),
+        ),
+    }
+}
+
+pub(crate) fn pending_sign_in(headers: &HeaderMap) -> Option<Token> {
+    cookie_token(headers, PENDING_SIGN_IN_COOKIE)
+}
+
+pub(crate) fn no_pending_sign_in() -> String {
+    cookie(PENDING_SIGN_IN_COOKIE, "", 0)
 }
 
 fn session_token(headers: &HeaderMap) -> Option<Token> {
@@ -235,15 +273,18 @@ pub async fn sign_in(
         ("/email", Email::parse(&body.email)),
         ("/password", Password::parse(body.password)),
     )?;
-    let session = state.identity.sign_in(&email, &password).await?;
-    let cookie = session_cookie(session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs());
-    Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie)]))
+    let sign_in = state.identity.sign_in(&email, &password).await?;
+    let status = match sign_in.next {
+        FirstFactor::SignedIn => StatusCode::NO_CONTENT,
+        FirstFactor::NeedsCode => StatusCode::ACCEPTED,
+    };
+    Ok((status, [(SET_COOKIE, sign_in_cookie(&sign_in))]))
 }
 
 pub async fn sign_out(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<impl IntoResponse, Problem> {
     let (session, client) = credentials(&headers).ok_or_else(Problem::unauthenticated)?;
     state.identity.sign_out(&session, client).await?;
-    Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, session_cookie("", 0))]))
+    Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie(SESSION_COOKIE, "", 0))]))
 }
 
 pub async fn authorize_app(
@@ -336,11 +377,10 @@ pub async fn finish_google(
     };
     let clear = [cookie(SIGN_IN_COOKIE, "", 0), AppSignInRequest::cookie(None)];
     match result {
-        Ok(session) => {
+        Ok(sign_in) => {
             let [attempt, app_cookie] = clear;
-            let session = session_cookie(session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs());
-            let page = AppSignInRequest::of(&headers).map_or_else(|| SIGNED_IN.to_owned(), |app| app.page());
-            redirect(&page, [attempt, app_cookie, session])
+            let page = page_after(AppSignInRequest::of(&headers).as_ref(), sign_in.next);
+            redirect(&page, [attempt, app_cookie, sign_in_cookie(&sign_in)])
         }
         Err(error) => {
             log_provider_failure(&error);
@@ -390,18 +430,18 @@ pub async fn sign_in_with_link(
     let links = state.sign_in_links.as_ref().ok_or_else(Problem::not_found)?;
     let link = Token::parse(body.token).map_err(|_| Problem::validation(vec![FieldError::invalid("/token")]))?;
     let attempt = cookie_token(&headers, ATTEMPT_COOKIE).ok_or_else(Problem::not_found)?;
-    let session = links.sign_in(&attempt, &link).await?;
+    let sign_in = links.sign_in(&attempt, &link).await?;
     let cookies = AppendHeaders([
-        (
-            SET_COOKIE,
-            session_cookie(session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs()),
-        ),
+        (SET_COOKIE, sign_in_cookie(&sign_in)),
         (SET_COOKIE, cookie(ATTEMPT_COOKIE, "", 0)),
         (SET_COOKIE, AppSignInRequest::cookie(None)),
     ]);
-    Ok(match AppSignInRequest::of(&headers) {
-        Some(app) => (StatusCode::OK, cookies, Json(app)).into_response(),
-        None => (StatusCode::NO_CONTENT, cookies).into_response(),
+    Ok(match (sign_in.next, AppSignInRequest::of(&headers)) {
+        (FirstFactor::NeedsCode, app_sign_in) => {
+            (StatusCode::ACCEPTED, cookies, Json(PendingSignIn { app_sign_in })).into_response()
+        }
+        (FirstFactor::SignedIn, Some(app)) => (StatusCode::OK, cookies, Json(app)).into_response(),
+        (FirstFactor::SignedIn, None) => (StatusCode::NO_CONTENT, cookies).into_response(),
     })
 }
 

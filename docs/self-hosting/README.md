@@ -32,7 +32,7 @@
    cp .env.example .env
    ```
 
-3. 在 `.env` 設定這 4 個值：
+3. 在 `.env` 設定這 5 個值：
 
    | 設定 | 值 |
    | --- | --- |
@@ -40,8 +40,15 @@
    | `POSTGRES_PASSWORD` | PostgreSQL 的 superuser 的密碼 |
    | `SELAH_MIGRATOR_PASSWORD` | Migration role 的密碼 |
    | `SELAH_APP_PASSWORD` | App role 的密碼 |
+   | `SELAH_TOTP_KEY` | [TOTP 金鑰](#totp-金鑰) |
 
    3 個密碼各用不同的值，只用英文字母與數字。`openssl rand -hex 32` 產生一個。
+
+   以下列指令產生 TOTP 金鑰。把 `X.Y.Z` 換成第 1 步的版本號：
+
+   ```sh
+   docker run --rm ghcr.io/saltchang/selah:X.Y.Z generate-key
+   ```
 
 4. 驗證 image 來自本 repo 的 CI。這個指令需要 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 以上與登入 GitHub 的 [gh](https://cli.github.com/)，並印出簽章、build provenance 與 SBOM 各自的驗證結果。任何一項失敗時，指令以非 0 的 exit code 結束；這時不要啟動這個 image。
 
@@ -71,9 +78,20 @@
    docker compose run --rm --no-deps -T selah create-admin --email <管理者的 email>
    ```
 
-   這個指令印出一個設定連結，開頭是 `.env` 的 `SELAH_PUBLIC_URL`。設定連結只能用一次，30 分鐘後失效。管理者在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。管理者忘記密碼時，對同一個 email 再執行一次：selah 移除這位管理者的密碼與登入工作階段，再印出新的設定連結。
+   這個指令印出一個設定連結，開頭是 `.env` 的 `SELAH_PUBLIC_URL`。設定連結只能用一次，30 分鐘後失效。管理者在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。管理者忘記密碼時，對同一個 email 再執行一次：selah 移除這位管理者的密碼、TOTP、復原碼與登入工作階段，再印出新的設定連結。
 
 PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env` 的密碼不會改變 PostgreSQL 中的密碼：修改 `SELAH_MIGRATOR_PASSWORD` 使 migration 失敗，修改 `SELAH_APP_PASSWORD` 使 selah 無法連線。
+
+## TOTP 金鑰
+
+成員能在個人設定啟用 TOTP。selah 以 TOTP 金鑰加密每位成員的 TOTP secret。金鑰是 `.env` 的 `SELAH_TOTP_KEY`，參考部署把它傳給 selah 的 `auth.totp_key`。沒有金鑰或金鑰的格式錯誤時，selah 不啟動，並在 log 寫出 `auth.totp_key` 與 `selah generate-key`。
+
+把金鑰存在密碼管理工具，不要和備份放在一起。遺失金鑰或換成另一個金鑰時：
+
+- 已啟用 TOTP 的成員不能以 TOTP 碼登入。沒有任何方法能取回他們的 TOTP secret。
+- 成員能以復原碼登入，再於個人設定以另一個復原碼停用 TOTP，並重新啟用。
+- 沒有復原碼的管理者由維運者執行 `selah create-admin`。selah 移除這位管理者的 TOTP 與復原碼。
+- 沒有啟用 TOTP 的成員不受影響。
 
 ## Google 登入
 
@@ -148,6 +166,13 @@ Caddy 在 Docker 網路 `172.31.81.0/29` 上以固定位址 `172.31.81.2` 連到
    tar --extract --gzip --file "selah-deploy-$NEW.tar.gz"
    cp "selah-deploy-$OLD/.env" "selah-deploy-$NEW/"
    if [ -f "selah-deploy-$OLD/google.env" ]; then cp "selah-deploy-$OLD/google.env" "selah-deploy-$NEW/"; fi
+   ```
+
+   新的 `.env` 沒有 `SELAH_TOTP_KEY` 時，產生一個 [TOTP 金鑰](#totp-金鑰)並加進去。之後每次升級都沿用這個金鑰：
+
+   ```sh
+   grep --quiet '^SELAH_TOTP_KEY=.' "selah-deploy-$NEW/.env" ||
+     echo "SELAH_TOTP_KEY=$(docker run --rm "ghcr.io/saltchang/selah:$NEW" generate-key)" >> "selah-deploy-$NEW/.env"
    ```
 
 3. [備份](#備份)。指令最後印出 dump 的路徑；release notes 不允許以 image 回退時，回退要用這個 dump。

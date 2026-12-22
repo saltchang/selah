@@ -2,14 +2,16 @@ mod openid;
 mod password;
 mod sign_in_link;
 mod token;
+mod totp;
+mod totp_secret;
 
 use std::time::SystemTime;
 
 use application::error::{AppError, PortFuture};
 use application::identity::provider::SignInAttempt;
-use application::identity::{Credential, IdentityStore};
+use application::identity::{Credential, FirstFactor, IdentityStore};
 use domain::audit::AuditEvent;
-use domain::identity::{Client, CodeChallenge, Email, Provider, TokenHash};
+use domain::identity::{Client, CodeChallenge, Email, PENDING_SIGN_IN_LIFETIME, Provider, TokenHash};
 use domain::shared::{Actor, MemberId, Role};
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -17,6 +19,7 @@ use time::OffsetDateTime;
 pub use openid::{OpenIdClient, OpenIdSettings};
 pub use password::Argon2Hasher;
 pub use token::RandomTokens;
+pub use totp_secret::{SealedTotpSecrets, TotpKey};
 
 use crate::audit;
 use crate::postgres::port;
@@ -43,6 +46,18 @@ impl PgIdentityStore {
         Ok(member.map(MemberId::new))
     }
 
+    async fn pass_first_factor(
+        &self,
+        member: MemberId,
+        token: TokenHash,
+        event: AuditEvent,
+    ) -> Result<FirstFactor, sqlx::Error> {
+        let mut transaction = self.pool.begin().await?;
+        let next = insert_sign_in(&mut transaction, member, token, event).await?;
+        transaction.commit().await?;
+        Ok(next)
+    }
+
     async fn replace(
         &self,
         member: MemberId,
@@ -50,8 +65,9 @@ impl PgIdentityStore {
         expires_at: SystemTime,
         event: AuditEvent,
     ) -> Result<(), sqlx::Error> {
-        let member = member.as_uuid();
         let mut transaction = self.pool.begin().await?;
+        totp::remove_totp(&mut transaction, member).await?;
+        let member = member.as_uuid();
         sqlx::query!("UPDATE member SET password_hash = NULL WHERE id = $1", member)
             .execute(&mut *transaction)
             .await?;
@@ -332,6 +348,40 @@ fn provider_of(name: &str) -> Option<Provider> {
 }
 
 /// Stores a session of the client created at the time of the event, and writes the event.
+/// Starts a web session, or stores a pending sign-in when the member enabled TOTP.
+async fn insert_sign_in(
+    transaction: &mut sqlx::PgTransaction<'_>,
+    member: MemberId,
+    token: TokenHash,
+    event: AuditEvent,
+) -> Result<FirstFactor, sqlx::Error> {
+    let needs_code = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT FROM totp WHERE member_id = $1 AND enabled_at IS NOT NULL) AS "needs_code!""#,
+        member.as_uuid(),
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    if !needs_code {
+        insert_session(transaction, member, token, Client::Web, event).await?;
+        return Ok(FirstFactor::SignedIn);
+    }
+    sqlx::query!(
+        "DELETE FROM pending_sign_in WHERE created_at <= $1",
+        OffsetDateTime::from(event.occurred_at - PENDING_SIGN_IN_LIFETIME),
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query!(
+        "INSERT INTO pending_sign_in (token_hash, member_id, created_at) VALUES ($1, $2, $3)",
+        token.0.as_slice(),
+        member.as_uuid(),
+        OffsetDateTime::from(event.occurred_at),
+    )
+    .execute(&mut **transaction)
+    .await?;
+    Ok(FirstFactor::NeedsCode)
+}
+
 async fn insert_session(
     transaction: &mut sqlx::PgTransaction<'_>,
     member: MemberId,
@@ -376,6 +426,10 @@ impl IdentityStore for PgIdentityStore {
 
     fn credential<'a>(&'a self, email: &'a Email) -> PortFuture<'a, Option<Credential>> {
         Box::pin(async move { port(self.find_credential(email).await) })
+    }
+
+    fn sign_in(&self, member: MemberId, token: TokenHash, event: AuditEvent) -> PortFuture<'_, FirstFactor> {
+        Box::pin(async move { port(self.pass_first_factor(member, token, event).await) })
     }
 
     fn start_session(

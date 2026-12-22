@@ -2,10 +2,10 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use domain::audit::AuditAction;
-use domain::identity::{Client, Email, Provider, SIGN_IN_ATTEMPT_LIFETIME, Token};
+use domain::identity::{Email, Provider, SIGN_IN_ATTEMPT_LIFETIME, Token};
 use domain::shared::MemberId;
 
-use super::{IdentityStore, TokenSource, event};
+use super::{IdentityStore, SignIn, TokenSource, event};
 use crate::audit::AuditLog;
 use crate::clock::Clock;
 use crate::error::{AppError, PortFuture};
@@ -118,15 +118,15 @@ impl ProviderSignIn {
         Ok(Started { browser, url })
     }
 
-    /// Ends the browser's attempt and returns the token of a new session for the member that the provider account
-    /// belongs to. The first time, links the account to the member with its email when Google is authoritative for
+    /// Ends the browser's attempt and starts a session, or a pending sign-in for a member who enabled TOTP, for the
+    /// member that the provider account belongs to. The first time, links the account to the member with its email when Google is authoritative for
     /// the email.
     ///
     /// # Errors
     ///
     /// Returns `AppError::Unauthenticated` when the browser has no unexpired attempt with this state, the provider
     /// refuses the code, the nonce differs or no member has the account or its authoritative email; or a port's error.
-    pub async fn finish(&self, browser: Option<&Token>, state: &str, code: &str) -> Result<Token, AppError> {
+    pub async fn finish(&self, browser: Option<&Token>, state: &str, code: &str) -> Result<SignIn, AppError> {
         let now = self.clock.now();
         let attempt = match browser {
             Some(browser) => self.store.take_provider_attempt(self.tokens.hash(browser), now).await?,
@@ -139,12 +139,10 @@ impl ProviderSignIn {
             self.audit.record(event(None, AuditAction::SignInFailed, now)).await?;
             return Err(AppError::Unauthenticated);
         };
-        let session = self.tokens.generate();
+        let token = self.tokens.generate();
         let event = event(Some(member), AuditAction::SignInSucceeded, now);
-        self.store
-            .start_session(member, self.tokens.hash(&session), Client::Web, event)
-            .await?;
-        Ok(session)
+        let next = self.store.sign_in(member, self.tokens.hash(&token), event).await?;
+        Ok(SignIn { token, next })
     }
 
     async fn member_of(

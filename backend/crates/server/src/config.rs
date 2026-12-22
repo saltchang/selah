@@ -24,10 +24,14 @@ pub struct Config {
     pub auth: Auth,
 }
 
-/// The third-party providers that members can sign in with. Each one is off until the operator configures it.
+/// How members sign in.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Auth {
+    /// The 256-bit key that encrypts the TOTP secrets, which `selah generate-key` prints. Only `selah serve` needs it.
+    #[serde(default)]
+    pub totp_key: Option<SecretString>,
+    /// Signing in with Google, which is off until the operator configures it.
     #[serde(default)]
     pub google: Option<Google>,
 }

@@ -7,14 +7,16 @@ use std::time::{Duration, SystemTime};
 
 use api::{AppState, SecurityHeaders};
 use application::identity::provider::ProviderSignIn;
-use application::identity::{Identity, SignInLinks};
+use application::identity::{Identity, SignInLinks, Totp};
 use application::job::{Outcome, Worker};
 use application::library::score_file::sweep_unused_files;
 use axum::Router;
 use domain::identity::Provider;
 use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
-use infrastructure::identity::{Argon2Hasher, OpenIdClient, OpenIdSettings, PgIdentityStore, RandomTokens};
+use infrastructure::identity::{
+    Argon2Hasher, OpenIdClient, OpenIdSettings, PgIdentityStore, RandomTokens, SealedTotpSecrets, TotpKey,
+};
 use infrastructure::job::PgJobQueue;
 use infrastructure::library::PgMusicWorkRepository;
 use infrastructure::library::file_store::FsScoreFileStore;
@@ -90,6 +92,26 @@ pub fn identity(pool: PgPool) -> Result<Identity, Failure> {
         Arc::new(hasher),
         Arc::new(SystemClock),
     ))
+}
+
+fn totp(config: &Config, pool: &PgPool) -> Result<Arc<Totp>, Failure> {
+    let key = config
+        .auth
+        .totp_key
+        .as_ref()
+        .and_then(|key| TotpKey::parse(key.expose_secret()))
+        .ok_or_else(|| {
+            Failure::invalid("auth.totp_key")(
+                "needs the 256-bit key that `selah generate-key` prints, in 64 hex digits",
+            )
+        })?;
+    Ok(Arc::new(Totp::new(
+        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(SealedTotpSecrets::new(&key)),
+        Arc::new(PgAuditLog::new(pool.clone())),
+        Arc::new(RandomTokens),
+        Arc::new(SystemClock),
+    )))
 }
 
 /// Signing in with Google, when `auth.google` is set. Google sends the browser back to the callback under
@@ -220,7 +242,9 @@ fn report(outcome: Outcome) -> bool {
 }
 
 fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
+    let totp = totp(config, &pool)?;
     let state = AppState {
+        totp,
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
         google: google(config, &pool)?,

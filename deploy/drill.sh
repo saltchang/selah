@@ -52,7 +52,8 @@ cp "$release/.env.example" "$release/.env"
 sed --in-place --expression '/^COMPOSE_PROFILES=/d' --expression "s|^SELAH_PUBLIC_URL=.*|SELAH_PUBLIC_URL=$url|" \
   --expression "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" \
   --expression "s/^SELAH_MIGRATOR_PASSWORD=.*/SELAH_MIGRATOR_PASSWORD=$(openssl rand -hex 32)/" \
-  --expression "s/^SELAH_APP_PASSWORD=.*/SELAH_APP_PASSWORD=$(openssl rand -hex 32)/" "$release/.env"
+  --expression "s/^SELAH_APP_PASSWORD=.*/SELAH_APP_PASSWORD=$(openssl rand -hex 32)/" \
+  --expression "s/^SELAH_TOTP_KEY=.*/SELAH_TOTP_KEY=$(openssl rand -hex 32)/" "$release/.env"
 # The release's compose.yaml pins its image unless SELAH_IMAGE is set.
 old() { (cd "$work/$release" && env --unset SELAH_IMAGE docker compose "$@"); }
 old up --detach --wait
@@ -69,6 +70,8 @@ check_library
 
 step "Upgrade to this commit as docs/self-hosting/README.md#升級 says"
 cp "$release/.env" "$deploy/.env"
+grep --quiet '^SELAH_TOTP_KEY=.' "$deploy/.env" ||
+  echo "SELAH_TOTP_KEY=$(docker run --rm "$SELAH_IMAGE" generate-key)" >>"$deploy/.env"
 "$deploy/backup.sh" "$work/backup"
 docker compose --file "$deploy/compose.yaml" up --detach --wait
 docker compose --file "$deploy/compose.yaml" ps --all --format '{{.Service}} {{.Image}} {{.State}} {{.ExitCode}}'

@@ -1,8 +1,14 @@
 use std::fmt;
 use std::time::Duration;
 
+mod second_factor;
+
+pub use second_factor::{RECOVERY_CODE_COUNT, RecoveryCode, SecondFactorCode, TotpCode};
+
 pub const SETUP_LINK_LIFETIME: Duration = Duration::from_mins(30);
 pub const SIGN_IN_ATTEMPT_LIFETIME: Duration = Duration::from_mins(10);
+/// How long the server waits for the TOTP code after the first factor.
+pub const PENDING_SIGN_IN_LIFETIME: Duration = Duration::from_mins(10);
 pub const SESSION_IDLE_TIMEOUT: Duration = Duration::from_hours(30 * 24);
 pub const SESSION_ABSOLUTE_TIMEOUT: Duration = Duration::from_hours(90 * 24);
 pub const APP_AUTHORIZATION_LIFETIME: Duration = Duration::from_mins(5);
@@ -18,6 +24,7 @@ pub enum IdentityError {
     InvalidPassword,
     InvalidToken,
     InvalidCodeVerifier,
+    InvalidSecondFactorCode,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -76,7 +83,8 @@ impl fmt::Debug for Password {
     }
 }
 
-/// The secret of a session, a setup link, a sign-in link or a sign-in attempt: 256 random bits as 64 hex characters. `Debug` does not print it.
+/// The secret of a session, a setup link, a sign-in link, a sign-in attempt or a pending sign-in: 256 random bits as 64
+/// hex characters. `Debug` does not print it.
 #[derive(PartialEq, Eq)]
 pub struct Token(String);
 
@@ -172,7 +180,7 @@ impl Provider {
     }
 }
 
-/// What the database stores of a token.
+/// What the database stores of a token or a recovery code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TokenHash(pub [u8; 32]);
 

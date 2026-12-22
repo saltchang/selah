@@ -48,6 +48,7 @@ fi
 env "${smtp[@]}" SELAH_DATABASE__URL="$app_url" \
   SELAH_HTTP__ADDR="127.0.0.1:$http_port" \
   SELAH_HTTP__PUBLIC_URL="http://127.0.0.1:$http_port" \
+  SELAH_AUTH__TOTP_KEY="$(target/release/selah generate-key)" \
   SELAH_AUTH__GOOGLE__CLIENT_ID=selah-e2e \
   SELAH_AUTH__GOOGLE__CLIENT_SECRET=selah-e2e-secret \
   SELAH_AUTH__GOOGLE__ISSUER="http://127.0.0.1:$oidc_port" \

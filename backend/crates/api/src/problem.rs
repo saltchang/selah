@@ -195,6 +195,7 @@ impl From<AppError> for Problem {
             AppError::PreconditionFailed => Self::precondition_failed(),
             AppError::RateLimited(retry_after) => Self::rate_limited(retry_after),
             AppError::TooLarge => Self::too_large(),
+            AppError::WrongCode => Self::validation(vec![FieldError::invalid("/code")]),
             AppError::UnsupportedFormat => Self::validation(vec![FieldError {
                 pointer: String::new(),
                 code: "unsupported_format",

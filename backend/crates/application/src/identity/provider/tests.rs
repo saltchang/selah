@@ -88,7 +88,7 @@ fn state_of(url: &str) -> String {
         .unwrap()
 }
 
-fn finish(sign_in: &ProviderSignIn, started: &Started) -> Result<Token, AppError> {
+fn finish(sign_in: &ProviderSignIn, started: &Started) -> Result<SignIn, AppError> {
     block_on(sign_in.finish(Some(&started.browser), &state_of(&started.url), CODE))
 }
 
@@ -102,7 +102,7 @@ fn a_member_signs_in_with_google_and_the_account_is_linked_once() {
 
     for _ in 0..2 {
         let started = block_on(sign_in.start()).unwrap();
-        let session = finish(&sign_in, &started).unwrap();
+        let session = finish(&sign_in, &started).unwrap().token;
         assert_eq!(member_of(&ports, &session), member_id(0));
     }
 
@@ -136,11 +136,11 @@ fn a_linked_account_signs_in_after_the_member_changes_the_google_email() {
     finish(&sign_in, &block_on(sign_in.start()).unwrap()).unwrap();
     google.change(|account| account.email = Some("renamed@example.org".to_owned()));
 
-    let session = finish(&sign_in, &block_on(sign_in.start()).unwrap()).unwrap();
+    let session = finish(&sign_in, &block_on(sign_in.start()).unwrap()).unwrap().token;
     assert_eq!(member_of(&ports, &session), member_id(0));
 }
 
-fn assert_fails_without_a_session(sign_in: &ProviderSignIn, ports: &InMemory, result: Result<Token, AppError>) {
+fn assert_fails_without_a_session(sign_in: &ProviderSignIn, ports: &InMemory, result: Result<SignIn, AppError>) {
     assert_eq!(result.err(), Some(AppError::Unauthenticated));
     let state = ports.state.lock().unwrap();
     assert!(state.sessions.is_empty());
@@ -190,7 +190,7 @@ fn a_gmail_address_links_the_member_without_hd() {
     let member = block_on(ports.administrator(&gmail)).unwrap();
     google.change(|account| account.hosted_domain = None);
 
-    let session = finish(&sign_in, &block_on(sign_in.start()).unwrap()).unwrap();
+    let session = finish(&sign_in, &block_on(sign_in.start()).unwrap()).unwrap().token;
     assert_eq!(member_of(&ports, &session), member);
 }
 

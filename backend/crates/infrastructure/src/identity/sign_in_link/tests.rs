@@ -134,24 +134,27 @@ async fn a_link_signs_in_once_in_the_browser_that_started_the_attempt(pool: PgPo
 
     assert_eq!(store.link_member(hash(9), hash(2), NOW).await.unwrap(), None);
     assert_eq!(store.link_member(hash(1), hash(2), NOW).await.unwrap(), Some(member));
-    assert!(
-        !store
+    assert_eq!(
+        store
             .use_link(hash(9), hash(2), hash(3), signed_in(member))
             .await
-            .unwrap()
+            .unwrap(),
+        None
     );
-    assert!(
+    assert_eq!(
         store
             .use_link(hash(1), hash(2), hash(3), signed_in(member))
             .await
-            .unwrap()
+            .unwrap(),
+        Some(FirstFactor::SignedIn)
     );
 
-    assert!(
-        !store
+    assert_eq!(
+        store
             .use_link(hash(1), hash(2), hash(4), signed_in(member))
             .await
-            .unwrap()
+            .unwrap(),
+        None
     );
     assert_eq!(store.link_member(hash(1), hash(2), NOW).await.unwrap(), None);
     assert_eq!(store.recipient(attempt, NOW).await.unwrap(), None);
@@ -182,7 +185,7 @@ async fn an_expired_link_does_not_sign_in(pool: PgPool) {
     };
 
     assert_eq!(store.link_member(hash(1), hash(2), NOW + MINUTE).await.unwrap(), None);
-    assert!(!store.use_link(hash(1), hash(2), hash(3), later).await.unwrap());
+    assert_eq!(store.use_link(hash(1), hash(2), hash(3), later).await.unwrap(), None);
 }
 
 #[sqlx::test]
@@ -204,5 +207,5 @@ async fn an_event_without_a_member_signs_in_no_one(pool: PgPool) {
         occurred_at: NOW,
     };
 
-    assert!(!store.use_link(hash(1), hash(2), hash(3), event).await.unwrap());
+    assert_eq!(store.use_link(hash(1), hash(2), hash(3), event).await.unwrap(), None);
 }

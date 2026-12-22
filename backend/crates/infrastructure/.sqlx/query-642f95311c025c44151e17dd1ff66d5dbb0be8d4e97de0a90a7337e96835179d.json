@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE totp SET enabled_at = $2, last_time_step = $3 WHERE member_id = $1 AND enabled_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "642f95311c025c44151e17dd1ff66d5dbb0be8d4e97de0a90a7337e96835179d"
+}

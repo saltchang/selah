@@ -6,7 +6,7 @@ use domain::shared::MemberId;
 use uuid::Uuid;
 
 use super::*;
-use crate::identity::{Mailer, SignInLinkStore, TokenSource};
+use crate::identity::{FirstFactor, Mailer, SignInLinkStore, TokenSource};
 use crate::tests::block_on;
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -119,8 +119,8 @@ impl SignInLinkStore for Fake {
         ready(Ok(None))
     }
 
-    fn use_link(&self, _: TokenHash, _: TokenHash, _: TokenHash, _: AuditEvent) -> PortFuture<'_, bool> {
-        ready(Ok(false))
+    fn use_link(&self, _: TokenHash, _: TokenHash, _: TokenHash, _: AuditEvent) -> PortFuture<'_, Option<FirstFactor>> {
+        ready(Ok(None))
     }
 }
 
