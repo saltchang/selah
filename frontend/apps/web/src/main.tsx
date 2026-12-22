@@ -1,5 +1,6 @@
 import {
   authorizeApp,
+  finishSignIn,
   listSignInProviders,
   requestSignInLink,
   setPassword,
@@ -35,6 +36,7 @@ import {
 import { forgettingRevokedSession } from "./infrastructure/problem";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
 import { setupTokenOf, signInLinkTokenOf } from "./infrastructure/setupLink";
+import { totpGateway } from "./infrastructure/totp";
 import { signInPageOf } from "./ui/signInPage";
 import { webApp } from "./ui/App";
 import "./styles.css";
@@ -80,9 +82,11 @@ const app = await webApp({
       },
     },
   },
+  totp: totpGateway(origin, apiFetch),
   identity: {
     setPassword: setPassword(gateway),
     signIn: signIn(gateway),
+    finishSignIn: finishSignIn(gateway),
     signOut: signOut(gateway, storage),
     listSignInProviders: listSignInProviders(gateway),
     signInMethods: signInMethods(gateway),

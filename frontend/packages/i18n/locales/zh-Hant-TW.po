@@ -152,6 +152,10 @@ msgid "identity.setPassword.title"
 msgstr "設定密碼"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.codeExpired"
+msgstr "你沒有在 10 分鐘內輸入 TOTP 碼。請重新登入。"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.google"
 msgstr "以 Google 登入"
 

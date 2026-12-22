@@ -22,6 +22,7 @@ import {
 } from "web/infrastructure/scoreFile";
 import { identityGateway } from "web/infrastructure/identity";
 import { forgettingRevokedSession } from "web/infrastructure/problem";
+import { totpGateway } from "web/infrastructure/totp";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
 import { appConnection, appFetch, appSignOut } from "./infrastructure/tauri";
 import { App } from "./ui/App";
@@ -62,6 +63,7 @@ if (root) {
             },
           },
         }}
+        totp={totpGateway(origin, fetch)}
         connection={appConnection()}
         signOut={signOut(appSignOut(identityGateway(origin, fetch)), storage)}
       />

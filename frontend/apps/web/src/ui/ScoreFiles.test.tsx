@@ -71,9 +71,17 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
           },
         },
       },
+      totp: {
+        status: failing("unexpected"),
+        enrol: failing("unexpected"),
+        activate: failing("unexpected"),
+        deactivate: failing("unexpected"),
+        regenerateRecoveryCodes: failing("unexpected"),
+      },
       identity: {
         setPassword: failing("unexpected"),
         signIn: failing("unexpected"),
+        finishSignIn: failing("unexpected"),
         signOut: failing("unexpected"),
         signInMethods: failing("unexpected"),
         requestSignInLink: failing("unexpected"),

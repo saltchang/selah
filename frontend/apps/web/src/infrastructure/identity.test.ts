@@ -49,7 +49,7 @@ test("sends the email and the password to sign in", async () => {
     "correct horse battery",
   );
 
-  expect(result).toEqual({ ok: true, value: null });
+  expect(result).toEqual({ ok: true, value: "signedIn" });
   expect(await sent()).toEqual({
     method: "POST",
     url: "http://selah.test/api/v1/session",
@@ -57,6 +57,37 @@ test("sends the email and the password to sign in", async () => {
       email: "a@selah.test",
       password: "correct horse battery",
     }),
+  });
+});
+
+test("says that the server waits for a code after the password", async () => {
+  respond(202);
+
+  expect(
+    await gateway().signIn("a@selah.test", "correct horse battery"),
+  ).toEqual({ ok: true, value: "needsCode" });
+});
+
+test("sends the code and returns the number of recovery codes left", async () => {
+  respond(200, { recovery_codes_left: 9 });
+
+  expect(await gateway().finishSignIn("123456")).toEqual({
+    ok: true,
+    value: 9,
+  });
+  expect(await sent()).toEqual({
+    method: "POST",
+    url: "http://selah.test/api/v1/session/totp",
+    body: JSON.stringify({ code: "123456" }),
+  });
+});
+
+test("returns the error of a wrong code", async () => {
+  respond(422, { request_id: "r1" });
+
+  expect(await gateway().finishSignIn("123456")).toEqual({
+    ok: false,
+    error: { kind: "invalid", requestId: "r1" },
   });
 });
 
@@ -153,16 +184,34 @@ test("returns the App sign-in request that the browser carried to the sign-in wi
 
   expect(await gateway().signInWithLink("t1")).toEqual({
     ok: true,
-    value: { codeChallenge: "c1", state: "s1" },
+    value: { next: "signedIn", app: { codeChallenge: "c1", state: "s1" } },
   });
 });
+
+test.each<[object, object | null]>([
+  [{}, null],
+  [
+    { app_sign_in: { code_challenge: "c1", state: "s1" } },
+    { codeChallenge: "c1", state: "s1" },
+  ],
+])(
+  "says that the server waits for a code after the sign-in link (%j)",
+  async (body: Readonly<object>, app: Readonly<object> | null) => {
+    respond(202, body);
+
+    expect(await gateway().signInWithLink("t1")).toEqual({
+      ok: true,
+      value: { next: "needsCode", app },
+    });
+  },
+);
 
 test("sends the sign-in link's token to sign in", async () => {
   respond(204);
 
   expect(await gateway().signInWithLink("t1")).toEqual({
     ok: true,
-    value: null,
+    value: { next: "signedIn", app: null },
   });
   expect(await sent()).toEqual({
     method: "POST",

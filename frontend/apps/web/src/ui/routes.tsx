@@ -1,4 +1,5 @@
 import type { AppSignInRequest } from "@selah/core/application/identity";
+import type { TotpGateway } from "@selah/core/application/totp";
 import {
   createRootRouteWithContext,
   createRoute,
@@ -23,6 +24,8 @@ import {
 import { RouterProvider as DesignSystemRouter } from "react-aria-components";
 import * as v from "valibot";
 import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
+import { focusHeading } from "./focusHeading";
+import { MemberActions } from "./MemberActions";
 import type { LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { Shell } from "./Shell";
@@ -36,7 +39,8 @@ import {
   type SignInOffer,
 } from "./SignIn";
 import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
-import { SignOut, type SignOutAction } from "./SignOut";
+import type { SignOutAction } from "./SignOut";
+import type { FinishSignInAction } from "./TotpStep";
 
 export interface SignInScreenProps {
   readonly notice: SignInNotice;
@@ -46,6 +50,7 @@ export interface SignInScreenProps {
 export interface IdentityActions {
   readonly setPassword: SetPasswordAction;
   readonly signIn: SignInAction;
+  readonly finishSignIn: FinishSignInAction;
   readonly signOut: SignOutAction;
   readonly listSignInProviders: ListSignInProviders;
   readonly signInMethods: SignInMethodsAction;
@@ -65,6 +70,7 @@ export interface WebPages {
 
 export interface Client {
   readonly library: LibraryActions;
+  readonly totp: TotpGateway;
   readonly signOut: SignOutAction;
   /** The client's sign-in screen, which a member's URL shows while no member is signed in. */
   readonly SignInScreen: (props: SignInScreenProps) => ReactElement;
@@ -87,14 +93,6 @@ const useSession = (): Session => {
   const session = use(SessionContext);
   if (session === null) throw new Error("useSession outside the root route");
   return session;
-};
-
-const focusHeading = (): boolean => {
-  const heading = document.querySelector<HTMLElement>("main h1");
-  if (heading === null) return false;
-  heading.tabIndex = -1;
-  heading.focus();
-  return true;
 };
 
 // Moves the focus to the new screen's heading after a navigation, so a screen reader reads where the member is.
@@ -168,6 +166,7 @@ function Root() {
   }));
   const session: Session = { signIn, ...change };
   const home = useMatch({ from: homeRoute.id, shouldThrow: false });
+  const settings = useMatch({ from: settingsRoute.id, shouldThrow: false });
 
   return (
     <SessionContext value={session}>
@@ -183,8 +182,9 @@ function Root() {
         <Shell
           onUnauthenticated={() => session.showSignIn(null)}
           actions={
-            home !== undefined && signIn === null ? (
-              <SignOut
+            (home ?? settings) !== undefined && signIn === null ? (
+              <MemberActions
+                linkTo={home === undefined ? "/" : "/settings"}
                 signOut={signOut}
                 onSignedOut={() => session.showSignIn(null)}
               />
@@ -205,6 +205,8 @@ function Root() {
 // A visitor's first page is the sign-in screen, so the pages it does not show load on their own.
 const NotFound = lazy(() => import("./NotFound"));
 const MusicWorkList = lazy(() => import("./MusicWorkList"));
+const Settings = lazy(() => import("./Settings"));
+const TotpStep = lazy(() => import("./TotpStep"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
   component: Root,
@@ -232,6 +234,14 @@ const homeRoute = createRoute({
   path: "/",
   component: function Home() {
     return <MusicWorkList library={homeRoute.useRouteContext().library} />;
+  },
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => memberRoute,
+  path: "/settings",
+  component: function PersonalSettings() {
+    return <Settings totp={settingsRoute.useRouteContext().totp} />;
   },
 });
 
@@ -270,6 +280,16 @@ const appSignInRequestOf = (hash: string): AppSignInRequest | null => {
     : null;
 };
 
+/** True when the fragment says that the server waits for a code, as its redirect after a sign-in with Google does. */
+const waitsForCode = (hash: string): boolean =>
+  new URLSearchParams(hash).has("totp");
+
+const fragmentOf = (app: AppSignInRequest | null, needsCode: boolean): string =>
+  new URLSearchParams({
+    ...(app && { code_challenge: app.codeChallenge, state: app.state }),
+    ...(needsCode && { totp: "" }),
+  }).toString();
+
 const appSignInRoute = createRoute({
   getParentRoute: () => memberRoute,
   path: "/app-sign-in",
@@ -301,13 +321,18 @@ const appSignInOf = (
   return hydrated ? appSignInRequestOf(hash) : "unread";
 };
 
-/** The web client's sign-in page. On `/app-sign-in`, a sign-in with Google or with a link carries the App sign-in request. */
+/**
+ * The web client's sign-in page, and its TOTP step while the URL's fragment has `totp`. On `/app-sign-in`, a sign-in
+ * with Google or with a link carries the App sign-in request.
+ */
 export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
   const { web } = rootRoute.useRouteContext();
   const { hash } = useLocation();
+  const { showSignIn } = useSession();
+  const navigate = useNavigate();
   const onAppSignIn =
     useMatch({ from: appSignInRoute.id, shouldThrow: false }) !== undefined;
-  // The server cannot prerender the App sign-in request (docs/architecture/architecture.md#預先渲染的登入頁 rule 6).
+  // The server cannot prerender what the fragment says (docs/architecture/architecture.md#預先渲染的登入頁 rule 6).
   const hydrated = useSyncExternalStore(
     neverChanges,
     () => true,
@@ -315,6 +340,27 @@ export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
   );
   if (web === null) return <NotFound />;
   const { identity } = web;
+  const showStep = (needsCode: boolean) =>
+    void navigate({
+      to: ".",
+      search: true,
+      hash: fragmentOf(appSignInRequestOf(hash), needsCode),
+      replace: true,
+    });
+  if (hydrated && waitsForCode(hash))
+    return (
+      <TotpStep
+        finishSignIn={identity.finishSignIn}
+        onSignedIn={() => {
+          onSignedIn();
+          showStep(false);
+        }}
+        onExpired={() => {
+          showSignIn("codeExpired");
+          showStep(false);
+        }}
+      />
+    );
   return (
     <SignIn
       signIn={identity.signIn}
@@ -324,7 +370,10 @@ export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
       notice={notice}
       offer={web.offer}
       appSignIn={appSignInOf(onAppSignIn, hydrated, hash)}
-      onSignedIn={onSignedIn}
+      onAccepted={(next) => {
+        if (next === "needsCode") showStep(true);
+        else onSignedIn();
+      }}
     />
   );
 }
@@ -364,20 +413,14 @@ const signInLinkRoute = createRoute({
       <SignInWithLink
         signInWithLink={identity.signInWithLink}
         token={signInLinkToken}
-        onSignedIn={(app) => {
-          signedIn();
-          void navigate(
-            app === null
-              ? { to: "/", replace: true }
-              : {
-                  to: "/app-sign-in",
-                  hash: new URLSearchParams({
-                    code_challenge: app.codeChallenge,
-                    state: app.state,
-                  }).toString(),
-                  replace: true,
-                },
-          );
+        onAccepted={({ next, app }) => {
+          if (next === "needsCode") showSignIn(null);
+          else signedIn();
+          void navigate({
+            to: app === null ? "/" : "/app-sign-in",
+            hash: fragmentOf(app, next === "needsCode"),
+            replace: true,
+          });
         }}
         onUnusable={() => {
           showSignIn("linkUnusable");
@@ -404,7 +447,7 @@ const signInFailedRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  memberRoute.addChildren([homeRoute, appSignInRoute]),
+  memberRoute.addChildren([homeRoute, settingsRoute, appSignInRoute]),
   setupPasswordRoute,
   signInLinkRoute,
   signInFailedRoute,

@@ -26,9 +26,17 @@ const client = (offer: SignInPage) =>
         scoreFiles: { versions: failing, upload: null, read: failing },
       },
     },
+    totp: {
+      status: failing,
+      enrol: failing,
+      activate: failing,
+      deactivate: failing,
+      regenerateRecoveryCodes: failing,
+    },
     identity: {
       setPassword: failing,
       signIn: failing,
+      finishSignIn: failing,
       signOut: failing,
       listSignInProviders: failing,
       signInMethods: failing,
@@ -141,4 +149,21 @@ test("the App sign-in page offers Google only after the client reads the App's r
   );
   expect(errors).toEqual([]);
   expect(screen.queryByRole("button", { name: /Allow/u })).toBeNull();
+});
+
+test("the client shows the TOTP step of a sign-in with Google after it takes the prerendered page over", async () => {
+  const root = document.createElement("div");
+  root.id = "root";
+  root.innerHTML = await renderSignInPage(everything);
+  document.body.append(root);
+  window.history.replaceState(null, "", "/#totp");
+  const errors: unknown[] = [];
+
+  const app = await client(everything);
+  await act(async () => {
+    hydrate(<StrictMode>{app}</StrictMode>, (error) => errors.push(error));
+  });
+
+  await screen.findByRole("heading", { level: 1, name: "Enter your code" });
+  expect(errors).toEqual([]);
 });

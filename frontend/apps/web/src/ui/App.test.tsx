@@ -1,5 +1,6 @@
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
+import type { TotpGateway } from "@selah/core/application/totp";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { activate } from "@selah/i18n";
 import {
@@ -44,14 +45,29 @@ const failing = (kind: AppErrorKind) => () =>
   Promise.resolve({ ok: false as const, error: { kind } });
 const offers = (signInLink: boolean) => () =>
   Promise.resolve({ ok: true as const, value: { signInLink } });
+const accepts = () =>
+  Promise.resolve({ ok: true as const, value: "signedIn" as const });
+const linkAccepts = (app: AppSignInRequest | null) =>
+  Promise.resolve({
+    ok: true as const,
+    value: { next: "signedIn" as const, app },
+  });
+const totp: TotpGateway = {
+  status: failing("unexpected"),
+  enrol: failing("unexpected"),
+  activate: failing("unexpected"),
+  deactivate: failing("unexpected"),
+  regenerateRecoveryCodes: failing("unexpected"),
+};
 const signedIn: IdentityActions = {
   setPassword: done,
-  signIn: done,
+  signIn: accepts,
+  finishSignIn: failing("unexpected"),
   signOut: done,
   listSignInProviders: () => Promise.resolve({ ok: true, value: [] }),
   signInMethods: offers(false),
   requestSignInLink: done,
-  signInWithLink: done,
+  signInWithLink: () => linkAccepts(null),
 };
 const withGoogle: Partial<IdentityActions> = {
   listSignInProviders: () => Promise.resolve({ ok: true, value: ["google"] }),
@@ -119,6 +135,7 @@ const show = async (
   const view = render(
     await webApp({
       library: { list, ...writes, ...library },
+      totp,
       identity: { ...signedIn, ...identity },
       setupToken: arrival.setup ?? null,
       signInLinkToken: arrival.signInLink ?? null,
@@ -221,7 +238,7 @@ test("shows the sign-in page to a visitor, and the list after sign-in", async ()
   await show((cursor) => lists.shift()!(cursor), {
     signIn: (...credentials: readonly string[]) => {
       signIns.push(credentials);
-      return done();
+      return accepts();
     },
   });
 
@@ -400,6 +417,7 @@ test("shows only a loading state until it knows whether the member is signed in 
   render(
     await webApp({
       library: { list: () => new Promise(() => {}), ...writes },
+      totp,
       identity: signedIn,
       setupToken: null,
       signInLinkToken: null,
@@ -528,8 +546,7 @@ test("asks the member to allow the App after a sign-in link that carried the App
   await show(
     listing(pages),
     {
-      signInWithLink: () =>
-        Promise.resolve({ ok: true as const, value: appRequest }),
+      signInWithLink: () => linkAccepts(appRequest),
     },
     {
       signInLink: "t1",
@@ -640,7 +657,7 @@ test("signs in with a sign-in link when the member presses the button", async ()
     {
       signInWithLink: (token: string) => {
         tokens.push(token);
-        return done();
+        return linkAccepts(null);
       },
     },
     { signInLink: "t1" },

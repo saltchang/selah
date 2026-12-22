@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent } from "storybook/test";
-import { TotpStep, type VerifyTotpAction } from "web/ui/TotpStep";
+import TotpStep, { type FinishSignInAction } from "web/ui/TotpStep";
 import { nothing, page } from "./page";
 
 const send = async (code: string) => {
@@ -15,7 +15,7 @@ const meta = {
   title: "Pages/TotpStep",
   component: TotpStep,
   args: {
-    verifyTotp: (): ReturnType<VerifyTotpAction> =>
+    finishSignIn: (): ReturnType<FinishSignInAction> =>
       Promise.resolve({ ok: true, value: 7 }),
     onSignedIn: nothing,
     onExpired: nothing,
@@ -30,7 +30,7 @@ export const Default: Story = {};
 
 export const WrongCode: Story = {
   args: {
-    verifyTotp: (): ReturnType<VerifyTotpAction> =>
+    finishSignIn: (): ReturnType<FinishSignInAction> =>
       Promise.resolve({ ok: false, error: { kind: "invalid" } }),
   },
   play: async () => {
@@ -63,7 +63,7 @@ export const RecoveryCodeUsed: Story = {
 
 // The last story, because React shows no result of a later action on the page while this one is pending.
 export const Checking: Story = {
-  args: { verifyTotp: () => new Promise<never>(() => {}) },
+  args: { finishSignIn: () => new Promise<never>(() => {}) },
   play: async () => {
     await send("123456");
     await screen.findByText(/正在確認|Checking/u);

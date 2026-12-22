@@ -39,6 +39,31 @@ export const unreachable: Result<never> = {
   error: { kind: "unavailable" },
 };
 
+type Answer<T> = Readonly<{
+  data?: T;
+  error?: Readonly<{ type?: string; request_id?: string }>;
+  response: Response;
+}>;
+
+/** The value that `read` takes from a successful response, or the error of the response or of the connection. */
+export const answered = async <T, U>(
+  request: Readonly<Promise<Answer<T>>>,
+  read: (data: T, status: number) => U,
+): Promise<Result<U>> => {
+  try {
+    const { data, error, response } = await request;
+    return response.ok
+      ? { ok: true, value: read(data as T, response.status) }
+      : failure(response.status, error);
+  } catch {
+    return unreachable;
+  }
+};
+
+export const done = (
+  request: Readonly<Promise<Answer<unknown>>>,
+): Promise<Result<null>> => answered(request, () => null);
+
 /**
  * Wraps `fetch` so that the device deletes its offline storage with `forget` before any caller sees a response that
  * says the server revoked the session (docs/architecture/architecture.md#同步 rule 5).

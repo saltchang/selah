@@ -27,9 +27,17 @@ export const renderSignInPage = async (
         scoreFiles: { versions: unused, upload: null, read: unused },
       },
     },
+    totp: {
+      status: unused,
+      enrol: unused,
+      activate: unused,
+      deactivate: unused,
+      regenerateRecoveryCodes: unused,
+    },
     identity: {
       setPassword: unused,
       signIn: unused,
+      finishSignIn: unused,
       signOut: unused,
       listSignInProviders: unused,
       signInMethods: unused,

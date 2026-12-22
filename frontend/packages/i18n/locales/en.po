@@ -152,6 +152,10 @@ msgid "identity.setPassword.title"
 msgstr "Set your password"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.codeExpired"
+msgstr "You did not enter the code within 10 minutes. Sign in again."
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.google"
 msgstr "Sign in with Google"
 

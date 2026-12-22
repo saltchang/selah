@@ -42,7 +42,7 @@ const meta = {
   ...page,
   title: "Pages/Settings",
   component: Settings,
-  decorators: [withMemberShell],
+  decorators: [withMemberShell("/")],
   args: { totp },
   play: async () => {
     await screen.findByText(/8/u);

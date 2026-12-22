@@ -4,7 +4,7 @@ import { activate, pickLocale } from "@selah/i18n";
 import type { ReactNode } from "react";
 import { screen } from "storybook/test";
 import { Shell } from "web/ui/Shell";
-import { SignOut } from "web/ui/SignOut";
+import { MemberActions } from "web/ui/MemberActions";
 
 type Globals = Readonly<{ globals: Readonly<Record<string, unknown>> }>;
 
@@ -25,15 +25,22 @@ const withShell = (Story: () => ReactNode) => (
   </Shell>
 );
 
-/** The frame of the home page, which has the sign-out button. */
-export const withMemberShell = (Story: () => ReactNode) => (
-  <Shell
-    onUnauthenticated={nothing}
-    actions={<SignOut signOut={succeeds} onSignedOut={nothing} />}
-  >
-    <>{Story()}</>
-  </Shell>
-);
+/** The frame of a member's screen, whose top bar links to `linkTo`. */
+export const withMemberShell =
+  (linkTo: "/" | "/settings") => (Story: () => ReactNode) => (
+    <Shell
+      onUnauthenticated={nothing}
+      actions={
+        <MemberActions
+          linkTo={linkTo}
+          signOut={succeeds}
+          onSignedOut={nothing}
+        />
+      }
+    >
+      <>{Story()}</>
+    </Shell>
+  );
 
 /** The settings of a page story. The play function ends once the page has loaded its fake data. */
 export const page = {

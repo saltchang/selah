@@ -1,3 +1,4 @@
+import type { TotpGateway } from "@selah/core/application/totp";
 import { activate } from "@selah/i18n";
 import {
   act,
@@ -52,6 +53,23 @@ const library = {
     }),
 } as unknown as LibraryActions;
 
+const unexpected = () =>
+  Promise.resolve({
+    ok: false as const,
+    error: { kind: "unexpected" as const },
+  });
+const totp: TotpGateway = {
+  status: () =>
+    Promise.resolve({
+      ok: true,
+      value: { enabled: true, recoveryCodesLeft: 8 },
+    }),
+  enrol: unexpected,
+  activate: unexpected,
+  deactivate: unexpected,
+  regenerateRecoveryCodes: unexpected,
+};
+
 const signOut = () => Promise.resolve({ ok: true, value: null } as const);
 
 const heading = (name: string) =>
@@ -63,7 +81,14 @@ test("asks for the server URL on the first start", async () => {
     server: () => Promise.resolve(null),
     setServer,
   });
-  render(<App library={library} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   await heading("Connect to your church's selah");
   fireEvent.change(screen.getByLabelText(/^Server URL/), {
@@ -80,7 +105,14 @@ test("says how to type the server URL when the Rust process refuses it", async (
     server: () => Promise.resolve(null),
     setServer: () => Promise.resolve(false),
   });
-  render(<App library={library} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   await heading("Connect to your church's selah");
   fireEvent.change(screen.getByLabelText(/^Server URL/), {
@@ -96,7 +128,14 @@ test("says how to type the server URL when the Rust process refuses it", async (
 test("opens the browser to sign in and shows the music works once the deep link signed the member in", async () => {
   const signIn = vi.fn(() => Promise.resolve(true));
   const { connection, emit } = connected({ signIn });
-  render(<App library={library} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   fireEvent.click(
     await screen.findByRole("button", { name: "Sign in in the browser" }),
@@ -112,7 +151,14 @@ test("opens the browser to sign in and shows the music works once the deep link 
 
 test("shows the music works at once when the member signed in before", async () => {
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
-  render(<App library={library} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   expect(
     await screen.findByText(/Amazing Grace/, { selector: "p" }),
@@ -121,7 +167,14 @@ test("shows the music works at once when the member signed in before", async () 
 
 test("asks the member to sign in again when the sign-in did not finish", async () => {
   const { connection, emit } = connected();
-  render(<App library={library} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   await heading("Sign in");
   emit("sign-in-failed");
@@ -133,7 +186,14 @@ test("asks the member to sign in again when the sign-in did not finish", async (
 
 test("says when the App cannot open the browser", async () => {
   const { connection } = connected({ signIn: () => Promise.resolve(false) });
-  render(<App library={library} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   fireEvent.click(
     await screen.findByRole("button", { name: "Sign in in the browser" }),
@@ -148,7 +208,14 @@ test("asks for an upgrade of the server when the server's release is too old for
   const { connection, emit } = connected({
     signedIn: () => Promise.resolve(true),
   });
-  render(<App library={library} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   await screen.findByText(/Amazing Grace/, { selector: "p" });
   emit("server-outdated");
@@ -165,6 +232,7 @@ test("asks for an upgrade of the server when the server has no App sign-in at co
   };
   render(
     <App
+      totp={totp}
       library={library}
       connection={{ ...outdated.connection, setServer }}
       signOut={signOut}
@@ -188,7 +256,14 @@ test("asks the member to sign in when the server ends the App session", async ()
     list: () =>
       Promise.resolve({ ok: false, error: { kind: "unauthenticated" } }),
   } as unknown as LibraryActions;
-  render(<App library={ended} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={ended}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   expect(await heading("Sign in")).toBeDefined();
 });
@@ -200,7 +275,14 @@ test("asks the member to sign in when the server revoked the session", async () 
     list: () =>
       Promise.resolve({ ok: false, error: { kind: "sessionRevoked" } }),
   } as unknown as LibraryActions;
-  render(<App library={revoked} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={revoked}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   expect(await heading("Sign in")).toBeDefined();
 });
@@ -208,7 +290,12 @@ test("asks the member to sign in when the server revoked the session", async () 
 test("stops listening to the Rust process when the App closes", async () => {
   const { connection, handlers } = connected();
   const { unmount } = render(
-    <App library={library} connection={connection} signOut={signOut} />,
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
   );
   await heading("Sign in");
 
@@ -221,7 +308,14 @@ test("asks for an update of the App when the server's release is newer than the 
   const { connection, emit } = connected({
     signedIn: () => Promise.resolve(true),
   });
-  render(<App library={library} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   await screen.findByText(/Amazing Grace/, { selector: "p" });
   emit("app-outdated");
@@ -234,7 +328,12 @@ test("signs the member out and shows the sign-in screen", async () => {
   const signingOut = vi.fn(signOut);
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
   render(
-    <App library={library} connection={connection} signOut={signingOut} />,
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signingOut}
+    />,
   );
 
   fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
@@ -248,6 +347,7 @@ test("stays signed in and says why when the server cannot sign the member out", 
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
   render(
     <App
+      totp={totp}
       library={library}
       connection={connection}
       signOut={() =>
@@ -267,8 +367,35 @@ test("stays signed in and says why when the server cannot sign the member out", 
 test("shows the page not found at the URL of a page that only the web client has", async () => {
   window.history.replaceState(null, "", "/setup-password");
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
-  render(<App library={library} connection={connection} signOut={signOut} />);
+  render(
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
 
   expect(await heading("Page not found")).toBeDefined();
   window.history.replaceState(null, "", "/");
+});
+
+test("opens the personal settings of a signed-in member", async () => {
+  window.history.replaceState(null, "", "/");
+  const { connection } = connected({ signedIn: () => Promise.resolve(true) });
+  render(
+    <App
+      totp={totp}
+      library={library}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("link", { name: "Personal settings" }),
+  );
+
+  await heading("Personal settings");
+  expect(await screen.findByText("Recovery codes left: 8")).toBeDefined();
 });

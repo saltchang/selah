@@ -1,13 +1,13 @@
 import { useLingui } from "@lingui/react";
-import type { Result } from "@selah/core/application/result";
+import type { finishSignIn } from "@selah/core/application/identity";
 import { Button } from "@selah/ui/Button";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CodeForm } from "./CodeForm";
 import { endsSession } from "./errors";
+import { focusHeading } from "./focusHeading";
 import { PageTitle } from "./PageTitle";
 
-/** Finishes the sign-in and returns the number of recovery codes that are left. */
-export type VerifyTotpAction = (code: string) => Promise<Result<number>>;
+export type FinishSignInAction = ReturnType<typeof finishSignIn>;
 
 const messages = {
   title: /*i18n*/ { id: "identity.totp.title", message: "Enter your code" },
@@ -39,18 +39,22 @@ const messages = {
 };
 
 /** The step of the sign-in page that follows the first factor of a member who enabled TOTP. */
-export function TotpStep({
-  verifyTotp,
+export default function TotpStep({
+  finishSignIn,
   onSignedIn,
   onExpired,
 }: {
-  readonly verifyTotp: VerifyTotpAction;
+  readonly finishSignIn: FinishSignInAction;
   readonly onSignedIn: () => void;
   /** The server no longer waits for the code, so the member starts the sign-in again. */
   readonly onExpired: () => void;
 }) {
   const { _ } = useLingui();
   const [codesLeft, setCodesLeft] = useState<number | null>(null);
+  // Each part of this step replaces another screen at the same path, so the route change moves no focus.
+  useEffect(() => {
+    focusHeading();
+  }, [codesLeft]);
 
   if (codesLeft !== null)
     return (
@@ -71,7 +75,7 @@ export function TotpStep({
       <p className="font-sans text-fs-md text-ink">{_(messages.body)}</p>
       <CodeForm
         submitLabel={_(messages.submit)}
-        verify={verifyTotp}
+        verify={finishSignIn}
         onVerified={(left, isRecovery) => {
           if (isRecovery) setCodesLeft(left);
           else onSignedIn();
