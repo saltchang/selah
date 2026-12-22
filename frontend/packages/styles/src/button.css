@@ -15,12 +15,23 @@
   text-align: center;
   cursor: default;
 
-  &:not([data-variant="icon"], [data-variant="chip"]) {
+  &:not(
+    [data-variant="icon"],
+    [data-variant="icon-square"],
+    [data-variant="floating-icon"],
+    [data-variant="chip"],
+    [data-variant="dashed"],
+    [data-variant="dashed-icon"]
+  ) {
     min-height: var(--spacing-hit-min);
     padding-block: calc(var(--spacing) * 2);
   }
 
-  &:is([data-variant="primary"], [data-variant="floating"]) {
+  &:is(
+    [data-variant="primary"],
+    [data-variant="floating"],
+    [data-variant="floating-icon"]
+  ) {
     background-color: var(--color-primary);
     color: var(--color-on-primary);
   }
@@ -37,7 +48,7 @@
     border-color: var(--color-ink-faint);
   }
 
-  &[data-variant="ghost"] {
+  &:is([data-variant="ghost"], [data-variant="danger-text"]) {
     padding-inline: calc(var(--spacing) * 4);
   }
 
@@ -46,22 +57,104 @@
     color: var(--color-danger);
   }
 
-  &[data-variant="icon"] {
+  &[data-variant="danger-text"] {
+    color: var(--color-danger);
+  }
+
+  &:is([data-variant="icon"], [data-variant="icon-square"]) {
     width: var(--spacing-hit-min);
     height: var(--spacing-hit-min);
   }
 
-  &[data-variant="floating"] {
-    padding-inline: calc(var(--spacing) * 6);
+  &[data-variant="icon-square"] {
+    border-color: var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+
+  &:is(
+    [data-variant="floating"],
+    [data-variant="floating-card"],
+    [data-variant="floating-icon"]
+  ) {
     box-shadow: var(--shadow-popover);
   }
 
+  &:is([data-variant="floating"], [data-variant="floating-card"]) {
+    padding-inline: calc(var(--spacing) * 6);
+  }
+
+  &[data-variant="floating-card"] {
+    min-height: calc(var(--spacing) * 12);
+    border-color: var(--color-line);
+    border-radius: var(--radius-full);
+    background-color: var(--color-card);
+  }
+
+  &[data-variant="floating-icon"] {
+    width: calc(var(--spacing) * 14);
+    height: calc(var(--spacing) * 14);
+    border-radius: var(--radius-full);
+
+    @media (width >= 1200px) {
+      width: calc(var(--spacing) * 15);
+      height: calc(var(--spacing) * 15);
+    }
+  }
+
+  &:is(
+    [data-variant="dashed"],
+    [data-variant="dashed-icon"],
+    [data-variant="dashed-row"]
+  ) {
+    border-style: dashed;
+    border-color: var(--color-line);
+    color: var(--color-ink-mute);
+  }
+
+  &[data-variant="dashed-row"] {
+    justify-content: start;
+    width: 100%;
+    min-height: calc(var(--spacing) * 13);
+    padding-inline: calc(var(--spacing) * 3.5);
+    border-radius: var(--radius-sm);
+    text-align: start;
+  }
+
+  &[data-variant="dashed-icon"] {
+    width: calc(var(--spacing) * 8);
+    height: calc(var(--spacing) * 8);
+
+    /* Makes the hit target 44 px wide and high. */
+    &::before {
+      position: absolute;
+      inset: calc(var(--spacing) * -1.75);
+      content: "";
+    }
+  }
+
+  &:is(
+      [data-variant="chip"],
+      [data-variant="dashed"],
+      [data-variant="dashed-icon"]
+    )
+    > .selah-icon {
+    width: calc(var(--spacing) * 3.5);
+    height: calc(var(--spacing) * 3.5);
+  }
+
   &[data-variant="chip"] {
+    padding-inline: calc(var(--spacing) * 3);
+    border-color: var(--color-line);
+    color: var(--color-ink-soft);
+  }
+
+  &[data-variant="dashed"] {
+    padding-inline: calc(var(--spacing) * 4);
+  }
+
+  &:is([data-variant="chip"], [data-variant="dashed"]) {
     min-width: var(--spacing-hit-min);
     height: calc(var(--spacing) * 9);
-    padding-inline: calc(var(--spacing) * 3);
-    border-color: var(--color-ink-faint);
-    color: var(--color-ink-soft);
     font-size: var(--text-fs-2xs);
 
     /* Makes the hit target 44 px high. */
@@ -76,11 +169,25 @@
     scale: var(--scale-pressed);
   }
 
-  &:is([data-variant="primary"], [data-variant="floating"])[data-hovered] {
+  &:is(
+      [data-variant="primary"],
+      [data-variant="floating"],
+      [data-variant="floating-icon"]
+    )[data-hovered] {
     background-color: var(--color-primary-hover);
   }
 
-  &:not([data-variant="primary"], [data-variant="floating"]) {
+  /* The hover and pressed colors are translucent, and a floating button must hide the screen under it. */
+  &[data-variant="floating-card"]:is([data-hovered], [data-pressed]) {
+    background-color: var(--color-paper-soft);
+  }
+
+  &:not(
+    [data-variant="primary"],
+    [data-variant="floating"],
+    [data-variant="floating-card"],
+    [data-variant="floating-icon"]
+  ) {
     &[data-hovered] {
       background-color: var(--color-hover);
     }

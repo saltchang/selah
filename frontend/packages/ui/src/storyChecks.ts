@@ -102,7 +102,8 @@ export const hover = async (find: Find): Promise<void> => {
 };
 
 /**
- * The computed values that a story compares with the prototype. Colors are the names of color tokens, as `ink`. A
+ * The computed values that a story compares with the prototype. Colors are the names of color tokens, as `ink`, or
+ * `transparent`. A
  * font size is a number of pixels or the name of a font size token, as `fs-md`, whose value changes with the viewport.
  */
 export type Measures = Readonly<
@@ -120,6 +121,8 @@ export type Measures = Readonly<
     opacity: number;
     textAlign: string;
     borderBottomWidth: number;
+    borderStyle: string;
+    justifyContent: string;
   }>
 >;
 
@@ -143,6 +146,8 @@ const readers: Readonly<
   opacity: (find) => Number(styleOf(find).opacity),
   textAlign: (find) => styleOf(find).textAlign,
   borderBottomWidth: (find) => px(styleOf(find).borderBottomWidth),
+  borderStyle: (find) => styleOf(find).borderTopStyle,
+  justifyContent: (find) => styleOf(find).justifyContent,
 };
 
 const COLORS = new Set<keyof Measures>([
@@ -166,7 +171,11 @@ const expectedOf = (
   value: number | string | undefined,
 ): number | string | undefined => {
   if (typeof value !== "string") return value;
-  if (COLORS.has(key)) return resolve("color", `var(--color-${value})`);
+  if (COLORS.has(key))
+    return resolve(
+      "color",
+      value === "transparent" ? value : `var(--color-${value})`,
+    );
   if (key === "fontSize")
     return px(resolve("fontSize", `var(--text-${value})`));
   return value;

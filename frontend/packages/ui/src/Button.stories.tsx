@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Plus, Search } from "lucide-react";
+import { Moon, Pencil, Plus, Search } from "lucide-react";
 import { Button, type ButtonProps } from "./Button";
 import { Icon } from "./Icon";
-import { dark } from "./play";
-import { expectFocusTarget, expectMeasures } from "./storyChecks";
+import { dark, viewport } from "./play";
+import { expectFocusTarget, expectMeasures, expectTarget } from "./storyChecks";
 import { expect, screen, userEvent } from "storybook/test";
 
 const meta = {
@@ -85,5 +85,129 @@ export const Issue159FontSize: Story = {
     await expectMeasures(() => save, { fontSize: 14 });
     const pdf = screen.getByRole("button", { name: "PDF" });
     await expectMeasures(() => pdf, { fontSize: 13 });
+  },
+};
+
+// Issue #159: the button looks that the prototype has and the component had not.
+export const Issue159Variants: Story = {
+  render: () => (
+    <div className="flex w-80 flex-col items-start gap-3 p-2">
+      <Button variant="chip">
+        <>
+          <Icon icon={Pencil} tone="gold" />
+          Edit
+        </>
+      </Button>
+      <Button variant="dashed">
+        <>
+          <Icon icon={Plus} />
+          Add from library
+        </>
+      </Button>
+      <Button variant="dashed-icon" aria-label="Add member">
+        <Icon icon={Plus} />
+      </Button>
+      <Button variant="dashed-row">
+        <>
+          <Icon icon={Plus} />
+          Add section
+        </>
+      </Button>
+      <Button variant="danger-text">Delete playlist</Button>
+      <Button variant="icon-square" aria-label="Dark theme">
+        <Icon icon={Moon} />
+      </Button>
+      <Button variant="floating-card">
+        <>
+          <Icon icon={Plus} />
+          Playlist
+        </>
+      </Button>
+      <Button variant="floating-icon" aria-label="New playlist">
+        <Icon icon={Plus} />
+      </Button>
+    </div>
+  ),
+  play: async () => {
+    const button = (name: string) => () => screen.getByRole("button", { name });
+    const iconOf = (name: string) => () =>
+      button(name)().querySelector("svg") ?? document.body;
+    await expectMeasures(button("Edit"), {
+      height: 36,
+      fontSize: 13,
+      color: "ink-soft",
+      borderColor: "line",
+    });
+    await expectMeasures(iconOf("Edit"), { width: 14, color: "gold" });
+    await expectMeasures(button("Add from library"), {
+      height: 36,
+      fontSize: 13,
+      color: "ink-mute",
+      borderColor: "line",
+      borderStyle: "dashed",
+      paddingInline: 16,
+      gap: 8,
+    });
+    await expectMeasures(button("Add member"), {
+      width: 32,
+      height: 32,
+      color: "ink-mute",
+      borderColor: "line",
+      borderStyle: "dashed",
+    });
+    await expectMeasures(button("Add section"), {
+      width: 304,
+      height: 52,
+      fontSize: 14,
+      fontWeight: 500,
+      color: "ink-mute",
+      borderColor: "line",
+      borderStyle: "dashed",
+      borderRadius: 6,
+      paddingInline: 14,
+      gap: 8,
+      justifyContent: "start",
+    });
+    await expectMeasures(button("Delete playlist"), {
+      height: 44,
+      fontSize: 14,
+      color: "danger",
+      borderColor: "transparent",
+    });
+    await expectMeasures(button("Dark theme"), {
+      width: 44,
+      height: 44,
+      borderColor: "line",
+      borderRadius: 6,
+    });
+    await expectMeasures(button("Playlist"), {
+      height: 48,
+      color: "ink",
+      backgroundColor: "card",
+    });
+    await expectMeasures(button("New playlist"), {
+      width: 60,
+      height: 60,
+      color: "on-primary",
+      backgroundColor: "primary",
+    });
+    await expectTarget(button("Edit"));
+    await expectTarget(button("Add from library"));
+    await expectTarget(button("Add member"));
+  },
+};
+export const Issue159VariantsDark: Story = { ...Issue159Variants, ...dark };
+
+// Issue #159: the prototype's round floating button is 56 px below the xl breakpoint.
+export const Issue159FloatingIconNarrow: Story = {
+  ...viewport(1199),
+  args: {
+    variant: "floating-icon",
+    "aria-label": "New playlist",
+    children: <Icon icon={Plus} />,
+  },
+  play: async () => {
+    const button = () => screen.getByRole("button", { name: "New playlist" });
+    await expectMeasures(button, { width: 56, height: 56 });
   },
 };

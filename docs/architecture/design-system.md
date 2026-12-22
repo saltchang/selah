@@ -68,15 +68,15 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
-| Button | 按鈕。Variant：`primary`、`secondary`、`ghost`、`danger`、`icon`、`floating`、`chip` | `.selah-btn`、`.selah-btn--primary`、`.selah-btn--ghost`、`.selah-btn--icon`、`.selah-btn--sm`、`.selah-btn--icon-only`、首頁的「歌單」浮動按鈕、`selah-fbar__chip*`、`selah-pdf-toolbar > button`、`selah-pld__format-pill` | starter | #101 |
-| Icon | 以 Lucide 的圖示顯示一個圖示，線寬 1.5 | 原型的 inline SVG 與 Unicode 符號圖示（如 `◇`、`✉`、`◉`、`▶`） | 手寫 | #101 |
+| Button | 按鈕。Variant：`primary`、`secondary`、`ghost`、`danger`、`danger-text`、`icon`、`icon-square`、`floating`、`floating-card`、`floating-icon`、`chip`、`dashed`、`dashed-icon`、`dashed-row`。新增一個項目的按鈕用 `dashed` 開頭的 variant | `.selah-btn`、`.selah-btn--primary`、`.selah-btn--ghost`、`.selah-btn--icon`、`.selah-btn--sm`、`.selah-btn--icon-only`、首頁的「歌單」浮動按鈕、`selah-fbar__chip*`、`selah-pdf-toolbar > button`、`selah-pld__format-pill` | starter | #101 |
+| Icon | 以 Lucide 的圖示顯示一個圖示，線寬 1.5。尺寸是 14、16 或 20 px。顏色與文字相同，或以 tone 指定 `gold` | 原型的 inline SVG 與 Unicode 符號圖示（如 `◇`、`✉`、`◉`、`▶`） | 手寫 | #101 |
 
 ### 動作與表單
 
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
 | Link | 文字連結。Variant：`inline`、`chip` | `selah-staff-pdf-foot a`、`selah-adm-card__link`、`selah-results__see-more`、`selah-version-page__crumb-link`、`selah-lyric-nav__chip`、`selah-pld__version-pill`、`selah-alb__version-pill` | starter | #103 |
-| ToggleButton | 開或關一個狀態，如收藏與服事模式的明暗 | `FavoriteButton`、`selah-pls-svc__chrome-toggle` | starter | #103 |
+| ToggleButton | 開或關一個狀態，如收藏與服事模式的明暗。Variant：`outlined`、`plain`、`square` | `FavoriteButton`、`selah-pls-svc__chrome-toggle` | starter | #103 |
 | Form | 表單與欄位的標籤、說明、必填標示與錯誤訊息 | `selah-ans__form`、`selah-ans__field`、`selah-ans__label`、`selah-ans__hint`、`selah-ans__req`、`selah-ans__optional`、`selah-ans__row`、`selah-ans__grid`、`selah-ans__quad`、`selah-am-invite__field`、`selah-am-invite__hint`、`selah-ar-confirm__label` | starter（Form 與 Field） | #103 |
 | TextField | 單行與多行的文字欄位 | `selah-sd__edit-input`、`selah-sd__hero-title-input`、`selah-sd__hero-sub-input`、`selah-vd__edit-input`、`selah-vd__lyric-edit-body`、`selah-vd__res-edit-url`、`selah-alb__edit-input`、`selah-ans__input`、`selah-plc__input`、`selah-am-invite__field input`、`selah-ar-confirm__input`、`selah-ar-d__compose-input`、`selah-sd__comment-compose-input` | starter | #103 |
 | SearchField | 篩選目前列表的搜尋欄位 | `selah-am__search-input`、`selah-ar__search*`、`selah-libp__search`、`selah-libp__input`、`selah-libp__clear` | starter | #103 |
@@ -283,7 +283,7 @@ Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Token
 
 1. 對比檢查（#101）讀 `@selah/tokens` 的 DTCG JSON，計算上表的每一組，包含疊加 `hover`、`pressed` 與 `selected` 之後的背景。要檢查的組合與要求寫在前景 token 的 `$extensions`。新增一個顏色 token 時，同一個 PR 把它的每一組加進 `$extensions` 與上表。
 2. `gold` 與 `ink-faint` 不用於文字。
-3. `line` 只用於裝飾。欄位、checkbox 等需要辨識邊界的元件用 `ink-faint` 的邊框。
+3. `line` 只用於裝飾。欄位、checkbox 等需要辨識邊界的元件用 `ink-faint` 的邊框。文字或圖示已經能辨識的按鈕可以用 `line` 的邊框，例如 `Button` 的 `chip`。
 4. 狀態不只以顏色表示：選取的 chip 另有勾號或粗體，命中標示另有粗體，錯誤另有圖示與文字。
 
 ### 字型
@@ -334,12 +334,12 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 
 | Token | 值 | 用途 |
 | --- | --- | --- |
-| `radius-sm` | 6 px | 卡片、欄位、分段選項 |
+| `radius-sm` | 6 px | 卡片、欄位、分段選項、`Button` 的 `icon-square` 與 `dashed-row`、`ToggleButton` 的 `square` |
 | `radius-md` | 8 px | 選單、分段選項的軌道 |
 | `radius-lg` | 14 px | Dialog |
 | `radius-xl` | 16 px | Sheet 的上方 |
-| `radius-button` | 22 px | `Button` 的每一種 variant。它是 `hit-min` 的一半，所以單行的按鈕是膠囊形，文字換行的按鈕是圓角矩形 |
-| `radius-full` | 999 px | `Button` 以外的 chip、Badge、搜尋欄位 |
+| `radius-button` | 22 px | `Button`，`icon-square`、`dashed-row`、`floating-card` 與 `floating-icon` 除外。它是 `hit-min` 的一半，所以單行的按鈕是膠囊形，文字換行的按鈕是圓角矩形 |
+| `radius-full` | 999 px | `Button` 以外的 chip、Badge、搜尋欄位、`Button` 的 `floating-card` 與 `floating-icon` |
 
 | Token | 淺色 | 深色 | 用途 |
 | --- | --- | --- | --- |

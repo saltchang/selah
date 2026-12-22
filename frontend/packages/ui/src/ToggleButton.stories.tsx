@@ -62,3 +62,47 @@ export const Issue159FontSize: Story = {
     await expectMeasures(() => toggle, { fontSize: 14 });
   },
 };
+
+// Issue #159: the prototype's favorite button has no border, and service mode's buttons are squares with a thin border.
+export const Issue159Variants: Story = {
+  render: () => (
+    <div className="flex gap-3 p-2">
+      <ToggleButton variant="plain" aria-label="Off">
+        <Icon icon={Heart} />
+      </ToggleButton>
+      <ToggleButton variant="plain" aria-label="On" defaultSelected>
+        <Icon icon={Heart} />
+      </ToggleButton>
+      <ToggleButton variant="square" aria-label="Square">
+        <Icon icon={Heart} />
+      </ToggleButton>
+    </div>
+  ),
+  play: async () => {
+    const button = (name: string) => () => screen.getByRole("button", { name });
+    await expectMeasures(button("Off"), {
+      width: 44,
+      height: 44,
+      color: "ink-mute",
+      borderColor: "transparent",
+      backgroundColor: "transparent",
+    });
+    await expectMeasures(button("On"), {
+      color: "danger",
+      borderColor: "transparent",
+      backgroundColor: "transparent",
+    });
+    // The heart is filled when it is on, so the state shows by more than a color.
+    const heart = button("On")().querySelector("svg") ?? document.body;
+    await expect(getComputedStyle(heart).fill).toBe(
+      getComputedStyle(heart).color,
+    );
+    await expectMeasures(button("Square"), {
+      width: 44,
+      height: 44,
+      borderColor: "line",
+      borderRadius: 6,
+    });
+  },
+};
+export const Issue159VariantsDark: Story = { ...Issue159Variants, ...dark };
