@@ -5,6 +5,7 @@ import {
   type Find,
   closest,
   expectFocusRing,
+  expectMeasures,
   expectTarget,
   holdPress,
   hover,
@@ -89,5 +90,36 @@ export const SegmentedKeyboard: Story = {
     const option = closest(second, "label");
     await expectFocusRing(option);
     await expectTarget(option);
+  },
+};
+
+// Issue #159: every option has the same font size, and the options wrap when a row is full.
+export const Issue159Wrap: Story = {
+  args: {
+    ...segmented.args,
+    children: ["歌詞有錯", "和弦有錯", "樂譜有錯", "版本重複", "其他"].map(
+      (name) => (
+        <Radio key={name} value={name}>
+          {name}
+        </Radio>
+      ),
+    ),
+    defaultValue: "歌詞有錯",
+  },
+  decorators: [
+    (StoryComponent) => (
+      <div className="w-80">
+        <StoryComponent />
+      </div>
+    ),
+  ],
+  play: async () => {
+    const option = (name: string) => (): Element =>
+      screen.getByText(name, { selector: "label" });
+    await expectMeasures(option("歌詞有錯"), { fontSize: "fs-xs", height: 44 });
+    await expectMeasures(option("其他"), { fontSize: "fs-xs", height: 44 });
+    await expect(option("其他")().getBoundingClientRect().top).toBeGreaterThan(
+      option("歌詞有錯")().getBoundingClientRect().bottom,
+    );
   },
 };

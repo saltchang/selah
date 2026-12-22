@@ -1,11 +1,22 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fireEvent, screen, userEvent, within } from "storybook/test";
+import { Music } from "lucide-react";
+import {
+  expect,
+  fireEvent,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "storybook/test";
 import { ComboBox } from "./ComboBox";
+import { Highlight } from "./Highlight";
+import { Icon } from "./Icon";
 import { Option } from "./Option";
 import {
   type Find,
   closest,
   expectFocusRing,
+  expectMeasures,
   expectTarget,
   holdPress,
   hover,
@@ -95,5 +106,83 @@ export const EnterWhileComposing: Story = {
     await expect(input()).toHaveValue("");
     await userEvent.keyboard("{Enter}");
     await expect(input()).toHaveValue("你真偉大");
+  },
+};
+
+// Issue #159: the search box of the home and search screens.
+export const Issue159Hero: Story = {
+  args: {
+    ...Hero.args,
+    clearLabel: "清除搜尋",
+    children: (work: Readonly<Work>) => (
+      <Option
+        id={work.id}
+        textValue={work.name}
+        start={<Icon icon={Music} />}
+        description="詩歌"
+      >
+        <Highlight text={work.name} match="恩典" />
+      </Option>
+    ),
+  },
+  play: async () => {
+    const input = () => screen.getByRole("combobox", { name: "搜尋" });
+    await expectMeasures(fieldOf(input), {
+      height: 60,
+      borderColor: "ink-faint",
+      paddingInline: 22,
+      gap: 12,
+    });
+    await expectMeasures(input, { fontSize: "fs-lg" });
+    await expectMeasures(() => screen.getByText("搜尋"), {
+      height: 1,
+      width: 1,
+    });
+    await expect(screen.queryByRole("button")).toBeNull();
+
+    await userEvent.type(input(), "恩典");
+    const list = await screen.findByRole("listbox");
+    const popover = () => list.closest(".selah-popover") ?? list;
+    await waitFor(() =>
+      expect(Math.round(popover().getBoundingClientRect().width)).toBe(
+        Math.round(fieldOf(input)().getBoundingClientRect().width),
+      ),
+    );
+    await expectMeasures(firstOption, {
+      height: 60,
+      gap: 14,
+      borderRadius: 14,
+    });
+    await expect(input()).toHaveAttribute(
+      "aria-activedescendant",
+      firstOption().id,
+    );
+    await expectMeasures(
+      () => screen.getAllByText("詩歌")[0] ?? firstOption(),
+      {
+        fontSize: "fs-2xs",
+        color: "ink-mute",
+      },
+    );
+  },
+};
+export const Issue159HeroDark: Story = { ...Issue159Hero, ...dark };
+
+// Issue #159: Enter chooses the first option, and the clear button empties the box and returns the focus to it.
+export const Issue159HeroClear: Story = {
+  args: Issue159Hero.args,
+  play: async () => {
+    const input = () => screen.getByRole("combobox");
+    await tabTo(input);
+    await userEvent.keyboard("恩典");
+    await screen.findByRole("listbox");
+    await userEvent.keyboard("{Enter}");
+    await expect(input()).toHaveValue("奇異恩典");
+    const clear = () => screen.getByRole("button", { name: "清除搜尋" });
+    await expectTarget(clear);
+    await userEvent.click(clear());
+    await expect(input()).toHaveValue("");
+    await expect(input()).toHaveFocus();
+    await expect(screen.queryByRole("button", { name: "清除搜尋" })).toBeNull();
   },
 };

@@ -4,6 +4,7 @@ import { expect, fn, screen, spyOn, userEvent, waitFor } from "storybook/test";
 import { DropZone, type DropZoneProps } from "./DropZone";
 import {
   expectFocusRing,
+  expectMeasures,
   expectTarget,
   holdPress,
   hover,
@@ -39,7 +40,8 @@ const dark = { globals: { theme: "dark" } } as const;
 const inline = { args: { variant: "inline", label: "樂譜（PDF）" } } as const;
 
 const zone = (): Element =>
-  screen.getByText("把 PDF 拖到這裡").parentElement ?? document.body;
+  screen.getByText("把 PDF 拖到這裡").closest(".selah-drop-zone") ??
+  document.body;
 
 // Testing Library's fireEvent copies a DataTransfer without its files, so the story dispatches the browser's DragEvent.
 const dragPdf = (types: readonly ("dragenter" | "dragover" | "drop")[]) => {
@@ -129,4 +131,41 @@ export const Keyboard: Story = {
     await expect(screen.queryByText("奇異恩典-C.pdf")).toBeNull();
     await expect(choose()).toHaveFocus();
   },
+};
+
+// Issue #159: the row has an icon, a label and a description, and it is about 80 px high.
+export const Issue159Description: Story = {
+  args: {
+    variant: "inline",
+    label: "上傳樂譜",
+    description: "PDF，最大 20 MB",
+  },
+  play: async () => {
+    const label = () => screen.getByText("上傳樂譜");
+    const zone = () => label().closest(".selah-drop-zone") ?? label();
+    await expectMeasures(zone, {
+      height: 80,
+      borderRadius: 8,
+      borderStyle: "dashed",
+      borderBottomWidth: 1,
+      backgroundColor: "paper",
+      paddingInline: 16,
+    });
+    await expectMeasures(label, {
+      fontSize: "fs-xs",
+      fontWeight: 500,
+      color: "ink",
+    });
+    await expectMeasures(() => screen.getByText("PDF，最大 20 MB"), {
+      fontSize: "fs-2xs",
+      color: "ink-mute",
+    });
+    await expect(
+      screen.getByRole("button", { name: "選擇檔案" }),
+    ).toHaveAccessibleDescription("PDF，最大 20 MB");
+  },
+};
+export const Issue159DescriptionDark: Story = {
+  ...Issue159Description,
+  ...dark,
 };

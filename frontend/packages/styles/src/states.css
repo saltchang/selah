@@ -3,6 +3,7 @@
 
 .selah-select-value,
 .selah-option-label,
+.selah-option-description,
 .selah-menu-item-label,
 .selah-drop-zone-file-name {
   overflow: hidden;

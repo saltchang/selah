@@ -201,6 +201,27 @@
         }
       }
     },
+    "search": {
+      "$value": {
+        "color": "{palette.navy.900-a5}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 10,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 28,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
     "popover": {
       "$value": {
         "color": "{palette.navy.900-a15}",

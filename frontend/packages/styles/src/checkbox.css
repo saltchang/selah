@@ -1,6 +1,11 @@
 .selah-checkbox-options {
   display: flex;
   flex-direction: column;
+
+  &[data-orientation="horizontal"] {
+    flex-flow: row wrap;
+    column-gap: calc(var(--spacing) * 5);
+  }
 }
 
 .selah-checkbox {

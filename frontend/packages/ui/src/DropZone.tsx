@@ -16,6 +16,8 @@ import { Icon } from "./Icon";
 export type DropZoneProps = Readonly<{
   /** The text in the drop zone, such as "Drop a PDF here". */
   label: string;
+  /** A second line below the label, such as the file types and the largest size. */
+  description?: string;
   /** The text of the button that opens the file picker. */
   chooseLabel: string;
   /** The name a screen reader reads for the remove button of a file, such as `Remove ${name}`. */
@@ -49,8 +51,19 @@ type Dropped = Readonly<
   { kind: string } & Partial<Pick<FileDropItem, "getFile">>
 >;
 
+const filesOf = (items: readonly Dropped[]): Promise<readonly File[]> =>
+  Promise.all(
+    items.flatMap((item) =>
+      item.getFile === undefined ? [] : [item.getFile()],
+    ),
+  );
+
+const idList = (...ids: readonly (string | undefined)[]): string | undefined =>
+  ids.filter(Boolean).join(" ") || undefined;
+
 export function DropZone({
   label,
+  description,
   chooseLabel,
   removeLabel,
   files,
@@ -63,6 +76,7 @@ export function DropZone({
 }: DropZoneProps) {
   const errorId = useId();
   const chooseId = useId();
+  const descriptionId = useId();
   const isInvalid = errorMessage !== undefined;
   const add = (added: readonly Readonly<File>[]) => {
     const accepted = added.filter(accepts(acceptedFileTypes));
@@ -72,13 +86,7 @@ export function DropZone({
     );
   };
   const onDrop = async ({ items }: Readonly<{ items: readonly Dropped[] }>) =>
-    add(
-      await Promise.all(
-        items.flatMap((item) =>
-          item.getFile === undefined ? [] : [item.getFile()],
-        ),
-      ),
-    );
+    add(await filesOf(items));
   return (
     <div className="selah-drop-zone-field">
       <AriaDropZone
@@ -88,8 +96,12 @@ export function DropZone({
         data-variant={variant}
         data-invalid={isInvalid || undefined}
       >
-        {variant === "block" ? <Icon icon={FileUp} /> : null}
-        <Text slot="label">{label}</Text>
+        <Icon icon={FileUp} />
+        <DropZoneText
+          label={label}
+          description={description}
+          descriptionId={descriptionId}
+        />
         <FileTrigger
           acceptedFileTypes={
             acceptedFileTypes === undefined ? undefined : [...acceptedFileTypes]
@@ -103,7 +115,10 @@ export function DropZone({
             id={chooseId}
             variant="secondary"
             isDisabled={isDisabled}
-            aria-describedby={isInvalid ? errorId : undefined}
+            aria-describedby={idList(
+              description === undefined ? undefined : descriptionId,
+              isInvalid ? errorId : undefined,
+            )}
           >
             {chooseLabel}
           </Button>
@@ -121,6 +136,26 @@ export function DropZone({
         }}
       />
     </div>
+  );
+}
+
+function DropZoneText({
+  label,
+  description,
+  descriptionId,
+}: Pick<DropZoneProps, "label" | "description"> &
+  Readonly<{ descriptionId: string }>) {
+  return (
+    <span className="selah-drop-zone-text">
+      <Text slot="label" className="selah-drop-zone-label">
+        {label}
+      </Text>
+      {description === undefined ? null : (
+        <span id={descriptionId} className="selah-description">
+          {description}
+        </span>
+      )}
+    </span>
   );
 }
 

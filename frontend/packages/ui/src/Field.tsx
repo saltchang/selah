@@ -19,8 +19,13 @@ type Validation = Readonly<{
 }>;
 
 export type FieldText = Readonly<{
-  /** The visible label. */
+  /** The label. */
   label: string;
+  /**
+   * Shows the label only to screen readers. Use it where the place already names the field: a search box, a cell of a
+   * table, or a title. A field of a form shows its label.
+   */
+  isLabelHidden?: boolean;
   /** Help text below the field. */
   description?: string;
   /** The error message, or a function that returns it from the validation result. */
@@ -31,9 +36,14 @@ export type FieldText = Readonly<{
 export function Label({
   children,
   isRequired = false,
-}: Readonly<{ children: string; isRequired?: boolean | undefined }>) {
+  isHidden = false,
+}: Readonly<{
+  children: string;
+  isRequired?: boolean | undefined;
+  isHidden?: boolean;
+}>) {
   return (
-    <AriaLabel className="selah-label">
+    <AriaLabel className={isHidden ? "selah-visually-hidden" : "selah-label"}>
       {children}
       {isRequired ? (
         <span aria-hidden className="selah-label-required">
@@ -85,7 +95,7 @@ export function FieldError({
 export function FieldParts({
   description,
   errorMessage,
-}: Omit<FieldText, "label">) {
+}: Pick<FieldText, "description" | "errorMessage">) {
   return (
     <>
       {description === undefined ? null : (

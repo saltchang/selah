@@ -6,6 +6,17 @@
   width: 100%;
   min-height: var(--spacing-hit-min);
   padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+
+  /* Rows of tags 44 px apart, so the hit targets of the remove buttons do not overlap. */
+  &[data-removable] {
+    row-gap: calc(var(--spacing) * 3);
+  }
+
+  &[data-placeholder]::after {
+    color: var(--color-ink-mute);
+    content: attr(data-placeholder);
+    pointer-events: none;
+  }
 }
 
 .selah-tag {
@@ -22,5 +33,20 @@
   &[data-selected] {
     background-color: var(--color-selected);
     font-weight: 600;
+  }
+
+  .selah-tag-input[data-removable] & {
+    gap: calc(var(--spacing) * 0.5);
+    height: calc(var(--spacing) * 8);
+    padding-inline: calc(var(--spacing) * 3) var(--spacing);
+  }
+
+  & .selah-field-button {
+    width: calc(var(--spacing) * 6);
+    height: calc(var(--spacing) * 6);
+
+    &::before {
+      inset: calc(var(--spacing) * -2.5);
+    }
   }
 }

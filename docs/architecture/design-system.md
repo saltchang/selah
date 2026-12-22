@@ -348,8 +348,6 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 | `shadow-sheet` | `0 -12px 32px rgb(26 44 91 / 0.14)` | `0 -12px 32px rgb(0 0 0 / 0.5)` | Sheet、side panel、EditBar |
 | `shadow-dialog` | `0 20px 60px rgb(26 44 91 / 0.24)` | `0 20px 60px rgb(0 0 0 / 0.6)` | Dialog |
 
-「深色」欄是目標值。元件目前在兩種主題都顯示淺色的陰影，因為 Tailwind 的 `shadow-*` class 只含淺色的值。`dark.json` 因此沒有陰影的值，讓元件的 CSS 保留相同的外觀。[issue #159](https://github.com/saltchang/selah/issues/159) 把深色的值加入 `dark.json`。
-
 ### 動態效果
 
 | Token | 值 | 用途 |

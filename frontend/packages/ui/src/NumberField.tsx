@@ -32,28 +32,44 @@ export type NumberFieldProps = Pick<
   | "step"
 > &
   FieldText &
-  Readonly<{ placeholder?: string }>;
+  Readonly<{
+    placeholder?: string;
+    /** The format of the number, such as `{ useGrouping: false }` for a year. */
+    formatOptions?: Readonly<Intl.NumberFormatOptions>;
+    /** Hides the minus and plus buttons, for a number that nobody steps through, such as a year. */
+    hidesButtons?: boolean;
+  }>;
 
 export function NumberField({
   label,
+  isLabelHidden = false,
   description,
   errorMessage,
   placeholder,
+  hidesButtons = false,
   ...props
 }: Readonly<NumberFieldProps>) {
   return (
     <AriaNumberField {...props} className="selah-field">
-      <Label isRequired={props.isRequired}>{label}</Label>
+      <Label isRequired={props.isRequired} isHidden={isLabelHidden}>
+        {label}
+      </Label>
       <FieldGroup>
-        <Input placeholder={placeholder} className="selah-field-input" />
-        <span className="selah-number-field-buttons">
-          <FieldButton slot="decrement">
-            <Icon icon={Minus} />
-          </FieldButton>
-          <FieldButton slot="increment">
-            <Icon icon={Plus} />
-          </FieldButton>
-        </span>
+        <Input
+          placeholder={placeholder}
+          className="selah-field-input"
+          data-mono
+        />
+        {hidesButtons ? null : (
+          <span className="selah-number-field-buttons">
+            <FieldButton slot="decrement">
+              <Icon icon={Minus} />
+            </FieldButton>
+            <FieldButton slot="increment">
+              <Icon icon={Plus} />
+            </FieldButton>
+          </span>
+        )}
       </FieldGroup>
       <FieldParts description={description} errorMessage={errorMessage} />
     </AriaNumberField>

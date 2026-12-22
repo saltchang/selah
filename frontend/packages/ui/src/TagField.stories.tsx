@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent } from "storybook/test";
 import {
   expectFocusRing,
+  expectMeasures,
   expectTarget,
   holdPress,
   hover,
@@ -66,4 +67,31 @@ export const Keyboard: Story = {
     await userEvent.keyboard("{Backspace}");
     await expect(onChange).toHaveBeenLastCalledWith(["恩典", "感恩", "聖靈"]);
   },
+};
+
+// Issue #159: each tag has a remove button, and a hint follows the last tag.
+export const Issue159Removable: Story = {
+  args: {
+    description: undefined,
+    isLabelHidden: true,
+    placeholder: "新增主題",
+    removeLabel: (tag: string) => `移除 ${tag}`,
+  },
+  play: async () => {
+    const tag = () => screen.getByText("恩典", { selector: ".selah-tag" });
+    await expectMeasures(tag, { height: 32, borderRadius: 999 });
+    await expect(
+      getComputedStyle(screen.getByRole("textbox"), "::after").content,
+    ).toBe('"新增主題"');
+    await expectTarget(() => screen.getByRole("button", { name: "移除 恩典" }));
+    await userEvent.click(screen.getByRole("button", { name: "移除 恩典" }));
+    await expect(onChange).toHaveBeenLastCalledWith(["感恩"]);
+    await expect(
+      screen.queryByText("恩典", { selector: ".selah-tag" }),
+    ).toBeNull();
+  },
+};
+export const Issue159RemovableDark: Story = {
+  args: Issue159Removable.args,
+  ...dark,
 };

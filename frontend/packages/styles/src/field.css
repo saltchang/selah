@@ -85,9 +85,33 @@
     height: var(--spacing-hit-min);
   }
 
+  /* The field grows with its text. A browser without field-sizing keeps the first height and scrolls. */
   &:is(textarea) {
+    field-sizing: content;
     min-height: calc(var(--spacing) * 24);
     padding-block: calc(var(--spacing) * 2);
+  }
+
+  &:is([data-variant="title"], [data-variant="title-small"]) {
+    padding-inline: calc(var(--spacing) * 3.5);
+    font-weight: 500;
+  }
+
+  &[data-variant="title"] {
+    height: calc(var(--spacing) * 15);
+    font-size: var(--text-fs-3xl);
+  }
+
+  &[data-variant="title-small"] {
+    height: calc(var(--spacing) * 13.5);
+    font-size: var(--text-fs-2xl);
+  }
+}
+
+.selah-text-input,
+.selah-field-input {
+  &[data-mono] {
+    font-family: var(--font-mono);
   }
 }
 
@@ -103,11 +127,15 @@
   }
 
   &[data-variant="hero"] {
-    height: calc(var(--spacing) * 14);
-    padding-inline: calc(var(--spacing) * 5) calc(var(--spacing) * 2);
-    box-shadow: var(--shadow-card);
-    color: inherit;
-    font-size: var(--text-fs-lg);
+    gap: calc(var(--spacing) * 3);
+    height: calc(var(--spacing) * 15);
+    padding-inline: calc(var(--spacing) * 5.5) calc(var(--spacing) * 3);
+    box-shadow: var(--shadow-search);
+
+    /* The list of options takes its width from the box in use. */
+    &:focus-within {
+      anchor-name: --selah-search;
+    }
   }
 }
 
@@ -121,6 +149,10 @@
 
   &::placeholder {
     color: var(--color-ink-mute);
+  }
+
+  .selah-field-group[data-variant="hero"] & {
+    font-size: var(--text-fs-lg);
   }
 }
 

@@ -4,6 +4,7 @@ import { Button } from "./Button";
 import { Form } from "./Form";
 import {
   expectFocusRing,
+  expectMeasures,
   expectTarget,
   holdPress,
   hover,
@@ -89,5 +90,66 @@ export const EnterWhileComposing: Story = {
     await expect(submit).not.toHaveBeenCalled();
     await userEvent.keyboard("{Enter}");
     await expect(submit).toHaveBeenCalledOnce();
+  },
+};
+
+// Issue #159: the title of an album or a work in its edit screen is a field with the size of the title.
+export const Issue159Title: Story = {
+  args: {
+    label: "專輯名稱",
+    isLabelHidden: true,
+    description: undefined,
+    defaultValue: "奇異恩典",
+    variant: "title",
+  },
+  play: async () => {
+    const input = () => screen.getByRole("textbox", { name: "專輯名稱" });
+    await expectMeasures(input, {
+      height: 60,
+      fontSize: "fs-3xl",
+      fontWeight: 500,
+      color: "ink",
+      borderRadius: 6,
+      paddingInline: 14,
+    });
+    await expectMeasures(() => screen.getByText("專輯名稱"), {
+      height: 1,
+      width: 1,
+    });
+  },
+};
+export const Issue159TitleDark: Story = { ...Issue159Title, ...dark };
+
+// Issue #159: the title of a version is smaller than the title of a work.
+export const Issue159TitleSmall: Story = {
+  args: { ...Issue159Title.args, label: "版本名稱", variant: "title-small" },
+  play: () =>
+    expectMeasures(() => screen.getByRole("textbox", { name: "版本名稱" }), {
+      height: 54,
+      fontSize: "fs-2xl",
+      fontWeight: 500,
+    }),
+};
+
+// Issue #159: a key, a time signature and a year use the monospace font.
+export const Issue159Mono: Story = {
+  args: { label: "調性", placeholder: "如：G", isMono: true },
+  play: async () => {
+    const { fontFamily } = getComputedStyle(screen.getByRole("textbox"));
+    await expect(fontFamily).toContain("JetBrains Mono");
+  },
+};
+
+// Issue #159: a multiline field shows all of its text.
+export const Issue159Grows: Story = {
+  args: {
+    label: "歌詞",
+    multiline: true,
+    defaultValue: ["第一行", "第二行", "第三行", "第四行", "第五行"].join("\n"),
+  },
+  play: async () => {
+    const input = screen.getByRole("textbox");
+    await expect(input.scrollHeight).toBeLessThanOrEqual(input.offsetHeight);
+    await expect(input.offsetHeight).toBeGreaterThan(96);
   },
 };

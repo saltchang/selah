@@ -34,6 +34,7 @@ export type SearchFieldProps = Pick<
 
 export function SearchField({
   label,
+  isLabelHidden = false,
   description,
   errorMessage,
   placeholder,
@@ -41,7 +42,9 @@ export function SearchField({
 }: Readonly<SearchFieldProps>) {
   return (
     <AriaSearchField {...props} className="selah-field selah-search-field">
-      <Label isRequired={props.isRequired}>{label}</Label>
+      <Label isRequired={props.isRequired} isHidden={isLabelHidden}>
+        {label}
+      </Label>
       <FieldGroup variant="pill">
         <Icon icon={Search} />
         <Input
