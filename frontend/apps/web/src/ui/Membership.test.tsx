@@ -3,6 +3,7 @@ import type { AppErrorKind } from "@selah/core/application/result";
 import type { Invitation, Member } from "@selah/core/domain/member";
 import type { Role } from "@selah/core/domain/role";
 import { activate } from "@selah/i18n";
+import { clearToasts } from "@selah/ui/Toast";
 import {
   cleanup,
   fireEvent,
@@ -121,7 +122,10 @@ const fillEmail = async (value: string) => {
 };
 
 beforeEach(() => activate("en"));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  clearToasts();
+});
 
 test("an administrator opens the members' page from the home page", async () => {
   await open("/");
@@ -175,6 +179,28 @@ test("the members' page shows the sign-in page to a visitor", async () => {
 
   await screen.findByRole("heading", { level: 1, name: "Sign in" });
   expect(window.location.pathname).toBe("/admin/members");
+});
+
+test("the next member to sign in sees nothing that the administrator loaded", async () => {
+  const ended = failing("unauthenticated");
+  const ownRole = vi
+    .fn<MemberGateway["ownRole"]>(() => new Promise(() => {}))
+    .mockImplementationOnce(gateway.ownRole);
+  const invitations = vi
+    .fn<MemberGateway["invitations"]>(() => new Promise(() => {}))
+    .mockImplementationOnce(gateway.invitations);
+  await open("/admin/members", { ownRole, invitations, resend: done });
+  await screen.findByText("guest@example.com");
+
+  invitations.mockImplementationOnce(ended);
+  await press("Send again");
+  await screen.findByRole("heading", { level: 1, name: "Sign in" });
+  fill("Email", "viewer@example.com");
+  fill("Password", "correct horse battery");
+  await press("Sign in");
+
+  await screen.findByRole("heading", { level: 1, name: "Church members" });
+  expect(screen.queryByText("guest@example.com")).toBeNull();
 });
 
 test("the members' page shows its loading, empty and error states", async () => {
@@ -252,6 +278,23 @@ test("says that a member has the email and sends the retry with the same key", a
   expect(invite.mock.calls[0]).toEqual(invite.mock.calls[1]);
 });
 
+test("sends another email with another key after a lost response", async () => {
+  const invite = vi.fn<MemberGateway["invite"]>(failing("unavailable"));
+  await open("/admin/members", { invite });
+
+  await press("Invite a member");
+  await fillEmail("typo@example.com");
+  await press("Send invitation");
+  await screen.findByRole("alert");
+  await fillEmail("right@example.com");
+  await press("Send invitation");
+
+  await waitFor(() => expect(invite).toHaveBeenCalledTimes(2));
+  const [first, second] = invite.mock.calls;
+  expect(second?.[0].email).toBe("right@example.com");
+  expect(second?.[1]).not.toBe(first?.[1]);
+});
+
 test("sends an invitation again", async () => {
   const resend = vi.fn(done);
   await open("/admin/members", { resend });
@@ -264,8 +307,6 @@ test("sends an invitation again", async () => {
     ),
   ).toBeDefined();
   expect(resend).toHaveBeenCalledWith("i1");
-  // The queue of toasts outlives the page, so the next test would show this one.
-  await press("Close");
 });
 
 test("revokes an invitation after the administrator confirms", async () => {
@@ -378,6 +419,14 @@ test("loads the invitation again after an error", async () => {
   await press("Try again");
 
   expect(await screen.findByLabelText(/^Email/)).toBeDefined();
+});
+
+test("says to try the invitation again in a minute after too many tries", async () => {
+  await open("/invitation", { heldInvitation: failing("rateLimited") });
+
+  expect(
+    await screen.findByText("Too many tries. Try again in a minute."),
+  ).toBeDefined();
 });
 
 test("offers Google on the invitation's page only when the deployment has it", async () => {

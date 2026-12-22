@@ -313,7 +313,7 @@ msgstr "This invitation link has expired."
 
 #. js-lingui-explicit-id
 msgid "identity.invitation.googleHint"
-msgstr "Use the Google account with the email above."
+msgstr "Use the Google account with the email above. If the sign-in fails, set a password instead."
 
 #. js-lingui-explicit-id
 msgid "identity.invitation.invalid"
@@ -334,6 +334,10 @@ msgstr "Other members see this name."
 #. js-lingui-explicit-id
 msgid "identity.invitation.password"
 msgstr "Password"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.rateLimited"
+msgstr "Too many tries. Try again in a minute."
 
 #. js-lingui-explicit-id
 msgid "identity.invitation.revoked"

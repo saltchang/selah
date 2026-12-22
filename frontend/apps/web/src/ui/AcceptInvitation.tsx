@@ -73,12 +73,22 @@ const messages = {
   },
   googleHint: /*i18n*/ {
     id: "identity.invitation.googleHint",
-    message: "Use the Google account with the email above.",
+    message:
+      "Use the Google account with the email above. If the sign-in fails, set a password instead.",
+  },
+  rateLimited: /*i18n*/ {
+    id: "identity.invitation.rateLimited",
+    message: "Too many tries. Try again in a minute.",
   },
 };
 
-const failures: Record<AppErrorKind, Message> = {
+const loadFailures: Record<AppErrorKind, Message> = {
   ...errors,
+  rateLimited: messages.rateLimited,
+};
+
+const failures: Record<AppErrorKind, Message> = {
+  ...loadFailures,
   invalid: messages.invalid,
   notFound: messages.revoked,
 };
@@ -242,7 +252,7 @@ export default function AcceptInvitation(props: AcceptInvitationProps) {
       {query.error instanceof LoadError && (
         <StateView
           state="error"
-          title={_(errors[query.error.appError.kind])}
+          title={_(loadFailures[query.error.appError.kind])}
           action={
             <Button
               variant="secondary"

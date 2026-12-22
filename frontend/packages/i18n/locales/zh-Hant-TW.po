@@ -313,7 +313,7 @@ msgstr "這個邀請連結已過期。"
 
 #. js-lingui-explicit-id
 msgid "identity.invitation.googleHint"
-msgstr "請使用 email 與上面相同的 Google 帳號。"
+msgstr "請使用 email 與上面相同的 Google 帳號。登入失敗時，請改為設定密碼。"
 
 #. js-lingui-explicit-id
 msgid "identity.invitation.invalid"
@@ -334,6 +334,10 @@ msgstr "其他成員會看到這個姓名。"
 #. js-lingui-explicit-id
 msgid "identity.invitation.password"
 msgstr "密碼"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.rateLimited"
+msgstr "嘗試太多次。請 1 分鐘後再試。"
 
 #. js-lingui-explicit-id
 msgid "identity.invitation.revoked"

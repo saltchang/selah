@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { MemberGateway } from "@selah/core/application/member";
 import { Link } from "@selah/ui/Link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
   createRoute,
@@ -19,6 +19,7 @@ import {
   createContext,
   lazy,
   use,
+  useCallback,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -104,6 +105,16 @@ const useSession = (): Session => {
   const session = use(SessionContext);
   if (session === null) throw new Error("useSession outside the root route");
   return session;
+};
+
+/** Starts the session of the member who signed in, without what the client loaded for the member before. */
+const useStartSession = () => {
+  const { signedIn } = useSession();
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    queryClient.clear();
+    signedIn();
+  }, [queryClient, signedIn]);
 };
 
 const focusHeading = (): boolean => {
@@ -264,11 +275,12 @@ const memberRoute = createRoute({
   id: "member",
   component: function Member() {
     const { SignInScreen } = memberRoute.useRouteContext();
-    const { signIn, signedIn } = useSession();
+    const { signIn } = useSession();
+    const startSession = useStartSession();
     return signIn === null ? (
       <Outlet />
     ) : (
-      <SignInScreen notice={signIn.notice} onSignedIn={signedIn} />
+      <SignInScreen notice={signIn.notice} onSignedIn={startSession} />
     );
   },
 });
@@ -416,7 +428,8 @@ const signInLinkRoute = createRoute({
   component: webOnly(function SignInLink({
     web: { signInLinkToken, identity },
   }) {
-    const { showSignIn, signedIn } = useSession();
+    const { showSignIn } = useSession();
+    const startSession = useStartSession();
     const navigate = useNavigate();
     return signInLinkToken === null ? (
       <GoHome />
@@ -425,7 +438,7 @@ const signInLinkRoute = createRoute({
         signInWithLink={identity.signInWithLink}
         token={signInLinkToken}
         onSignedIn={(app) => {
-          signedIn();
+          startSession();
           void navigate(
             app === null
               ? { to: "/", replace: true }

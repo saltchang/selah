@@ -45,9 +45,15 @@ interface Attempt {
   readonly email: string;
   readonly role: string;
   readonly failure: AppErrorKind | null;
+  readonly idempotencyKey: string;
 }
 
-const noAttempt: Attempt = { email: "", role: "viewer", failure: null };
+const noAttempt: Attempt = {
+  email: "",
+  role: "viewer",
+  failure: null,
+  idempotencyKey: "",
+};
 
 interface InviteProps {
   readonly invite: MemberAdministration["invite"];
@@ -56,16 +62,21 @@ interface InviteProps {
 
 function InviteForm({ invite, onInvited }: InviteProps) {
   const { _ } = useLingui();
-  // The dialog has a new form each time it opens, so a retry after a lost response creates no second invitation.
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [attempt, submit, pending] = useActionState(
-    async (_previous: Attempt, form: Readonly<FormData>): Promise<Attempt> => {
+    async (previous: Attempt, form: Readonly<FormData>): Promise<Attempt> => {
       const email = textOf(form, "email");
       const role = roles.find((role) => role === textOf(form, "role"));
-      if (role === undefined) return { email, role: "", failure: "invalid" };
+      if (role === undefined)
+        return { ...noAttempt, email, role: "", failure: "invalid" };
+      // A retry after a lost response creates no second invitation. Another email or role is another invitation.
+      const isRetry = email === previous.email && role === previous.role;
+      const idempotencyKey = isRetry
+        ? previous.idempotencyKey
+        : crypto.randomUUID();
       const result = await invite({ email, role }, idempotencyKey);
       if (result.ok) onInvited();
-      return { email, role, failure: result.ok ? null : result.error.kind };
+      const failure = result.ok ? null : result.error.kind;
+      return { email, role, failure, idempotencyKey };
     },
     noAttempt,
   );
