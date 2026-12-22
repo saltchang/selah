@@ -29,6 +29,7 @@ export type SelectProps<T extends object> = Pick<
 
 export function Select<T extends object>({
   label,
+  isLabelHidden = false,
   description,
   errorMessage,
   items,
@@ -37,7 +38,9 @@ export function Select<T extends object>({
 }: Readonly<SelectProps<T>>) {
   return (
     <AriaSelect {...props} className="selah-field">
-      <Label isRequired={props.isRequired}>{label}</Label>
+      <Label isRequired={props.isRequired} isHidden={isLabelHidden}>
+        {label}
+      </Label>
       <Button className="selah-select-trigger">
         <SelectValue className="selah-select-value" />
         <Icon icon={ChevronDown} />

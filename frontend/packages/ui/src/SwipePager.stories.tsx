@@ -124,3 +124,20 @@ export const Swipe: Story = {
     await expect(marker("2 of 3")()).toHaveAttribute("aria-selected", "true");
   },
 };
+
+// Regression for issue #159: the pager always showed its markers, which the prototype does not have.
+export const Issue159WithoutMarkers: Story = {
+  args: { hasMarkers: false },
+  play: async () => {
+    await expect(screen.queryByRole("tab")).toBeNull();
+    const page = screen.getByRole("tabpanel", { name: "1 of 3" });
+    await expect(page.getBoundingClientRect().height).toBe(
+      track().parentElement?.getBoundingClientRect().height,
+    );
+    await userEvent.tab();
+    await expect(page).toHaveFocus();
+    const element = track();
+    element.scrollBy({ left: element.clientWidth, behavior: "instant" });
+    await expectOn(1, "2 of 3");
+  },
+};

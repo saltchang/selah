@@ -1,27 +1,30 @@
 .selah-service-progress {
-  display: flex;
-  gap: calc(var(--spacing) * 3);
-  align-items: center;
   width: 100%;
-  color: var(--color-ink-mute);
-  font-family: var(--font-mono);
-  font-size: var(--text-fs-2xs);
 }
 
 .selah-service-progress-segments {
   display: flex;
-  flex: 1;
-  gap: calc(var(--spacing) * 0.5);
-  height: var(--spacing);
+  gap: calc(var(--spacing) * 0.25);
+  height: calc(var(--spacing) * 0.75);
+
+  .selah-service-progress[data-variant="segments"] > & {
+    gap: var(--spacing);
+    height: var(--spacing);
+  }
 }
 
 .selah-service-progress-segment {
   flex: 1;
   border-radius: var(--radius-full);
-  background-color: var(--color-line);
+  background-color: var(--color-line-strong);
 
   &[data-filled] {
     background-color: var(--color-gold);
+  }
+
+  .selah-service-progress[data-variant="segments"]
+    &[data-filled]:not([data-current]) {
+    background-color: var(--color-service-ink-mute);
   }
 
   @media (forced-colors: active) {
@@ -33,11 +36,17 @@
   }
 }
 
-.selah-service-progress-counter {
+.selah-service-counter {
   flex-shrink: 0;
+  min-width: calc(var(--spacing) * 14);
+  color: var(--color-service-ink-mute);
+  font-family: var(--font-mono);
+  font-size: var(--text-fs-2xs);
+  letter-spacing: 0.04em;
+  text-align: center;
 }
 
-.selah-service-progress-position {
-  color: var(--color-ink);
+.selah-service-counter-position {
+  color: var(--color-service-ink);
   font-weight: 500;
 }

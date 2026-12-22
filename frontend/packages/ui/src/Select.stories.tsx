@@ -4,6 +4,7 @@ import { Option } from "./Option";
 import { Select } from "./Select";
 import {
   expectFocusRing,
+  expectMeasures,
   expectTarget,
   holdPress,
   hover,
@@ -86,6 +87,27 @@ export const English: Story = {
   play: async () => {
     await expect(screen.getByRole("button")).toHaveTextContent(
       "Select an item",
+    );
+  },
+};
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  args: { defaultValue: "D" },
+  play: async () => {
+    await userEvent.click(await screen.findByRole("button", { name: /調性/ }));
+    await expectMeasures(firstOption, { fontSize: "fs-md" });
+  },
+};
+
+// Issue #159: a Select in a cell of a table shows no label, because the column names it.
+export const Issue159HiddenLabel: Story = {
+  args: { defaultValue: "D", isLabelHidden: true },
+  play: async () => {
+    await expect(screen.getByRole("button", { name: /調性/ })).toBeVisible();
+    await expectMeasures(
+      () => screen.getByText("調性", { selector: ".selah-visually-hidden" }),
+      { height: 1, width: 1 },
     );
   },
 };

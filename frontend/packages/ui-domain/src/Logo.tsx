@@ -5,6 +5,8 @@ export type LogoProps = Readonly<{
    * @default 'wordmark'
    */
   variant?: "mark" | "wordmark";
+  /** The wordmark in 16 px, or in 14 px, such as in a footer. @default 'md' */
+  size?: "md" | "sm";
 }>;
 
 // A stylized quarter rest. It uses the current text color, so the screen sets its color.
@@ -29,7 +31,7 @@ function Mark() {
   );
 }
 
-export function Logo({ variant = "wordmark" }: LogoProps) {
+export function Logo({ variant = "wordmark", size = "md" }: LogoProps) {
   if (variant === "mark")
     return (
       <span className="selah-logo" data-variant={variant}>
@@ -38,7 +40,7 @@ export function Logo({ variant = "wordmark" }: LogoProps) {
       </span>
     );
   return (
-    <span className="selah-logo" data-variant={variant}>
+    <span className="selah-logo" data-variant={variant} data-size={size}>
       <Mark />
       Selah
     </span>

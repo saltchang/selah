@@ -20,10 +20,16 @@ export type LyricSectionProps = Readonly<{
   kind?: "verse" | "chorus" | "bridge";
   /**
    * - `page`: on the version's page, left aligned.
+   * - `score`: on the score page, with centered lines, a label at the start and a line between the sections.
    * - `service`: in service mode, centered in large type.
    * @default 'page'
    */
-  size?: "page" | "service";
+  size?: "page" | "score" | "service";
+  /**
+   * The size of the lyrics in service mode, which a zoom menu sets: `md` for a playlist, `lg` for a single version.
+   * @default 'md'
+   */
+  textSize?: "md" | "lg" | "xl";
 }>;
 
 /** A section of lyrics, such as a verse or the chorus: its label and its lines, with chords above them when given. */
@@ -32,6 +38,7 @@ export function LyricSection({
   lines,
   kind = "verse",
   size = "page",
+  textSize = "md",
 }: LyricSectionProps) {
   const id = useId();
   return (
@@ -40,13 +47,18 @@ export function LyricSection({
       className="selah-lyric-section"
       data-kind={kind}
       data-size={size}
+      data-text-size={textSize}
     >
       <p id={id} className="selah-lyric-section-label">
         {label}
       </p>
       {lines.map(({ lyric, chords }, index) => (
         // The lines of a section have no id, and the same line can appear twice.
-        <p key={index} className="selah-lyric-section-line">
+        <p
+          key={index}
+          className="selah-lyric-section-line"
+          data-chords={chords !== undefined || undefined}
+        >
           {chords === undefined ? null : (
             <span className="selah-lyric-section-chords">{chords}</span>
           )}

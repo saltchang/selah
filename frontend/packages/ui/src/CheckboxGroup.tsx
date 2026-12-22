@@ -24,15 +24,22 @@ export type CheckboxGroupProps = Pick<
     onChange?: (value: readonly string[]) => void;
     /** A Checkbox for each option. */
     children: Content;
+    /**
+     * The direction of the options. Horizontal options wrap when a row is full.
+     * @default 'vertical'
+     */
+    orientation?: "vertical" | "horizontal";
   }>;
 
 export function CheckboxGroup({
   label,
+  isLabelHidden = false,
   description,
   errorMessage,
   children,
   value,
   defaultValue,
+  orientation = "vertical",
   ...props
 }: Readonly<CheckboxGroupProps>) {
   return (
@@ -42,8 +49,12 @@ export function CheckboxGroup({
       defaultValue={defaultValue === undefined ? undefined : [...defaultValue]}
       className="selah-field"
     >
-      <Label isRequired={props.isRequired}>{label}</Label>
-      <div className="selah-checkbox-options">{children}</div>
+      <Label isRequired={props.isRequired} isHidden={isLabelHidden}>
+        {label}
+      </Label>
+      <div className="selah-checkbox-options" data-orientation={orientation}>
+        {children}
+      </div>
       <FieldParts description={description} errorMessage={errorMessage} />
     </AriaCheckboxGroup>
   );

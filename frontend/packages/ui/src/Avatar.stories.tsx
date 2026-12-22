@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen } from "storybook/test";
 import { dark } from "./play";
+import { expectMeasures, type Find } from "./storyChecks";
 import { Avatar } from "./Avatar";
 
 const meta = {
@@ -22,3 +24,88 @@ const picture = `data:image/svg+xml,${encodeURIComponent(
 
 export const Picture: Story = { args: { src: picture } };
 export const PictureDark: Story = { ...Picture, ...dark };
+
+const avatar =
+  (name: string): Find =>
+  () =>
+    screen.getByText(name).closest(".selah-avatar") ?? document.body;
+
+// Issue #159: the prototype tells members apart by color. The avatar of the signed-in member is ink, and the avatars
+// of a team overlap.
+export const Issue159Tones: Story = {
+  render: () => (
+    <div className="flex flex-col gap-4 bg-card p-4">
+      <div className="flex items-center gap-2">
+        <Avatar name="Author" size="xs" tone="ink" />
+        <Avatar name="Signed in" tone="ink" />
+        <Avatar name="Commenter" size="lg" />
+      </div>
+      <div className="flex">
+        <Avatar isStacked name="Ink" size="sm" tone="ink" />
+        <Avatar isStacked name="Ember" size="sm" tone="ember" />
+        <Avatar isStacked name="Slate" size="sm" tone="slate" />
+        <Avatar isStacked name="Gold" size="sm" tone="gold" />
+      </div>
+      <div className="flex gap-2">
+        <Avatar name="Soft gold" tone="gold-soft" />
+        <Avatar name="Soft ember" tone="ember-soft" />
+        <Avatar name="Soft blue" tone="blue-soft" />
+        <Avatar name="Soft green" tone="green-soft" />
+      </div>
+    </div>
+  ),
+  play: async () => {
+    const solid = { color: "paper", borderColor: "card", width: 32 };
+    await expectMeasures(avatar("Author"), {
+      width: 22,
+      height: 22,
+      fontSize: 12,
+      fontWeight: 500,
+      color: "paper",
+      backgroundColor: "ink",
+    });
+    await expectMeasures(avatar("Signed in"), { width: 36, fontSize: 13 });
+    await expectMeasures(avatar("Commenter"), {
+      width: 40,
+      fontSize: "fs-md",
+      color: "ink-soft",
+    });
+    await expectMeasures(avatar("Ink"), {
+      ...solid,
+      backgroundColor: "ink",
+      borderBottomWidth: 2,
+      fontSize: 12,
+    });
+    await expectMeasures(avatar("Ember"), {
+      ...solid,
+      backgroundColor: "danger",
+    });
+    await expectMeasures(avatar("Slate"), {
+      ...solid,
+      backgroundColor: "ink-mute",
+    });
+    await expectMeasures(avatar("Gold"), {
+      ...solid,
+      backgroundColor: "gold-text",
+    });
+    const left = (name: string) => avatar(name)().getBoundingClientRect().left;
+    await expect(left("Ember") - left("Ink")).toBe(24);
+    await expectMeasures(avatar("Soft gold"), {
+      color: "gold-text",
+      backgroundColor: "selected",
+    });
+    await expectMeasures(avatar("Soft ember"), {
+      color: "danger",
+      backgroundColor: "danger-soft",
+    });
+    await expectMeasures(avatar("Soft blue"), {
+      color: "info",
+      backgroundColor: "info-soft",
+    });
+    await expectMeasures(avatar("Soft green"), {
+      color: "success",
+      backgroundColor: "success-soft",
+    });
+  },
+};
+export const Issue159TonesDark: Story = { ...Issue159Tones, ...dark };

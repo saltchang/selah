@@ -32,3 +32,4 @@ CI 的 [`ui-check`](docs/architecture/conventions/git.md#ci-的檢查) 比對 PR
 - 執行 `s10x:review` 之前，以 `gh pr ready` 把 PR 轉成 ready，讓 `image-check` 與 `security-check` 執行。
 - Gate 卡片列出 PR head 的每個 required check 各自的結果：通過、失敗或 skipped。規則見 [CI 的檢查](docs/architecture/conventions/git.md#ci-的檢查)。
 - Gate 卡片附上 PR 的 Storybook artifact 的連結。連結在 `ui-check` 的 job summary。`ui-check` 是 skipped 時，寫明這個 PR 沒有 Storybook artifact。
+- Story 修改前後的截圖以 CI 的 `ui-diff` artifact 為準。PR 只附上 artifact 的連結與重點截圖，不把 `ui-diff` 的截圖複製到 `.s10x/evidence/`。

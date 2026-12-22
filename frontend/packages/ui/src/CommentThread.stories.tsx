@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Check, Pencil, Plus, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import {
@@ -6,8 +7,10 @@ import {
   type CommentThreadProps,
   type ThreadComment,
 } from "./CommentThread";
+import { Button } from "./Button";
+import { Icon } from "./Icon";
 import { dark } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 
 const comments: readonly ThreadComment[] = [
   {
@@ -120,3 +123,97 @@ export const Keyboard: Story = {
     await expect(field).toHaveValue("");
   },
 };
+
+// Regression for issue #159: the field could only follow the comments, a change of the report had no row of its own,
+// and the submit button took no icon, variant or hint.
+export const Issue159Report: Story = {
+  args: {
+    fieldPosition: "start",
+    submitLabel: "Add note",
+    submitVariant: "secondary",
+    submitIcon: Plus,
+    submitHint: "⌘/Ctrl + Enter to send",
+    comments: [
+      {
+        id: "r2",
+        icon: RotateCcw,
+        tone: "gold",
+        text: "Grace Lin reopened the report.",
+        meta: "1 hour ago",
+      },
+      {
+        id: "r1",
+        icon: Check,
+        tone: "success",
+        text: "Aaron Wu closed the report.",
+        meta: "2 days ago",
+      },
+      ...comments,
+    ],
+  },
+  play: async () => {
+    const field = screen.getByRole("textbox", { name: "Your note" });
+    const log = screen.getByRole("log", { name: "Notes" });
+    await expect(
+      field.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const text = screen.getByText("Aaron Wu closed the report.");
+    await expectMeasures(() => text, { fontSize: "fs-2xs", color: "ink" });
+    await expectMeasures(() => screen.getByText("2 days ago"), {
+      fontSize: 12,
+      color: "ink-mute",
+    });
+    const record = within(log).getAllByRole("listitem")[1] ?? log;
+    await expectMeasures(() => record, { gap: 12 });
+    await expect(getComputedStyle(record).paddingTop).toBe("10px");
+    await expectMeasures(() => record.firstElementChild ?? record, {
+      width: 24,
+      height: 24,
+      color: "success",
+    });
+    const hint = screen.getByText("⌘/Ctrl + Enter to send");
+    await expectMeasures(() => hint, { fontSize: 12, color: "ink-mute" });
+    const add = screen.getByRole("button", { name: "Add note" });
+    await expect(add.querySelector("svg")).toBeVisible();
+    await expect(hint.getBoundingClientRect().right).toBeLessThan(
+      add.getBoundingClientRect().left,
+    );
+    await userEvent.type(field, "Fixed the second verse.");
+    await userEvent.keyboard("{Enter}");
+    await expect(within(log).getAllByRole("listitem")).toHaveLength(4);
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() =>
+      expect(within(log).getAllByRole("listitem")).toHaveLength(5),
+    );
+  },
+};
+export const Issue159ReportDark: Story = { ...Issue159Report, ...dark };
+
+// Regression for issue #159: a comment had no place for the buttons that edit or delete it.
+export const Issue159Actions: Story = {
+  args: {
+    comments: comments.map((comment) => ({
+      ...comment,
+      actions: (
+        <Button variant="ghost">
+          <>
+            <Icon icon={Pencil} size="xsmall" />
+            Edit
+          </>
+        </Button>
+      ),
+    })),
+  },
+  play: async () => {
+    const [edit] = screen.getAllByRole("button", { name: "Edit" });
+    if (edit === undefined) throw new Error("no Edit button");
+    await expectMeasures(() => edit, {
+      height: 44,
+      fontSize: "fs-xs",
+      color: "ink-mute",
+      paddingInline: 6,
+    });
+    await expectMeasures(() => edit.parentElement ?? edit, { gap: 12 });
+  },
+};
+export const Issue159ActionsDark: Story = { ...Issue159Actions, ...dark };

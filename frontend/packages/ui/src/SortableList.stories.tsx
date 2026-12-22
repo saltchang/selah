@@ -8,7 +8,11 @@ import {
   type SortableItem,
   type SortableListProps,
 } from "./SortableList";
-import { expectFocusRing, expectFocusTarget } from "./storyChecks";
+import {
+  expectFocusRing,
+  expectFocusTarget,
+  expectMeasures,
+} from "./storyChecks";
 
 const songs: readonly SortableItem[] = [
   { id: "grace", textValue: "Amazing Grace" },
@@ -62,6 +66,23 @@ const pressAndMoveFocus = async (key: string) => {
 
 export const Default: Story = {};
 export const Dark: Story = dark;
+
+// Issue #159: the songs of a playlist have no frame around them.
+export const Issue159Plain: Story = {
+  args: { variant: "plain" },
+  play: async () => {
+    await expectMeasures(() => screen.getByRole("grid"), {
+      backgroundColor: "transparent",
+      borderBottomWidth: 0,
+    });
+    await expectMeasures(() => row("Amazing Grace"), {
+      gap: 12,
+      paddingInline: 12,
+      borderRadius: 6,
+    });
+  },
+};
+export const Issue159PlainDark: Story = { ...Issue159Plain, ...dark };
 
 export const Hovered: Story = {
   play: async () => {

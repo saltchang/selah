@@ -17,6 +17,7 @@
   min-height: var(--spacing-hit-min);
   padding-inline: calc(var(--spacing) * 2);
   color: var(--color-ink);
+  font-size: var(--text-fs-md);
   font-weight: 500;
   text-align: start;
   cursor: default;

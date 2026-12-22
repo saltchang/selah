@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { Button } from "./Button";
-import { dark, expectFocusedTarget, expectHidden } from "./play";
+import { dark, expectFocusedTarget, expectHidden, viewport } from "./play";
 import { Sheet, type SheetProps, SheetTrigger } from "./Sheet";
+import { closest, expectMeasures } from "./storyChecks";
 
 const meta = {
   component: Sheet,
@@ -63,4 +64,35 @@ export const Keyboard: Story = {
     await waitFor(() => expect(sheet).not.toBeInTheDocument());
     await expectFocusedTarget("button", "Add");
   },
+};
+
+// Issue #159: the drawer of the prototype's member menu has no visible title. It is 320 px wide, and 360 px from the xl
+// breakpoint.
+const drawer = {
+  isOpen: true,
+  position: "right",
+  title: "Member menu",
+  isTitleHidden: true,
+} as const;
+const expectDrawer = async (width: number) => {
+  const dialog = await screen.findByRole("dialog", { name: "Member menu" });
+  const sheet = closest(() => dialog, ".selah-sheet");
+  await expectMeasures(sheet, { width, backgroundColor: "card" });
+  await expect(screen.getByRole("heading")).toHaveClass(
+    "selah-visually-hidden",
+  );
+};
+export const Issue159Drawer: Story = {
+  ...viewport(1199),
+  args: drawer,
+  play: () => expectDrawer(320),
+};
+export const Issue159DrawerDark: Story = {
+  ...Issue159Drawer,
+  globals: { ...Issue159Drawer.globals, ...dark.globals },
+};
+export const Issue159DrawerWide: Story = {
+  ...viewport(1200),
+  args: drawer,
+  play: () => expectDrawer(360),
 };

@@ -12,6 +12,18 @@
     "line": {
       "$value": "{palette.night.700}"
     },
+    "line-strong": {
+      "$value": "{palette.night.600}"
+    },
+    "service-paper": {
+      "$value": "{palette.night.950}"
+    },
+    "service-ink": {
+      "$value": "{palette.parchment.100}"
+    },
+    "service-ink-mute": {
+      "$value": "{palette.slate.300}"
+    },
     "ink": {
       "$value": "{palette.parchment.100}"
     },
@@ -45,6 +57,9 @@
     "success": {
       "$value": "{palette.green.300}"
     },
+    "info": {
+      "$value": "{palette.blue.300}"
+    },
     "focus": {
       "$value": "{palette.ember.300}"
     },
@@ -60,8 +75,131 @@
     "selected": {
       "$value": "{palette.gold.400-a16}"
     },
+    "selected-soft": {
+      "$value": "{palette.gold.400-a8}"
+    },
+    "selected-line": {
+      "$value": "{palette.gold.400-a28}"
+    },
+    "danger-soft": {
+      "$value": "{palette.ember.300-a16}"
+    },
+    "success-soft": {
+      "$value": "{palette.green.300-a16}"
+    },
+    "info-soft": {
+      "$value": "{palette.blue.300-a16}"
+    },
     "scrim": {
       "$value": "{palette.black-a60}"
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "card": {
+      "$value": {
+        "color": "{palette.transparent}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 1,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 0,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "search": {
+      "$value": {
+        "color": "{palette.transparent}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 10,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 28,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "popover": {
+      "$value": {
+        "color": "{palette.black-a50}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 8,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 24,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "sheet": {
+      "$value": {
+        "color": "{palette.black-a50}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": -12,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 32,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "dialog": {
+      "$value": {
+        "color": "{palette.black-a60}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 20,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 60,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
     }
   }
 }

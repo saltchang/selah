@@ -1,5 +1,7 @@
 .selah-sheet-overlay {
   position: fixed;
+  /* Above the sticky PageBar and EditBar. */
+  z-index: 20;
   inset: 0;
 }
 
@@ -24,7 +26,13 @@
   }
 
   &[data-variant="right"] {
-    max-width: var(--container-sm);
+    /* Leaves a part of the page in view on a phone, where a tap closes the sheet. */
+    width: 84%;
+    max-width: var(--container-xs);
+
+    @media (width >= 1200px) {
+      max-width: calc(var(--spacing) * 90);
+    }
   }
 
   &[data-variant="panel"] {

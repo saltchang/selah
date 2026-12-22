@@ -5,6 +5,12 @@
   border-radius: var(--radius-sm);
   background-color: var(--color-card);
 
+  &[data-variant="plain"] {
+    border-width: 0;
+    border-radius: 0;
+    background-color: transparent;
+  }
+
   @media (width < 640px) {
     overflow: visible;
   }
@@ -16,7 +22,7 @@
   border-spacing: 0;
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: var(--text-fs-sm);
+  font-size: var(--text-fs-xs);
 }
 
 .selah-data-table-grid,
@@ -27,7 +33,9 @@
 }
 
 .selah-data-table-header {
-  background-color: var(--color-paper-soft);
+  .selah-data-table[data-variant="framed"] & {
+    background-color: var(--color-paper-soft);
+  }
 
   @media (width < 640px) {
     display: flex;
@@ -40,15 +48,18 @@
 
 .selah-data-table-column {
   height: var(--spacing-hit-min);
-  padding-inline: calc(var(--spacing) * 4);
+  padding-inline: calc(var(--spacing) * 4.5);
   border-bottom: var(--border-width-thin) solid var(--color-line);
   color: var(--color-ink-mute);
+  font-size: var(--text-fs-3xs);
   font-weight: 500;
-  letter-spacing: 0.025em;
+  letter-spacing: 0.14em;
+  text-align: start;
+  text-transform: uppercase;
   cursor: default;
 
-  &[data-align="start"] {
-    text-align: start;
+  .selah-data-table[data-variant="plain"] & {
+    padding-inline: calc(var(--spacing) * 5);
   }
 
   &[data-align="end"] {
@@ -66,7 +77,10 @@
   }
 
   @media (width < 640px) {
-    padding-inline: calc(var(--spacing) * 2);
+    .selah-data-table[data-variant] & {
+      padding-inline: calc(var(--spacing) * 2);
+    }
+
     border-width: 0;
   }
 }
@@ -105,10 +119,18 @@
 
 .selah-data-table-cell {
   height: var(--spacing-hit-min);
-  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4.5);
+  text-align: start;
 
-  &[data-align="start"] {
-    text-align: start;
+  .selah-data-table[data-variant="plain"] & {
+    padding-inline: calc(var(--spacing) * 5);
+  }
+
+  /* Below 640 px, the row draws the line under its card instead. */
+  @media (width >= 640px) {
+    .selah-data-table-row:not(:last-child) > & {
+      border-bottom: var(--border-width-thin) solid var(--color-line);
+    }
   }
 
   &[data-align="end"] {
@@ -119,6 +141,7 @@
     display: flex;
     gap: calc(var(--spacing) * 3);
     align-items: center;
+    padding-block: calc(var(--spacing) * 2);
     height: auto;
     min-height: var(--spacing-hit-min);
 

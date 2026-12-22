@@ -21,11 +21,20 @@
   padding-inline: var(--spacing);
   border-radius: var(--radius-sm);
   color: var(--color-ink-mute);
+  font-weight: 500;
   text-underline-offset: var(--spacing);
   cursor: pointer;
 
-  &[data-hovered] {
+  .selah-breadcrumbs[data-variant="underlined"] & {
+    color: var(--color-ink-soft);
+    text-decoration-color: var(--color-line-strong);
+    text-decoration-line: underline;
+  }
+
+  &[data-hovered],
+  .selah-breadcrumbs[data-variant="underlined"] &[data-hovered] {
     color: var(--color-ink);
+    text-decoration-color: var(--color-gold);
     text-decoration-line: underline;
   }
 
@@ -34,17 +43,16 @@
   }
 
   /* The current page shows no hover or pressed state. */
-  &[data-current] {
+  &[data-current],
+  .selah-breadcrumbs[data-variant="underlined"] &[data-current] {
     background-color: transparent;
     color: var(--color-ink);
-    font-weight: 500;
     text-decoration-line: none;
     cursor: auto;
   }
 }
 
 .selah-breadcrumb-separator {
-  width: calc(var(--spacing) * 4);
-  height: calc(var(--spacing) * 4);
-  color: var(--color-ink-faint);
+  padding-inline: var(--spacing);
+  color: var(--color-line);
 }

@@ -21,7 +21,14 @@
   border-radius: var(--radius-full);
   color: var(--color-ink-soft);
   font-weight: 500;
+  font-size: var(--text-fs-2xs);
   cursor: default;
+
+  .selah-chip-list[data-variant="dashed"] > &:not([data-selected]) {
+    border-color: var(--color-line-strong);
+    border-style: dashed;
+    color: var(--color-ink-mute);
+  }
 
   /* Makes the hit target 44 px high. */
   &::before {

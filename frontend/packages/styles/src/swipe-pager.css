@@ -6,9 +6,12 @@
 }
 
 /* The markers come before the pages in the DOM and show under them. */
+.selah-swipe-pager-marker-row {
+  order: 9999;
+}
+
 .selah-swipe-pager-markers {
   display: flex;
-  order: 9999;
   justify-content: center;
 }
 

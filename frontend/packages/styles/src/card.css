@@ -8,6 +8,14 @@
   color: var(--color-ink);
   font-family: var(--font-sans);
 
+  &[data-padding="none"] {
+    padding: 0;
+  }
+
+  &[data-tone="paper"] {
+    background-color: var(--color-paper);
+  }
+
   &[data-variant="pressable"] {
     cursor: default;
   }

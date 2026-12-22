@@ -1,16 +1,26 @@
 .selah-lyric-section {
-  padding-block: calc(var(--spacing) * 4);
+  padding-block: calc(var(--spacing) * 3.5);
   font-family: var(--font-sans);
 
+  &[data-size="score"] {
+    padding-block: calc(var(--spacing) * 4);
+
+    &:not(:first-child) {
+      border-top: var(--border-width-thin) solid var(--color-line);
+    }
+  }
+
   &[data-size="service"] {
+    padding-block: calc(var(--spacing) * 5.5) calc(var(--spacing) * 7);
     text-align: center;
   }
 }
 
 .selah-lyric-section-label {
   margin-bottom: calc(var(--spacing) * 2);
+  font-size: var(--text-fs-3xs);
   font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 
   .selah-lyric-section[data-kind="verse"] > & {
@@ -26,31 +36,76 @@
     font-style: italic;
   }
 
+  .selah-lyric-section[data-size="score"] > & {
+    margin-bottom: calc(var(--spacing) * 2.5);
+    letter-spacing: 0.18em;
+  }
+
   .selah-lyric-section[data-size="service"] > & {
     margin-bottom: calc(var(--spacing) * 4);
-    color: inherit;
+    color: var(--color-gold-text);
     font-size: var(--text-fs-2xs);
+    font-style: normal;
+    letter-spacing: 0.2em;
+  }
+
+  .selah-lyric-section[data-size="service"]:is(
+      [data-text-size="lg"],
+      [data-text-size="xl"]
+    )
+    > & {
+    margin-bottom: calc(var(--spacing) * 8);
+    font-size: var(--text-fs-xs);
+  }
+}
+
+.selah-lyric-section-line {
+  .selah-lyric-section[data-size="score"] > & {
+    text-align: center;
+  }
+
+  .selah-lyric-section[data-size="service"] > & {
+    margin-bottom: var(--spacing);
+  }
+
+  .selah-lyric-section:not([data-size="service"]) > &[data-chords] {
+    margin-bottom: calc(var(--spacing) * 3.5);
   }
 }
 
 .selah-lyric-section-chords {
   display: block;
+  margin-bottom: var(--spacing);
+  color: var(--color-gold-text);
   font-family: var(--font-mono);
   font-size: var(--text-fs-sm);
   font-weight: 500;
-  letter-spacing: 0.025em;
+  letter-spacing: 0.04em;
   white-space: pre;
 
+  .selah-lyric-section[data-size="page"] & {
+    padding-inline-start: var(--spacing);
+  }
+
   .selah-lyric-section[data-size="service"] & {
-    font-size: var(--text-fs-xl);
+    margin-bottom: calc(var(--spacing) * 2);
+    letter-spacing: 0.08em;
+
+    @media (width >= 1200px) {
+      font-size: var(--text-fs-lg);
+    }
   }
 }
 
 .selah-lyric-section-lyric {
   display: block;
   font-size: var(--text-fs-lg);
-  line-height: 2;
-  letter-spacing: 0.025em;
+  line-height: 1.85;
+  letter-spacing: 0.01em;
+
+  .selah-lyric-section-line[data-chords] > & {
+    line-height: 1.2;
+  }
 
   .selah-lyric-section[data-kind="chorus"] & {
     font-weight: 500;
@@ -60,13 +115,56 @@
     font-style: italic;
   }
 
+  .selah-lyric-section[data-size="score"] & {
+    font-size: var(--text-fs-xl);
+    letter-spacing: 0.02em;
+  }
+
+  .selah-lyric-section[data-size="score"]
+    .selah-lyric-section-line:not([data-chords])
+    > & {
+    line-height: 2;
+  }
+
+  .selah-lyric-section[data-size="score"][data-kind="bridge"] & {
+    color: var(--color-ink-soft);
+  }
+
   .selah-lyric-section[data-size="service"] & {
+    font-size: var(--text-fs-2xl);
+    font-weight: 500;
+    line-height: 1.55;
+    letter-spacing: 0.02em;
+
+    @media (width >= 1200px) {
+      font-size: var(--text-fs-3xl);
+    }
+  }
+
+  .selah-lyric-section[data-size="service"][data-text-size="lg"] & {
+    font-size: var(--text-fs-3xl);
+    line-height: 1.6;
+
+    @media (width >= 1200px) {
+      font-size: var(--text-fs-display);
+    }
+  }
+
+  .selah-lyric-section[data-size="service"][data-text-size="xl"] & {
     font-size: var(--text-fs-display);
-    line-height: 1.5;
+    line-height: 1.6;
+
+    /* The prototype's sizes are 1.2 and 1.4 times the base, and no token is larger than fs-display. */
+    @media (width >= 1200px) {
+      font-size: calc(var(--text-fs-display) * 1.4 / 1.2);
+    }
   }
 
   .selah-lyric-section[data-size="service"][data-kind="chorus"] & {
     color: var(--color-gold-text);
-    font-size: inherit;
+  }
+
+  .selah-lyric-section[data-size="service"][data-kind="bridge"] & {
+    color: var(--color-service-ink-mute);
   }
 }

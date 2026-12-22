@@ -8,12 +8,34 @@
   background-color: var(--color-paper-soft);
   color: var(--color-ink-mute);
   font-family: var(--font-sans);
+  font-size: var(--text-fs-3xs);
   font-weight: 500;
   line-height: 1;
+
+  &[data-tone="outline"] {
+    padding: var(--spacing) calc(var(--spacing) * 2.5);
+    background-color: var(--color-card);
+    line-height: 1.6;
+  }
+
+  &[data-tone="plain"] {
+    padding-inline: 0;
+    border-color: transparent;
+    background-color: transparent;
+    font-family: var(--font-mono);
+    letter-spacing: 0.04em;
+  }
 
   &[data-tone="gold"] {
     border-color: var(--color-gold);
     color: var(--color-gold-text);
+  }
+
+  &[data-tone="gold-soft"] {
+    border-color: transparent;
+    background-color: var(--color-selected);
+    color: var(--color-gold-text);
+    font-family: var(--font-mono);
   }
 
   &[data-tone="success"] {
@@ -23,6 +45,12 @@
 
   &[data-tone="danger"] {
     border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+
+  &[data-tone="danger-soft"] {
+    border-color: transparent;
+    background-color: var(--color-danger-soft);
     color: var(--color-danger);
   }
 }

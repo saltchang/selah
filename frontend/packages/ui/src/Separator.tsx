@@ -13,7 +13,7 @@ type AriaProps = Omit<
 
 /**
  * - `line`: a thin line.
- * - `ornament`: a horizontal line with a dot in its middle, between the sections of a page.
+ * - `ornament`: a horizontal line with a flower in its middle, between the sections of a page.
  */
 export type SeparatorProps =
   | (AriaProps & Readonly<{ variant?: "line" }>)
@@ -31,7 +31,15 @@ export function Separator(props: SeparatorProps) {
   return (
     <div className="selah-ornament">
       <AriaSeparator {...props} className="selah-separator" />
-      <span aria-hidden className="selah-ornament-dot" />
+      <svg aria-hidden viewBox="0 0 24 24" className="selah-ornament-flower">
+        {[0, 60, 120, 180, 240, 300].map((angle) => (
+          <path
+            key={angle}
+            d="M12 11 10 5a2 2 0 1 1 4 0Z"
+            transform={`rotate(${angle} 12 12)`}
+          />
+        ))}
+      </svg>
       <span aria-hidden className="selah-separator" />
     </div>
   );

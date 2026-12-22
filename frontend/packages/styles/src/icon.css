@@ -7,4 +7,13 @@
     width: calc(var(--spacing) * 4);
     height: calc(var(--spacing) * 4);
   }
+
+  &[data-size="xsmall"] {
+    width: calc(var(--spacing) * 3.5);
+    height: calc(var(--spacing) * 3.5);
+  }
+
+  &[data-tone="gold"] {
+    color: var(--color-gold);
+  }
 }

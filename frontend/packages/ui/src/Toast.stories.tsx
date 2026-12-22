@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { Button } from "./Button";
+import { Dialog, DialogTrigger } from "./Dialog";
 import { dark, expectFocusedTarget } from "./play";
+import { Sheet, SheetTrigger } from "./Sheet";
 import { clearToasts, showToast, ToastRegion } from "./Toast";
 
 const showTwo = () => {
@@ -73,4 +75,42 @@ export const LocaleEnglish: Story = {
 export const LocaleChinese: Story = {
   globals: { locale: "zh-Hant-TW" },
   play: () => expectBuiltInText("2 個通知。", "關閉"),
+};
+
+// Regression for issue #159: the scrim of an open dialog or sheet covered a toast.
+const expectToastOnTop = async () => {
+  await screen.findByRole("dialog");
+  showToast({ title: "The changes are not saved." });
+  const message = await screen.findByText("The changes are not saved.");
+  const { left, top, width, height } = message.getBoundingClientRect();
+  const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+  await expect(hit?.closest(".selah-toast-region")).not.toBeNull();
+};
+
+export const Issue159OverDialog: Story = {
+  beforeEach: clearToasts,
+  render: () => (
+    <>
+      <ToastRegion />
+      <DialogTrigger defaultOpen>
+        <Button>Open</Button>
+        <Dialog title="Invite a member">The member gets an email.</Dialog>
+      </DialogTrigger>
+    </>
+  ),
+  play: expectToastOnTop,
+};
+
+export const Issue159OverSheet: Story = {
+  beforeEach: clearToasts,
+  render: () => (
+    <>
+      <ToastRegion />
+      <SheetTrigger defaultOpen>
+        <Button>Open</Button>
+        <Sheet title="Add to a playlist">Pick the playlist.</Sheet>
+      </SheetTrigger>
+    </>
+  ),
+  play: expectToastOnTop,
 };

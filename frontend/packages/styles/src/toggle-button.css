@@ -11,9 +11,26 @@
   border-radius: var(--radius-full);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: var(--text-fs-xs);
   font-weight: 500;
   cursor: default;
   forced-color-adjust: none;
+
+  &[data-variant="plain"] {
+    width: var(--spacing-hit-min);
+    padding-inline: 0;
+    border-color: transparent;
+    color: var(--color-ink-mute);
+  }
+
+  &[data-variant="square"] {
+    border-color: var(--color-line);
+    border-radius: var(--radius-sm);
+
+    &:has(> .selah-icon) {
+      padding-inline: calc(var(--spacing) * 2.5);
+    }
+  }
 
   &[data-hovered] {
     background-color: var(--color-hover);
@@ -24,7 +41,15 @@
     scale: var(--scale-pressed);
   }
 
-  &[data-selected] {
+  &[data-variant="plain"][data-selected] {
+    color: var(--color-danger);
+
+    > .selah-icon {
+      fill: currentcolor;
+    }
+  }
+
+  &:not([data-variant="plain"])[data-selected] {
     border-color: var(--color-primary);
     background-color: var(--color-primary);
     color: var(--color-on-primary);

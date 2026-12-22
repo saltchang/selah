@@ -83,3 +83,23 @@ export const English: Story = {
     ).toBeVisible();
   },
 };
+
+// Issue #159: a year has no thousands separator and no minus and plus buttons.
+export const Issue159Year: Story = {
+  args: {
+    label: "年份",
+    defaultValue: 2023,
+    minValue: 1000,
+    maxValue: 9999,
+    formatOptions: { useGrouping: false },
+    hidesButtons: true,
+  },
+  play: async () => {
+    const input = screen.getByRole("textbox", { name: "年份" });
+    await expect(input).toHaveValue("2023");
+    await expect(screen.queryByRole("button")).toBeNull();
+    await expect(getComputedStyle(input).fontFamily).toContain(
+      "JetBrains Mono",
+    );
+  },
+};

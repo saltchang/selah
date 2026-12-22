@@ -1,5 +1,7 @@
 .selah-dialog-overlay {
   position: fixed;
+  /* Above the sticky PageBar and EditBar. */
+  z-index: 20;
   inset: 0;
   display: flex;
   align-items: center;
@@ -24,6 +26,10 @@
     scale: 95%;
   }
 
+  &[data-size="lg"] {
+    max-width: calc(var(--spacing) * 130);
+  }
+
   @media (forced-colors: active) {
     border-width: var(--border-width-thin);
     background-color: Canvas;
@@ -36,11 +42,38 @@
   gap: calc(var(--spacing) * 4);
   padding: calc(var(--spacing) * 6);
   outline: 0;
+
+  .selah-dialog-box[data-size="lg"] > & {
+    padding: calc(var(--spacing) * 7);
+  }
+}
+
+.selah-dialog-header {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 1.5);
+}
+
+.selah-dialog-eyebrow {
+  color: var(--color-ink-mute);
+  font-size: var(--text-fs-3xs);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .selah-dialog-heading {
   font-size: var(--text-fs-xl);
-  font-weight: 600;
+  font-weight: 500;
+
+  &[data-size="sm"] {
+    font-size: var(--text-fs-lg);
+  }
+
+  &[data-size="lg"] {
+    font-size: var(--text-fs-2xl);
+  }
 }
 
 .selah-dialog-text {

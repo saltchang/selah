@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
 import { Chip, ChipGroup, type ChipGroupProps } from "./ChipGroup";
 import { dark } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 
 const meta = {
   component: ChipGroup,
@@ -101,3 +101,32 @@ export const OneLetterKeyboard: Story = {
     await expectFocusTarget();
   },
 };
+
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Issue159FontSize: Story = {
+  play: async () => {
+    const chip = await screen.findByRole("row", { name: "English" });
+    await expectMeasures(() => chip, { fontSize: 13 });
+  },
+};
+
+// Regression for issue #159: the quick filters of the home page had a solid dark border.
+export const Issue159Dashed: Story = {
+  args: { variant: "dashed" },
+  play: async () => {
+    const chip = await screen.findByRole("row", { name: "English" });
+    await expectMeasures(() => chip, {
+      height: 36,
+      borderStyle: "dashed",
+      borderColor: "line-strong",
+      color: "ink-mute",
+    });
+    const selected = screen.getByRole("row", { name: "Chinese" });
+    await expectMeasures(() => selected, {
+      borderStyle: "solid",
+      borderColor: "primary",
+      color: "on-primary",
+    });
+  },
+};
+export const Issue159DashedDark: Story = { ...Issue159Dashed, ...dark };

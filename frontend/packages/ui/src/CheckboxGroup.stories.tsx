@@ -5,6 +5,7 @@ import {
   type Find,
   closest,
   expectFocusRing,
+  expectMeasures,
   expectTarget,
   holdPress,
   hover,
@@ -68,5 +69,17 @@ export const Keyboard: Story = {
     await expectTarget(closest(keys, "label"));
     await userEvent.keyboard(" ");
     await expect(keys()).toBeChecked();
+  },
+};
+
+// Issue #159: horizontal options share a row and wrap when it is full.
+export const Issue159Horizontal: Story = {
+  args: { orientation: "horizontal" },
+  play: async () => {
+    const group = closest(
+      () => screen.getByText("主領"),
+      ".selah-checkbox-options",
+    );
+    await expectMeasures(group, { height: 44, gap: 20 });
   },
 };

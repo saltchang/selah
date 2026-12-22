@@ -1,6 +1,19 @@
 .selah-option-popover {
   overflow: auto;
   min-width: calc(var(--spacing) * 64);
+
+  &[data-variant="hero"] {
+    width: anchor-size(--selah-search width);
+    border-radius: var(--radius-xl);
+
+    & .selah-option-list {
+      padding: calc(var(--spacing) * 2);
+    }
+
+    & .selah-option {
+      border-radius: var(--radius-lg);
+    }
+  }
 }
 
 .selah-option-list {
@@ -18,10 +31,17 @@
   outline: 0;
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: var(--text-fs-md);
   cursor: default;
   -webkit-user-select: none;
   user-select: none;
   forced-color-adjust: none;
+
+  &[data-lines="2"] {
+    gap: calc(var(--spacing) * 3.5);
+    min-height: calc(var(--spacing) * 15);
+    padding-block: calc(var(--spacing) * 1.5);
+  }
 
   &[data-focused] {
     background-color: var(--color-hover);
@@ -43,6 +63,28 @@
   }
 }
 
-.selah-option-label {
+.selah-option-text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  .selah-option[data-lines="2"] & {
+    gap: calc(var(--spacing) * 0.5);
+  }
+}
+
+.selah-option-label {
+  .selah-option[data-lines="2"]:not([data-selected]) & {
+    font-weight: 500;
+  }
+}
+
+.selah-option-description {
+  color: var(--color-ink-mute);
+  font-size: var(--text-fs-2xs);
+
+  @media (forced-colors: active) {
+    color: inherit;
+  }
 }

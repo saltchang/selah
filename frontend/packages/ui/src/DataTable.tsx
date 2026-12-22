@@ -41,6 +41,12 @@ export type DataTableProps<Row extends Readonly<{ id: Key }>> = Pick<
     /** The rows in the order to show them. The screen sorts them when `onSortChange` gives a new sort. */
     rows: readonly Row[];
     disabledKeys?: readonly Key[];
+    /**
+     * - `framed`: a table with its own border and a header on a soft background.
+     * - `plain`: a table without a border, for a Card with `padding="none"` that also holds its title.
+     * @default 'framed'
+     */
+    variant?: "framed" | "plain";
     /** What the body shows without rows, such as a StateView. */
     empty?: Content;
   }>;
@@ -54,10 +60,11 @@ export function DataTable<Row extends Readonly<{ id: Key }>>({
   columns,
   rows,
   empty,
+  variant = "framed",
   ...props
 }: Readonly<DataTableProps<Row>>) {
   return (
-    <div className="selah-data-table">
+    <div className="selah-data-table" data-variant={variant}>
       <Table {...props} className="selah-data-table-grid">
         <TableHeader className="selah-data-table-header">
           {columns.map(({ id, name, isRowHeader, allowsSorting, align }) => (

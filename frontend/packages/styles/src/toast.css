@@ -1,5 +1,6 @@
 .selah-toast-region {
   position: fixed;
+  z-index: 30;
   bottom: calc(var(--spacing) * 4);
   display: flex;
   flex-direction: column-reverse;

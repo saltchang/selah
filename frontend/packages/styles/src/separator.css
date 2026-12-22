@@ -23,17 +23,18 @@
 
   > .selah-separator {
     flex: 1;
+    background-color: var(--color-line-strong);
+
+    @media (forced-colors: active) {
+      background-color: ButtonBorder;
+    }
   }
 }
 
-.selah-ornament-dot {
+.selah-ornament-flower {
   flex-shrink: 0;
-  width: var(--spacing);
-  height: var(--spacing);
-  border-radius: var(--radius-full);
-  background-color: var(--color-ink-faint);
-
-  @media (forced-colors: active) {
-    background-color: ButtonBorder;
-  }
+  width: calc(var(--spacing) * 4.5);
+  height: calc(var(--spacing) * 4.5);
+  color: var(--color-ink-faint);
+  fill: currentcolor;
 }

@@ -19,6 +19,7 @@ export type TextFieldProps = Pick<
   | "value"
   | "defaultValue"
   | "onChange"
+  | "onKeyDown"
   | "isReadOnly"
   | "autoComplete"
   | "minLength"
@@ -32,24 +33,40 @@ export type TextFieldProps = Pick<
     type?: "text" | "email" | "password" | "url" | "search" | "tel";
     /** A multiline field for longer text, such as lyrics and comments. */
     multiline?: boolean;
+    /**
+     * - `default`: a field in a form.
+     * - `title`: the text has the size of a page's title, for the title of a work or an album.
+     * - `title-small`: the text has the size of a section's title, for the title of a version.
+     * @default 'default'
+     */
+    variant?: "default" | "title" | "title-small";
+    /** Shows the text in the monospace font, for a key, a time signature or a year. */
+    isMono?: boolean;
   }>;
 
 export function TextField({
   label,
+  isLabelHidden = false,
   description,
   errorMessage,
   placeholder,
   multiline = false,
+  variant = "default",
+  isMono = false,
   ...props
 }: Readonly<TextFieldProps>) {
+  const input = {
+    placeholder,
+    className: "selah-text-input",
+    "data-variant": variant,
+    "data-mono": isMono || undefined,
+  };
   return (
     <AriaTextField {...props} className="selah-field">
-      <Label isRequired={props.isRequired}>{label}</Label>
-      {multiline ? (
-        <TextArea placeholder={placeholder} className="selah-text-input" />
-      ) : (
-        <Input placeholder={placeholder} className="selah-text-input" />
-      )}
+      <Label isRequired={props.isRequired} isHidden={isLabelHidden}>
+        {label}
+      </Label>
+      {multiline ? <TextArea {...input} /> : <Input {...input} />}
       <FieldParts description={description} errorMessage={errorMessage} />
     </AriaTextField>
   );

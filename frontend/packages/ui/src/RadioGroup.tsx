@@ -24,7 +24,8 @@ export type RadioGroupProps = Omit<
     children: Content;
     /**
      * - `list`: a round mark before each option; for options with longer text.
-     * - `segmented`: options side by side on a track; the selected one is raised and bold.
+     * - `segmented`: options side by side on a track, which wrap when a row is full; the selected one is raised and
+     *   bold.
      * @default 'list'
      */
     variant?: Variant;
@@ -32,6 +33,7 @@ export type RadioGroupProps = Omit<
 
 export function RadioGroup({
   label,
+  isLabelHidden = false,
   description,
   errorMessage,
   children,
@@ -44,7 +46,9 @@ export function RadioGroup({
       orientation={variant === "segmented" ? "horizontal" : "vertical"}
       className="selah-field"
     >
-      <Label isRequired={props.isRequired}>{label}</Label>
+      <Label isRequired={props.isRequired} isHidden={isLabelHidden}>
+        {label}
+      </Label>
       <div className="selah-radio-options" data-variant={variant}>
         <VariantContext value={variant}>{children}</VariantContext>
       </div>

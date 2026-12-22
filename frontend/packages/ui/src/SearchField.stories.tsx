@@ -5,6 +5,7 @@ import {
   type Find,
   closest,
   expectFocusRing,
+  expectMeasures,
   expectTarget,
   holdPress,
   hover,
@@ -84,5 +85,19 @@ export const English: Story = {
     await expect(
       screen.getByRole("button", { name: "Clear search" }),
     ).toBeVisible();
+  },
+};
+
+// Issue #159: a search field above a table shows no label, because its placeholder and its icon name it.
+export const Issue159HiddenLabel: Story = {
+  args: { isLabelHidden: true },
+  play: async () => {
+    await expect(
+      screen.getByRole("searchbox", { name: "篩選成員" }),
+    ).toBeVisible();
+    await expectMeasures(() => screen.getByText("篩選成員"), {
+      height: 1,
+      width: 1,
+    });
   },
 };

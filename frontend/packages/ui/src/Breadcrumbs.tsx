@@ -1,7 +1,6 @@
 // Based on starters/tailwind/src/Breadcrumbs.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
-// Changed: a link is at least 44 × 44 px and the current page shows no hover or pressed state, with design tokens
-// only; no className or style.
-import { ChevronRight } from "lucide-react";
+// Changed: a slash separates the pages, a link is at least 44 × 44 px and the current page shows no hover or pressed
+// state, with design tokens only; no className or style.
 import {
   Breadcrumb as AriaBreadcrumb,
   Breadcrumbs as AriaBreadcrumbs,
@@ -15,10 +14,27 @@ export type BreadcrumbsProps = Pick<
   AriaBreadcrumbsProps<object>,
   "isDisabled"
 > &
-  Readonly<{ children: Content }>;
+  Readonly<{
+    /**
+     * - `plain`: the pages above the current one get an underline on hover.
+     * - `underlined`: they always have one, such as on the version's page.
+     * @default 'plain'
+     */
+    variant?: "plain" | "underlined";
+    children: Content;
+  }>;
 
-export function Breadcrumbs(props: Readonly<BreadcrumbsProps>) {
-  return <AriaBreadcrumbs {...props} className="selah-breadcrumbs" />;
+export function Breadcrumbs({
+  variant = "plain",
+  ...props
+}: Readonly<BreadcrumbsProps>) {
+  return (
+    <AriaBreadcrumbs
+      {...props}
+      className="selah-breadcrumbs"
+      data-variant={variant}
+    />
+  );
 }
 
 export type BreadcrumbProps = Omit<
@@ -44,11 +60,9 @@ export function Breadcrumb({
             {children}
           </Link>
           {isCurrent ? null : (
-            <ChevronRight
-              aria-hidden
-              strokeWidth={1.5}
-              className="selah-breadcrumb-separator"
-            />
+            <span aria-hidden className="selah-breadcrumb-separator">
+              /
+            </span>
           )}
         </>
       )}
