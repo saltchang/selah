@@ -101,7 +101,7 @@ export const Issue159Underline: Story = {
     });
     const list = screen.getByRole("tablist");
     await expectMeasures(() => list, { gap: 2 });
-    const panel = screen.getByRole("tabpanel").getBoundingClientRect();
+    const panel = (await screen.findByRole("tabpanel")).getBoundingClientRect();
     const box = tab.getBoundingClientRect();
     await expect(box.left + 12).toBe(panel.left);
     const line = await waitFor(() => {
