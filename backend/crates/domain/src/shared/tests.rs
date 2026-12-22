@@ -19,3 +19,12 @@ fn each_role_has_its_own_name() {
 fn an_unknown_name_is_no_role() {
     assert_eq!(Role::parse("owner"), None);
 }
+
+#[test]
+fn each_locale_parses_from_its_tag() {
+    assert_eq!(Locale::ALL.map(Locale::as_str), ["zh-Hant-TW", "en"]);
+    for locale in Locale::ALL {
+        assert_eq!(Locale::parse(locale.as_str()), Some(locale));
+    }
+    assert_eq!(Locale::parse("zh"), None);
+}

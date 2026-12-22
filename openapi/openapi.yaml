@@ -36,6 +36,20 @@ paths:
     $ref: identity.yaml#/paths/sign-in-links
   /api/v1/sign-in-links/session:
     $ref: identity.yaml#/paths/sign-in-link-session
+  /api/v1/members:
+    $ref: member.yaml#/paths/members
+  /api/v1/invitations:
+    $ref: member.yaml#/paths/invitations
+  /api/v1/invitations/{id}/revocation:
+    $ref: member.yaml#/paths/invitation-revocation
+  /api/v1/invitations/{id}/mail:
+    $ref: member.yaml#/paths/invitation-mail
+  /api/v1/invitations/{id}/link:
+    $ref: member.yaml#/paths/invitation-link
+  /api/v1/held-invitation:
+    $ref: member.yaml#/paths/held-invitation
+  /api/v1/invitation-acceptances:
+    $ref: member.yaml#/paths/invitation-acceptance
   /api/v1/music-works:
     $ref: library.yaml#/paths/music-works
   /api/v1/music-works/{id}:

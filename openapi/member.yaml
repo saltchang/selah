@@ -1,0 +1,442 @@
+paths:
+  members:
+    get:
+      operationId: listMembers
+      tags: [identity]
+      summary: List members
+      description: >-
+        Returns one page of members in the order they were created. Every member may read it. Only an administrator
+        reads the emails: for another role, `email` is null.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of members.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberPage"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  invitations:
+    get:
+      operationId: listInvitations
+      tags: [identity]
+      summary: List invitations
+      description: >-
+        Returns one page of invitations, the newest first. Only an administrator reads invitations: for another role,
+        the response is `404`.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of invitations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationPage"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "404":
+          $ref: "#/components/responses/InvitationNotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+    post:
+      operationId: createInvitation
+      tags: [identity]
+      summary: Invite a person by email
+      description: >-
+        Creates an invitation that expires in 7 days, and mails its link in the default locale of the church. A
+        pending invitation of the same email is revoked. Without SMTP configuration, the invitation is created and
+        `mail` is `not_sent`. Only an administrator invites. A client that sends the request again sends the same
+        `Idempotency-Key`. The server then returns the invitation of the first request for 24 hours.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: A key the client creates for each new invitation, such as a UUID.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewInvitation"
+      responses:
+        "201":
+          description: The invitation is created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationItem"
+        "400":
+          $ref: problem.yaml#/components/responses/BadRequest
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "409":
+          $ref: "#/components/responses/AlreadyMember"
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  invitation-revocation:
+    parameters:
+      - $ref: "#/components/parameters/InvitationId"
+    post:
+      operationId: revokeInvitation
+      tags: [identity]
+      summary: Revoke an invitation
+      description: >-
+        Revokes a pending or expired invitation, so its link stops working. For a member who is not an administrator,
+        the response is `404`.
+      responses:
+        "204":
+          description: The invitation is revoked.
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/InvitationNotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  invitation-mail:
+    parameters:
+      - $ref: "#/components/parameters/InvitationId"
+    post:
+      operationId: resendInvitation
+      tags: [identity]
+      summary: Mail an invitation again
+      description: >-
+        Mails a new link for a pending or expired invitation. The link works for 7 days from now, and the earlier link
+        stops working. Without SMTP configuration, `mail` of the invitation becomes `not_sent`. For a member who is
+        not an administrator, the response is `404`.
+      responses:
+        "204":
+          description: The mail is queued.
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/InvitationNotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  invitation-link:
+    parameters:
+      - $ref: "#/components/parameters/InvitationId"
+    post:
+      operationId: createInvitationLink
+      tags: [identity]
+      summary: Create a link to hand over
+      description: >-
+        Returns the token of a new link of a pending invitation, for an administrator who hands the link over instead
+        of mailing it. The earlier link stops working, and the expiry stays. For a member who is not an administrator,
+        the response is `404`.
+      responses:
+        "201":
+          description: The new link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationLink"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/InvitationNotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  held-invitation:
+    post:
+      operationId: getHeldInvitation
+      tags: [identity]
+      summary: Read the invitation of a link
+      description: >-
+        Returns the email and the status of the invitation that the link belongs to. The token is in the body, so no
+        access log holds it.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationToken"
+      responses:
+        "200":
+          description: The invitation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldInvitation"
+        "400":
+          $ref: problem.yaml#/components/responses/BadRequest
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/LinkNotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  invitation-acceptance:
+    post:
+      operationId: acceptInvitation
+      tags: [identity]
+      summary: Accept an invitation with a password
+      description: >-
+        Creates the member with the email and the role of the invitation, and uses the link up. The new member then
+        signs in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationAcceptance"
+      responses:
+        "204":
+          description: The member is created.
+        "400":
+          $ref: problem.yaml#/components/responses/BadRequest
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/LinkNotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "409":
+          $ref: "#/components/responses/AlreadyMember"
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+components:
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: The most items the page holds.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 50
+    Cursor:
+      name: cursor
+      in: query
+      description: The `next_cursor` of the page before. Clients treat it as an opaque string.
+      schema:
+        type: string
+    InvitationId:
+      name: id
+      in: path
+      required: true
+      description: The ID of the invitation.
+      schema:
+        type: string
+        format: uuid
+  responses:
+    InvitationNotFound:
+      description: >-
+        No invitation has the ID, the invitation is accepted, revoked or, for a new link, expired, or the member is not
+        an administrator.
+      content:
+        application/problem+json:
+          schema:
+            $ref: problem.yaml#/components/schemas/Problem
+    LinkNotFound:
+      description: No invitation has the token. For an acceptance, the invitation may also not be pending anymore.
+      content:
+        application/problem+json:
+          schema:
+            $ref: problem.yaml#/components/schemas/Problem
+    AlreadyMember:
+      description: A member has the email.
+      content:
+        application/problem+json:
+          schema:
+            $ref: problem.yaml#/components/schemas/Problem
+  schemas:
+    Role:
+      type: string
+      enum: [administrator, editor, contributor, viewer]
+    MemberPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/MemberItem"
+        next_cursor:
+          description: The `cursor` of the next page, or null on the last page.
+          type: [string, "null"]
+    MemberItem:
+      type: object
+      additionalProperties: false
+      required: [id, display_name, email, role, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          description: Null for a member who has not given a name.
+          type: [string, "null"]
+        email:
+          description: Null when the signed-in member is not an administrator.
+          type: [string, "null"]
+        role:
+          $ref: "#/components/schemas/Role"
+        status:
+          type: string
+          enum: [pending, active, suspended]
+    InvitationPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/InvitationItem"
+        next_cursor:
+          description: The `cursor` of the next page, or null on the last page.
+          type: [string, "null"]
+    InvitationStatus:
+      type: string
+      enum: [pending, accepted, expired, revoked]
+    InvitationItem:
+      type: object
+      additionalProperties: false
+      required: [id, email, role, status, expires_at, mail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        status:
+          $ref: "#/components/schemas/InvitationStatus"
+        expires_at:
+          type: string
+          format: date-time
+        mail:
+          description: >-
+            Whether the server mailed the current link. `not_sent` means that SMTP is not configured, that the server
+            stopped trying, or that an administrator created the link to hand over.
+          type: string
+          enum: [queued, sent, not_sent]
+    NewInvitation:
+      type: object
+      additionalProperties: false
+      required: [email, role]
+      properties:
+        email:
+          $ref: identity.yaml#/components/schemas/Email
+        role:
+          $ref: "#/components/schemas/Role"
+    InvitationLink:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          $ref: "#/components/schemas/LinkToken"
+    LinkToken:
+      description: The token after `/invitation#token=` in the link of an invitation.
+      type: string
+      pattern: ^[0-9a-f]{64}$
+    InvitationToken:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          $ref: "#/components/schemas/LinkToken"
+    HeldInvitation:
+      type: object
+      additionalProperties: false
+      required: [email, status]
+      properties:
+        email:
+          type: string
+        status:
+          $ref: "#/components/schemas/InvitationStatus"
+    InvitationAcceptance:
+      type: object
+      additionalProperties: false
+      required: [token, display_name, password]
+      properties:
+        token:
+          $ref: "#/components/schemas/LinkToken"
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        password:
+          $ref: identity.yaml#/components/schemas/Password

@@ -38,6 +38,29 @@ paths:
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
   session:
+    get:
+      operationId: getSession
+      tags: [identity]
+      summary: Read the signed-in member's role
+      description: >-
+        Returns the permission role of the session's member. A client hides the actions that the role may not do.
+      responses:
+        "200":
+          description: The session is valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
     post:
       operationId: signIn
       tags: [identity]
@@ -177,10 +200,10 @@ paths:
         Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID
         token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the
         member with the same email when Google is authoritative for the email: a Gmail address, or a verified email
-        with the Google Workspace claim `hd`. It never creates a member. On success it sets the session cookie and
-        sends the browser to `/`, or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie
-        `__Host-selah_app_sign_in` holds an App sign-in request; otherwise it sends the browser to `/sign-in-failed`.
-        Either way it removes that cookie.
+        with the Google Workspace claim `hd`. When no member has such an email and a pending invitation does, it accepts
+        the invitation, which creates the member. On success it sets the session cookie and sends the browser to `/`, or
+        to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie `__Host-selah_app_sign_in` holds
+        an App sign-in request; otherwise it sends the browser to `/sign-in-failed`. Either way it removes that cookie.
       security: []
       parameters:
         - name: code
@@ -441,6 +464,13 @@ components:
           items:
             type: string
             enum: [google]
+    Session:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          $ref: member.yaml#/components/schemas/Role
     PasswordSetup:
       type: object
       additionalProperties: false

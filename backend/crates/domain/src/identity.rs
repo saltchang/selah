@@ -1,13 +1,17 @@
 use std::fmt;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
+
+use crate::shared::{InvitationId, MemberId, Role};
 
 pub const SETUP_LINK_LIFETIME: Duration = Duration::from_mins(30);
 pub const SIGN_IN_ATTEMPT_LIFETIME: Duration = Duration::from_mins(10);
+pub const INVITATION_LIFETIME: Duration = Duration::from_hours(7 * 24);
 pub const SESSION_IDLE_TIMEOUT: Duration = Duration::from_hours(30 * 24);
 pub const SESSION_ABSOLUTE_TIMEOUT: Duration = Duration::from_hours(90 * 24);
 pub const APP_AUTHORIZATION_LIFETIME: Duration = Duration::from_mins(5);
 
 const EMAIL_MAX_CHARS: usize = 254;
+const DISPLAY_NAME_MAX_CHARS: usize = 100;
 const PASSWORD_CHARS: std::ops::RangeInclusive<usize> = 12..=128;
 const TOKEN_CHARS: usize = 64;
 const CODE_VERIFIER_CHARS: std::ops::RangeInclusive<usize> = 43..=128;
@@ -15,6 +19,7 @@ const CODE_VERIFIER_CHARS: std::ops::RangeInclusive<usize> = 43..=128;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IdentityError {
     InvalidEmail,
+    InvalidDisplayName,
     InvalidPassword,
     InvalidToken,
     InvalidCodeVerifier,
@@ -48,6 +53,116 @@ impl Email {
     }
 }
 
+/// The name that other members see.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DisplayName(String);
+
+impl DisplayName {
+    /// Trims the name, which must then hold 1 to 100 characters and no control character.
+    ///
+    /// # Errors
+    ///
+    /// Returns `IdentityError::InvalidDisplayName` when the name breaks that rule.
+    pub fn parse(raw: &str) -> Result<Self, IdentityError> {
+        let name = raw.trim();
+        let fits = (1..=DISPLAY_NAME_MAX_CHARS).contains(&name.chars().count());
+        if !fits || name.chars().any(char::is_control) {
+            return Err(IdentityError::InvalidDisplayName);
+        }
+        Ok(Self(name.to_owned()))
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A member as the member list shows it.
+// shortcut: no status, because every member is active; add it with the first way to suspend a member.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Member {
+    pub id: MemberId,
+    /// Absent for a member who has not given a name.
+    pub display_name: Option<DisplayName>,
+    /// Absent when the reader's role may not read emails.
+    pub email: Option<Email>,
+    pub role: Role,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InvitationStatus {
+    Pending,
+    Accepted,
+    Expired,
+    Revoked,
+}
+
+impl InvitationStatus {
+    const ALL: [Self; 4] = [Self::Pending, Self::Accepted, Self::Expired, Self::Revoked];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Accepted => "accepted",
+            Self::Expired => "expired",
+            Self::Revoked => "revoked",
+        }
+    }
+
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|status| status.as_str() == name)
+    }
+
+    /// The status at `now`: a pending invitation is expired from `expires_at` on.
+    #[must_use]
+    pub fn at(self, now: SystemTime, expires_at: SystemTime) -> Self {
+        match self {
+            Self::Pending if expires_at <= now => Self::Expired,
+            status => status,
+        }
+    }
+}
+
+/// Whether the server mailed the current link of an invitation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MailStatus {
+    Queued,
+    Sent,
+    /// SMTP is not configured, the server stopped trying, or an administrator hands the link over.
+    NotSent,
+}
+
+impl MailStatus {
+    const ALL: [Self; 3] = [Self::Queued, Self::Sent, Self::NotSent];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Sent => "sent",
+            Self::NotSent => "not_sent",
+        }
+    }
+
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|status| status.as_str() == name)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Invitation {
+    pub id: InvitationId,
+    pub email: Email,
+    pub role: Role,
+    pub status: InvitationStatus,
+    pub expires_at: SystemTime,
+    pub mail: MailStatus,
+}
+
 /// A password as the member typed it. `Debug` does not print it.
 #[derive(PartialEq, Eq)]
 pub struct Password(String);
@@ -76,7 +191,8 @@ impl fmt::Debug for Password {
     }
 }
 
-/// The secret of a session, a setup link, a sign-in link or a sign-in attempt: 256 random bits as 64 hex characters. `Debug` does not print it.
+/// The secret of a session, a setup link, a sign-in link, an
+/// invitation or a sign-in attempt: 256 random bits as 64 hex characters. `Debug` does not print it.
 #[derive(PartialEq, Eq)]
 pub struct Token(String);
 
