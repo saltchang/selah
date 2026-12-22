@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@selah/i18n": "workspace:*",
+    "@selah/styles": "workspace:*",
     "@selah/tokens": "workspace:*",
     "@selah/ui": "workspace:*",
     "@selah/ui-domain": "workspace:*",
@@ -41,7 +42,6 @@
     "@vitest/browser-playwright": "5.1.2",
     "storybook": "11.0.5",
     "tailwindcss": "4.3.5",
-    "tailwindcss-react-aria-components": "2.2.0",
     "typescript": "7.0.2",
     "typescript6": "npm:typescript@6.0.3",
     "vite": "8.4.2",

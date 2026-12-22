@@ -1,6 +1,5 @@
 import { CircleAlert, CircleCheck, Hourglass, Inbox } from "lucide-react";
 import type { ReactElement } from "react";
-import { tv } from "tailwind-variants";
 import { Icon } from "./Icon";
 
 export type StateViewProps = Readonly<{
@@ -19,18 +18,6 @@ export type StateViewProps = Readonly<{
   action?: Readonly<ReactElement>;
 }>;
 
-const glyph = tv({
-  base: "inline-flex size-12 items-center justify-center rounded-full bg-selected",
-  variants: {
-    state: {
-      loading: "text-ink-mute",
-      empty: "text-gold",
-      error: "text-danger",
-      done: "text-success",
-    },
-  },
-});
-
 const glyphs = {
   loading: Hourglass,
   empty: Inbox,
@@ -48,16 +35,19 @@ export function StateView({
   return (
     <div
       role={state === "error" ? "alert" : "status"}
-      className="flex flex-col items-center gap-2 px-6 py-10 text-center font-sans"
+      className="selah-state-view"
+      data-state={state}
     >
-      <span className={glyph({ state })}>
+      <span className="selah-state-view-icon">
         <Icon icon={glyphs[state]} />
       </span>
-      <p className="text-fs-xs font-medium text-ink">{title}</p>
+      <p className="selah-state-view-title">{title}</p>
       {description === undefined ? null : (
-        <p className="text-fs-3xs text-ink-mute">{description}</p>
+        <p className="selah-state-view-description">{description}</p>
       )}
-      {action === undefined ? null : <div className="mt-2">{action}</div>}
+      {action === undefined ? null : (
+        <div className="selah-state-view-action">{action}</div>
+      )}
     </div>
   );
 }

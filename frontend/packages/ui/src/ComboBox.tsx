@@ -12,7 +12,6 @@ import {
   FieldGroup,
   FieldParts,
   Label,
-  inputStyles,
 } from "./Field";
 import { Icon } from "./Icon";
 import { OptionList, type Options } from "./Option";
@@ -60,15 +59,11 @@ export function ComboBox<T extends object>({
 }: Readonly<ComboBoxProps<T>>) {
   const hero = variant === "hero";
   return (
-    <AriaComboBox
-      {...props}
-      items={items}
-      className="flex flex-col gap-1 font-sans"
-    >
+    <AriaComboBox {...props} items={items} className="selah-field">
       <Label isRequired={props.isRequired}>{label}</Label>
       <FieldGroup variant={hero ? "hero" : "box"}>
         {hero ? <Icon icon={Search} /> : null}
-        <Input placeholder={placeholder} className={inputStyles} />
+        <Input placeholder={placeholder} className="selah-field-input" />
         <FieldButton>
           <Icon icon={ChevronDown} />
         </FieldButton>

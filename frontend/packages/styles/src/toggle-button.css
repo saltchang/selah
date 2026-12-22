@@ -1,0 +1,52 @@
+.selah-toggle-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: calc(var(--spacing) * 2);
+  align-items: center;
+  justify-content: center;
+  min-width: var(--spacing-hit-min);
+  height: var(--spacing-hit-min);
+  padding-inline: calc(var(--spacing) * 3);
+  border: var(--border-width-thin) solid var(--color-ink-faint);
+  border-radius: var(--radius-full);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  cursor: default;
+  forced-color-adjust: none;
+
+  &[data-hovered] {
+    background-color: var(--color-hover);
+  }
+
+  &[data-pressed] {
+    background-color: var(--color-pressed);
+    scale: var(--scale-pressed);
+  }
+
+  &[data-selected] {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+
+    &[data-hovered] {
+      background-color: var(--color-primary-hover);
+    }
+  }
+
+  @media (forced-colors: active) {
+    color: ButtonText;
+
+    &:not([data-hovered], [data-pressed]) {
+      background-color: ButtonFace;
+    }
+
+    &[data-selected] {
+      color: HighlightText;
+
+      &:not([data-hovered]) {
+        background-color: Highlight;
+      }
+    }
+  }
+}

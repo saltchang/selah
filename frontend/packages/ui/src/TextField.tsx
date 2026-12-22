@@ -4,10 +4,9 @@ import {
   TextField as AriaTextField,
   type TextFieldProps as AriaTextFieldProps,
   Input,
-  type InputRenderProps,
   TextArea,
 } from "react-aria-components";
-import { type FieldText, FieldParts, Label, fieldStyles } from "./Field";
+import { type FieldText, FieldParts, Label } from "./Field";
 
 export type TextFieldProps = Pick<
   AriaTextFieldProps,
@@ -35,14 +34,6 @@ export type TextFieldProps = Pick<
     multiline?: boolean;
   }>;
 
-const textBox =
-  (multiline: boolean) => (renderProps: Readonly<InputRenderProps>) =>
-    fieldStyles({
-      ...renderProps,
-      isFocusVisible: renderProps.isFocused,
-      class: multiline ? "min-h-24 w-full px-3 py-2" : "h-hit-min w-full px-3",
-    });
-
 export function TextField({
   label,
   description,
@@ -52,12 +43,12 @@ export function TextField({
   ...props
 }: Readonly<TextFieldProps>) {
   return (
-    <AriaTextField {...props} className="flex flex-col gap-1 font-sans">
+    <AriaTextField {...props} className="selah-field">
       <Label isRequired={props.isRequired}>{label}</Label>
       {multiline ? (
-        <TextArea placeholder={placeholder} className={textBox(true)} />
+        <TextArea placeholder={placeholder} className="selah-text-input" />
       ) : (
-        <Input placeholder={placeholder} className={textBox(false)} />
+        <Input placeholder={placeholder} className="selah-text-input" />
       )}
       <FieldParts description={description} errorMessage={errorMessage} />
     </AriaTextField>

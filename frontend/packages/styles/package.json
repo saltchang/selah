@@ -1,0 +1,9 @@
+{
+  "name": "@selah/styles",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./index.css": "./src/index.css",
+    "./domain.css": "./src/domain/index.css"
+  }
+}

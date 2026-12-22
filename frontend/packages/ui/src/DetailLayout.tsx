@@ -131,13 +131,11 @@ export function DetailLayout(props: DetailLayoutProps) {
         }
       />
       {panel === undefined ? (
-        <div className="mx-auto w-full max-w-230 flex-1 md:p-6">
-          <div className="md:rounded-sm md:border md:border-line">
-            {children}
-          </div>
+        <div className="selah-detail-layout-page">
+          <div className="selah-detail-layout-frame">{children}</div>
         </div>
       ) : (
-        <div className="flex-1">{children}</div>
+        <div className="selah-detail-layout-panel">{children}</div>
       )}
       {edit === undefined ? null : (
         <Editing
@@ -152,9 +150,7 @@ export function DetailLayout(props: DetailLayoutProps) {
   );
 
   return panel === undefined ? (
-    <div className="flex min-h-dvh flex-col bg-paper font-sans text-ink">
-      {body}
-    </div>
+    <div className="selah-detail-layout">{body}</div>
   ) : (
     <Sheet
       title={title}

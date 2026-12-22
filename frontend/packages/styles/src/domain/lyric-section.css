@@ -1,0 +1,72 @@
+.selah-lyric-section {
+  padding-block: calc(var(--spacing) * 4);
+  font-family: var(--font-sans);
+
+  &[data-size="service"] {
+    text-align: center;
+  }
+}
+
+.selah-lyric-section-label {
+  margin-bottom: calc(var(--spacing) * 2);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+
+  .selah-lyric-section[data-kind="verse"] > & {
+    color: var(--color-gold-text);
+  }
+
+  .selah-lyric-section[data-kind="chorus"] > & {
+    color: var(--color-ink);
+  }
+
+  .selah-lyric-section[data-kind="bridge"] > & {
+    color: var(--color-ink-soft);
+    font-style: italic;
+  }
+
+  .selah-lyric-section[data-size="service"] > & {
+    margin-bottom: calc(var(--spacing) * 4);
+    color: inherit;
+    font-size: var(--text-fs-2xs);
+  }
+}
+
+.selah-lyric-section-chords {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-fs-sm);
+  font-weight: 500;
+  letter-spacing: 0.025em;
+  white-space: pre;
+
+  .selah-lyric-section[data-size="service"] & {
+    font-size: var(--text-fs-xl);
+  }
+}
+
+.selah-lyric-section-lyric {
+  display: block;
+  font-size: var(--text-fs-lg);
+  line-height: 2;
+  letter-spacing: 0.025em;
+
+  .selah-lyric-section[data-kind="chorus"] & {
+    font-weight: 500;
+  }
+
+  .selah-lyric-section[data-kind="bridge"] & {
+    font-style: italic;
+  }
+
+  .selah-lyric-section[data-size="service"] & {
+    font-size: var(--text-fs-display);
+    line-height: 1.5;
+  }
+
+  .selah-lyric-section[data-size="service"][data-kind="chorus"] & {
+    color: var(--color-gold-text);
+    font-size: inherit;
+  }
+}

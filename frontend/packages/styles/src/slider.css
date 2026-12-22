@@ -1,0 +1,86 @@
+.selah-slider {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: calc(var(--spacing) * 2);
+  align-items: center;
+  width: calc(var(--spacing) * 64);
+  max-width: 100%;
+  font-family: var(--font-sans);
+
+  &[data-variant="compact"] {
+    width: calc(var(--spacing) * 32);
+  }
+}
+
+.selah-slider-label {
+  color: var(--color-ink-soft);
+  font-size: var(--text-fs-xs);
+  font-weight: 500;
+}
+
+.selah-slider-value {
+  justify-self: end;
+  color: var(--color-ink-mute);
+  font-family: var(--font-mono);
+  font-size: var(--text-fs-xs);
+}
+
+.selah-slider-track {
+  position: relative;
+  display: flex;
+  grid-column: span 2 / span 2;
+  align-items: center;
+  height: var(--spacing-hit-min);
+}
+
+.selah-slider-rail {
+  position: relative;
+  width: 100%;
+  height: calc(var(--spacing) * 1.5);
+  border-radius: var(--radius-full);
+  background-color: var(--color-ink-faint);
+
+  @media (forced-colors: active) {
+    background-color: ButtonBorder;
+  }
+}
+
+.selah-slider-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+
+  @media (forced-colors: active) {
+    background-color: Highlight;
+  }
+}
+
+/* The hit target around the dot. */
+.selah-slider-thumb {
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-hit-min);
+  height: var(--spacing-hit-min);
+}
+
+.selah-slider-dot {
+  width: calc(var(--spacing) * 5);
+  height: calc(var(--spacing) * 5);
+  border: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-full);
+  background-color: var(--color-card);
+
+  .selah-slider-thumb[data-hovered] > & {
+    border-width: var(--spacing);
+  }
+
+  .selah-slider-thumb[data-dragging] > & {
+    background-color: var(--color-primary);
+  }
+
+  @media (forced-colors: active) {
+    border-color: Highlight;
+  }
+}

@@ -7,7 +7,6 @@ import {
   Popover as AriaPopover,
   type PopoverProps as AriaPopoverProps,
 } from "react-aria-components";
-import { popoverStyles } from "./popoverStyles";
 
 export type PopoverProps = Pick<
   AriaPopoverProps,
@@ -27,11 +26,8 @@ export function Popover({
   ...props
 }: Readonly<PopoverProps>) {
   return (
-    <AriaPopover {...props} offset={8} className={popoverStyles}>
-      <Dialog
-        aria-label={label}
-        className="flex max-w-xs flex-col gap-3 p-4 outline-0"
-      >
+    <AriaPopover {...props} offset={8} className="selah-popover">
+      <Dialog aria-label={label} className="selah-popover-dialog">
         {children}
       </Dialog>
     </AriaPopover>

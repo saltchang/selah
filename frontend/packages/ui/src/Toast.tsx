@@ -1,5 +1,5 @@
 // Based on starters/tailwind/src/Toast.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
-// Changed: design tokens only; no view transition, because it needs a CSS file and a style prop.
+// Changed: design tokens only; no view transition, because it needs a style prop.
 import { X } from "lucide-react";
 import {
   Text,
@@ -47,25 +47,16 @@ export const clearToasts = (): void => queue.clear();
  */
 export function ToastRegion() {
   return (
-    <AriaToastRegion
-      queue={queue}
-      className="fixed inset-x-4 bottom-4 flex flex-col-reverse gap-2 rounded-md outline-focus outline-offset-2 focus-visible:outline-2 sm:left-auto sm:w-96 forced-colors:outline-[Highlight]"
-    >
+    <AriaToastRegion queue={queue} className="selah-toast-region">
       {({ toast }: ToastRenderProps) => (
-        <AriaToast
-          toast={toast}
-          className="flex items-center gap-3 rounded-md border border-line bg-card py-1 ps-4 pe-1 font-sans text-ink-soft shadow-popover outline-focus outline-offset-2 focus-visible:outline-2 forced-colors:bg-[Canvas] forced-colors:outline-[Highlight]"
-        >
-          <span
-            aria-hidden
-            className="size-1.5 shrink-0 rounded-full bg-gold"
-          />
-          <AriaToastContent className="flex min-w-0 flex-1 flex-col py-2">
-            <Text slot="title" className="text-fs-2xs">
+        <AriaToast toast={toast} className="selah-toast">
+          <span aria-hidden className="selah-toast-dot" />
+          <AriaToastContent className="selah-toast-content">
+            <Text slot="title" className="selah-toast-title">
               {toast.content.title}
             </Text>
             {toast.content.description === undefined ? null : (
-              <Text slot="description" className="text-fs-3xs text-ink-mute">
+              <Text slot="description" className="selah-toast-description">
                 {toast.content.description}
               </Text>
             )}

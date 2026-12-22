@@ -1,6 +1,7 @@
 // Checks that the design system uses design tokens only (docs/architecture/design-system.md, rule 5):
-// - a Tailwind class in @selah/ui, @selah/ui-domain or a client's ui layer must compile from a semantic token, without an
-//   arbitrary value;
+// - the CSS of @selah/styles must take its colors, lengths and durations from design tokens;
+// - a component of @selah/ui or @selah/ui-domain must use only the classes of @selah/styles;
+// - a Tailwind class in a story or a client's ui layer must compile from a semantic token, without an arbitrary value;
 // - a component in those folders must not set a style prop or have a CSS file;
 // - a CSS file must not set a custom property of a token, or a new one in a namespace that the tokens own, because
 //   their only source is @selah/tokens/tokens/*.json.
@@ -10,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+type Match = readonly string[] & Readonly<{ 0: string; index: number }>;
 type Parsed = Readonly<{
   kind: string;
   value?: unknown;
@@ -25,11 +27,11 @@ export type Source = Readonly<{ file: string; content: string }>;
 
 const CONFIG_DIR = new URL("../.storybook/", import.meta.url).pathname;
 const ROOT = new URL("../../../../", import.meta.url).pathname;
-const CLASS_SOURCES = [
+const COMPONENT_SOURCES = [
   "frontend/packages/ui/src",
   "frontend/packages/ui-domain/src",
-  "frontend/apps/*/src/ui",
 ];
+const CLASS_SOURCES = [...COMPONENT_SOURCES, "frontend/apps/*/src/ui"];
 
 const readExport = (specifier: string): string =>
   readFileSync(new URL(import.meta.resolve(specifier)), "utf8");
@@ -70,9 +72,15 @@ const BASE_TOKENS: ReadonlySet<string> = new Set(
 const setProperties = (line: string): readonly string[] =>
   line.match(/--[\w-]+(?=\s*:)/gu) ?? [];
 
+const TOKENS_CSS = readExport("@selah/tokens/tokens.css");
+
 const TOKEN_PROPERTIES: ReadonlySet<string> = new Set(
-  readExport("@selah/tokens/tokens.css").split("\n").flatMap(setProperties),
+  TOKENS_CSS.split("\n").flatMap(setProperties),
 );
+
+const BREAKPOINTS: readonly string[] = [
+  ...TOKENS_CSS.matchAll(/--breakpoint-[\w-]+:\s*([^;]+);/gu),
+].map(([, value]: Match) => String(value));
 
 // The Tailwind namespaces that the design tokens own, such as color in "--color-*: initial;".
 const TOKEN_NAMESPACES: readonly string[] =
@@ -170,8 +178,174 @@ export const styleProblems = ({ file, content }: Source): readonly string[] =>
     );
 
 export const componentCssProblems = ({ file }: Source): readonly string[] => [
-  `${file}: a component sets its styles with the classes of design tokens, not a CSS file`,
+  `${file}: a component takes its styles from @selah/styles, not from a CSS file of its own`,
 ];
+
+type Declaration = Readonly<{
+  property: string;
+  value: string;
+  position: number;
+  inForcedColors: boolean;
+}>;
+type Rules = Readonly<{
+  preludes: readonly Readonly<{ text: string; position: number }>[];
+  open: readonly string[];
+  declarations: readonly Declaration[];
+}>;
+
+const withoutComments = (css: string): string =>
+  css.replaceAll(/\/\*[\s\S]*?\*\//gu, (comment) =>
+    comment.replaceAll(/[^\n]/gu, " "),
+  );
+
+const declarationIn = (
+  text: string,
+  position: number,
+  open: readonly string[],
+): readonly Declaration[] => {
+  const [, property, value] = /^([\w-]+)\s*:\s*([\s\S]+)$/u.exec(text) ?? [];
+  return property === undefined || value === undefined
+    ? []
+    : [
+        {
+          property,
+          value,
+          position,
+          inForcedColors: open.some((prelude) =>
+            /^@media \(forced-colors: active\)$/u.test(prelude),
+          ),
+        },
+      ];
+};
+
+// Splits CSS at its braces and semicolons: text before "{" opens a rule, and any other text is a declaration.
+const rulesOf = (css: string): Rules =>
+  [...withoutComments(css).matchAll(/([^{};]*)([{};])/gu)].reduce<Rules>(
+    ({ preludes, open, declarations }, match: Match) => {
+      const [, raw = "", end] = match;
+      const text = raw.trim();
+      const position = match.index + raw.length - raw.trimStart().length;
+      if (end === "{")
+        return {
+          preludes: [...preludes, { text, position }],
+          open: [...open, text],
+          declarations,
+        };
+      return {
+        preludes,
+        open: end === "}" ? open.slice(0, -1) : open,
+        declarations: [...declarations, ...declarationIn(text, position, open)],
+      };
+    },
+    { preludes: [], open: [], declarations: [] },
+  );
+
+const COLOR_LITERAL =
+  /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(/iu;
+const COLOR_PROPERTY =
+  /color$|^(?:--|background|border|outline|column-rule|text-decoration|text-emphasis|(?:box|text)-shadow|(?:backdrop-)?filter|fill|stroke)/u;
+// The words that a property which can hold a color may use. A color name such as red is not one of them.
+const NEUTRAL_WORDS: ReadonlySet<string> = new Set(
+  "transparent currentcolor inherit none solid dashed underline separate to bottom in oklab".split(
+    " ",
+  ),
+);
+const NUMBER_WITH_UNIT = /(?<![\w.#-])[+-]?(?:\d*\.)?\d+([a-z]+)\b/giu;
+// Relative to the container, the viewport or a turn, so no token holds them.
+const RELATIVE_UNIT = /^(?:fr|deg|[sld]?v(?:[hwib]|min|max))$/u;
+
+const colorNames = (declaration: Declaration): readonly string[] =>
+  declaration.inForcedColors || !COLOR_PROPERTY.test(declaration.property)
+    ? []
+    : (declaration.value
+        .replaceAll(/--[\w-]+/gu, "")
+        .match(/(?<![\w.-])[a-z][\w-]*(?![\w(-])/giu)
+        ?.filter((word) => !NEUTRAL_WORDS.has(word.toLowerCase())) ?? []);
+
+const unknownTokens = ({ value }: Declaration): readonly string[] =>
+  [...value.matchAll(/var\(\s*(--[\w-]+)/gu)]
+    .map(([, name = ""]: Match) => name)
+    .filter((name) => !TOKEN_PROPERTIES.has(name));
+
+const fixedLengths = ({ property, value }: Declaration): readonly string[] =>
+  [...value.matchAll(NUMBER_WITH_UNIT)]
+    .filter(
+      ([, unit = ""]: Match) =>
+        !RELATIVE_UNIT.test(unit) &&
+        !(unit === "em" && property === "letter-spacing"),
+    )
+    .map(([length]: Match) => length);
+
+// CSS cannot read a custom property in a media query, so its width repeats the value of a breakpoint token.
+const mediaProblems = (prelude: string): readonly string[] =>
+  prelude.startsWith("@")
+    ? [...prelude.matchAll(NUMBER_WITH_UNIT)]
+        .map(([length]: Match) => length)
+        .filter((length) => !BREAKPOINTS.includes(length))
+        .map((length) => `${length} is not the value of a breakpoint token`)
+    : [];
+
+const declarationProblems = (declaration: Declaration): readonly string[] => {
+  const literal = COLOR_LITERAL.exec(declaration.value);
+  const values = [
+    ...(literal === null ? colorNames(declaration) : [literal[0]]),
+    ...fixedLengths(declaration),
+    ...unknownTokens(declaration),
+  ];
+  return values.map(
+    (value) =>
+      `${declaration.property} uses ${value}, which is not a design token`,
+  );
+};
+
+export const styleSheetProblems = ({
+  file,
+  content,
+}: Source): readonly string[] => {
+  const { preludes, declarations } = rulesOf(content);
+  const at = (position: number, problem: string): string =>
+    `${file}:${lineOf(content, position)}: ${problem}`;
+  return [
+    ...preludes.flatMap(({ text, position }) =>
+      mediaProblems(text).map((problem) => at(position, problem)),
+    ),
+    ...declarations.flatMap((declaration) =>
+      declarationProblems(declaration).map((problem) =>
+        at(declaration.position, problem),
+      ),
+    ),
+  ];
+};
+
+// The values that a className can take: "a" and "b" in {x === "y" ? "a" : "b"}.
+const classValues = (expression: string): readonly string[] =>
+  expression
+    .replaceAll(/^\{|\}$/gu, "")
+    .split(":")
+    .map((branch) => (branch.split(/(?<!\?)\?(?!\?)/u).at(-1) ?? "").trim());
+
+const classValueProblems = (value: string): readonly string[] => {
+  const [, , classes] = /^(["'`])([^"'`$]*)\1$/u.exec(value) ?? [];
+  return classes === undefined
+    ? [
+        `className takes ${value}; write the class of @selah/styles in className`,
+      ]
+    : classes
+        .split(/\s+/u)
+        .filter((name) => name !== "" && !name.startsWith("selah-"))
+        .map((name) => `${name} is not a class of @selah/styles`);
+};
+
+export const componentClassProblems = ({
+  file,
+  content,
+}: Source): readonly string[] =>
+  [...content.matchAll(/className=("[^"]*"|\{[^}]*\})/gu)].flatMap(
+    ({ 1: expression = "", index }: Match) =>
+      classValues(expression)
+        .flatMap(classValueProblems)
+        .map((problem) => `${file}:${lineOf(content, index)}: ${problem}`),
+  );
 
 const files = (...patterns: readonly string[]): readonly string[] =>
   execFileSync(
@@ -206,6 +380,13 @@ if (import.meta.main) {
     ...files(...CLASS_SOURCES.map((dir) => `${dir}/*.css`))
       .map(source)
       .flatMap(componentCssProblems),
+    ...files(...COMPONENT_SOURCES.map((dir) => `${dir}/*.tsx`))
+      .filter((file) => !file.endsWith(".stories.tsx"))
+      .map(source)
+      .flatMap(componentClassProblems),
+    ...files("frontend/packages/styles/src/*.css")
+      .map(source)
+      .flatMap(styleSheetProblems),
     ...files("frontend/*.css").map(source).flatMap(cssProblems),
   ];
   problems.forEach((problem) => console.error(problem));

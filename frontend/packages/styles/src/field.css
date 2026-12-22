@@ -1,0 +1,153 @@
+.selah-form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 6);
+}
+
+.selah-field,
+.selah-field-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing);
+}
+
+.selah-field {
+  font-family: var(--font-sans);
+}
+
+.selah-label {
+  width: fit-content;
+  color: var(--color-ink-soft);
+  font-family: var(--font-sans);
+  font-size: var(--text-fs-xs);
+  font-weight: 500;
+  cursor: default;
+}
+
+.selah-label-required {
+  margin-inline-start: var(--spacing);
+  color: var(--color-danger);
+}
+
+.selah-description {
+  color: var(--color-ink-mute);
+  font-family: var(--font-sans);
+  font-size: var(--text-fs-2xs);
+}
+
+.selah-error-text {
+  display: flex;
+  gap: var(--spacing);
+  align-items: flex-start;
+  color: var(--color-danger);
+  font-family: var(--font-sans);
+  font-size: var(--text-fs-xs);
+
+  @media (forced-colors: active) {
+    color: Mark;
+  }
+}
+
+/* The border and background of a text box. */
+.selah-text-input,
+.selah-tag-input,
+.selah-select-trigger,
+.selah-field-group {
+  min-width: 0;
+  border: var(--border-width-thin) solid var(--color-ink-faint);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-card);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+
+  &[data-hovered] {
+    border-color: var(--color-ink-mute);
+  }
+
+  &[data-invalid] {
+    border-color: var(--color-danger);
+  }
+
+  @media (forced-colors: active) {
+    background-color: Field;
+
+    &[data-invalid] {
+      border-color: Mark;
+    }
+  }
+}
+
+.selah-text-input {
+  width: 100%;
+  padding-inline: calc(var(--spacing) * 3);
+
+  &:is(input) {
+    height: var(--spacing-hit-min);
+  }
+
+  &:is(textarea) {
+    min-height: calc(var(--spacing) * 24);
+    padding-block: calc(var(--spacing) * 2);
+  }
+}
+
+.selah-field-group {
+  display: flex;
+  gap: var(--spacing);
+  align-items: center;
+  height: var(--spacing-hit-min);
+  padding-inline: calc(var(--spacing) * 3) var(--spacing);
+
+  &:is([data-variant="pill"], [data-variant="hero"]) {
+    border-radius: var(--radius-full);
+  }
+
+  &[data-variant="hero"] {
+    height: calc(var(--spacing) * 14);
+    padding-inline: calc(var(--spacing) * 5) calc(var(--spacing) * 2);
+    box-shadow: var(--shadow-card);
+    color: inherit;
+    font-size: var(--text-fs-lg);
+  }
+}
+
+.selah-field-input {
+  flex: 1;
+  min-width: 0;
+  outline: 0;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-fs-md);
+
+  &::placeholder {
+    color: var(--color-ink-mute);
+  }
+}
+
+.selah-field-button {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--spacing) * 9);
+  height: calc(var(--spacing) * 9);
+  border-radius: var(--radius-full);
+  color: var(--color-ink-mute);
+  cursor: default;
+
+  /* Makes the hit target 44 px. */
+  &::before {
+    position: absolute;
+    inset: calc(var(--spacing) * -1);
+    content: "";
+  }
+
+  &[data-hovered] {
+    background-color: var(--color-hover);
+  }
+
+  &[data-pressed] {
+    background-color: var(--color-pressed);
+  }
+}

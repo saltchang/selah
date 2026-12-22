@@ -13,8 +13,7 @@
   },
   "dependencies": {
     "lucide-react": "1.90.0",
-    "react-aria-components": "1.23.0",
-    "tailwind-variants": "4.1.0"
+    "react-aria-components": "1.23.0"
   },
   "peerDependencies": {
     "react": "19.3.1"

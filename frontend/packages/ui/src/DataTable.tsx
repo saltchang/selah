@@ -5,9 +5,7 @@
 import { ArrowUp } from "lucide-react";
 import {
   Cell,
-  type CellRenderProps,
   Column,
-  type ColumnRenderProps,
   Row,
   Table,
   TableBody,
@@ -16,9 +14,7 @@ import {
   type SortDescriptor,
   type TableProps,
 } from "react-aria-components";
-import { tv } from "tailwind-variants";
 import type { Content } from "./content";
-import { focusRing } from "./focusRing";
 
 export type { SortDescriptor };
 
@@ -49,44 +45,10 @@ export type DataTableProps<Row extends Readonly<{ id: Key }>> = Pick<
     empty?: Content;
   }>;
 
-// Below the sm breakpoint every part of the table is a block, so a row stacks its cells as a card and the page does not
-// scroll horizontally. The elements keep their grid roles, so a screen reader still reads column names and the sort.
-const table =
-  "w-full border-separate border-spacing-0 font-sans text-fs-sm text-ink max-sm:block";
-
-const header =
-  "bg-paper-soft max-sm:flex max-sm:flex-wrap max-sm:gap-x-2 max-sm:border-b max-sm:border-line max-sm:px-2";
-
-const column = tv({
-  extend: focusRing,
-  base: "h-hit-min cursor-default border-b border-line px-4 text-fs-2xs font-medium tracking-wide text-ink-mute -outline-offset-2 max-sm:border-0 max-sm:px-2",
-  variants: {
-    allowsSorting: { true: "hover:text-ink pressed:bg-pressed" },
-    align: { start: "text-start", end: "text-end" },
-  },
-});
-
-const row = tv({
-  extend: focusRing,
-  base: "cursor-default -outline-offset-2 hover:bg-hover disabled:opacity-50 forced-colors:disabled:text-[GrayText] max-sm:flex max-sm:flex-col max-sm:border-b max-sm:border-line max-sm:py-2",
-});
-
-const cell = tv({
-  extend: focusRing,
-  base: "h-hit-min border-b border-line px-4 py-2 -outline-offset-2 group-last/body:border-b-0 max-sm:flex max-sm:h-auto max-sm:min-h-hit-min max-sm:items-center max-sm:gap-3 max-sm:border-0",
-  variants: {
-    align: { start: "text-start", end: "text-end max-sm:text-start" },
-  },
-});
-
-const arrow = (sortDirection: ColumnRenderProps["sortDirection"]): string =>
-  `ms-1 inline size-4 align-text-bottom text-ink-mute transition-transform motion-reduce:transition-none ${
-    sortDirection === undefined ? "invisible" : ""
-  } ${sortDirection === "descending" ? "rotate-180" : ""}`;
-
 /**
  * A table whose cells take focus one by one with the arrow keys. Enter on a sortable column header sorts by it. Below
  * the sm breakpoint, each row shows as a card with the name of each column before its cell.
+ * The elements keep their grid roles there, so a screen reader still reads column names and the sort.
  */
 export function DataTable<Row extends Readonly<{ id: Key }>>({
   columns,
@@ -95,9 +57,9 @@ export function DataTable<Row extends Readonly<{ id: Key }>>({
   ...props
 }: Readonly<DataTableProps<Row>>) {
   return (
-    <div className="overflow-x-auto rounded-sm border border-line bg-card max-sm:overflow-visible">
-      <Table {...props} className={table}>
-        <TableHeader className={header}>
+    <div className="selah-data-table">
+      <Table {...props} className="selah-data-table-grid">
+        <TableHeader className="selah-data-table-header">
           {columns.map(({ id, name, isRowHeader, allowsSorting, align }) => (
             <Column
               key={id}
@@ -105,22 +67,17 @@ export function DataTable<Row extends Readonly<{ id: Key }>>({
               textValue={name}
               isRowHeader={isRowHeader}
               allowsSorting={allowsSorting}
-              className={(renderProps: Readonly<ColumnRenderProps>) =>
-                column({ ...renderProps, align })
-              }
+              className="selah-data-table-column"
+              data-align={align}
             >
-              {({ sortDirection }: Readonly<ColumnRenderProps>) => (
-                <>
-                  {name}
-                  {allowsSorting === true ? (
-                    <ArrowUp
-                      aria-hidden
-                      strokeWidth={1.5}
-                      className={arrow(sortDirection)}
-                    />
-                  ) : null}
-                </>
-              )}
+              {name}
+              {allowsSorting === true ? (
+                <ArrowUp
+                  aria-hidden
+                  strokeWidth={1.5}
+                  className="selah-data-table-arrow"
+                />
+              ) : null}
             </Column>
           ))}
         </TableHeader>
@@ -128,20 +85,17 @@ export function DataTable<Row extends Readonly<{ id: Key }>>({
           items={rows}
           dependencies={[columns]}
           renderEmptyState={() => empty}
-          className="group/body max-sm:block"
+          className="selah-data-table-body"
         >
           {(item: Readonly<Row>) => (
-            <Row id={item.id} columns={columns} className={row}>
+            <Row
+              id={item.id}
+              columns={columns}
+              className="selah-data-table-row"
+            >
               {(col: DataTableColumn<Row>) => (
-                <Cell
-                  className={(renderProps: Readonly<CellRenderProps>) =>
-                    cell({ ...renderProps, align: col.align })
-                  }
-                >
-                  <span
-                    aria-hidden
-                    className="w-1/3 shrink-0 text-fs-2xs font-medium tracking-wide text-ink-mute sm:hidden"
-                  >
+                <Cell className="selah-data-table-cell" data-align={col.align}>
+                  <span aria-hidden className="selah-data-table-cell-name">
                     {col.name}
                   </span>
                   {col.cell(item)}

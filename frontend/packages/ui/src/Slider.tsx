@@ -35,24 +35,19 @@ export function Slider({
 }: Readonly<SliderProps>) {
   const compact = variant === "compact";
   return (
-    <AriaSlider
-      {...props}
-      className={`grid max-w-full grid-cols-2 items-center gap-x-2 font-sans ${compact ? "w-32" : "w-64"}`}
-    >
+    <AriaSlider {...props} className="selah-slider" data-variant={variant}>
       <Label
-        className={compact ? "sr-only" : "text-fs-xs font-medium text-ink-soft"}
+        className={compact ? "selah-visually-hidden" : "selah-slider-label"}
       >
         {label}
       </Label>
-      {compact ? null : (
-        <SliderOutput className="justify-self-end font-mono text-fs-xs text-ink-mute" />
-      )}
-      <SliderTrack className="relative col-span-2 flex h-hit-min items-center disabled:opacity-50">
-        <div className="relative h-1.5 w-full rounded-full bg-ink-faint forced-colors:bg-[ButtonBorder]">
-          <SliderFill className="h-full rounded-full bg-primary forced-colors:bg-[Highlight]" />
+      {compact ? null : <SliderOutput className="selah-slider-value" />}
+      <SliderTrack className="selah-slider-track">
+        <div className="selah-slider-rail">
+          <SliderFill className="selah-slider-fill" />
         </div>
-        <SliderThumb className="group/thumb top-1/2 flex size-hit-min items-center justify-center">
-          <span className="size-5 rounded-full border-2 border-primary bg-card outline-focus outline-offset-2 transition group-hover/thumb:border-4 group-dragging/thumb:bg-primary group-focus-visible/thumb:outline-2 forced-colors:border-[Highlight] forced-colors:outline-[Highlight]" />
+        <SliderThumb className="selah-slider-thumb">
+          <span className="selah-slider-dot" />
         </SliderThumb>
       </SliderTrack>
     </AriaSlider>

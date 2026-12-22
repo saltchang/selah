@@ -24,25 +24,19 @@ export function ActivityList({
   events,
 }: ActivityListProps) {
   return (
-    <ol aria-label={label} className="flex flex-col font-sans text-ink">
+    <ol aria-label={label} className="selah-activity-list">
       {events.map(({ id, icon, text, meta, time }) => (
-        <li
-          key={id}
-          className="flex items-start gap-3 border-b border-line py-3 last:border-b-0"
-        >
-          <span className="mt-0.5 text-ink-mute">
+        <li key={id} className="selah-activity">
+          <span className="selah-activity-icon">
             <Icon icon={icon} />
           </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <p className="text-fs-xs">{text}</p>
+          <div className="selah-activity-content">
+            <p className="selah-activity-text">{text}</p>
             {meta === undefined ? null : (
-              <p className="font-mono text-fs-3xs text-ink-mute">{meta}</p>
+              <p className="selah-activity-meta">{meta}</p>
             )}
           </div>
-          <time
-            dateTime={time.dateTime}
-            className="shrink-0 font-mono text-fs-3xs whitespace-nowrap text-ink-mute"
-          >
+          <time dateTime={time.dateTime} className="selah-activity-time">
             {time.label}
           </time>
         </li>

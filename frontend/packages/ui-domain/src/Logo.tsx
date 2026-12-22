@@ -14,7 +14,7 @@ function Mark() {
       viewBox="0 0 32 32"
       fill="none"
       aria-hidden
-      className="size-7 shrink-0"
+      className="selah-logo-mark"
     >
       <g
         stroke="currentColor"
@@ -32,13 +32,13 @@ function Mark() {
 export function Logo({ variant = "wordmark" }: LogoProps) {
   if (variant === "mark")
     return (
-      <span className="inline-flex">
+      <span className="selah-logo" data-variant={variant}>
         <Mark />
-        <span className="sr-only">Selah</span>
+        <span className="selah-visually-hidden">Selah</span>
       </span>
     );
   return (
-    <span className="inline-flex items-center gap-2.5 font-sans text-fs-md font-medium tracking-widest uppercase">
+    <span className="selah-logo" data-variant={variant}>
       <Mark />
       Selah
     </span>

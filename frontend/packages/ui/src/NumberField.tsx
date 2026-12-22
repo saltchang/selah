@@ -13,7 +13,6 @@ import {
   FieldGroup,
   FieldParts,
   Label,
-  inputStyles,
 } from "./Field";
 import { Icon } from "./Icon";
 
@@ -43,14 +42,11 @@ export function NumberField({
   ...props
 }: Readonly<NumberFieldProps>) {
   return (
-    <AriaNumberField {...props} className="flex flex-col gap-1 font-sans">
+    <AriaNumberField {...props} className="selah-field">
       <Label isRequired={props.isRequired}>{label}</Label>
       <FieldGroup>
-        <Input
-          placeholder={placeholder}
-          className={`${inputStyles} font-mono`}
-        />
-        <span className="flex gap-2">
+        <Input placeholder={placeholder} className="selah-field-input" />
+        <span className="selah-number-field-buttons">
           <FieldButton slot="decrement">
             <Icon icon={Minus} />
           </FieldButton>

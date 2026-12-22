@@ -121,7 +121,7 @@ flowchart TB
   domain["domain<br/>（型別與純函式：排序、分組、權限提示）"]
   client["api-client<br/>（由 OpenAPI 產生的型別與 client）"]
   udomain["@selah/ui-domain<br/>（selah 專用的元件）"]
-  ds["@selah/tokens、@selah/ui"]
+  ds["@selah/tokens、@selah/styles、@selah/ui"]
 
   ui --> app
   ui --> domain
@@ -142,8 +142,8 @@ flowchart TB
 | `infrastructure` | 各 client 的 `infrastructure`、`frontend/packages/offline` | `domain`、`application`、`api-client`、瀏覽器與 Tauri API |
 | `ui` | 各 client 的 `ui` | `domain`、`application`、`@selah/ui-domain`、`@selah/tokens`、`@selah/ui`、React、TanStack Router、Valibot、React Aria Components 的 `RouterProvider`，以及 `@selah/ui` 的 `I18nProvider` |
 | `@selah/ui-domain` | `frontend/packages/ui-domain` | 見[設計系統](design-system.md)的套件表 |
-| Storybook | `frontend/apps/storybook` | `web` 的 `ui`、`@selah/i18n`、`@selah/tokens`、`@selah/ui`、`@selah/ui-domain`、npm 套件 |
-| `@selah/tokens`、`@selah/ui` | `frontend/packages/tokens`、`frontend/packages/ui` | 見[設計系統](design-system.md)的套件表 |
+| Storybook | `frontend/apps/storybook` | `web` 的 `ui`、`@selah/i18n`、`@selah/styles`、`@selah/tokens`、`@selah/ui`、`@selah/ui-domain`、npm 套件 |
+| `@selah/tokens`、`@selah/styles`、`@selah/ui` | `frontend/packages/tokens`、`frontend/packages/styles`、`frontend/packages/ui` | 見[設計系統](design-system.md)的套件表 |
 | `api-client` | `frontend/packages/api-client` | 只有產生的程式碼與它的 runtime |
 | `i18n` | `frontend/packages/i18n` | 只有自己與 Lingui；`ui` 與進入點可匯入它 |
 | build 的 prerender | web client 的 `scripts/prerender.ts` 與 `scripts/sign-in-pages.ts` | `ui`、`i18n`、Vite 與 Vitest 的 jsdom 環境 |
@@ -151,7 +151,7 @@ flowchart TB
 規則：
 
 1. CI 以 dependency-cruiser 檢查上表，以 oxlint 檢查 `ui` 從 React Aria Components 匯入的名稱；表中沒列的匯入都不允許。
-2. 只有 client 的進入點同時匯入 `infrastructure` 與 `ui`：它建立 adapter，交給 use case。進入點也匯入 client 的 `styles.css`，它載入 Tailwind CSS、`@selah/tokens` 的 token 與字型。
+2. 只有 client 的進入點同時匯入 `infrastructure` 與 `ui`：它建立 adapter，交給 use case。進入點也匯入 client 的 `styles.css`，它載入 Tailwind CSS、`@selah/tokens` 的 token 與字型，以及 `@selah/styles` 的元件樣式。
 3. 只有 `infrastructure` 的 adapter 呼叫 API。`ui` 透過 use case 取得資料，以 TanStack Query 快取 server 狀態。
 4. 狀態各有一個擁有者：
 
@@ -190,6 +190,7 @@ selah/
 │   ├── packages/
 │   │   ├── core/               前端 domain 與 application 層
 │   │   ├── tokens/             design token（DTCG JSON）與字型
+│   │   ├── styles/             元件的 CSS
 │   │   ├── ui/                 設計系統的元件
 │   │   ├── ui-domain/          selah 專用的元件
 │   │   ├── api-client/         由 openapi/ 產生

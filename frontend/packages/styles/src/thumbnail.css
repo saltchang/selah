@@ -1,0 +1,31 @@
+.selah-thumbnail {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-hit-min);
+  height: var(--spacing-hit-min);
+
+  &[data-shape="square"] {
+    border-radius: var(--radius-md);
+  }
+
+  &[data-shape="circle"] {
+    border-radius: var(--radius-full);
+  }
+
+  &[data-tone="ink"] {
+    background-color: var(--color-pressed);
+    color: var(--color-ink-soft);
+  }
+
+  &[data-tone="gold"] {
+    background-color: var(--color-selected);
+    color: var(--color-gold);
+  }
+
+  &[data-tone="neutral"] {
+    background-color: var(--color-paper-soft);
+    color: var(--color-ink-mute);
+  }
+}

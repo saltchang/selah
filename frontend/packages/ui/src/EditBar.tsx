@@ -22,8 +22,8 @@ export function EditBar({
   isDoneDisabled = false,
 }: EditBarProps) {
   return (
-    <div className="sticky bottom-0 flex min-h-16 items-center gap-2 border-t border-line bg-paper px-4 py-2 font-sans shadow-sheet">
-      <output className="flex-1 text-fs-xs text-ink-mute">{status}</output>
+    <div className="selah-edit-bar">
+      <output className="selah-edit-bar-status">{status}</output>
       <Button variant="ghost" onPress={onCancel}>
         {cancelLabel}
       </Button>

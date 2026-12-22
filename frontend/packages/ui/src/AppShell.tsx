@@ -18,9 +18,6 @@ export type AppShellProps = Readonly<{
 
 // shortcut: the paper background is the flat paper token without the prototype's dot texture, which needs colors
 // with alpha that no token has; add a texture token when the design needs it.
-// shortcut: the side padding approximates the shell-pad token, which @selah/tokens does not define yet: 20 px, 36 px
-// from 768 px and 56 px from 1,200 px, without the 14 px at 360 px or less.
-const PAD = "px-5 md:px-9 xl:px-14";
 
 /** The frame of every screen: the paper background, the top bar and the offline status bar. */
 export function AppShell({
@@ -30,23 +27,21 @@ export function AppShell({
   offlineMessage,
 }: AppShellProps) {
   return (
-    <div className="flex min-h-dvh flex-col bg-paper font-sans text-fs-md text-ink antialiased">
+    <div className="selah-app-shell">
       {offlineMessage === undefined ? null : (
-        <div className={`py-2 ${PAD}`}>
+        <div className="selah-app-shell-offline">
           <Banner>{offlineMessage}</Banner>
         </div>
       )}
       {logo === undefined ? null : (
-        <header
-          className={`flex min-h-14 items-center justify-between gap-3 py-2 ${PAD}`}
-        >
+        <header className="selah-app-shell-bar">
           {logo}
           {actions === undefined ? null : (
-            <div className="flex items-center gap-1">{actions}</div>
+            <div className="selah-app-shell-actions">{actions}</div>
           )}
         </header>
       )}
-      <div className="flex flex-1 flex-col">{children}</div>
+      <div className="selah-app-shell-screen">{children}</div>
     </div>
   );
 }

@@ -11,6 +11,7 @@ COPY frontend/packages/api-client/package.json frontend/packages/api-client/
 COPY frontend/packages/core/package.json frontend/packages/core/
 COPY frontend/packages/i18n/package.json frontend/packages/i18n/
 COPY frontend/packages/offline/package.json frontend/packages/offline/
+COPY frontend/packages/styles/package.json frontend/packages/styles/
 COPY frontend/packages/tokens/package.json frontend/packages/tokens/
 COPY frontend/packages/ui/package.json frontend/packages/ui/
 COPY frontend/packages/ui-domain/package.json frontend/packages/ui-domain/

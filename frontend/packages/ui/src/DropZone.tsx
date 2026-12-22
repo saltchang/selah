@@ -4,13 +4,11 @@
 import { FileUp, X } from "lucide-react";
 import {
   DropZone as AriaDropZone,
-  type DropZoneRenderProps,
   FileTrigger,
   type FileDropItem,
   Text,
 } from "react-aria-components";
 import { useId } from "react";
-import { tv } from "tailwind-variants";
 import { Button } from "./Button";
 import { ErrorText } from "./Field";
 import { Icon } from "./Icon";
@@ -41,21 +39,6 @@ export type DropZoneProps = Readonly<{
   /** The error message, such as when a form needs a file and none is chosen. */
   errorMessage?: string;
 }>;
-
-const zone = tv({
-  base: "flex items-center gap-3 rounded-sm border-2 border-dashed border-ink-faint bg-card font-sans text-fs-xs text-ink-mute outline-focus outline-offset-2 transition forced-colors:border-[ButtonBorder]",
-  variants: {
-    variant: {
-      block: "min-h-32 flex-col justify-center p-6 text-center",
-      inline: "min-h-hit-min flex-row justify-between py-1 ps-4 pe-1",
-    },
-    isFocusVisible: { true: "outline-2", false: "outline-0" },
-    isInvalid: { true: "border-danger forced-colors:border-[Mark]" },
-    isDropTarget: {
-      true: "border-solid border-primary bg-selected forced-colors:border-[Highlight]",
-    },
-  },
-});
 
 const accepts =
   (types: readonly string[] | undefined) => (file: Readonly<File>) =>
@@ -97,13 +80,13 @@ export function DropZone({
       ),
     );
   return (
-    <div className="flex flex-col gap-2 font-sans">
+    <div className="selah-drop-zone-field">
       <AriaDropZone
         onDrop={onDrop}
         isDisabled={isDisabled}
-        className={(renderProps: Readonly<DropZoneRenderProps>) =>
-          zone({ ...renderProps, variant, isInvalid })
-        }
+        className="selah-drop-zone"
+        data-variant={variant}
+        data-invalid={isInvalid || undefined}
       >
         {variant === "block" ? <Icon icon={FileUp} /> : null}
         <Text slot="label">{label}</Text>
@@ -150,13 +133,13 @@ function ChosenFiles({
   Readonly<{ onRemove: (index: number) => void }>) {
   if (files.length === 0) return null;
   return (
-    <ul className="flex flex-col">
+    <ul className="selah-drop-zone-files">
       {files.map((file, index) => (
         <li
           key={`${file.name}-${file.lastModified}-${file.size}`}
-          className="flex min-h-hit-min items-center gap-2 border-b border-line ps-3 text-fs-xs text-ink"
+          className="selah-drop-zone-file"
         >
-          <span className="flex-1 truncate">{file.name}</span>
+          <span className="selah-drop-zone-file-name">{file.name}</span>
           <Button
             variant="icon"
             aria-label={removeLabel(file.name)}

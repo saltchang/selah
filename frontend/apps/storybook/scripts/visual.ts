@@ -199,21 +199,38 @@ const screenshot = (
   output: string,
 ): readonly Outcome[] => {
   if (ids.length === 0) return [];
-  spawnSync("pnpm", ["exec", "playwright", "test", "--project=visual"], {
-    cwd: STORYBOOK_DIR,
-    stdio: "inherit",
-    env: {
-      ...process.env,
-      VISUAL_STORIES: JSON.stringify(ids),
-      VISUAL_STATIC: storybookStatic,
-      VISUAL_SNAPSHOTS: expected,
-      VISUAL_OUTPUT: output,
+  spawnSync(
+    "pnpm",
+    ["exec", "playwright", "test", "--project=visual", "stories.spec.ts"],
+    {
+      cwd: STORYBOOK_DIR,
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        VISUAL_STORIES: JSON.stringify(ids),
+        VISUAL_STATIC: storybookStatic,
+        VISUAL_SNAPSHOTS: expected,
+        VISUAL_OUTPUT: output,
+      },
     },
-  });
+  );
   return outcomesOf(
     JSON.parse(readFileSync(join(output, "report.json"), "utf8")),
   );
 };
+
+// Only on the head: the Storybook of the base has the base's Button, but the page loads the CSS of the head.
+const plainHtmlProblems = (): readonly string[] =>
+  spawnSync(
+    "pnpm",
+    ["exec", "playwright", "test", "--project=visual", "plain-html.spec.ts"],
+    {
+      cwd: STORYBOOK_DIR,
+      stdio: "inherit",
+    },
+  ).status === 0
+    ? []
+    : ["a component on the plain HTML page looks different from its story"];
 
 const run = (command: string, args: readonly string[], cwd: string): void => {
   execFileSync(command, args, { cwd, stdio: "inherit" });
@@ -333,7 +350,7 @@ if (import.meta.main) {
       "cache-key",
       cacheKeyOf(process.env["CACHE_PREFIX"] ?? "ui-base"),
     );
-  const problems = problemsOf(result, labeled);
+  const problems = [...problemsOf(result, labeled), ...plainHtmlProblems()];
   problems.forEach((problem) => console.error(problem));
   process.exitCode = problems.length === 0 ? 0 : 1;
 }

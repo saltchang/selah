@@ -13,7 +13,6 @@ import {
   Separator,
 } from "react-aria-components";
 import { Icon } from "./Icon";
-import { popoverStyles } from "./popoverStyles";
 
 export { MenuTrigger };
 
@@ -53,12 +52,12 @@ export function Menu({
       onOpenChange={onOpenChange}
       placement={placement}
       offset={8}
-      className={`min-w-48 overflow-auto ${popoverStyles}`}
+      className="selah-popover selah-menu-popover"
     >
       <AriaMenu
         {...props}
         onAction={(key) => onAction?.(String(key))}
-        className="p-1 outline-0"
+        className="selah-menu"
       />
     </Popover>
   );
@@ -74,19 +73,15 @@ export type MenuItemProps = Readonly<{
 /** An operation of a Menu. */
 export function MenuItem({ id, children }: MenuItemProps) {
   return (
-    <AriaMenuItem
-      id={id}
-      textValue={children}
-      className="flex min-h-hit-min cursor-default items-center gap-2 rounded-sm px-3 text-fs-sm text-ink outline-focus -outline-offset-2 transition hover:bg-hover focus-visible:outline-2 pressed:bg-pressed disabled:opacity-50 forced-colors:focus-visible:outline-[Highlight] forced-colors:disabled:text-[GrayText]"
-    >
+    <AriaMenuItem id={id} textValue={children} className="selah-menu-item">
       {({ selectionMode, isSelected }: Readonly<MenuItemRenderProps>) => (
         <>
           {selectionMode === "none" ? null : (
-            <span className="flex size-5 items-center">
+            <span className="selah-menu-item-check">
               {isSelected ? <Icon icon={Check} /> : null}
             </span>
           )}
-          <span className="flex-1 truncate">{children}</span>
+          <span className="selah-menu-item-label">{children}</span>
         </>
       )}
     </AriaMenuItem>
@@ -95,5 +90,5 @@ export function MenuItem({ id, children }: MenuItemProps) {
 
 /** A line between groups of MenuItems. */
 export function MenuSeparator() {
-  return <Separator className="mx-3 my-1 border-b border-line" />;
+  return <Separator className="selah-menu-separator" />;
 }

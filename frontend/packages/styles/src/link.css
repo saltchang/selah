@@ -1,0 +1,47 @@
+.selah-link {
+  font-family: var(--font-sans);
+
+  &[data-variant="inline"] {
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+    text-decoration: underline var(--color-ink-faint);
+    text-underline-offset: var(--spacing);
+
+    &[data-hovered] {
+      text-decoration-color: var(--color-ink);
+    }
+  }
+
+  &[data-variant="chip"] {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--spacing-hit-min);
+    height: calc(var(--spacing) * 9);
+    padding-inline: calc(var(--spacing) * 3);
+    border: var(--border-width-thin) solid var(--color-ink-faint);
+    border-radius: var(--radius-full);
+    color: var(--color-ink-soft);
+    text-decoration-line: none;
+
+    /* Makes the hit target 44 px high. */
+    &::before {
+      position: absolute;
+      inset: calc(var(--spacing) * -1) 0;
+      content: "";
+    }
+
+    &[data-hovered] {
+      background-color: var(--color-hover);
+    }
+
+    &[data-pressed] {
+      background-color: var(--color-pressed);
+    }
+  }
+
+  &[data-disabled] {
+    cursor: default;
+  }
+}

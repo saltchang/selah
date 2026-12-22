@@ -65,7 +65,7 @@ export const Keyboard: Story = {
     await userEvent.tab();
     const slider = () => screen.getByRole("slider", { name: "Zoom" });
     await expect(slider()).toHaveFocus();
-    const thumb = closest(slider, ".group\\/thumb");
+    const thumb = closest(slider, ".selah-slider-thumb");
     await expectFocusRing(visiblePartOf(thumb));
     await expectTarget(thumb);
     await userEvent.keyboard("{ArrowRight}");

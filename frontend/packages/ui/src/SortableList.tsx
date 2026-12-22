@@ -76,10 +76,7 @@ export function SortableList<Item extends SortableItem>({
       setMessage(movedMessage(first, next.indexOf(first) + 1, next.length));
     },
     renderDropIndicator: (target: Readonly<DropTarget>) => (
-      <DropIndicator
-        target={target}
-        className="h-0.5 drop-target:bg-focus forced-colors:drop-target:bg-[Highlight]"
-      />
+      <DropIndicator target={target} className="selah-drop-indicator" />
     ),
   });
   return (
@@ -87,7 +84,7 @@ export function SortableList<Item extends SortableItem>({
       <GridListContext.Provider value={{ dragAndDropHooks }}>
         <GridList {...props}>{items.map(children)}</GridList>
       </GridListContext.Provider>
-      <output className="sr-only">{message}</output>
+      <output className="selah-visually-hidden">{message}</output>
     </>
   );
 }

@@ -19,13 +19,11 @@ export type StatCardProps = Readonly<{
 /** One figure: its label, its value and its change. */
 export function StatCard({ label, value, change, ...link }: StatCardProps) {
   const content = (
-    <span className="flex flex-col gap-1">
-      <span className="text-fs-3xs font-medium tracking-widest text-ink-mute uppercase">
-        {label}
-      </span>
-      <span className="font-mono text-fs-3xl font-medium">{value}</span>
+    <span className="selah-stat">
+      <span className="selah-stat-label">{label}</span>
+      <span className="selah-stat-value">{value}</span>
       {change === undefined ? null : (
-        <span className="font-mono text-fs-3xs text-gold-text">{change}</span>
+        <span className="selah-stat-change">{change}</span>
       )}
     </span>
   );

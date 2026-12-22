@@ -1,4 +1,3 @@
-import { tv } from "tailwind-variants";
 import { Icon, type IconProps } from "./Icon";
 
 export type ThumbnailProps = Readonly<{
@@ -15,22 +14,14 @@ export type ThumbnailProps = Readonly<{
   tone?: "ink" | "gold" | "neutral";
 }>;
 
-const thumbnail = tv({
-  base: "inline-flex size-hit-min shrink-0 items-center justify-center",
-  variants: {
-    shape: { square: "rounded-md", circle: "rounded-full" },
-    tone: {
-      ink: "bg-pressed text-ink-soft",
-      gold: "bg-selected text-gold",
-      neutral: "bg-paper-soft text-ink-mute",
-    },
-  },
-  defaultVariants: { shape: "square", tone: "ink" },
-});
-
-export function Thumbnail({ icon, label, shape, tone }: ThumbnailProps) {
+export function Thumbnail({
+  icon,
+  label,
+  shape = "square",
+  tone = "ink",
+}: ThumbnailProps) {
   return (
-    <span className={thumbnail({ shape, tone })}>
+    <span className="selah-thumbnail" data-shape={shape} data-tone={tone}>
       <Icon icon={icon} label={label} />
     </span>
   );
