@@ -39,7 +39,7 @@ fn sealed_rfc_secret() -> Vec<u8> {
         aad: member.as_bytes(),
     };
     let ciphertext = secrets().cipher.encrypt(&XNonce::from(nonce), payload).unwrap();
-    [nonce.as_slice(), &ciphertext].concat()
+    [&[FORMAT], nonce.as_slice(), &ciphertext].concat()
 }
 
 #[test]
@@ -72,7 +72,7 @@ fn the_codes_of_rfc_6238_belong_to_their_time_step() {
 fn a_new_secret_is_encrypted_and_its_uri_holds_it() {
     let NewSecret { secret, sealed } = secrets().generate(member(1)).unwrap();
     assert_eq!(secret.len(), 32);
-    assert_eq!(sealed.len(), 60);
+    assert_eq!((sealed.len(), sealed[0]), (61, 1));
     let opened = secrets().open(member(1), &sealed).unwrap();
     assert_eq!(Secret::from(opened.clone()).to_base32(), secret);
     assert!(!sealed.windows(opened.len()).any(|window| window == opened));
@@ -89,9 +89,11 @@ fn a_new_secret_is_encrypted_and_its_uri_holds_it() {
 fn a_secret_opens_only_with_its_key_for_its_member() {
     let sealed = secrets().generate(member(1)).unwrap().sealed;
     let other_key = SealedTotpSecrets::new(&key("b"));
+    let other_format = [&[2], &sealed[1..]].concat();
     for (secrets, owner, sealed) in [
         (&other_key, 1, sealed.as_slice()),
         (&secrets(), 2, &sealed),
+        (&secrets(), 1, &other_format),
         (&secrets(), 1, &sealed[1..]),
         (&secrets(), 1, &[]),
     ] {

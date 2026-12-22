@@ -14,6 +14,8 @@ use super::token::sha256;
 const ISSUER: &str = "selah";
 const SECRET_BYTES: usize = 20;
 const NONCE_BYTES: usize = 24;
+/// XChaCha20-Poly1305 with the key of `auth.totp_key`. Another algorithm or key gets another number.
+const FORMAT: u8 = 1;
 
 /// The 256-bit key of `auth.totp_key`.
 pub struct TotpKey([u8; 32]);
@@ -32,7 +34,7 @@ impl TotpKey {
 }
 
 /// TOTP secrets of 160 random bits, encrypted with XChaCha20-Poly1305. The member's ID is the associated data, so the
-/// secret of one member does not open for another. The encrypted form is the nonce followed by the ciphertext.
+/// secret of one member does not open for another. The encrypted form is `FORMAT`, the nonce and the ciphertext.
 pub struct SealedTotpSecrets {
     cipher: XChaCha20Poly1305,
 }
@@ -46,7 +48,7 @@ impl SealedTotpSecrets {
     }
 
     fn open(&self, member: MemberId, sealed: &[u8]) -> Option<Vec<u8>> {
-        let (nonce, ciphertext) = sealed.split_first_chunk::<NONCE_BYTES>()?;
+        let (nonce, ciphertext) = sealed.strip_prefix(&[FORMAT])?.split_first_chunk::<NONCE_BYTES>()?;
         let member = member.as_uuid();
         let payload = Payload {
             msg: ciphertext,
@@ -71,7 +73,7 @@ impl TotpSecrets for SealedTotpSecrets {
             .map_err(|_| AppError::Unexpected("the TOTP secret was not encrypted".to_owned()))?;
         Ok(NewSecret {
             secret: Secret::from(secret).to_base32(),
-            sealed: [nonce.as_slice(), &ciphertext].concat(),
+            sealed: [&[FORMAT], nonce.as_slice(), &ciphertext].concat(),
         })
     }
 

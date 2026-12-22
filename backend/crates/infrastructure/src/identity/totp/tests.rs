@@ -8,7 +8,7 @@ use sqlx::PgPool;
 use super::super::tests::{MINUTE, NOW, actions, email, event, link, with_link};
 use super::*;
 
-const SEALED: [u8; 60] = [7; 60];
+const SEALED: [u8; 61] = [7; 61];
 
 /// A member who enabled TOTP in the time step 100, with the recovery codes `link(11)` and `link(12)`.
 async fn with_totp(pool: &PgPool) -> (PgIdentityStore, MemberId) {
@@ -45,14 +45,14 @@ async fn rows(pool: &PgPool, table: &'static str) -> i64 {
 async fn a_secret_is_replaced_until_it_is_enabled(pool: PgPool) {
     let (store, member) = with_link(&pool).await;
     assert_eq!(store.sealed_secret(member, false).await.unwrap(), None);
-    store.enrol(member, vec![1; 60]).await.unwrap();
+    store.enrol(member, vec![1; 61]).await.unwrap();
     store.enrol(member, SEALED.to_vec()).await.unwrap();
     assert_eq!(store.sealed_secret(member, false).await.unwrap(), Some(SEALED.to_vec()));
     assert_eq!(store.sealed_secret(member, true).await.unwrap(), None);
     assert!(!store.status(member).await.unwrap().enabled);
 
     let enabled = event(member, AuditAction::TotpEnabled, NOW);
-    let replaced = store.enable(member, vec![1; 60], 100, vec![link(11)], enabled).await;
+    let replaced = store.enable(member, vec![1; 61], 100, vec![link(11)], enabled).await;
     assert!(!replaced.unwrap(), "the code belongs to a secret that was replaced");
     assert!(
         store
@@ -66,7 +66,7 @@ async fn a_secret_is_replaced_until_it_is_enabled(pool: PgPool) {
             .await
             .unwrap()
     );
-    assert_eq!(store.enrol(member, vec![1; 60]).await.unwrap(), None);
+    assert_eq!(store.enrol(member, vec![1; 61]).await.unwrap(), None);
     assert_eq!(store.sealed_secret(member, true).await.unwrap(), Some(SEALED.to_vec()));
     assert_eq!(store.status(member).await.unwrap(), left(1));
     assert_eq!(actions(&pool).await, ["setup_link.created", "totp.enabled"]);

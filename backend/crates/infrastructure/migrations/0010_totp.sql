@@ -1,9 +1,9 @@
--- The TOTP secret of a member, encrypted with `auth.totp_key`: a nonce of 24 bytes, the secret of 20 bytes and a tag of
--- 16 bytes. TOTP is enabled when `enabled_at` is set. A TOTP code works only when its time step is later than
--- `last_time_step`.
+-- The TOTP secret of a member, encrypted with `auth.totp_key`: a format number of 1 byte, a nonce of 24 bytes, the
+-- secret of 20 bytes and a tag of 16 bytes. TOTP is enabled when `enabled_at` is set. A TOTP code works only when its
+-- time step is later than `last_time_step`.
 CREATE TABLE totp (
     member_id uuid PRIMARY KEY REFERENCES member (id) ON DELETE CASCADE,
-    sealed_secret bytea NOT NULL CHECK (octet_length(sealed_secret) = 60),
+    sealed_secret bytea NOT NULL CHECK (octet_length(sealed_secret) = 61),
     enabled_at timestamptz,
     last_time_step bigint NOT NULL DEFAULT 0
 );

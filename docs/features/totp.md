@@ -32,7 +32,7 @@ Scenario：
 - **以 Google 與登入連結登入也要求 TOTP 碼**：以同樣的環境變數執行 `pnpm e2e -- e2e/google.spec.ts e2e/sign-in-link.spec.ts`。`a member who enabled TOTP enters a code after Google` 與 `asks a member who enabled TOTP for a code after the link, also for the App` 都通過。
 - **從 Tauri App 登入**：執行 [tauri-app.md](tauri-app.md) 的「在 Linux 桌面，App 的程序結束後完成登入，再登出」。系統瀏覽器要求 TOTP 碼，登入後 App 的列表有 50 筆。
 - **活動紀錄**：在第一個 scenario 之後執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT action, count(*) FROM audit_event e JOIN member m ON m.id = e.member_id WHERE m.email LIKE 'e2e-totp-%' GROUP BY action ORDER BY action"`。結果有 `totp.enabled`、`totp.disabled`、`recovery_codes.regenerated` 與 `sign_in.succeeded_with_recovery_code`。
-- **資料庫不存明文**：在第一個 scenario 之後執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT octet_length(sealed_secret) FROM totp" --command "SELECT DISTINCT octet_length(code_hash) FROM recovery_code"`。加密的 secret 是 60 bytes，復原碼的 hash 是 32 bytes。
+- **資料庫不存明文**：在第一個 scenario 之後執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT octet_length(sealed_secret) FROM totp" --command "SELECT DISTINCT octet_length(code_hash) FROM recovery_code"`。加密的 secret 是 61 bytes，復原碼的 hash 是 32 bytes。
 - **金鑰**：執行 `target/release/selah generate-key`，它印出 64 個 hex 字元。再執行 `env -i PATH="$PATH" SELAH_DATABASE__URL=postgres://selah_app@127.0.0.1:15432/selah target/release/selah serve; echo "exit $?"`。Log 寫出 `auth.totp_key` 與 `selah generate-key`，exit code 是 1。
 
 ## Gotchas
