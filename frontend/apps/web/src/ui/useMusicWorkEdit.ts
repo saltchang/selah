@@ -73,6 +73,11 @@ export const useMusicWorkEdit = (update: UpdateMusicWork) => {
   };
   const refreshList = () =>
     void queryClient.invalidateQueries({ queryKey: musicWorksKey });
+  const replaceOlderReads = async (saved: MusicWork) => {
+    const queryKey = musicWorkKey(saved.id);
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, saved);
+  };
   const save = (current: Draft) => {
     const parsed = parseMusicWorkFields(current.typed);
     if (!parsed.ok) {
@@ -90,7 +95,7 @@ export const useMusicWorkEdit = (update: UpdateMusicWork) => {
         change((latest) => ({ ...latest, failure: result.error.kind }));
         return;
       }
-      queryClient.setQueryData(musicWorkKey(result.value.id), result.value);
+      await replaceOlderReads(result.value);
       refreshList();
       stop();
     });

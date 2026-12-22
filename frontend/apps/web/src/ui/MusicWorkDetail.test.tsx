@@ -3,6 +3,7 @@ import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import type { Role } from "@selah/core/domain/role";
 import { activate } from "@selah/i18n";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -394,6 +395,55 @@ test("locks the edit while it saves", async () => {
 
   resolve({ ok: true, value: { ...hymn, title: "Grace", revision: 2 } });
   await recordTitle("Grace");
+});
+
+test("keeps the focus in the side panel each time a save fails (#110)", async () => {
+  await show({ update: failing("unavailable") }, "/");
+  await openFromList("Work 1");
+  await press("編輯");
+  await fill("標題", "Grace");
+
+  for (const attempt of ["first", "second"]) {
+    const save = await button("儲存");
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(document.activeElement, `${attempt} save`).toBe(
+        screen.getByRole("alert").parentElement,
+      ),
+    );
+  }
+
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await screen.findByRole("alertdialog", { name: "放棄修改？" });
+});
+
+test("shows the saved values when a read from before the save answers later (#110)", async () => {
+  const { promise, resolve } =
+    Promise.withResolvers<Awaited<ReturnType<LibraryActions["get"]>>>();
+  const get = vi
+    .fn<LibraryActions["get"]>(() => promise)
+    .mockImplementationOnce(() => ok(hymn));
+  await show({
+    get,
+    update: (_target, change) => ok({ ...hymn, ...change, revision: 2 }),
+  });
+  await press("編輯");
+  await fill("標題", "Grace");
+  const network = goOffline();
+  fireEvent(window, new Event("offline"));
+  network.mockReturnValue(true);
+  fireEvent(window, new Event("online"));
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+
+  await press("儲存");
+  await recordTitle("Grace");
+  await act(async () => {
+    resolve({ ok: true, value: hymn });
+    await new Promise((done) => setTimeout(done));
+  });
+
+  expect(await recordTitle("Grace")).toBeDefined();
 });
 
 test("leaves the page once the changes are saved", async () => {

@@ -165,12 +165,18 @@ export function MusicWorkFields({
     const target = rejections === 0 ? "input" : '[aria-invalid="true"]';
     form.current?.querySelector<HTMLElement>(target)?.focus();
   }, [rejections]);
+  const reason = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isSaving) reason.current?.focus();
+  }, [failure, isSaving]);
 
   return (
     <div ref={form} className="p-6">
       <Form validationBehavior="aria">
         {failure === null ? null : (
-          <Failure kind={failure} onReload={onReload} />
+          <div ref={reason} tabIndex={-1}>
+            <Failure kind={failure} onReload={onReload} />
+          </div>
         )}
         <>
           {fields.map(({ name, error, description, look }) => (
