@@ -404,13 +404,14 @@ test("keeps the focus in the side panel each time a save fails (#110)", async ()
   await fill("標題", "Grace");
 
   for (const attempt of ["first", "second"]) {
-    const save = await button("儲存");
-    save.focus();
-    fireEvent.click(save);
+    await press("儲存");
     await waitFor(() =>
       expect(document.activeElement, `${attempt} save`).toBe(
         screen.getByRole("alert").parentElement,
       ),
+    );
+    await waitFor(async () =>
+      expect((await button("儲存")).hasAttribute("disabled")).toBe(false),
     );
   }
 

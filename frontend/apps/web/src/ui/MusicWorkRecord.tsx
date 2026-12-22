@@ -144,7 +144,7 @@ function Header({
       <h1
         ref={heading}
         tabIndex={-1}
-        className="text-fs-3xl font-semibold wrap-anywhere"
+        className="text-fs-3xl font-semibold wrap-anywhere outline-offset-2 outline-focus focus-visible:outline-2"
       >
         {work.title}
       </h1>

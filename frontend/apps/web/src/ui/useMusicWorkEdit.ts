@@ -89,6 +89,7 @@ export const useMusicWorkEdit = (update: UpdateMusicWork) => {
       stop();
       return;
     }
+    change((latest) => ({ ...latest, failure: null }));
     startSaving(async () => {
       const result = await update(current.work, changed);
       if (!result.ok) {

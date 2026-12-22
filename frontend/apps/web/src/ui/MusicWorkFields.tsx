@@ -167,14 +167,18 @@ export function MusicWorkFields({
   }, [rejections]);
   const reason = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!isSaving) reason.current?.focus();
-  }, [failure, isSaving]);
+    reason.current?.focus();
+  }, [failure]);
 
   return (
     <div ref={form} className="p-6">
       <Form validationBehavior="aria">
         {failure === null ? null : (
-          <div ref={reason} tabIndex={-1}>
+          <div
+            ref={reason}
+            tabIndex={-1}
+            className="outline-offset-2 outline-focus focus-visible:outline-2"
+          >
             <Failure kind={failure} onReload={onReload} />
           </div>
         )}

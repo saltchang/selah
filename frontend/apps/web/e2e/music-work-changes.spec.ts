@@ -1,5 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Response } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Page,
+  type Response,
+  type Route,
+} from "@playwright/test";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -168,5 +174,41 @@ test.describe("with animations", () => {
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(link).toBeFocused();
+  });
+
+  test("returns the focus to the reason when the member stays after a failed save (#110)", async ({
+    page,
+  }: {
+    readonly page: Page;
+  }) => {
+    const title = `E2E failed save ${Date.now()}`;
+    const { id, created } = await createWork(page, title);
+    await created.getByRole("link", { name: title }).click();
+    const panel = page.getByRole("dialog", { name: title });
+    await panel.getByRole("button", { name: "編輯" }).click();
+    await panel.getByLabel("年份").fill("1779");
+    const { promise: left, resolve: leave } = Promise.withResolvers<null>();
+    await page.route(
+      `**/api/v1/music-works/${id}`,
+      async (route: Readonly<Route>) => {
+        await left;
+        await route.abort();
+      },
+    );
+
+    await panel.getByRole("button", { name: "儲存" }).press("Enter");
+    await expect(panel.getByText("正在儲存…")).toBeVisible();
+    await page.goBack();
+    leave(null);
+    const question = page.getByRole("alertdialog", { name: "放棄修改？" });
+    await question.getByRole("button", { name: "繼續編輯" }).click();
+    await expect(question).toHaveCount(0);
+
+    await expect(
+      panel.locator(":focus").getByText("無法連上 selah。"),
+    ).toBeVisible();
+    await expect(panel.getByLabel("年份")).toHaveValue("1779");
+    await page.keyboard.press("Escape");
+    await expect(question).toBeVisible();
   });
 });
