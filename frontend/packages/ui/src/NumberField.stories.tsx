@@ -47,6 +47,7 @@ export const InvalidDark: Story = { ...Invalid, ...dark };
 
 // The minus and plus buttons are not in the tab order; the arrow keys change the value.
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const input = () => screen.getByRole("textbox");
     await tabTo(input);
@@ -61,6 +62,7 @@ export const Keyboard: Story = {
 
 // The buttons' names come from React Aria Components in the locale of the Storybook toolbar.
 export const TraditionalChinese: Story = {
+  tags: ["!dev"],
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
     await expect(
@@ -73,6 +75,7 @@ export const TraditionalChinese: Story = {
 };
 
 export const English: Story = {
+  tags: ["!dev"],
   globals: { locale: "en" },
   play: async () => {
     await expect(

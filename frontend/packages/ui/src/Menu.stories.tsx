@@ -96,6 +96,7 @@ export const Disabled: Story = {
 };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     onAction.mockClear();
     await userEvent.tab();

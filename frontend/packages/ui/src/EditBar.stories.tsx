@@ -55,6 +55,7 @@ export const DoneDisabled: Story = {
 };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const buttons = ["取消", "完成"].map(
       (name) => () => screen.getByRole("button", { name }),

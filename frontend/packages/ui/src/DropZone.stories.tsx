@@ -94,6 +94,7 @@ export const InvalidDark: Story = { ...Invalid, ...dark };
 // React Aria skips a dropped item without a file system entry, which only a real drag has, so the story gives each
 // item the entry of a file.
 export const Drop: Story = {
+  tags: ["!dev"],
   play: async () => {
     const entry = spyOn(
       DataTransferItem.prototype,
@@ -109,6 +110,7 @@ export const Drop: Story = {
 
 // Enter on the button opens the system's file picker; the test stands in for the picker by choosing the file itself.
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const choose = () => screen.getByRole("button", { name: "選擇檔案" });
     await tabTo(choose);

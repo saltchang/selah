@@ -140,6 +140,7 @@ export const EmptyDark: Story = { ...Empty, ...dark };
 
 // Only the keyboard moves between the cells and sorts by a column.
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await header("Name");
     await userEvent.tab();
@@ -197,6 +198,7 @@ export const NarrowDark: Story = {
 
 // React Aria Components describe a sortable column for screen readers in the locale of the Storybook toolbar.
 export const English: Story = {
+  tags: ["!dev"],
   globals: { locale: "en" },
   play: async () => {
     await expect(await header("Name")).toHaveAccessibleDescription(
@@ -206,6 +208,7 @@ export const English: Story = {
 };
 
 export const TraditionalChinese: Story = {
+  tags: ["!dev"],
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
     await expect(await header("Name")).toHaveAccessibleDescription(

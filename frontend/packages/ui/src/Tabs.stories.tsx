@@ -96,6 +96,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { disabledKeys: ["scores"] } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   args: { variant: "segmented" },
   play: async () => {
     const versions = await screen.findByRole("tab", { name: "Versions" });
@@ -114,6 +115,7 @@ export const Keyboard: Story = {
 };
 
 export const UnderlineKeyboard: Story = {
+  tags: ["!dev"],
   ...Keyboard,
   args: { variant: "underline" },
 };

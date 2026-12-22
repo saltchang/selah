@@ -41,6 +41,7 @@ export const OpenDark: Story = { ...Open, ...dark };
 // Screen readers read a toast because its message has the alert role. The toast does not take focus. The meta's
 // beforeEach runs first, so the story closes its toasts.
 export const Keyboard: Story = {
+  tags: ["!dev"],
   beforeEach: clearToasts,
   play: async () => {
     await userEvent.tab();
@@ -68,11 +69,13 @@ const expectBuiltInText = async (region: string, close: string) => {
 };
 
 export const LocaleEnglish: Story = {
+  tags: ["!dev"],
   globals: { locale: "en" },
   play: () => expectBuiltInText("2 notifications.", "Close"),
 };
 
 export const LocaleChinese: Story = {
+  tags: ["!dev"],
   globals: { locale: "zh-Hant-TW" },
   play: () => expectBuiltInText("2 個通知。", "關閉"),
 };

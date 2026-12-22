@@ -118,6 +118,7 @@ export const Disabled: Story = {
 };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   ...viewport(1200),
   play: async () => {
     await userEvent.tab();
@@ -130,6 +131,7 @@ export const Keyboard: Story = {
 };
 
 export const NarrowKeyboard: Story = {
+  tags: ["!dev"],
   ...viewport(1199),
   play: async () => {
     await userEvent.tab();

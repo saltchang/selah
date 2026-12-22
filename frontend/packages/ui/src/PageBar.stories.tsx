@@ -48,6 +48,7 @@ export const TitleOnly: Story = {
 export const TitleOnlyDark: Story = { ...TitleOnly, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     for (const [role, name] of [
       ["button", "返回"],

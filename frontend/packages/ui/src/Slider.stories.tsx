@@ -56,6 +56,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const input = () => screen.getByRole("slider");
     await tabTo(input);

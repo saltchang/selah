@@ -51,6 +51,7 @@ export const InvalidDark: Story = { ...Invalid, ...dark };
 
 // The clear button is not in the tab order; Escape clears the field.
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const input = () => screen.getByRole("searchbox");
     await tabTo(input);
@@ -65,6 +66,7 @@ export const Keyboard: Story = {
 
 // The clear button's name comes from React Aria Components in the locale of the Storybook toolbar.
 export const TraditionalChinese: Story = {
+  tags: ["!dev"],
   ...WithValue,
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
@@ -75,6 +77,7 @@ export const TraditionalChinese: Story = {
 };
 
 export const English: Story = {
+  tags: ["!dev"],
   args: {
     ...WithValue.args,
     label: "Filter members",

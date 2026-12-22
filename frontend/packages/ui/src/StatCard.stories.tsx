@@ -45,6 +45,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { href: "#works", isDisabled: true } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   ...Link,
   play: async () => {
     await userEvent.tab();

@@ -24,7 +24,10 @@ const readJson = async <T,>(path: string): Promise<T> => {
   return response.json() as Promise<T>;
 };
 
-/** Reads the stories of the built Storybook that serves the page. The Board leaves out itself by its `!test` tag. */
+/**
+ * Reads the stories of the built Storybook that serves the page. It leaves out the Board itself, tagged
+ * `!test`, and the stories that only test behaviour, tagged `!dev`.
+ */
 export const loadBoard = async (): Promise<BoardData> => {
   const [{ entries }, changedShots] = await Promise.all([
     readJson<Readonly<{ entries: Readonly<Record<string, Entry>> }>>(
@@ -34,7 +37,8 @@ export const loadBoard = async (): Promise<BoardData> => {
   ]);
   return {
     stories: Object.values(entries).filter(
-      ({ type, tags }) => type === "story" && tags?.includes("test") === true,
+      ({ type, tags = [] }) =>
+        type === "story" && tags.includes("test") && tags.includes("dev"),
     ),
     changedShots,
   };

@@ -56,6 +56,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { disabledKeys: [3] } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     const selected = screen.getByRole("row", { name: "Work 2" });
@@ -72,6 +73,7 @@ export const Keyboard: Story = {
 
 // The scale limit of the library is 5,000 works (docs/architecture/README.md).
 export const FiveThousandRows: Story = {
+  tags: ["!dev"],
   args: { children: works(5000), defaultSelectedKeys: [] },
   play: async () => {
     const grid = screen.getByRole("grid");

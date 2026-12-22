@@ -56,6 +56,7 @@ export const ChipDark: Story = { ...Chip, ...dark };
 // A chip is 36 px high; its transparent area must make the hit target 44 px high, including the border. A one-letter
 // label, such as a key, keeps the chip narrowest.
 export const ChipKeyboard: Story = {
+  tags: ["!dev"],
   args: { variant: "chip", children: "G" },
   render: (args: Readonly<ButtonProps>) => (
     <div className="p-2">
@@ -74,6 +75,7 @@ export const Disabled: Story = { args: { isDisabled: true } };
 
 // Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
 export const FontSize: Story = {
+  tags: ["!dev"],
   render: () => (
     <div className="flex gap-2 p-2">
       <Button variant="primary">Save</Button>

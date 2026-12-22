@@ -50,6 +50,7 @@ export const Panel: Story = {
 export const PanelDark: Story = { ...Panel, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");

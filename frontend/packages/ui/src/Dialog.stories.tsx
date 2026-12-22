@@ -38,6 +38,7 @@ export const Open: Story = { args: { isOpen: true } };
 export const OpenDark: Story = { ...Open, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     await expectFocusedTarget("button", "Invite");

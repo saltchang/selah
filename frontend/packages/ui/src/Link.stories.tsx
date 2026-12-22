@@ -49,6 +49,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { ...chip.args, isDisabled: true } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   ...chip,
   play: async () => {
     const link = () => screen.getByRole("link");
@@ -62,6 +63,7 @@ export const Keyboard: Story = {
 
 // WCAG 2.5.8 exempts a link in a sentence from the target size, so the test checks only the focus ring.
 export const InlineKeyboard: Story = {
+  tags: ["!dev"],
   args: { children: "下載 PDF" },
   play: async () => {
     const link = () => screen.getByRole("link");

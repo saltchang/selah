@@ -52,6 +52,7 @@ export const Invalid: Story = {
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const input = () => screen.getByRole("textbox");
     await tabTo(input);

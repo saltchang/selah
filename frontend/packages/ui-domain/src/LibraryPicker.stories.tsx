@@ -175,6 +175,7 @@ export const Disabled: Story = {
 
 // Only the keyboard searches, expands a work and picks a version.
 export const Keyboard: Story = {
+  tags: ["!dev"],
   ...viewport(1200),
   play: async () => {
     const dialog = await screen.findByRole("dialog", {
@@ -222,8 +223,11 @@ const clearName = (locale: string, name: string): Story => ({
   },
 });
 
-export const English: Story = clearName("en", "Clear search");
-export const TraditionalChinese: Story = clearName(
-  "zh-Hant-TW",
-  "清除搜尋條件",
-);
+export const English: Story = {
+  tags: ["!dev"],
+  ...clearName("en", "Clear search"),
+};
+export const TraditionalChinese: Story = {
+  tags: ["!dev"],
+  ...clearName("zh-Hant-TW", "清除搜尋條件"),
+};

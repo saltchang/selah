@@ -68,6 +68,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { disabledKeys: ["ko"] } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     const chinese = screen.getByRole("row", { name: "Chinese" });
@@ -89,6 +90,7 @@ export const Keyboard: Story = {
 };
 
 export const OneLetterKeyboard: Story = {
+  tags: ["!dev"],
   args: {
     "aria-label": "Key",
     defaultSelectedKeys: [],

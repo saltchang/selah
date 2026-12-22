@@ -77,6 +77,7 @@ export const Disabled: Story = {
 };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     await expect(marker("1 of 3")()).toHaveFocus();
@@ -97,6 +98,7 @@ export const Keyboard: Story = {
 // The arrow keys on a focused page scroll the pager natively, and focus moves to the new page. A script's key events
 // do not scroll, so the story scrolls the pager as the browser does.
 export const PageKeys: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     await userEvent.tab();
@@ -114,6 +116,7 @@ export const PageKeys: Story = {
 };
 
 export const Swipe: Story = {
+  tags: ["!dev"],
   play: async () => {
     const element = track();
     element.scrollBy({ left: element.clientWidth * 0.6, behavior: "instant" });

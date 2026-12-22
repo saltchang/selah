@@ -49,6 +49,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const button = () => screen.getByRole("button");
     await tabTo(button);

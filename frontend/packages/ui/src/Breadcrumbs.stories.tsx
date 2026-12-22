@@ -66,6 +66,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   // The padding keeps the focus outline, drawn outside the link, inside the screenshot.
   render: (args: Readonly<BreadcrumbsProps>) => (
     <div className="p-1">
@@ -90,6 +91,7 @@ export const Keyboard: Story = {
 
 // React Aria Components name the list of breadcrumbs for screen readers in the locale of the Storybook toolbar.
 export const English: Story = {
+  tags: ["!dev"],
   globals: { locale: "en" },
   play: async () => {
     await expect(await screen.findByRole("list")).toHaveAccessibleName(
@@ -99,6 +101,7 @@ export const English: Story = {
 };
 
 export const TraditionalChinese: Story = {
+  tags: ["!dev"],
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
     await expect(await screen.findByRole("list")).toHaveAccessibleName(

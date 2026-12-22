@@ -40,6 +40,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { ...pressable, isDisabled: true } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   args: pressable,
   // The padding keeps the focus outline, drawn outside the card, inside the screenshot.
   render: (args: Readonly<CardProps>) => (

@@ -102,6 +102,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { disabledKeys: ["holy"] } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     await expect(row("Amazing Grace")).toHaveFocus();
@@ -127,6 +128,7 @@ export const Keyboard: Story = {
 };
 
 export const Drag: Story = {
+  tags: ["!dev"],
   play: async () => {
     // Chrome ignores the effects that a script sets on a DataTransfer outside a real drag, and React Aria reads them.
     const dataTransfer = Object.defineProperties(new DataTransfer(), {
@@ -173,6 +175,7 @@ export const Drag: Story = {
 };
 
 export const English: Story = {
+  tags: ["!dev"],
   globals: { locale: "en" },
   play: async () => {
     await expect(
@@ -182,6 +185,7 @@ export const English: Story = {
 };
 
 export const TraditionalChinese: Story = {
+  tags: ["!dev"],
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
     await expect(

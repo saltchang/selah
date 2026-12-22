@@ -181,6 +181,7 @@ export const Hovered: Story = { play: () => hover(leave) };
 export const Pressed: Story = { play: () => holdPress(leave) };
 
 export const Disabled: Story = {
+  tags: ["!dev"],
   play: async () => {
     await expect(
       screen.getByRole("button", { name: "Previous song" }),
@@ -189,6 +190,7 @@ export const Disabled: Story = {
 };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     await expect(leave()).toHaveFocus();
@@ -210,6 +212,7 @@ export const Keyboard: Story = {
 };
 
 export const ShowOnKey: Story = {
+  tags: ["!dev"],
   play: async () => {
     await expectOpacity("0");
     await userEvent.keyboard("a");
@@ -218,6 +221,7 @@ export const ShowOnKey: Story = {
 };
 
 export const ShowOnTap: Story = {
+  tags: ["!dev"],
   play: async () => {
     await expectOpacity("0");
     await userEvent.pointer({

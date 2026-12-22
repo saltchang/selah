@@ -77,6 +77,7 @@ export const Invalid: Story = {
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const input = () => screen.getByRole("combobox");
     await tabTo(input);
@@ -92,6 +93,7 @@ export const Keyboard: Story = {
 
 // Enter that confirms the characters of an input method arrives as a keydown with isComposing and key code 229.
 export const EnterWhileComposing: Story = {
+  tags: ["!dev"],
   play: async () => {
     const input = () => screen.getByRole("combobox");
     await tabTo(input);
@@ -170,6 +172,7 @@ export const HeroSuggestionsDark: Story = { ...HeroSuggestions, ...dark };
 
 // Issue #159: Enter chooses the first option, and the clear button empties the box and returns the focus to it.
 export const HeroClear: Story = {
+  tags: ["!dev"],
   args: HeroSuggestions.args,
   play: async () => {
     const input = () => screen.getByRole("combobox");

@@ -52,6 +52,7 @@ export const Pressed: Story = { play: () => holdPress(fitWidth) };
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     await expect(fitWidth()).toHaveFocus();

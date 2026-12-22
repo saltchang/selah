@@ -204,6 +204,7 @@ const changeTitle = async () => {
 };
 
 export const CancelAsksFirst: Story = {
+  tags: ["!dev"],
   args: { presentation: "page" },
   play: async () => {
     await changeTitle();
@@ -224,6 +225,7 @@ export const CancelAsksFirst: Story = {
 };
 
 export const ClosePanelAsksFirst: Story = {
+  tags: ["!dev"],
   args: open,
   play: async () => {
     await screen.findByRole("dialog", { name: "奇異恩典" });
@@ -244,6 +246,7 @@ export const ClosePanelAsksFirst: Story = {
 };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   args: closed,
   play: async () => {
     await userEvent.tab();
@@ -298,6 +301,7 @@ const edges = async (
 // The story reports reduced motion to React Aria Components, which reads it with matchMedia when the panel opens and
 // closes. Chromium's own setting needs the browser's DevTools protocol, which a story cannot reach.
 export const ReducedMotion: Story = {
+  tags: ["!dev"],
   args: closed,
   beforeEach: () => {
     const real = window.matchMedia.bind(window);

@@ -67,6 +67,7 @@ export const Invalid: Story = {
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const first = () => screen.getByRole("radio", { name: "歌詞有錯" });
     await tabTo(first);
@@ -80,6 +81,7 @@ export const Keyboard: Story = {
 };
 
 export const SegmentedKeyboard: Story = {
+  tags: ["!dev"],
   ...segmented,
   play: async () => {
     const first = () => screen.getByRole("radio", { name: "歌詞有錯" });

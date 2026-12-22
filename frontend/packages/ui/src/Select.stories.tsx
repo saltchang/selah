@@ -57,6 +57,7 @@ export const Invalid: Story = {
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const trigger = () => screen.getByRole("button");
     await tabTo(trigger);
@@ -74,6 +75,7 @@ export const Keyboard: Story = {
 
 // Without a value, the placeholder comes from React Aria Components in the locale of the Storybook toolbar.
 export const TraditionalChinese: Story = {
+  tags: ["!dev"],
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
     await expect(screen.getByRole("button")).toHaveTextContent("選取項目");
@@ -82,6 +84,7 @@ export const TraditionalChinese: Story = {
 };
 
 export const English: Story = {
+  tags: ["!dev"],
   args: { label: "Key" },
   globals: { locale: "en" },
   play: async () => {

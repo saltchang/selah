@@ -103,6 +103,7 @@ export const Invalid: Story = {
 // Only the keyboard writes and sends a note. The new note is the last of the thread, which is a live region, so a
 // screen reader reads it.
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     const field = screen.getByRole("textbox", { name: "Your note" });

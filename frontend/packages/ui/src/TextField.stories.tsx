@@ -56,6 +56,7 @@ export const Invalid: Story = {
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const input = () => screen.getByRole("textbox");
     await tabTo(input);
@@ -70,6 +71,7 @@ const submit = fn();
 
 // Enter that confirms the characters of an input method arrives as a keydown with isComposing and key code 229.
 export const EnterWhileComposing: Story = {
+  tags: ["!dev"],
   render: (args) => (
     <Form action={submit}>
       <TextField {...args} />

@@ -43,6 +43,7 @@ export const Danger: Story = { args: { isOpen: true, variant: "danger" } };
 export const DangerDark: Story = { ...Danger, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   args: { variant: "danger" },
   play: async () => {
     onAction.mockClear();

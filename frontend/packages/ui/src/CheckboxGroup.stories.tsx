@@ -62,6 +62,7 @@ export const Invalid: Story = {
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const keys = () => screen.getByRole("checkbox", { name: "鍵盤" });
     await tabTo(keys);
