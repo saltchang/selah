@@ -94,7 +94,7 @@ export const EnterWhileComposing: Story = {
 };
 
 // Issue #159: the title of an album or a work in its edit screen is a field with the size of the title.
-export const Issue159Title: Story = {
+export const Title: Story = {
   args: {
     label: "專輯名稱",
     isLabelHidden: true,
@@ -118,11 +118,11 @@ export const Issue159Title: Story = {
     });
   },
 };
-export const Issue159TitleDark: Story = { ...Issue159Title, ...dark };
+export const TitleDark: Story = { ...Title, ...dark };
 
 // Issue #159: the title of a version is smaller than the title of a work.
-export const Issue159TitleSmall: Story = {
-  args: { ...Issue159Title.args, label: "版本名稱", variant: "title-small" },
+export const TitleSmall: Story = {
+  args: { ...Title.args, label: "版本名稱", variant: "title-small" },
   play: () =>
     expectMeasures(() => screen.getByRole("textbox", { name: "版本名稱" }), {
       height: 54,
@@ -132,7 +132,7 @@ export const Issue159TitleSmall: Story = {
 };
 
 // Issue #159: a key, a time signature and a year use the monospace font.
-export const Issue159Mono: Story = {
+export const Mono: Story = {
   args: { label: "調性", placeholder: "如：G", isMono: true },
   play: async () => {
     const { fontFamily } = getComputedStyle(screen.getByRole("textbox"));
@@ -141,7 +141,7 @@ export const Issue159Mono: Story = {
 };
 
 // Issue #159: a multiline field shows all of its text.
-export const Issue159Grows: Story = {
+export const FiveLines: Story = {
   args: {
     label: "歌詞",
     multiline: true,

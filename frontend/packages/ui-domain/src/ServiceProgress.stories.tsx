@@ -45,7 +45,7 @@ const segment = (index: number) => () => {
 };
 
 // Regression for issue #159: the counter was always at the end of the bar.
-export const Issue159Bar: Story = {
+export const BarWithCounter: Story = {
   render: (args) => (
     <div className="flex max-w-md flex-col items-center gap-2">
       <ServiceCounter position={args.position} count={args.count} />
@@ -74,10 +74,10 @@ export const Issue159Bar: Story = {
     });
   },
 };
-export const Issue159BarDark: Story = { ...Issue159Bar, ...dark };
+export const BarWithCounterDark: Story = { ...BarWithCounter, ...dark };
 
 // Regression for issue #159: the sections of a single version had a counter and touching segments.
-export const Issue159Segments: Story = {
+export const Segments: Story = {
   args: { variant: "segments" },
   play: async () => {
     await expectMeasures(segment(0), {
@@ -91,4 +91,4 @@ export const Issue159Segments: Story = {
     });
   },
 };
-export const Issue159SegmentsDark: Story = { ...Issue159Segments, ...dark };
+export const SegmentsDark: Story = { ...Segments, ...dark };

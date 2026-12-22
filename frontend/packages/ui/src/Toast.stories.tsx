@@ -87,7 +87,7 @@ const expectToastOnTop = async () => {
   await expect(hit?.closest(".selah-toast-region")).not.toBeNull();
 };
 
-export const Issue159OverDialog: Story = {
+export const OverDialog: Story = {
   beforeEach: clearToasts,
   render: () => (
     <>
@@ -101,7 +101,7 @@ export const Issue159OverDialog: Story = {
   play: expectToastOnTop,
 };
 
-export const Issue159OverSheet: Story = {
+export const OverSheet: Story = {
   beforeEach: clearToasts,
   render: () => (
     <>

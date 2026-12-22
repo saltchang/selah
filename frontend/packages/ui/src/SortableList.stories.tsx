@@ -68,7 +68,7 @@ export const Default: Story = {};
 export const Dark: Story = dark;
 
 // Issue #159: the songs of a playlist have no frame around them.
-export const Issue159Plain: Story = {
+export const Plain: Story = {
   args: { variant: "plain" },
   play: async () => {
     await expectMeasures(() => screen.getByRole("grid"), {
@@ -82,7 +82,7 @@ export const Issue159Plain: Story = {
     });
   },
 };
-export const Issue159PlainDark: Story = { ...Issue159Plain, ...dark };
+export const PlainDark: Story = { ...Plain, ...dark };
 
 export const Hovered: Story = {
   play: async () => {

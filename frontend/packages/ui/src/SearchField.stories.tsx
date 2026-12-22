@@ -89,7 +89,7 @@ export const English: Story = {
 };
 
 // Issue #159: a search field above a table shows no label, because its placeholder and its icon name it.
-export const Issue159HiddenLabel: Story = {
+export const HiddenLabel: Story = {
   args: { isLabelHidden: true },
   play: async () => {
     await expect(

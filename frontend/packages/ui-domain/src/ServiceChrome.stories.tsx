@@ -138,8 +138,44 @@ const expectOpacity = async (opacity: string) =>
     },
   );
 
-export const Default: Story = {};
-export const Dark: Story = dark;
+// Regression for issue #159: the footer took its own space, the title was off the middle when the two sides had
+// different widths, and service mode had the colors of the other pages.
+export const Default: Story = {
+  play: async () => {
+    const title = screen.getByRole("heading");
+    await expect(
+      Math.abs(middleOf(title.getBoundingClientRect()) - middleOf(header())),
+    ).toBeLessThanOrEqual(1);
+    await expectMeasures(() => title, {
+      fontSize: isWide() ? "fs-lg" : "fs-sm",
+      fontWeight: 500,
+      color: "service-ink",
+    });
+    const root = closest(topBar, ".selah-service-chrome");
+    await expectMeasures(root, { backgroundColor: "service-paper" });
+    const page = screen.getByRole("tabpanel").getBoundingClientRect();
+    await expect(page.height).toBe(root().getBoundingClientRect().height);
+    // A tap on the faded edge of the footer reaches the lyrics.
+    const next = screen.getByRole("button", { name: "Next song" });
+    const footer = closest(() => next, ".selah-service-chrome-footer")();
+    const { left, top } = footer.getBoundingClientRect();
+    await expect(
+      screen
+        .getByRole("tabpanel")
+        .contains(document.elementFromPoint(left + 40, top + 4)),
+    ).toBe(true);
+    await expectMeasures(() => screen.getByText("G"), {
+      color: "gold-text",
+      fontWeight: 500,
+    });
+    await expectMeasures(() => screen.getByText("Service mode · Lyrics"), {
+      fontSize: 12,
+      letterSpacing: 2.16,
+      color: "service-ink-mute",
+    });
+  },
+};
+export const Dark: Story = { ...Default, ...dark };
 
 export const Hovered: Story = { play: () => hover(leave) };
 export const Pressed: Story = { play: () => holdPress(leave) };
@@ -197,47 +233,8 @@ const middleOf = ({ left, width }: Readonly<DOMRect>) => left + width / 2;
 const isWide = () =>
   matchMedia("(width >= 640px) and (orientation: landscape)").matches;
 
-// Regression for issue #159: the footer took its own space, the title was off the middle when the two sides had
-// different widths, and service mode had the colors of the other pages.
-export const Issue159Bars: Story = {
-  play: async () => {
-    const title = screen.getByRole("heading");
-    await expect(
-      Math.abs(middleOf(title.getBoundingClientRect()) - middleOf(header())),
-    ).toBeLessThanOrEqual(1);
-    await expectMeasures(() => title, {
-      fontSize: isWide() ? "fs-lg" : "fs-sm",
-      fontWeight: 500,
-      color: "service-ink",
-    });
-    const root = closest(topBar, ".selah-service-chrome");
-    await expectMeasures(root, { backgroundColor: "service-paper" });
-    const page = screen.getByRole("tabpanel").getBoundingClientRect();
-    await expect(page.height).toBe(root().getBoundingClientRect().height);
-    // A tap on the faded edge of the footer reaches the lyrics.
-    const next = screen.getByRole("button", { name: "Next song" });
-    const footer = closest(() => next, ".selah-service-chrome-footer")();
-    const { left, top } = footer.getBoundingClientRect();
-    await expect(
-      screen
-        .getByRole("tabpanel")
-        .contains(document.elementFromPoint(left + 40, top + 4)),
-    ).toBe(true);
-    await expectMeasures(() => screen.getByText("G"), {
-      color: "gold-text",
-      fontWeight: 500,
-    });
-    await expectMeasures(() => screen.getByText("Service mode · Lyrics"), {
-      fontSize: 12,
-      letterSpacing: 2.16,
-      color: "service-ink-mute",
-    });
-  },
-};
-export const Issue159BarsDark: Story = { ...Issue159Bars, ...dark };
-
 // Regression for issue #159: the title of a single version could not follow the Buttons before it.
-export const Issue159TitleStart: Story = {
+export const TitleStart: Story = {
   render: () => (
     <div className="h-80">
       <ServiceChrome

@@ -214,26 +214,6 @@ export const TraditionalChinese: Story = {
   },
 };
 
-// Regression for issue #159: a column without align was centered, and no row drew a line under it.
-export const Issue159StartAlignAndRowLines: Story = {
-  ...viewport(1200),
-  play: async () => {
-    const email = await header("Email");
-    await expectMeasures(() => email, { textAlign: "start" });
-    const [, first, second, last] = screen.getAllByRole("row");
-    for (const row of [first, second]) {
-      const cell = within(row ?? document.body).getAllByRole("gridcell")[0];
-      await expectMeasures(() => cell ?? document.body, {
-        borderBottomWidth: 1,
-      });
-    }
-    const lastCell = within(last ?? document.body).getAllByRole("gridcell")[0];
-    await expectMeasures(() => lastCell ?? document.body, {
-      borderBottomWidth: 0,
-    });
-  },
-};
-
 const expectHeaderAndCells = async (
   measures: Readonly<{ header: Measures; cell: Measures }>,
 ): Promise<void> => {
@@ -251,20 +231,35 @@ const expectHeaderAndCells = async (
 };
 
 // Regression for issue #159: the header had 15 px text, and a table could not share a card with its title.
-export const Issue159Header: Story = {
+// Regression for issue #159: a column without align was centered, and no row drew a line under it.
+export const Wide: Story = {
   ...viewport(1200),
-  play: () =>
-    expectHeaderAndCells({
+  play: async () => {
+    await expectHeaderAndCells({
       header: { paddingInline: 18 },
       cell: { paddingInline: 18 },
-    }),
+    });
+    const email = await header("Email");
+    await expectMeasures(() => email, { textAlign: "start" });
+    const [, first, second, last] = screen.getAllByRole("row");
+    for (const row of [first, second]) {
+      const cell = within(row ?? document.body).getAllByRole("gridcell")[0];
+      await expectMeasures(() => cell ?? document.body, {
+        borderBottomWidth: 1,
+      });
+    }
+    const lastCell = within(last ?? document.body).getAllByRole("gridcell")[0];
+    await expectMeasures(() => lastCell ?? document.body, {
+      borderBottomWidth: 0,
+    });
+  },
 };
-export const Issue159HeaderDark: Story = {
-  ...Issue159Header,
-  globals: { ...Issue159Header.globals, ...dark.globals },
+export const WideDark: Story = {
+  ...Wide,
+  globals: { ...Wide.globals, ...dark.globals },
 };
 
-export const Issue159PlainInCard: Story = {
+export const PlainInCard: Story = {
   ...viewport(1200),
   args: { variant: "plain" },
   render: (args: Readonly<DataTableProps<Member>>) => (
@@ -288,7 +283,7 @@ export const Issue159PlainInCard: Story = {
     });
   },
 };
-export const Issue159PlainInCardDark: Story = {
-  ...Issue159PlainInCard,
-  globals: { ...Issue159PlainInCard.globals, ...dark.globals },
+export const PlainInCardDark: Story = {
+  ...PlainInCard,
+  globals: { ...PlainInCard.globals, ...dark.globals },
 };

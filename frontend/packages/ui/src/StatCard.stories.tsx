@@ -54,7 +54,7 @@ export const Keyboard: Story = {
 };
 
 // Issue #159: the prototype's value is 28 px, and only a change that the member should notice is gold.
-export const Issue159Value: Story = {
+export const Wide: Story = {
   ...viewport(1200),
   play: async () => {
     const value = () => screen.getByText("248");
@@ -73,11 +73,11 @@ export const Issue159Value: Story = {
     });
   },
 };
-export const Issue159ValueDark: Story = {
-  ...Issue159Value,
-  globals: { ...Issue159Value.globals, ...dark.globals },
+export const WideDark: Story = {
+  ...Wide,
+  globals: { ...Wide.globals, ...dark.globals },
 };
-export const Issue159GoldChange: Story = {
+export const GoldChange: Story = {
   args: { changeTone: "gold" },
   play: async () => {
     await expectMeasures(() => screen.getByText("+6 this month"), {

@@ -36,7 +36,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Single: Story = {};
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Single: Story = {
+  play: async () => {
+    const chip = await screen.findByRole("row", { name: "English" });
+    await expectMeasures(() => chip, { fontSize: 13 });
+  },
+};
 export const SingleDark: Story = { ...Single, ...dark };
 
 export const Multiple: Story = {
@@ -102,16 +108,8 @@ export const OneLetterKeyboard: Story = {
   },
 };
 
-// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
-export const Issue159FontSize: Story = {
-  play: async () => {
-    const chip = await screen.findByRole("row", { name: "English" });
-    await expectMeasures(() => chip, { fontSize: 13 });
-  },
-};
-
 // Regression for issue #159: the quick filters of the home page had a solid dark border.
-export const Issue159Dashed: Story = {
+export const Dashed: Story = {
   args: { variant: "dashed" },
   play: async () => {
     const chip = await screen.findByRole("row", { name: "English" });
@@ -129,4 +127,4 @@ export const Issue159Dashed: Story = {
     });
   },
 };
-export const Issue159DashedDark: Story = { ...Issue159Dashed, ...dark };
+export const DashedDark: Story = { ...Dashed, ...dark };

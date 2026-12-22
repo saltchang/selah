@@ -92,7 +92,7 @@ export const English: Story = {
 };
 
 // Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
-export const Issue159FontSize: Story = {
+export const Open: Story = {
   args: { defaultValue: "D" },
   play: async () => {
     await userEvent.click(await screen.findByRole("button", { name: /調性/ }));
@@ -101,7 +101,7 @@ export const Issue159FontSize: Story = {
 };
 
 // Issue #159: a Select in a cell of a table shows no label, because the column names it.
-export const Issue159HiddenLabel: Story = {
+export const HiddenLabel: Story = {
   args: { defaultValue: "D", isLabelHidden: true },
   play: async () => {
     await expect(screen.getByRole("button", { name: /調性/ })).toBeVisible();

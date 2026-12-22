@@ -33,52 +33,8 @@ const chords = {
   ],
 } as const;
 
-export const Verse: Story = {};
-export const VerseDark: Story = dark;
-
-export const Chorus: Story = { args: { label: "Chorus", kind: "chorus" } };
-export const ChorusDark: Story = { ...Chorus, ...dark };
-
-export const Bridge: Story = { args: { label: "Bridge", kind: "bridge" } };
-export const BridgeDark: Story = { ...Bridge, ...dark };
-
-export const Chords: Story = { args: chords };
-export const ChordsDark: Story = { ...Chords, ...dark };
-
-export const Service: Story = { args: { ...chords, size: "service" } };
-export const ServiceDark: Story = { ...Service, ...dark };
-
-export const ServiceChorus: Story = {
-  args: { label: "Chorus", kind: "chorus", size: "service" },
-};
-export const ServiceChorusDark: Story = { ...ServiceChorus, ...dark };
-
-// Regression for issue #159: the label lost its size and color, and the chords lost their gold.
-export const Issue159LabelAndChords: Story = {
-  args: chords,
-  play: async () => {
-    const label = await screen.findByText("Verse 1");
-    await expectMeasures(() => label, { fontSize: 12, color: "gold-text" });
-    const chord = screen.getByText(/^G +G7/);
-    await expectMeasures(() => chord, { color: "gold-text" });
-  },
-};
-
-// Regression for issue #159: in service mode the label of a verse was in ink, not gold.
-export const Issue159ServiceLabel: Story = {
-  args: { ...chords, size: "service" },
-  play: async () => {
-    const label = await screen.findByText("Verse 1");
-    await expectMeasures(() => label, { fontSize: 13, color: "gold-text" });
-  },
-};
-
-const firstLine = "Amazing grace, how sweet the sound";
-const lyric = () => screen.getByText(firstLine);
-const lineHeight = () => Math.round(lyric().getBoundingClientRect().height);
-
 // Regression for issue #159: the lines of the version's page were 2 times the text's height apart.
-export const Issue159PageLines: Story = {
+export const Verse: Story = {
   play: async () => {
     const { fontSize } = getComputedStyle(lyric());
     await expect(lineHeight()).toBe(
@@ -89,13 +45,24 @@ export const Issue159PageLines: Story = {
     await expect(getComputedStyle(section).paddingTop).toBe("14px");
   },
 };
+export const VerseDark: Story = dark;
 
+export const Chorus: Story = { args: { label: "Chorus", kind: "chorus" } };
+export const ChorusDark: Story = { ...Chorus, ...dark };
+
+export const Bridge: Story = { args: { label: "Bridge", kind: "bridge" } };
+export const BridgeDark: Story = { ...Bridge, ...dark };
+
+// Regression for issue #159: the label lost its size and color, and the chords lost their gold.
 // Regression for issue #159: the chords were as far from their own line as from the line above.
-export const Issue159ChordLines: Story = {
+export const Chords: Story = {
   args: chords,
   play: async () => {
+    const label = await screen.findByText("Verse 1");
+    await expectMeasures(() => label, { fontSize: 12, color: "gold-text" });
     const chord = screen.getByText(/^G +G7/);
     await expectMeasures(() => chord, {
+      color: "gold-text",
       fontSize: "fs-sm",
       letterSpacing: 0.6,
       paddingInline: 4,
@@ -106,9 +73,45 @@ export const Issue159ChordLines: Story = {
     await expect(next - lyric().getBoundingClientRect().bottom).toBe(14);
   },
 };
+export const ChordsDark: Story = { ...Chords, ...dark };
+
+// Regression for issue #159: in service mode the label of a verse was in ink, not gold.
+// Regression for issue #159: the lyrics of service mode had one size, 40 to 44 px, in the regular weight.
+export const Service: Story = {
+  args: { ...chords, size: "service" },
+  play: async () => {
+    const label = await screen.findByText("Verse 1");
+    await expectMeasures(() => label, { fontSize: 13, color: "gold-text" });
+    await expectMeasures(lyric, {
+      fontSize: wide() ? "fs-3xl" : "fs-2xl",
+      fontWeight: 500,
+      textAlign: "center",
+    });
+    const { fontSize } = getComputedStyle(lyric());
+    await expect(lineHeight()).toBe(
+      Math.round(Number.parseFloat(fontSize) * 1.55),
+    );
+    await expectMeasures(() => screen.getByText(/^G +G7/), {
+      fontSize: wide() ? "fs-lg" : "fs-sm",
+    });
+    const section = screen.getByRole("group");
+    await expect(getComputedStyle(section).paddingTop).toBe("22px");
+    await expect(getComputedStyle(section).paddingBottom).toBe("28px");
+  },
+};
+export const ServiceDark: Story = { ...Service, ...dark };
+
+export const ServiceChorus: Story = {
+  args: { label: "Chorus", kind: "chorus", size: "service" },
+};
+export const ServiceChorusDark: Story = { ...ServiceChorus, ...dark };
+
+const firstLine = "Amazing grace, how sweet the sound";
+const lyric = () => screen.getByText(firstLine);
+const lineHeight = () => Math.round(lyric().getBoundingClientRect().height);
 
 // Regression for issue #159: the lyrics of the score page were at the start of the line.
-export const Issue159Score: Story = {
+export const Score: Story = {
   args: { size: "score" },
   render: (args) => (
     <div className="max-w-2xl">
@@ -136,33 +139,11 @@ export const Issue159Score: Story = {
     });
   },
 };
-export const Issue159ScoreDark: Story = { ...Issue159Score, ...dark };
+export const ScoreDark: Story = { ...Score, ...dark };
 
 const wide = () => innerWidth >= 1200;
 
-// Regression for issue #159: the lyrics of service mode had one size, 40 to 44 px, in the regular weight.
-export const Issue159Service: Story = {
-  args: { ...chords, size: "service" },
-  play: async () => {
-    await expectMeasures(lyric, {
-      fontSize: wide() ? "fs-3xl" : "fs-2xl",
-      fontWeight: 500,
-      textAlign: "center",
-    });
-    const { fontSize } = getComputedStyle(lyric());
-    await expect(lineHeight()).toBe(
-      Math.round(Number.parseFloat(fontSize) * 1.55),
-    );
-    await expectMeasures(() => screen.getByText(/^G +G7/), {
-      fontSize: wide() ? "fs-lg" : "fs-sm",
-    });
-    const section = screen.getByRole("group");
-    await expect(getComputedStyle(section).paddingTop).toBe("22px");
-    await expect(getComputedStyle(section).paddingBottom).toBe("28px");
-  },
-};
-
-export const Issue159ServiceLarge: Story = {
+export const ServiceLarge: Story = {
   args: {
     size: "service",
     textSize: "lg",
@@ -183,7 +164,7 @@ export const Issue159ServiceLarge: Story = {
   },
 };
 
-export const Issue159ServiceExtraLarge: Story = {
+export const ServiceExtraLarge: Story = {
   args: { size: "service", textSize: "xl", kind: "bridge" },
   play: async () => {
     await expectMeasures(() => screen.getByText("Verse 1"), {

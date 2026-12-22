@@ -20,7 +20,7 @@ export const TitleOnly: Story = { args: { eyebrow: undefined } };
 export const Level3: Story = { args: { level: 3, title: "Versions" } };
 
 // Regression for issue #159: a heading was 19 to 22 px, so it stood out more than the content of its section.
-export const Issue159LabelSize: Story = {
+export const LabelSize: Story = {
   args: { size: "label", title: "Recently opened", eyebrow: undefined },
   play: async () => {
     const heading = await screen.findByRole("heading", {
@@ -36,4 +36,4 @@ export const Issue159LabelSize: Story = {
     });
   },
 };
-export const Issue159LabelSizeDark: Story = { ...Issue159LabelSize, ...dark };
+export const LabelSizeDark: Story = { ...LabelSize, ...dark };

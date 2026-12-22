@@ -73,7 +73,7 @@ export const ChipKeyboard: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 // Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
-export const Issue159FontSize: Story = {
+export const FontSize: Story = {
   render: () => (
     <div className="flex gap-2 p-2">
       <Button variant="primary">Save</Button>
@@ -89,7 +89,7 @@ export const Issue159FontSize: Story = {
 };
 
 // Issue #159: the button looks that the prototype has and the component had not.
-export const Issue159Variants: Story = {
+export const Variants: Story = {
   render: () => (
     <div className="flex w-80 flex-col items-start gap-3 p-2">
       <Button variant="chip">
@@ -205,10 +205,10 @@ export const Issue159Variants: Story = {
     await expectTarget(button("Add member"));
   },
 };
-export const Issue159VariantsDark: Story = { ...Issue159Variants, ...dark };
+export const VariantsDark: Story = { ...Variants, ...dark };
 
 // Issue #159: the prototype's round floating button is 56 px below the xl breakpoint.
-export const Issue159FloatingIconNarrow: Story = {
+export const FloatingIconNarrow: Story = {
   ...viewport(1199),
   args: {
     variant: "floating-icon",

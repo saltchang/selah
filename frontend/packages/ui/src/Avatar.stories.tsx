@@ -32,7 +32,7 @@ const avatar =
 
 // Issue #159: the prototype tells members apart by color. The avatar of the signed-in member is ink, and the avatars
 // of a team overlap.
-export const Issue159Tones: Story = {
+export const Tones: Story = {
   render: () => (
     <div className="flex flex-col gap-4 bg-card p-4">
       <div className="flex items-center gap-2">
@@ -108,4 +108,4 @@ export const Issue159Tones: Story = {
     });
   },
 };
-export const Issue159TonesDark: Story = { ...Issue159Tones, ...dark };
+export const TonesDark: Story = { ...Tones, ...dark };

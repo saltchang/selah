@@ -41,7 +41,7 @@ const iconOf =
     thumbnail(name)().querySelector("svg") ?? document.body;
 
 // Issue #159: the sizes of the prototype's shortcuts, versions, albums and pending invitations.
-export const Issue159Sizes: Story = {
+export const Sizes: Story = {
   ...viewport(1200),
   render: () => (
     <div className="flex items-start gap-4">
@@ -91,12 +91,12 @@ export const Issue159Sizes: Story = {
     });
   },
 };
-export const Issue159SizesDark: Story = {
-  ...Issue159Sizes,
-  globals: { ...Issue159Sizes.globals, ...dark.globals },
+export const SizesDark: Story = {
+  ...Sizes,
+  globals: { ...Sizes.globals, ...dark.globals },
 };
 
-export const Issue159CoverNarrow: Story = {
+export const CoverNarrow: Story = {
   ...viewport(639),
   args: { icon: Disc3, size: "xl", label: "Cover", tone: "neutral" },
   play: async () => {
@@ -104,8 +104,8 @@ export const Issue159CoverNarrow: Story = {
   },
 };
 
-export const Issue159CoverMedium: Story = {
-  ...Issue159CoverNarrow,
+export const CoverMedium: Story = {
+  ...CoverNarrow,
   ...viewport(767),
   play: async () => {
     await expectMeasures(thumbnail("Cover"), { width: 156, height: 156 });

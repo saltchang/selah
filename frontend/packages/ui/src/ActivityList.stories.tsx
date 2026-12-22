@@ -50,7 +50,7 @@ export const Dark: Story = dark;
 
 // Issue #159: in the prototype's dashboard, a circle in the color of the event holds the icon, and the lines between
 // the events reach the edges of the card.
-export const Issue159Tones: Story = {
+export const Tones: Story = {
   render: (args) => (
     <div className="max-w-lg">
       <Card padding="none">
@@ -87,10 +87,10 @@ export const Issue159Tones: Story = {
     await expectMeasures(closest(item(0), ".selah-card"), { paddingInline: 0 });
   },
 };
-export const Issue159TonesDark: Story = { ...Issue159Tones, ...dark };
+export const TonesDark: Story = { ...Tones, ...dark };
 
 // Issue #159: the prototype's list of open reports has the kind of the report at the start of each row.
-export const Issue159Badge: Story = {
+export const WithBadge: Story = {
   args: {
     "aria-label": "Open reports",
     events: [
@@ -126,4 +126,4 @@ export const Issue159Badge: Story = {
     });
   },
 };
-export const Issue159BadgeDark: Story = { ...Issue159Badge, ...dark };
+export const WithBadgeDark: Story = { ...WithBadge, ...dark };

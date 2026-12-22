@@ -134,7 +134,7 @@ export const Keyboard: Story = {
 };
 
 // Issue #159: the row has an icon, a label and a description, and it is about 80 px high.
-export const Issue159Description: Story = {
+export const WithDescription: Story = {
   args: {
     variant: "inline",
     label: "上傳樂譜",
@@ -165,7 +165,7 @@ export const Issue159Description: Story = {
     ).toHaveAccessibleDescription("PDF，最大 20 MB");
   },
 };
-export const Issue159DescriptionDark: Story = {
-  ...Issue159Description,
+export const WithDescriptionDark: Story = {
+  ...WithDescription,
   ...dark,
 };

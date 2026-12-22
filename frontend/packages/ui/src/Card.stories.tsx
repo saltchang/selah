@@ -59,7 +59,7 @@ export const Keyboard: Story = {
 
 // Issue #159: rows of the prototype reach the edges of their card, and the cards of a version page have the color of
 // the page.
-export const Issue159FlushPaper: Story = {
+export const FlushPaper: Story = {
   args: {
     padding: "none",
     tone: "paper",
@@ -77,7 +77,7 @@ export const Issue159FlushPaper: Story = {
     });
   },
 };
-export const Issue159FlushPaperDark: Story = {
-  ...Issue159FlushPaper,
+export const FlushPaperDark: Story = {
+  ...FlushPaper,
   ...dark,
 };

@@ -47,7 +47,7 @@ export const Done: Story = {
 export const DoneDark: Story = { ...Done, ...dark };
 
 // Regression for issue #159: an empty list of songs was a centered column with the icon of an inbox.
-export const Issue159Row: Story = {
+export const Row: Story = {
   args: {
     state: "empty",
     variant: "row",
@@ -78,10 +78,10 @@ export const Issue159Row: Story = {
     );
   },
 };
-export const Issue159RowDark: Story = { ...Issue159Row, ...dark };
+export const RowDark: Story = { ...Row, ...dark };
 
 // Regression for issue #159: the state of a whole page had the small text and icon of a section.
-export const Issue159Page: Story = {
+export const Page: Story = {
   args: {
     state: "empty",
     variant: "page",
@@ -120,4 +120,4 @@ export const Issue159Page: Story = {
     await expectMeasures(() => report.parentElement ?? report, { gap: 8 });
   },
 };
-export const Issue159PageDark: Story = { ...Issue159Page, ...dark };
+export const PageDark: Story = { ...Page, ...dark };

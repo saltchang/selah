@@ -94,7 +94,7 @@ export const SegmentedKeyboard: Story = {
 };
 
 // Issue #159: every option has the same font size, and the options wrap when a row is full.
-export const Issue159Wrap: Story = {
+export const SegmentedWrapped: Story = {
   args: {
     ...segmented.args,
     children: ["歌詞有錯", "和弦有錯", "樂譜有錯", "版本重複", "其他"].map(

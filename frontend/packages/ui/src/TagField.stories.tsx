@@ -70,7 +70,7 @@ export const Keyboard: Story = {
 };
 
 // Issue #159: each tag has a remove button, and a hint follows the last tag.
-export const Issue159Removable: Story = {
+export const Removable: Story = {
   args: {
     description: undefined,
     isLabelHidden: true,
@@ -91,7 +91,7 @@ export const Issue159Removable: Story = {
     ).toBeNull();
   },
 };
-export const Issue159RemovableDark: Story = {
-  args: Issue159Removable.args,
+export const RemovableDark: Story = {
+  args: Removable.args,
   ...dark,
 };

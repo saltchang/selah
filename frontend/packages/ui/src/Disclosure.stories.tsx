@@ -24,7 +24,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Collapsed: Story = {};
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Collapsed: Story = {
+  play: async () => {
+    const header = await screen.findByRole("button", {
+      name: "Chinese · 2 versions",
+    });
+    await expectMeasures(() => header, { fontSize: "fs-md" });
+  },
+};
 export const CollapsedDark: Story = { ...Collapsed, ...dark };
 
 export const Expanded: Story = { args: { defaultExpanded: true } };
@@ -74,15 +82,5 @@ export const Keyboard: Story = {
     await userEvent.keyboard("{Enter}");
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await expect(screen.getByText("Piano version, Band version")).toBeVisible();
-  },
-};
-
-// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
-export const Issue159FontSize: Story = {
-  play: async () => {
-    const header = await screen.findByRole("button", {
-      name: "Chinese · 2 versions",
-    });
-    await expectMeasures(() => header, { fontSize: "fs-md" });
   },
 };

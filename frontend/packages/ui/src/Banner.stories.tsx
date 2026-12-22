@@ -16,7 +16,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Info: Story = {};
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Info: Story = {
+  play: async () => {
+    const banner = await screen.findByText(/You are editing this work/);
+    await expectMeasures(() => banner, { fontSize: 14 });
+  },
+};
 export const InfoDark: Story = { ...Info, ...dark };
 
 export const Warning: Story = {
@@ -36,16 +42,8 @@ export const Danger: Story = {
 };
 export const DangerDark: Story = { ...Danger, ...dark };
 
-// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
-export const Issue159FontSize: Story = {
-  play: async () => {
-    const banner = await screen.findByText(/You are editing this work/);
-    await expectMeasures(() => banner, { fontSize: 14 });
-  },
-};
-
 // Regression for issue #159: the banner over a page that a member edits had round corners, no line and a fixed icon.
-export const Issue159Bar: Story = {
+export const Bar: Story = {
   args: { variant: "bar", icon: Pencil },
   play: async () => {
     const banner = await screen.findByRole("status");
@@ -65,4 +63,4 @@ export const Issue159Bar: Story = {
     );
   },
 };
-export const Issue159BarDark: Story = { ...Issue159Bar, ...dark };
+export const BarDark: Story = { ...Bar, ...dark };

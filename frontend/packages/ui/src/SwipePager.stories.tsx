@@ -126,7 +126,7 @@ export const Swipe: Story = {
 };
 
 // Regression for issue #159: the pager always showed its markers, which the prototype does not have.
-export const Issue159WithoutMarkers: Story = {
+export const WithoutMarkers: Story = {
   args: { hasMarkers: false },
   play: async () => {
     await expect(screen.queryByRole("tab")).toBeNull();

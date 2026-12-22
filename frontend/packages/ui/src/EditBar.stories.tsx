@@ -30,7 +30,17 @@ type Story = StoryObj<typeof meta>;
 const dark = { globals: { theme: "dark" } } as const;
 
 export const Default: Story = {};
-export const DefaultDark: Story = { ...Default, ...dark };
+// Issue #159: a shadow of the dark theme is black.
+export const DefaultDark: Story = {
+  ...Default,
+  ...dark,
+  play: async () => {
+    const status = screen.getByRole("status");
+    await expect(
+      getComputedStyle(status.parentElement ?? status).boxShadow,
+    ).toContain("rgba(0, 0, 0, 0.5)");
+  },
+};
 
 export const Hover: Story = {
   play: () => hover(() => screen.getByRole("button", { name: "完成" })),
@@ -63,7 +73,7 @@ export const Keyboard: Story = {
 const titled = [<b key="title">奇異恩典</b>, " 有 3 項修改尚未儲存"] as const;
 
 // Issue #159: a gold dot comes before the state, and the title in the state has the color of the text.
-export const Issue159Status: Story = {
+export const WithTitle: Story = {
   args: { status: titled },
   play: async () => {
     const status = () => screen.getByRole("status");
@@ -79,10 +89,10 @@ export const Issue159Status: Story = {
     });
   },
 };
-export const Issue159StatusDark: Story = { ...Issue159Status, ...dark };
+export const WithTitleDark: Story = { ...WithTitle, ...dark };
 
 // Issue #159: at the end of a page, the bar has the padding of the page and no shadow.
-export const Issue159Inline: Story = {
+export const Inline: Story = {
   args: { variant: "inline" },
   play: async () => {
     const bar = () =>
@@ -94,15 +104,4 @@ export const Issue159Inline: Story = {
       position: "static",
     });
   },
-};
-
-// Issue #159: a shadow of the dark theme is black.
-export const Issue159DarkShadow: Story = {
-  play: async () => {
-    const status = screen.getByRole("status");
-    await expect(
-      getComputedStyle(status.parentElement ?? status).boxShadow,
-    ).toContain("rgba(0, 0, 0, 0.5)");
-  },
-  ...dark,
 };

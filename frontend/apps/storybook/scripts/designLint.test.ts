@@ -5,6 +5,7 @@ import {
   componentClassProblems,
   componentCssProblems,
   cssProblems,
+  storyNameProblems,
   styleProblems,
   styleSheetProblems,
   loadDesignSystem,
@@ -241,6 +242,30 @@ describe("componentClassProblems", () => {
   ])("rejects a class that it cannot read in %s", (expression, value) => {
     expect(lintTsx(`<a className=${expression} />`)).toEqual([
       `Button.tsx:1: className takes ${value}; write the class of @selah/styles in className`,
+    ]);
+  });
+});
+
+describe("storyNameProblems", () => {
+  const lintStories = (content: string): readonly string[] =>
+    storyNameProblems({ file: "Button.stories.tsx", content });
+
+  it("accepts names that describe the look, and an issue number in a comment", () => {
+    expect(
+      lintStories(
+        '// Regression for issue #159: the text was too large.\nexport const Large: Story = {\n  name: "C#7 and Issues",\n};\n',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["export const Issue159Large: Story = {};", "Issue159Large"],
+    ["export const LargeIssue_159: Story = {};", "LargeIssue_159"],
+    ['export const A: Story = { name: "Issue 159 large" };', "Issue 159 large"],
+    ["const meta = { title: 'Button #159' };", "Button #159"],
+  ])("rejects %s", (line, name) => {
+    expect(lintStories(`\n${line}`)).toEqual([
+      `Button.stories.tsx:2: ${name} has an issue number; name the look of the story, and write the issue number in a comment`,
     ]);
   });
 });

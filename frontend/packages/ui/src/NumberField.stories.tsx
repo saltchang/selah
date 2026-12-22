@@ -85,7 +85,7 @@ export const English: Story = {
 };
 
 // Issue #159: a year has no thousands separator and no minus and plus buttons.
-export const Issue159Year: Story = {
+export const Year: Story = {
   args: {
     label: "年份",
     defaultValue: 2023,

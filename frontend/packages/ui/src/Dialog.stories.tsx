@@ -61,7 +61,7 @@ export const Keyboard: Story = {
 // Regression for issue #159: the PageBar stayed above the scrim of an open dialog. Both are in the page's root
 // stacking context, so the one higher in the stacking order paints on top. A hit test cannot show it: the open dialog makes
 // the rest of the page inert, and the browser's hit test skips inert elements.
-export const Issue159ScrimOverPageBar: Story = {
+export const OverPageBar: Story = {
   render: (args: Readonly<DialogProps>) => (
     <>
       <PageBar back={{ label: "Back", onPress: () => undefined }}>
@@ -86,7 +86,7 @@ export const Issue159ScrimOverPageBar: Story = {
 };
 
 // Issue #159: the prototype's invitation has a label above the title and is 520 px wide.
-export const Issue159Large: Story = {
+export const Large: Story = {
   args: {
     isOpen: true,
     title: "Send an invitation",
@@ -112,10 +112,10 @@ export const Issue159Large: Story = {
     });
   },
 };
-export const Issue159LargeDark: Story = { ...Issue159Large, ...dark };
+export const LargeDark: Story = { ...Large, ...dark };
 
 // Issue #159: the title of the prototype's new playlist is 28 px, and that of its version report is 19 px.
-export const Issue159TitleLarge: Story = {
+export const TitleLarge: Story = {
   args: { isOpen: true, titleSize: "lg", eyebrow: "New playlist" },
   play: async () => {
     const heading = await screen.findByRole("heading");
@@ -125,7 +125,7 @@ export const Issue159TitleLarge: Story = {
     });
   },
 };
-export const Issue159TitleSmall: Story = {
+export const TitleSmall: Story = {
   args: { isOpen: true, titleSize: "sm" },
   play: async () => {
     const heading = await screen.findByRole("heading");

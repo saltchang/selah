@@ -82,16 +82,16 @@ const expectDrawer = async (width: number) => {
     "selah-visually-hidden",
   );
 };
-export const Issue159Drawer: Story = {
+export const Drawer: Story = {
   ...viewport(1199),
   args: drawer,
   play: () => expectDrawer(320),
 };
-export const Issue159DrawerDark: Story = {
-  ...Issue159Drawer,
-  globals: { ...Issue159Drawer.globals, ...dark.globals },
+export const DrawerDark: Story = {
+  ...Drawer,
+  globals: { ...Drawer.globals, ...dark.globals },
 };
-export const Issue159DrawerWide: Story = {
+export const DrawerWide: Story = {
   ...viewport(1200),
   args: drawer,
   play: () => expectDrawer(360),

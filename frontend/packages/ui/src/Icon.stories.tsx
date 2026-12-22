@@ -23,7 +23,7 @@ export const Dark: Story = {
 };
 
 // Issue #159: the prototype shows icons of 14, 16 and 20 px, and a gold pencil in its edit buttons.
-export const Issue159Sizes: Story = {
+export const Sizes: Story = {
   render: () => (
     <div className="flex items-center gap-4 p-2" data-testid="icons">
       <Icon icon={Pencil} size="xsmall" tone="gold" />
@@ -39,4 +39,4 @@ export const Issue159Sizes: Story = {
     await expectMeasures(icon(2), { width: 20, height: 20, color: "ink" });
   },
 };
-export const Issue159SizesDark: Story = { ...Issue159Sizes, ...dark };
+export const SizesDark: Story = { ...Sizes, ...dark };

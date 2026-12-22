@@ -29,7 +29,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Default: Story = {
+  play: async () => {
+    const row = await screen.findByRole("row", { name: "Work 1" });
+    await expectMeasures(() => row, { fontSize: "fs-md" });
+  },
+};
 export const Dark: Story = dark;
 
 export const Hovered: Story = {
@@ -84,14 +90,6 @@ export const FiveThousandRows: Story = {
   },
 };
 
-// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
-export const Issue159FontSize: Story = {
-  play: async () => {
-    const row = await screen.findByRole("row", { name: "Work 1" });
-    await expectMeasures(() => row, { fontSize: "fs-md" });
-  },
-};
-
 const versions = ["Band", "Piano", "Choir"].map((name) => (
   <GridListItem key={name} id={name} textValue={name}>
     <span className="flex flex-col">
@@ -105,7 +103,7 @@ const rowOf = (name: string) => () => screen.getByRole("row", { name });
 const list = () => screen.getByRole("grid");
 
 // Regression for issue #159: every list had the frame, the white background and the solid lines of a card.
-export const Issue159Dashed: Story = {
+export const Dashed: Story = {
   args: { variant: "dashed", selectionMode: "none", children: versions },
   play: async () => {
     await screen.findByRole("row", { name: "Choir" });
@@ -127,9 +125,9 @@ export const Issue159Dashed: Story = {
     await expectMeasures(rowOf("Choir"), { borderBottomWidth: 0 });
   },
 };
-export const Issue159DashedDark: Story = { ...Issue159Dashed, ...dark };
+export const DashedDark: Story = { ...Dashed, ...dark };
 
-export const Issue159Plain: Story = {
+export const Plain: Story = {
   args: { variant: "plain", selectionMode: "none", children: versions },
   play: async () => {
     await screen.findByRole("row", { name: "Choir" });
@@ -147,9 +145,9 @@ export const Issue159Plain: Story = {
     await userEvent.hover(rowOf("Piano")());
   },
 };
-export const Issue159PlainDark: Story = { ...Issue159Plain, ...dark };
+export const PlainDark: Story = { ...Plain, ...dark };
 
-export const Issue159Inset: Story = {
+export const Inset: Story = {
   args: { variant: "inset", selectionMode: "none", children: versions },
   play: async () => {
     await screen.findByRole("row", { name: "Choir" });
@@ -167,10 +165,10 @@ export const Issue159Inset: Story = {
     await expect(getComputedStyle(rowOf("Piano")()).paddingTop).toBe("10px");
   },
 };
-export const Issue159InsetDark: Story = { ...Issue159Inset, ...dark };
+export const InsetDark: Story = { ...Inset, ...dark };
 
 // Regression for issue #159: the row of the open report had a check icon and no gold bar.
-export const Issue159Master: Story = {
+export const Master: Story = {
   args: {
     variant: "master",
     defaultSelectedKeys: ["Piano"],
@@ -190,4 +188,4 @@ export const Issue159Master: Story = {
     await expect(selected.querySelector("svg")).not.toBeVisible();
   },
 };
-export const Issue159MasterDark: Story = { ...Issue159Master, ...dark };
+export const MasterDark: Story = { ...Master, ...dark };

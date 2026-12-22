@@ -61,6 +61,7 @@ const link = (name: string) =>
   });
 
 // At the xl breakpoint and wider, the navigation is a rail at the side.
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
 export const Wide: Story = {
   ...viewport(1200),
   play: async () => {
@@ -69,6 +70,7 @@ export const Wide: Story = {
     ).toBeVisible();
     await expect(link("Members")).toHaveAttribute("aria-current", "page");
     await expect(screen.queryByRole("button", { name: "Menu" })).toBeNull();
+    await expectMeasures(() => link("Members"), { fontSize: 14 });
   },
 };
 export const WideDark: Story = {
@@ -144,14 +146,6 @@ export const NarrowKeyboard: Story = {
   },
 };
 
-// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
-export const Issue159FontSize: Story = {
-  ...viewport(1200),
-  play: async () => {
-    await expectMeasures(() => link("Members"), { fontSize: 14 });
-  },
-};
-
 // Issue #159: the prototype's rail holds the logo at the top and the way back at the bottom. It marks the current page
 // with a gold icon and a gold line at the start.
 const railSlots = {
@@ -164,7 +158,7 @@ const railSlots = {
     </Link>
   ),
 } as const;
-export const Issue159Rail: Story = {
+export const WithHeaderAndFooter: Story = {
   ...viewport(1200),
   parameters: { layout: "fullscreen" },
   args: { ...railSlots, currentId: "reports" },
@@ -206,13 +200,13 @@ export const Issue159Rail: Story = {
     );
   },
 };
-export const Issue159RailDark: Story = {
-  ...Issue159Rail,
-  globals: { ...Issue159Rail.globals, ...dark.globals },
+export const WithHeaderAndFooterDark: Story = {
+  ...WithHeaderAndFooter,
+  globals: { ...WithHeaderAndFooter.globals, ...dark.globals },
 };
 
 // Below the xl breakpoint, the popover of the menu holds the same header and footer.
-export const Issue159RailNarrow: Story = {
+export const NarrowWithHeaderAndFooter: Story = {
   ...viewport(1199),
   args: railSlots,
   play: async () => {

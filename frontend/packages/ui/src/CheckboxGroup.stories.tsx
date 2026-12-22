@@ -73,7 +73,7 @@ export const Keyboard: Story = {
 };
 
 // Issue #159: horizontal options share a row and wrap when it is full.
-export const Issue159Horizontal: Story = {
+export const Horizontal: Story = {
   args: { orientation: "horizontal" },
   play: async () => {
     const group = closest(

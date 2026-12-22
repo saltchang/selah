@@ -26,7 +26,14 @@ const chip = { args: { variant: "chip" } } as const;
 export const Inline: Story = { args: { children: "下載 PDF" } };
 export const InlineDark: Story = { ...Inline, ...dark };
 
-export const Chip: Story = chip;
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Chip: Story = {
+  ...chip,
+  play: async () => {
+    const link = await screen.findByRole("link", { name: "第 2 版" });
+    await expectMeasures(() => link, { fontSize: 13 });
+  },
+};
 export const ChipDark: Story = { ...chip, ...dark };
 
 export const Hover: Story = {
@@ -65,17 +72,8 @@ export const InlineKeyboard: Story = {
   },
 };
 
-// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
-export const Issue159FontSize: Story = {
-  ...chip,
-  play: async () => {
-    const link = await screen.findByRole("link", { name: "第 2 版" });
-    await expectMeasures(() => link, { fontSize: 13 });
-  },
-};
-
 // Regression for issue #159: each text link had an underline, and a chip did not show that it is the current one.
-export const Issue159Plain: Story = {
+export const Plain: Story = {
   args: { variant: "plain", children: "所有歌單" },
   play: async () => {
     const link = () => screen.getByRole("link");
@@ -86,9 +84,9 @@ export const Issue159Plain: Story = {
     await expectTarget(link);
   },
 };
-export const Issue159PlainDark: Story = { ...Issue159Plain, ...dark };
+export const PlainDark: Story = { ...Plain, ...dark };
 
-export const Issue159CurrentChip: Story = {
+export const CurrentChip: Story = {
   args: { variant: "chip", "aria-current": "true" },
   play: async () => {
     const link = await screen.findByRole("link", { current: true });
@@ -101,7 +99,7 @@ export const Issue159CurrentChip: Story = {
     });
   },
 };
-export const Issue159CurrentChipDark: Story = {
-  ...Issue159CurrentChip,
+export const CurrentChipDark: Story = {
+  ...CurrentChip,
   ...dark,
 };

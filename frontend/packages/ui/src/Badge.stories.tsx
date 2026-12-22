@@ -15,7 +15,14 @@ type Story = StoryObj<typeof meta>;
 export const Neutral: Story = { args: { tone: "neutral" } };
 export const NeutralDark: Story = { ...Neutral, ...dark };
 
-export const Gold: Story = { args: { tone: "gold", children: "Lyrics" } };
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
+export const Gold: Story = {
+  args: { tone: "gold", children: "Lyrics" },
+  play: async () => {
+    const badge = await screen.findByText("Lyrics");
+    await expectMeasures(() => badge, { fontSize: 12, color: "gold-text" });
+  },
+};
 export const GoldDark: Story = { ...Gold, ...dark };
 
 export const GoldSoft: Story = { args: { tone: "gold-soft" } };
@@ -32,17 +39,8 @@ export const SuccessDark: Story = { ...Success, ...dark };
 export const Danger: Story = { args: { tone: "danger", children: "Open" } };
 export const DangerDark: Story = { ...Danger, ...dark };
 
-// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
-export const Issue159FontSize: Story = {
-  args: { tone: "gold", children: "Lyrics" },
-  play: async () => {
-    const badge = await screen.findByText("Lyrics");
-    await expectMeasures(() => badge, { fontSize: 12, color: "gold-text" });
-  },
-};
-
 // Regression for issue #159: each badge had a beige background, and no badge had only text.
-export const Issue159OutlineAndPlain: Story = {
+export const OutlineAndPlain: Story = {
   render: () => (
     <div className="flex items-center gap-2">
       <Badge tone="outline">Call to worship</Badge>
@@ -70,7 +68,7 @@ export const Issue159OutlineAndPlain: Story = {
     await expect(getComputedStyle(plain).fontFamily).toMatch(/^"?JetBrains/);
   },
 };
-export const Issue159OutlineAndPlainDark: Story = {
-  ...Issue159OutlineAndPlain,
+export const OutlineAndPlainDark: Story = {
+  ...OutlineAndPlain,
   ...dark,
 };

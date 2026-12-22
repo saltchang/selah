@@ -110,7 +110,7 @@ export const EnterWhileComposing: Story = {
 };
 
 // Issue #159: the search box of the home and search screens.
-export const Issue159Hero: Story = {
+export const HeroSuggestions: Story = {
   args: {
     ...Hero.args,
     clearLabel: "清除搜尋",
@@ -166,11 +166,11 @@ export const Issue159Hero: Story = {
     );
   },
 };
-export const Issue159HeroDark: Story = { ...Issue159Hero, ...dark };
+export const HeroSuggestionsDark: Story = { ...HeroSuggestions, ...dark };
 
 // Issue #159: Enter chooses the first option, and the clear button empties the box and returns the focus to it.
-export const Issue159HeroClear: Story = {
-  args: Issue159Hero.args,
+export const HeroClear: Story = {
+  args: HeroSuggestions.args,
   play: async () => {
     const input = () => screen.getByRole("combobox");
     await tabTo(input);

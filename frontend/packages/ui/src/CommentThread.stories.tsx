@@ -126,7 +126,7 @@ export const Keyboard: Story = {
 
 // Regression for issue #159: the field could only follow the comments, a change of the report had no row of its own,
 // and the submit button took no icon, variant or hint.
-export const Issue159Report: Story = {
+export const FieldAtStart: Story = {
   args: {
     fieldPosition: "start",
     submitLabel: "Add note",
@@ -187,10 +187,10 @@ export const Issue159Report: Story = {
     );
   },
 };
-export const Issue159ReportDark: Story = { ...Issue159Report, ...dark };
+export const FieldAtStartDark: Story = { ...FieldAtStart, ...dark };
 
 // Regression for issue #159: a comment had no place for the buttons that edit or delete it.
-export const Issue159Actions: Story = {
+export const WithActions: Story = {
   args: {
     comments: comments.map((comment) => ({
       ...comment,
@@ -216,4 +216,4 @@ export const Issue159Actions: Story = {
     await expectMeasures(() => edit.parentElement ?? edit, { gap: 12 });
   },
 };
-export const Issue159ActionsDark: Story = { ...Issue159Actions, ...dark };
+export const WithActionsDark: Story = { ...WithActions, ...dark };

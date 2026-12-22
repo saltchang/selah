@@ -24,8 +24,29 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
-export const Dark: Story = dark;
+// Regression for issue #159: React Aria marks the current page as disabled, and the disabled state made it half
+// transparent, fainter than the pages above it.
+// Issue #159: the prototype separates the pages with a slash, 8 px from the text at each side.
+export const Default: Story = {
+  play: async () => {
+    const current = await screen.findByRole("link", { name: "Piano version" });
+    await expectMeasures(() => current, { opacity: 1, color: "ink" });
+    const library = await screen.findByRole("link", { name: "Library" });
+    const separators = screen.getAllByText("/");
+    await expect(separators).toHaveLength(2);
+    await expectMeasures(() => library, {
+      fontSize: 15,
+      fontWeight: 500,
+      color: "ink-mute",
+      paddingInline: 4,
+    });
+    await expectMeasures(() => separators[0] ?? document.body, {
+      paddingInline: 4,
+      color: "line",
+    });
+  },
+};
+export const Dark: Story = { ...Default, ...dark };
 
 export const Hovered: Story = {
   play: async () => {
@@ -86,37 +107,8 @@ export const TraditionalChinese: Story = {
   },
 };
 
-// Regression for issue #159: React Aria marks the current page as disabled, and the disabled state made it half
-// transparent, fainter than the pages above it.
-export const Issue159CurrentPageOpaque: Story = {
-  play: async () => {
-    const current = await screen.findByRole("link", { name: "Piano version" });
-    await expectMeasures(() => current, { opacity: 1, color: "ink" });
-  },
-};
-
-// Issue #159: the prototype separates the pages with a slash, 8 px from the text at each side.
-export const Issue159Slash: Story = {
-  play: async () => {
-    const library = await screen.findByRole("link", { name: "Library" });
-    const separators = screen.getAllByText("/");
-    await expect(separators).toHaveLength(2);
-    await expectMeasures(() => library, {
-      fontSize: 15,
-      fontWeight: 500,
-      color: "ink-mute",
-      paddingInline: 4,
-    });
-    await expectMeasures(() => separators[0] ?? document.body, {
-      paddingInline: 4,
-      color: "line",
-    });
-  },
-};
-export const Issue159SlashDark: Story = { ...Issue159Slash, ...dark };
-
 // Issue #159: on the version's page of the prototype, the pages above the current one are underlined.
-export const Issue159Underlined: Story = {
+export const Underlined: Story = {
   args: { variant: "underlined" },
   play: async () => {
     const work = await screen.findByRole("link", { name: "Amazing Grace" });
@@ -127,4 +119,4 @@ export const Issue159Underlined: Story = {
     await expect(getComputedStyle(current).textDecorationLine).toBe("none");
   },
 };
-export const Issue159UnderlinedDark: Story = { ...Issue159Underlined, ...dark };
+export const UnderlinedDark: Story = { ...Underlined, ...dark };
