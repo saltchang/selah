@@ -212,6 +212,10 @@ msgid "identity.signOut"
 msgstr "登出"
 
 #. js-lingui-explicit-id
+msgid "identity.totp.back"
+msgstr "回到登入"
+
+#. js-lingui-explicit-id
 msgid "identity.totp.body"
 msgstr "你的帳號啟用了 TOTP，登入還需要一個步驟。"
 

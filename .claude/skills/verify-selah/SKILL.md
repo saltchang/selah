@@ -69,7 +69,7 @@ Read-only. Both must hold before you drive:
 | Read the metrics | `curl -sS http://127.0.0.1:19090/metrics` |
 | Stop or start PostgreSQL | `$PG_BIN/pg_ctl --pgdata "$STATE/pg" --mode fast stop` or `$PG_BIN/pg_ctl --pgdata "$STATE/pg" --log "$STATE/postgres.log" --wait start` |
 | Send the termination signal to selah | `kill -TERM $(cat "$STATE/selah.pid")` |
-| Run `selah serve` with other configuration | `env -i PATH="$PATH" SELAH_<KEY>=<value> target/release/selah serve; echo "exit $?"`, with `SELAH_HTTP__ADDR` and `SELAH_METRICS__ADDR` on free ports |
+| Run `selah serve` with other configuration | `env -i PATH="$PATH" SELAH_<KEY>=<value> target/release/selah serve; echo "exit $?"`, with `SELAH_HTTP__ADDR` and `SELAH_METRICS__ADDR` on free ports and `SELAH_AUTH__TOTP_KEY` from `target/release/selah generate-key` |
 | Read the log | `cat "$STATE/selah.jsonl"`, one JSON object per line |
 
 Configuration keys map to environment variables as `SELAH_<SECTION>__<KEY>`, such as `SELAH_DATABASE__URL`. `pnpm e2e` writes failures to `frontend/apps/web/test-results/`.

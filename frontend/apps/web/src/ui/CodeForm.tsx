@@ -9,6 +9,11 @@ import { useActionState, useState, type ReactElement } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
 
+export const codesLeftMessage = /*i18n*/ {
+  id: "totp.recoveryCodesLeft",
+  message: "Recovery codes left: {count}",
+};
+
 const messages = {
   totpCode: /*i18n*/ { id: "totp.code", message: "TOTP code" },
   totpHint: /*i18n*/ {

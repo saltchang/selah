@@ -22,6 +22,7 @@ const reads = [
     p95: 150,
     p99: 300,
   },
+  { name: "totp-status", path: "/api/v1/totp", p95: 100, p99: 250 },
   {
     name: "score-file-first-byte",
     path: null,

@@ -14,18 +14,15 @@ import { QrCode } from "@selah/ui/QrCode";
 import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  useActionState,
-  useEffect,
-  useRef,
-  useState,
-  type ReactElement,
-} from "react";
-import { CodeForm } from "./CodeForm";
-import { errors, LoadError } from "./errors";
+import { useActionState, useEffect, useState, type ReactElement } from "react";
+import { CodeForm, codesLeftMessage } from "./CodeForm";
+import { endsSession, errors, LoadError } from "./errors";
+import { focusHeading } from "./focusHeading";
 import { PageTitle } from "./PageTitle";
 
 const queryKey = ["totp"];
+
+type OnFailed = (kind: AppErrorKind) => void;
 
 const messages = {
   title: /*i18n*/ { id: "settings.title", message: "Personal settings" },
@@ -55,10 +52,6 @@ const messages = {
   key: /*i18n*/ { id: "settings.totp.key", message: "Key" },
   enable: /*i18n*/ { id: "settings.totp.enable", message: "Enable TOTP" },
   on: /*i18n*/ { id: "settings.totp.on", message: "TOTP is on" },
-  left: /*i18n*/ {
-    id: "totp.recoveryCodesLeft",
-    message: "Recovery codes left: {count}",
-  },
   regenerate: /*i18n*/ {
     id: "settings.totp.regenerate",
     message: "Make new recovery codes",
@@ -96,16 +89,11 @@ function Step({
   readonly title: string;
   readonly children: readonly Readonly<ReactElement>[];
 }) {
-  const step = useRef<HTMLElement>(null);
   useEffect(() => {
-    const heading = step.current?.querySelector("h3");
-    if (!heading) return;
-    heading.tabIndex = -1;
-    heading.focus();
+    focusHeading("main h3");
   }, []);
   return (
     <section
-      ref={step}
       aria-label={title}
       className="flex flex-col gap-6 font-sans text-fs-md text-ink"
     >
@@ -147,11 +135,13 @@ function Enrol({
   enrolment,
   activate,
   onEnabled,
+  onFailed,
   onCancel,
 }: {
   readonly enrolment: TotpEnrolment;
   readonly activate: TotpGateway["activate"];
   readonly onEnabled: (codes: readonly string[]) => void;
+  readonly onFailed: OnFailed;
   readonly onCancel: () => void;
 }) {
   const { _ } = useLingui();
@@ -172,6 +162,7 @@ function Enrol({
         acceptsRecoveryCode={false}
         verify={activate}
         onVerified={onEnabled}
+        onFailed={onFailed}
       >
         <Button variant="ghost" onPress={onCancel}>
           {_(messages.cancel)}
@@ -184,16 +175,22 @@ function Enrol({
 function Off({
   enrol,
   onEnrolled,
+  onFailed,
 }: {
   readonly enrol: TotpGateway["enrol"];
   readonly onEnrolled: (enrolment: TotpEnrolment) => void;
+  readonly onFailed: OnFailed;
 }) {
   const { _ } = useLingui();
   const [failure, submit, pending] = useActionState(
     async (): Promise<AppErrorKind | null> => {
       const result = await enrol();
-      if (result.ok) onEnrolled(result.value);
-      return result.ok ? null : result.error.kind;
+      if (result.ok) {
+        onEnrolled(result.value);
+        return null;
+      }
+      onFailed(result.error.kind);
+      return result.error.kind;
     },
     null,
   );
@@ -221,12 +218,14 @@ function CodeDialog<T>({
   isDanger = false,
   verify,
   onVerified,
+  onFailed,
 }: {
   readonly label: string;
   readonly body: string;
   readonly isDanger?: boolean;
   readonly verify: (code: string) => Promise<Result<T>>;
   readonly onVerified: (value: T) => void;
+  readonly onFailed: OnFailed;
 }) {
   const { _ } = useLingui();
   return (
@@ -239,6 +238,7 @@ function CodeDialog<T>({
           isDanger={isDanger}
           verify={verify}
           onVerified={onVerified}
+          onFailed={onFailed}
         >
           <Button variant="ghost" slot="close">
             {_(messages.cancel)}
@@ -254,11 +254,13 @@ function On({
   totp,
   onDisabled,
   onNewCodes,
+  onFailed,
 }: {
   readonly recoveryCodesLeft: number;
   readonly totp: TotpGateway;
   readonly onDisabled: () => void;
   readonly onNewCodes: (codes: readonly string[]) => void;
+  readonly onFailed: OnFailed;
 }) {
   const { _ } = useLingui();
   return (
@@ -266,7 +268,7 @@ function On({
       <div className="flex flex-col items-start gap-4">
         <Badge tone="success">{_(messages.on)}</Badge>
         <p className="text-fs-md">
-          {_({ ...messages.left, values: { count: recoveryCodesLeft } })}
+          {_({ ...codesLeftMessage, values: { count: recoveryCodesLeft } })}
         </p>
         <div className="flex flex-wrap gap-3">
           <CodeDialog
@@ -274,6 +276,7 @@ function On({
             body={_(messages.regenerateBody)}
             verify={totp.regenerateRecoveryCodes}
             onVerified={onNewCodes}
+            onFailed={onFailed}
           />
           <CodeDialog
             label={_(messages.disable)}
@@ -281,6 +284,7 @@ function On({
             isDanger
             verify={totp.deactivate}
             onVerified={onDisabled}
+            onFailed={onFailed}
           />
         </div>
       </div>
@@ -308,6 +312,12 @@ function Totp({ totp }: { readonly totp: TotpGateway }) {
   const showStatus = () => setShown({ step: "status" });
   const changed = (status: TotpStatus) =>
     queryClient.setQueryData(queryKey, status);
+  // The session ended, or another tab changed TOTP. Loading the status again shows the sign-in screen or the new status.
+  const reloadWhenStale: OnFailed = (kind) => {
+    if (kind !== "notFound" && !endsSession(kind)) return;
+    showStatus();
+    void queryClient.invalidateQueries({ queryKey });
+  };
   const showCodes = (codes: readonly string[]) => {
     changed({ enabled: true, recoveryCodesLeft: codes.length });
     setShown({ step: "codes", codes });
@@ -321,6 +331,7 @@ function Totp({ totp }: { readonly totp: TotpGateway }) {
         enrolment={shown.enrolment}
         activate={totp.activate}
         onEnabled={showCodes}
+        onFailed={reloadWhenStale}
         onCancel={showStatus}
       />
     );
@@ -331,6 +342,7 @@ function Totp({ totp }: { readonly totp: TotpGateway }) {
         totp={totp}
         onDisabled={() => changed({ enabled: false, recoveryCodesLeft: 0 })}
         onNewCodes={showCodes}
+        onFailed={reloadWhenStale}
       />
     );
   if (data)
@@ -338,6 +350,7 @@ function Totp({ totp }: { readonly totp: TotpGateway }) {
       <Off
         enrol={totp.enrol}
         onEnrolled={(enrolment) => setShown({ step: "enrol", enrolment })}
+        onFailed={reloadWhenStale}
       />
     );
   if (error instanceof LoadError && !isFetching)

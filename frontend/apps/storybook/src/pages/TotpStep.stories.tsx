@@ -19,6 +19,7 @@ const meta = {
       Promise.resolve({ ok: true, value: 7 }),
     onSignedIn: nothing,
     onExpired: nothing,
+    onBack: nothing,
   },
 } satisfies Meta<typeof TotpStep>;
 

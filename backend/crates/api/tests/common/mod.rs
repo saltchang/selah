@@ -154,6 +154,7 @@ impl TotpStore for Members {
     fn enable(
         &self,
         _: MemberId,
+        _: Vec<u8>,
         last_time_step: i64,
         recovery_codes: Vec<TokenHash>,
         _: AuditEvent,

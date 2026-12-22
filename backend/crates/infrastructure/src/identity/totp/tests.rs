@@ -14,7 +14,12 @@ async fn with_totp(pool: &PgPool) -> (PgIdentityStore, MemberId) {
     assert_eq!(store.enrol(member, SEALED.to_vec()).await.unwrap(), Some(email()));
     let enabled = event(member, AuditAction::TotpEnabled, NOW);
     let codes = vec![link(11), link(12)];
-    assert!(store.enable(member, 100, codes, enabled).await.unwrap());
+    assert!(
+        store
+            .enable(member, SEALED.to_vec(), 100, codes, enabled)
+            .await
+            .unwrap()
+    );
     (store, member)
 }
 
@@ -45,8 +50,20 @@ async fn a_secret_is_replaced_until_it_is_enabled(pool: PgPool) {
     assert!(!store.status(member).await.unwrap().enabled);
 
     let enabled = event(member, AuditAction::TotpEnabled, NOW);
-    assert!(store.enable(member, 100, vec![link(11)], enabled).await.unwrap());
-    assert!(!store.enable(member, 200, vec![link(12)], enabled).await.unwrap());
+    let replaced = store.enable(member, vec![1; 60], 100, vec![link(11)], enabled).await;
+    assert!(!replaced.unwrap(), "the code belongs to a secret that was replaced");
+    assert!(
+        store
+            .enable(member, SEALED.to_vec(), 100, vec![link(11)], enabled)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store
+            .enable(member, SEALED.to_vec(), 200, vec![link(12)], enabled)
+            .await
+            .unwrap()
+    );
     assert_eq!(store.enrol(member, vec![1; 60]).await.unwrap(), None);
     assert_eq!(store.sealed_secret(member, true).await.unwrap(), Some(SEALED.to_vec()));
     assert_eq!(store.status(member).await.unwrap(), left(1));
@@ -63,7 +80,10 @@ async fn a_member_who_enabled_totp_gets_a_pending_sign_in_and_no_session(pool: P
         FirstFactor::SignedIn
     );
     let enabled = event(member, AuditAction::TotpEnabled, NOW);
-    store.enable(member, 100, vec![link(11)], enabled).await.unwrap();
+    store
+        .enable(member, SEALED.to_vec(), 100, vec![link(11)], enabled)
+        .await
+        .unwrap();
     assert_eq!(
         store.sign_in(member, link(2), signed_in).await.unwrap(),
         FirstFactor::NeedsCode

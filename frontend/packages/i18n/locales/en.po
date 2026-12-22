@@ -212,6 +212,10 @@ msgid "identity.signOut"
 msgstr "Sign out"
 
 #. js-lingui-explicit-id
+msgid "identity.totp.back"
+msgstr "Back to sign in"
+
+#. js-lingui-explicit-id
 msgid "identity.totp.body"
 msgstr "Your account uses TOTP, so the sign-in needs one more step."
 

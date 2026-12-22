@@ -56,16 +56,19 @@ impl PgIdentityStore {
     async fn enable_secret(
         &self,
         member: MemberId,
+        sealed: Vec<u8>,
         time_step: i64,
         recovery_codes: Vec<TokenHash>,
         event: AuditEvent,
     ) -> Result<bool, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
         let enabled = sqlx::query!(
-            "UPDATE totp SET enabled_at = $2, last_time_step = $3 WHERE member_id = $1 AND enabled_at IS NULL",
+            "UPDATE totp SET enabled_at = $2, last_time_step = $3
+             WHERE member_id = $1 AND enabled_at IS NULL AND sealed_secret = $4",
             member.as_uuid(),
             OffsetDateTime::from(event.occurred_at),
             time_step,
+            sealed,
         )
         .execute(&mut *transaction)
         .await?;
@@ -230,11 +233,17 @@ impl TotpStore for PgIdentityStore {
     fn enable(
         &self,
         member: MemberId,
+        sealed: Vec<u8>,
         time_step: i64,
         recovery_codes: Vec<TokenHash>,
         event: AuditEvent,
     ) -> PortFuture<'_, bool> {
-        Box::pin(async move { port(self.enable_secret(member, time_step, recovery_codes, event).await) })
+        Box::pin(async move {
+            port(
+                self.enable_secret(member, sealed, time_step, recovery_codes, event)
+                    .await,
+            )
+        })
     }
 
     fn disable(&self, member: MemberId, proof: Proof, event: AuditEvent) -> PortFuture<'_, bool> {

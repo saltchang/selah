@@ -219,6 +219,18 @@ test("starts the sign-in again when the server no longer waits for the code", as
   expect(location()).toBe("/");
 });
 
+test("goes back to the sign-in page from the TOTP step, and keeps the App sign-in request", async () => {
+  await show({
+    path: "/app-sign-in#code_challenge=c1&state=s1&totp",
+    guest: true,
+  });
+  await press("Back to sign in");
+
+  await title("Sign in");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(location()).toBe("/app-sign-in#code_challenge=c1&state=s1");
+});
+
 test("signs in with a recovery code and shows how many are left", async () => {
   await show({ path: "/#totp", guest: true });
   await press("Use a recovery code");
@@ -313,6 +325,41 @@ test("says why it cannot make a secret", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain(
     "selah cannot be reached.",
   );
+});
+
+test("shows the new status when another tab enabled TOTP during the setup", async () => {
+  const answers = [disabled, enabled];
+  await show({
+    path: "/settings",
+    totp: {
+      status: () => ok(answers.shift() ?? enabled),
+      activate: failing("notFound"),
+    },
+  });
+  await press("Set up TOTP");
+  await enter(/^TOTP code/u, "123456");
+  await press("Enable TOTP");
+
+  expect(await screen.findByText("TOTP is on")).toBeDefined();
+});
+
+test("shows the sign-in page when the session ended before a code", async () => {
+  const answers = [() => ok(enabled), failing("unauthenticated")];
+  await show({
+    path: "/settings",
+    totp: {
+      status: () => (answers.shift() ?? unexpected)(),
+      deactivate: failing("unauthenticated"),
+    },
+  });
+  await press("Disable TOTP");
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText(/^TOTP code/u), {
+    target: { value: "123456" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Disable TOTP" }));
+
+  await title("Sign in");
 });
 
 test("disables TOTP after a code", async () => {

@@ -359,6 +359,10 @@ export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
           showSignIn("codeExpired");
           showStep(false);
         }}
+        onBack={() => {
+          showSignIn(null);
+          showStep(false);
+        }}
       />
     );
   return (

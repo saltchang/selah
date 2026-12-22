@@ -39,11 +39,12 @@ pub trait TotpStore: Send + Sync {
     fn enrol(&self, member: MemberId, sealed: Vec<u8>) -> PortFuture<'_, Option<Email>>;
     /// The member's encrypted secret, if it has one that is or is not `enabled`.
     fn sealed_secret(&self, member: MemberId, enabled: bool) -> PortFuture<'_, Option<Vec<u8>>>;
-    /// Enables the secret, uses the time step up and stores the recovery codes. Resolves to `false` when the member has
-    /// no secret to enable.
+    /// Enables the secret, uses the time step up and stores the recovery codes. Resolves to `false` when `sealed` is not
+    /// the member's secret to enable, such as after another tab replaced it.
     fn enable(
         &self,
         member: MemberId,
+        sealed: Vec<u8>,
         time_step: i64,
         recovery_codes: Vec<TokenHash>,
         event: AuditEvent,
@@ -181,13 +182,10 @@ impl Totp {
         let SecondFactorCode::Totp(code) = code else {
             return Err(AppError::WrongCode);
         };
-        let time_step = self
-            .secrets
-            .time_step(member, &sealed, code, now)?
-            .ok_or(AppError::WrongCode)?;
+        let time_step = self.time_step(member, &sealed, code, now)?;
         let (codes, hashes) = self.recovery_codes()?;
         let event = event(Some(member), AuditAction::TotpEnabled, now);
-        let enabled = self.store.enable(member, time_step, hashes, event).await?;
+        let enabled = self.store.enable(member, sealed, time_step, hashes, event).await?;
         enabled.then_some(()).ok_or(AppError::NotFound)?;
         self.throttle.forgive(&member, now);
         Ok(codes)
@@ -200,9 +198,7 @@ impl Totp {
     /// Returns `AppError::RateLimited` after 5 wrong codes in 15 minutes, `AppError::NotFound` when TOTP is not
     /// enabled, `AppError::WrongCode` when the code is wrong or used, or a port's error.
     pub async fn deactivate(&self, member: MemberId, code: &SecondFactorCode) -> Result<(), AppError> {
-        let sealed = self.sealed_secret(member, true).await?;
-        let now = self.admit(member)?;
-        let proof = self.proof(member, &sealed, code, now)?;
+        let (now, proof) = self.checked(member, code).await?;
         let event = event(Some(member), AuditAction::TotpDisabled, now);
         let accepted = self.store.disable(member, proof, event).await?;
         self.accept(member, now, accepted)
@@ -218,9 +214,7 @@ impl Totp {
         member: MemberId,
         code: &SecondFactorCode,
     ) -> Result<Vec<RecoveryCode>, AppError> {
-        let sealed = self.sealed_secret(member, true).await?;
-        let now = self.admit(member)?;
-        let proof = self.proof(member, &sealed, code, now)?;
+        let (now, proof) = self.checked(member, code).await?;
         let (codes, hashes) = self.recovery_codes()?;
         let event = event(Some(member), AuditAction::RecoveryCodesRegenerated, now);
         let accepted = self.store.replace_recovery_codes(member, proof, hashes, event).await?;
@@ -290,6 +284,20 @@ impl Totp {
         Ok(())
     }
 
+    async fn checked(&self, member: MemberId, code: &SecondFactorCode) -> Result<(SystemTime, Proof), AppError> {
+        let sealed = self.sealed_secret(member, true).await?;
+        let now = self.admit(member)?;
+        Ok((now, self.proof(member, &sealed, code, now)?))
+    }
+
+    /// A secret that does not open says nothing about the code, so the try does not count as a wrong code.
+    fn time_step(&self, member: MemberId, sealed: &[u8], code: &TotpCode, now: SystemTime) -> Result<i64, AppError> {
+        self.secrets
+            .time_step(member, sealed, code, now)
+            .inspect_err(|_| self.throttle.forgive(&member, now))?
+            .ok_or(AppError::WrongCode)
+    }
+
     /// A recovery code needs no secret, so it works after the operator lost the key.
     fn proof(
         &self,
@@ -300,11 +308,7 @@ impl Totp {
     ) -> Result<Proof, AppError> {
         match code {
             SecondFactorCode::Recovery(code) => Ok(Proof::RecoveryCode(self.secrets.hash_recovery_code(code))),
-            SecondFactorCode::Totp(code) => self
-                .secrets
-                .time_step(member, sealed, code, now)?
-                .map(Proof::TimeStep)
-                .ok_or(AppError::WrongCode),
+            SecondFactorCode::Totp(code) => self.time_step(member, sealed, code, now).map(Proof::TimeStep),
         }
     }
 

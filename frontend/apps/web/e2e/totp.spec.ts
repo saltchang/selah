@@ -17,7 +17,11 @@ let app: Authenticator;
 let usedCode = "";
 let recoveryCodes: readonly string[] = [];
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({
+  storageState: { cookies: [], origins: [] },
+  // A dialog then opens without its fade, so axe reads the final colors.
+  contextOptions: { reducedMotion: "reduce" },
+});
 // The tests share the member. A code works once per 30 seconds, so a test can wait for the next one.
 test.describe.configure({ mode: "serial", timeout: 120_000 });
 

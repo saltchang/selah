@@ -66,13 +66,15 @@ impl TotpStore for InMemory {
     fn enable(
         &self,
         member: MemberId,
+        sealed: Vec<u8>,
         time_step: i64,
         recovery_codes: Vec<TokenHash>,
         event: AuditEvent,
     ) -> PortFuture<'_, bool> {
         self.respond(move |state| {
             let races = state.link_races;
-            let Some(totp) = state.totps.get_mut(&member).filter(|totp| !totp.enabled && !races) else {
+            let to_enable = |totp: &&mut StoredTotp| !totp.enabled && totp.sealed == sealed && !races;
+            let Some(totp) = state.totps.get_mut(&member).filter(to_enable) else {
                 return false;
             };
             totp.enabled = true;
@@ -458,10 +460,12 @@ fn recovery_codes_work_after_the_operator_lost_the_key() {
     let (totp, identity, ports, codes) = enabled();
     ports.state.lock().unwrap().totps.get_mut(&admin()).unwrap().sealed = Vec::new();
     let pending = pending(&identity);
-    assert!(matches!(
-        block_on(totp.finish_sign_in(&pending, &shown(&ports))),
-        Err(AppError::Unexpected(_))
-    ));
+    for _ in 0..FAILURE_LIMIT {
+        assert!(matches!(
+            block_on(totp.finish_sign_in(&pending, &shown(&ports))),
+            Err(AppError::Unexpected(_))
+        ));
+    }
     assert!(block_on(totp.finish_sign_in(&pending, &recovery(&codes[0]))).is_ok());
     assert_eq!(block_on(totp.deactivate(admin(), &recovery(&codes[1]))), Ok(()));
 }

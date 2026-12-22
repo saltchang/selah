@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react";
 import type { finishSignIn } from "@selah/core/application/identity";
 import { Button } from "@selah/ui/Button";
 import { useEffect, useState } from "react";
-import { CodeForm } from "./CodeForm";
+import { CodeForm, codesLeftMessage } from "./CodeForm";
 import { endsSession } from "./errors";
 import { focusHeading } from "./focusHeading";
 import { PageTitle } from "./PageTitle";
@@ -19,13 +19,13 @@ const messages = {
     id: "identity.totp.submit",
     message: "Finish signing in",
   },
+  back: /*i18n*/ {
+    id: "identity.totp.back",
+    message: "Back to sign in",
+  },
   usedTitle: /*i18n*/ {
     id: "identity.totp.recoveryCodeUsed.title",
     message: "You are signed in",
-  },
-  left: /*i18n*/ {
-    id: "totp.recoveryCodesLeft",
-    message: "Recovery codes left: {count}",
   },
   usedBody: /*i18n*/ {
     id: "identity.totp.recoveryCodeUsed.body",
@@ -43,11 +43,13 @@ export default function TotpStep({
   finishSignIn,
   onSignedIn,
   onExpired,
+  onBack,
 }: {
   readonly finishSignIn: FinishSignInAction;
   readonly onSignedIn: () => void;
   /** The server no longer waits for the code, so the member starts the sign-in again. */
   readonly onExpired: () => void;
+  readonly onBack: () => void;
 }) {
   const { _ } = useLingui();
   const [codesLeft, setCodesLeft] = useState<number | null>(null);
@@ -61,7 +63,7 @@ export default function TotpStep({
       <section className="flex flex-col gap-6 font-sans text-fs-md text-ink">
         <PageTitle>{_(messages.usedTitle)}</PageTitle>
         <output className="font-semibold">
-          {_({ ...messages.left, values: { count: codesLeft } })}
+          {_({ ...codesLeftMessage, values: { count: codesLeft } })}
         </output>
         <p>{_(messages.usedBody)}</p>
         <div>
@@ -83,7 +85,11 @@ export default function TotpStep({
         onFailed={(kind) => {
           if (endsSession(kind)) onExpired();
         }}
-      />
+      >
+        <Button variant="ghost" onPress={onBack}>
+          {_(messages.back)}
+        </Button>
+      </CodeForm>
     </section>
   );
 }

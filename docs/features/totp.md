@@ -5,11 +5,11 @@
 ## Sub-features
 
 - `totp.enable`：成員在 `/settings` 掃描 QR code 或輸入金鑰，再輸入 TOTP 碼。碼正確時，TOTP 啟用，頁面顯示一次 10 個復原碼。碼錯誤時，TOTP 沒有啟用。
-- `totp.sign-in`：成員啟用 TOTP 後，`POST /api/v1/session` 在密碼正確時回 `202`，並設定 cookie `__Host-selah_pending_sign_in`，它的 `Max-Age` 是 600。這時需要登入的 API 仍回 `401`。`POST /api/v1/session/totp` 收到正確的碼後才設定 cookie `__Host-selah_session`。登入連結、Google 與 App 的登入頁也要求 TOTP 碼。
+- `totp.sign-in`：成員啟用 TOTP 後，`POST /api/v1/session` 在密碼正確時回 `202`，並設定 cookie `__Host-selah_pending_sign_in`，它的 `Max-Age` 是 600。這時需要登入的 API 仍回 `401`。`POST /api/v1/session/totp` 收到正確的碼後才設定 cookie `__Host-selah_session`。登入連結、Google 與 App 的登入頁也要求 TOTP 碼。成員在輸入碼的畫面按下「回到登入」時，頁面顯示登入頁。
 - `totp.once`：同一個 TOTP 碼只能使用一次。第二次使用時，API 回 `422`。
 - `totp.recovery-code`：成員能以一個復原碼代替 TOTP 碼。用過的復原碼不能再使用。登入後，頁面顯示剩下的復原碼數量。
 - `totp.rate-limit`：一位成員在 15 分鐘內輸入 5 次錯誤的碼後，下一次輸入回 `429` 與 `Retry-After`，即使碼正確也一樣。登入與個人設定的次數合併計算。輸入正確的碼不清除先前的錯誤次數。
-- `totp.manage`：成員停用 TOTP 或重新產生復原碼時，先輸入目前的 TOTP 碼或一個復原碼。重新產生後，舊的復原碼全部失效。
+- `totp.manage`：成員停用 TOTP 或重新產生復原碼時，先輸入目前的 TOTP 碼或一個復原碼。重新產生後，舊的復原碼全部失效。TOTP 已在另一個分頁改變時，頁面顯示新的狀態。工作階段已結束時，頁面顯示登入頁。
 - `totp.create-admin`：`selah create-admin` 移除這位管理者的 TOTP 與復原碼。
 - `totp.audit`：啟用 TOTP、停用 TOTP、重新產生復原碼與以復原碼登入，各在活動紀錄寫一筆。
 - `totp.key`：`selah generate-key` 印出 256-bit 金鑰。沒有 `auth.totp_key` 時，`selah serve` 結束，log 寫出這個 key 與產生它的指令。資料庫只存加密的 TOTP secret 與復原碼的 hash。
@@ -41,4 +41,4 @@ Scenario：
 - 錯誤的碼的次數存在 `selah serve` 的記憶體，以成員計算。`totp.spec.ts` 每次執行用新的 email。
 - 每個 client IP 每分鐘最多 20 次密碼登入。在 1 分鐘內重跑多個 spec 時，登入可能回 `429`，原因不在 feature。
 - 執行 E2E 的主機與 server 的時間相差超過 30 秒時，正確的 TOTP 碼也被拒絕。
-- Server 重新啟動時換了 `auth.totp_key` 後，已啟用 TOTP 的成員不能以 TOTP 碼登入。
+- Server 重新啟動時換了 `auth.totp_key` 後，已啟用 TOTP 的成員不能以 TOTP 碼登入，但仍能以復原碼登入。
