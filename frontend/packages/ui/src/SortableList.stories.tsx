@@ -13,6 +13,7 @@ import {
   expectFocusTarget,
   expectMeasures,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const songs: readonly SortableItem[] = [
   { id: "grace", textValue: "Amazing Grace" },
@@ -33,11 +34,14 @@ function Reorderable(args: Readonly<SortableListProps<SortableItem>>) {
 const meta = {
   component: SortableList,
   args: {
-    "aria-label": "Playlist",
+    "aria-label": text("歌單", "Playlist"),
     items: songs,
     onReorder: () => undefined,
     movedMessage: (item, position, count) =>
-      `${item.textValue}, ${position} of ${count}`,
+      text(
+        `${item.textValue}，第 ${position} 首，共 ${count} 首`,
+        `${item.textValue}, ${position} of ${count}`,
+      ),
     children: (item) => (
       <GridListItem key={item.id} id={item.id}>
         {item.textValue}
@@ -122,7 +126,7 @@ export const Keyboard: Story = {
       "It Is Well with My Soul",
     );
     await expect(screen.getByRole("status")).toHaveTextContent(
-      "Amazing Grace, 2 of 4",
+      text("Amazing Grace，第 2 首，共 4 首", "Amazing Grace, 2 of 4"),
     );
   },
 };
@@ -169,7 +173,7 @@ export const Drag: Story = {
       "It Is Well with My Soul",
     );
     await expect(screen.getByRole("status")).toHaveTextContent(
-      "Amazing Grace, 3 of 4",
+      text("Amazing Grace，第 3 首，共 4 首", "Amazing Grace, 3 of 4"),
     );
   },
 };

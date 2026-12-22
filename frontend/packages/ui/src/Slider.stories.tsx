@@ -11,11 +11,12 @@ import {
   tabTo,
   visiblePartOf,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: Slider,
   args: {
-    label: "縮放",
+    label: text("縮放", "Zoom"),
     defaultValue: 100,
     minValue: 50,
     maxValue: 200,

@@ -9,6 +9,7 @@ import {
   hover,
   tabTo,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const onCancel = fn();
 const onDone = fn();
@@ -16,9 +17,9 @@ const onDone = fn();
 const meta = {
   component: EditBar,
   args: {
-    status: "3 項修改尚未儲存",
-    cancelLabel: "取消",
-    doneLabel: "完成",
+    status: text("3 項修改尚未儲存", "3 changes are not saved"),
+    cancelLabel: text("取消", "Cancel"),
+    doneLabel: text("完成", "Done"),
     onCancel,
     onDone,
   },
@@ -43,21 +44,23 @@ export const DefaultDark: Story = {
 };
 
 export const Hover: Story = {
-  play: () => hover(() => screen.getByRole("button", { name: "完成" })),
+  play: () =>
+    hover(() => screen.getByRole("button", { name: text("完成", "Done") })),
 };
 
 export const Pressed: Story = {
-  play: () => holdPress(() => screen.getByRole("button", { name: "完成" })),
+  play: () =>
+    holdPress(() => screen.getByRole("button", { name: text("完成", "Done") })),
 };
 
 export const DoneDisabled: Story = {
-  args: { status: "儲存中", isDoneDisabled: true },
+  args: { status: text("儲存中", "Saving"), isDoneDisabled: true },
 };
 
 export const Keyboard: Story = {
   tags: ["!dev"],
   play: async () => {
-    const buttons = ["取消", "完成"].map(
+    const buttons = [text("取消", "Cancel"), text("完成", "Done")].map(
       (name) => () => screen.getByRole("button", { name }),
     );
     for (const button of buttons) {
@@ -71,7 +74,10 @@ export const Keyboard: Story = {
   },
 };
 
-const titled = [<b key="title">奇異恩典</b>, " 有 3 項修改尚未儲存"] as const;
+const titled = [
+  <b key="title">{text("奇異恩典", "Amazing Grace")}</b>,
+  text(" 有 3 項修改尚未儲存", "has 3 changes that are not saved"),
+] as const;
 
 // Issue #159: a gold dot comes before the state, and the title in the state has the color of the text.
 export const WithTitle: Story = {
@@ -84,10 +90,13 @@ export const WithTitle: Story = {
       backgroundColor: "gold",
     });
     await expectMeasures(status, { fontSize: "fs-xs", color: "ink-mute" });
-    await expectMeasures(() => screen.getByText("奇異恩典"), {
-      color: "ink",
-      fontWeight: 500,
-    });
+    await expectMeasures(
+      () => screen.getByText(text("奇異恩典", "Amazing Grace")),
+      {
+        color: "ink",
+        fontWeight: 500,
+      },
+    );
   },
 };
 export const WithTitleDark: Story = { ...WithTitle, ...dark };

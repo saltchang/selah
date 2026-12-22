@@ -3,7 +3,9 @@ import { expectMeasures } from "@selah/ui/storyChecks";
 import { expect, screen } from "storybook/test";
 import { Logo } from "./Logo";
 
-const meta = { component: Logo } satisfies Meta<typeof Logo>;
+const meta = { component: Logo, tags: ["untranslated"] } satisfies Meta<
+  typeof Logo
+>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -22,11 +22,12 @@ import {
   hover,
   tabTo,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const works = [
-  { id: "amazing-grace", name: "奇異恩典" },
-  { id: "how-great", name: "你真偉大" },
-  { id: "in-christ-alone", name: "唯獨基督" },
+  { id: "amazing-grace", name: text("奇異恩典", "Amazing Grace") },
+  { id: "how-great", name: text("你真偉大", "How Great Thou Art") },
+  { id: "in-christ-alone", name: text("唯獨基督", "In Christ Alone") },
 ] as const;
 
 type Work = (typeof works)[number];
@@ -38,8 +39,8 @@ const firstOption = (): Element =>
 const meta = {
   component: ComboBox<Work>,
   args: {
-    label: "作品",
-    placeholder: "輸入作品名稱",
+    label: text("作品", "Work"),
+    placeholder: text("輸入作品名稱", "Type the name of a work"),
     items: works,
     children: (work: Readonly<Work>) => (
       <Option id={work.id}>{work.name}</Option>
@@ -57,7 +58,11 @@ export const Default: Story = {};
 export const DefaultDark: Story = { ...Default, ...dark };
 
 export const Hero: Story = {
-  args: { variant: "hero", label: "搜尋", placeholder: "作品、歌詞或經文" },
+  args: {
+    variant: "hero",
+    label: text("搜尋", "Search"),
+    placeholder: text("作品、歌詞或經文", "Works, lyrics or scripture"),
+  },
 };
 export const HeroDark: Story = { ...Hero, ...dark };
 
@@ -72,7 +77,10 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Invalid: Story = {
-  args: { isInvalid: true, errorMessage: "選一個曲庫中的作品" },
+  args: {
+    isInvalid: true,
+    errorMessage: text("選一個曲庫中的作品", "Pick a work in the library"),
+  },
 };
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
@@ -87,7 +95,7 @@ export const Keyboard: Story = {
     await screen.findByRole("listbox");
     await expectTarget(firstOption);
     await userEvent.keyboard("{ArrowDown}{Enter}");
-    await expect(input()).toHaveValue("你真偉大");
+    await expect(input()).toHaveValue(text("你真偉大", "How Great Thou Art"));
   },
 };
 
@@ -104,10 +112,10 @@ export const EnterWhileComposing: Story = {
       keyCode: 229,
       isComposing: true,
     });
-    await fireEvent.compositionEnd(input(), { data: "你" });
+    await fireEvent.compositionEnd(input(), { data: text("你", "How") });
     await expect(input()).toHaveValue("");
     await userEvent.keyboard("{Enter}");
-    await expect(input()).toHaveValue("你真偉大");
+    await expect(input()).toHaveValue(text("你真偉大", "How Great Thou Art"));
   },
 };
 
@@ -115,20 +123,21 @@ export const EnterWhileComposing: Story = {
 export const HeroSuggestions: Story = {
   args: {
     ...Hero.args,
-    clearLabel: "清除搜尋",
+    clearLabel: text("清除搜尋", "Clear the search"),
     children: (work: Readonly<Work>) => (
       <Option
         id={work.id}
         textValue={work.name}
         start={<Icon icon={Music} />}
-        description="詩歌"
+        description={text("詩歌", "hymn")}
       >
-        <Highlight text={work.name} match="恩典" />
+        <Highlight text={work.name} match={text("恩典", "Grace")} />
       </Option>
     ),
   },
   play: async () => {
-    const input = () => screen.getByRole("combobox", { name: "搜尋" });
+    const input = () =>
+      screen.getByRole("combobox", { name: text("搜尋", "Search") });
     await expectMeasures(fieldOf(input), {
       height: 60,
       borderColor: "ink-faint",
@@ -136,13 +145,13 @@ export const HeroSuggestions: Story = {
       gap: 12,
     });
     await expectMeasures(input, { fontSize: "fs-lg" });
-    await expectMeasures(() => screen.getByText("搜尋"), {
+    await expectMeasures(() => screen.getByText(text("搜尋", "Search")), {
       height: 1,
       width: 1,
     });
     await expect(screen.queryByRole("button")).toBeNull();
 
-    await userEvent.type(input(), "恩典");
+    await userEvent.type(input(), text("恩典", "Grace"));
     const list = await screen.findByRole("listbox");
     const popover = () => list.closest(".selah-popover") ?? list;
     await waitFor(() =>
@@ -160,7 +169,7 @@ export const HeroSuggestions: Story = {
       firstOption().id,
     );
     await expectMeasures(
-      () => screen.getAllByText("詩歌")[0] ?? firstOption(),
+      () => screen.getAllByText(text("詩歌", "hymn"))[0] ?? firstOption(),
       {
         fontSize: "fs-2xs",
         color: "ink-mute",
@@ -177,11 +186,14 @@ export const HeroClear: Story = {
   play: async () => {
     const input = () => screen.getByRole("combobox");
     await tabTo(input);
-    await userEvent.keyboard("恩典");
+    await userEvent.keyboard(text("恩典", "Grace"));
     await screen.findByRole("listbox");
     await userEvent.keyboard("{Enter}");
-    await expect(input()).toHaveValue("奇異恩典");
-    const clear = () => screen.getByRole("button", { name: "清除搜尋" });
+    await expect(input()).toHaveValue(text("奇異恩典", "Amazing Grace"));
+    const clear = () =>
+      screen.getByRole("button", {
+        name: text("清除搜尋", "Clear the search"),
+      });
     await expectTarget(clear);
     await userEvent.tab();
     await expect(clear()).toHaveFocus();
@@ -189,6 +201,10 @@ export const HeroClear: Story = {
     await userEvent.keyboard("{Enter}");
     await expect(input()).toHaveValue("");
     await expect(input()).toHaveFocus();
-    await expect(screen.queryByRole("button", { name: "清除搜尋" })).toBeNull();
+    await expect(
+      screen.queryByRole("button", {
+        name: text("清除搜尋", "Clear the search"),
+      }),
+    ).toBeNull();
   },
 };

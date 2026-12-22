@@ -16,6 +16,7 @@ import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { LyricSection } from "./LyricSection";
 import { ServiceChrome } from "./ServiceChrome";
 import { ServiceCounter, ServiceProgress } from "./ServiceProgress";
+import { text } from "@selah/ui/storyText";
 
 type Song = Readonly<{ id: string; title: string; key: string }>;
 
@@ -30,7 +31,7 @@ function Lyrics({ title }: Readonly<{ title: string }>) {
     <div className="px-6 py-32">
       <LyricSection
         size="service"
-        label="Verse 1"
+        label={text("第 1 節", "Verse 1")}
         lines={[
           { lyric: title },
           { lyric: "Praise to the Lord, the Almighty" },
@@ -39,7 +40,7 @@ function Lyrics({ title }: Readonly<{ title: string }>) {
       <LyricSection
         size="service"
         kind="chorus"
-        label="Chorus"
+        label={text("副歌", "Chorus")}
         lines={[{ lyric: "Holy, holy, holy" }]}
       />
     </div>
@@ -54,31 +55,37 @@ function Playlist() {
   return (
     <div className="h-dvh">
       <ServiceChrome
-        eyebrow="Service mode · Lyrics"
+        eyebrow={text("服事模式 · 歌詞", "Service mode · Lyrics")}
         title={song?.title ?? ""}
         subtitle={[<b key="key">{song?.key}</b>, "· 4/4 · 72"]}
         start={
-          <Button variant="icon" aria-label="Leave service mode">
+          <Button
+            variant="icon"
+            aria-label={text("離開服事模式", "Leave service mode")}
+          >
             <Icon icon={X} />
           </Button>
         }
         end={
-          <Button variant="icon" aria-label="Dark theme">
+          <Button variant="icon" aria-label={text("深色主題", "Dark theme")}>
             <Icon icon={Moon} />
           </Button>
         }
         footer={
           <div className="flex flex-col gap-2">
             <ServiceProgress
-              aria-label="Playlist progress"
+              aria-label={text("歌單進度", "Playlist progress")}
               position={index + 1}
               count={count}
-              valueText={`Song ${index + 1} of ${count}`}
+              valueText={text(
+                `第 ${index + 1} 首，共 ${count} 首`,
+                `Song ${index + 1} of ${count}`,
+              )}
             />
             <div className="flex items-center justify-end gap-2">
               <Button
                 variant="icon"
-                aria-label="Previous song"
+                aria-label={text("上一首", "Previous song")}
                 isDisabled={index === 0}
                 onPress={() => setIndex(index - 1)}
               >
@@ -87,7 +94,7 @@ function Playlist() {
               <ServiceCounter position={index + 1} count={count} />
               <Button
                 variant="icon"
-                aria-label="Next song"
+                aria-label={text("下一首", "Next song")}
                 isDisabled={index === count - 1}
                 onPress={() => setIndex(index + 1)}
               >
@@ -98,12 +105,17 @@ function Playlist() {
         }
       >
         <SwipePager
-          aria-label="Playlist"
+          aria-label={text("歌單", "Playlist")}
           hasMarkers={false}
           items={songs}
           index={index}
           onIndexChange={setIndex}
-          pageLabel={(position, total) => `Song ${position} of ${total}`}
+          pageLabel={(position, total) =>
+            text(
+              `第 ${position} 首，共 ${total} 首`,
+              `Song ${position} of ${total}`,
+            )
+          }
         >
           {(item) => <Lyrics title={item.title} />}
         </SwipePager>
@@ -122,7 +134,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const leave = () => screen.getByRole("button", { name: "Leave service mode" });
+const leave = () =>
+  screen.getByRole("button", {
+    name: text("離開服事模式", "Leave service mode"),
+  });
 
 const topBar = (): HTMLElement => {
   const element = screen.getByRole("heading").parentElement?.parentElement;
@@ -156,7 +171,9 @@ export const Default: Story = {
     const page = screen.getByRole("tabpanel").getBoundingClientRect();
     await expect(page.height).toBe(root().getBoundingClientRect().height);
     // A tap on the faded edge of the footer reaches the lyrics.
-    const next = screen.getByRole("button", { name: "Next song" });
+    const next = screen.getByRole("button", {
+      name: text("下一首", "Next song"),
+    });
     const footer = closest(() => next, ".selah-service-chrome-footer")();
     const { left, top } = footer.getBoundingClientRect();
     await expect(
@@ -168,11 +185,14 @@ export const Default: Story = {
       color: "gold-text",
       fontWeight: 500,
     });
-    await expectMeasures(() => screen.getByText("Service mode · Lyrics"), {
-      fontSize: 12,
-      letterSpacing: 2.16,
-      color: "service-ink-mute",
-    });
+    await expectMeasures(
+      () => screen.getByText(text("服事模式 · 歌詞", "Service mode · Lyrics")),
+      {
+        fontSize: 12,
+        letterSpacing: 2.16,
+        color: "service-ink-mute",
+      },
+    );
   },
 };
 export const Dark: Story = { ...Default, ...dark };
@@ -184,7 +204,7 @@ export const Disabled: Story = {
   tags: ["!dev"],
   play: async () => {
     await expect(
-      screen.getByRole("button", { name: "Previous song" }),
+      screen.getByRole("button", { name: text("上一首", "Previous song") }),
     ).toBeDisabled();
   },
 };
@@ -201,7 +221,7 @@ export const Keyboard: Story = {
     await expect(screen.getByRole("tabpanel")).toHaveFocus();
     await userEvent.tab();
     await expect(
-      screen.getByRole("button", { name: "Next song" }),
+      screen.getByRole("button", { name: text("下一首", "Next song") }),
     ).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard("{Enter}");
@@ -245,12 +265,18 @@ export const TitleStart: Story = {
         titleAlign="start"
         title="Amazing Grace"
         start={
-          <Button variant="icon-square" aria-label="Leave service mode">
+          <Button
+            variant="icon-square"
+            aria-label={text("離開服事模式", "Leave service mode")}
+          >
             <Icon icon={X} />
           </Button>
         }
         end={
-          <Button variant="icon-square" aria-label="Dark theme">
+          <Button
+            variant="icon-square"
+            aria-label={text("深色主題", "Dark theme")}
+          >
             <Icon icon={Moon} />
           </Button>
         }

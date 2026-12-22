@@ -11,10 +11,14 @@ import {
   hover,
   tabTo,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: SearchField,
-  args: { label: "篩選成員", placeholder: "姓名或 email" },
+  args: {
+    label: text("篩選成員", "Filter members"),
+    placeholder: text("姓名或 email", "Name or email"),
+  },
 } satisfies Meta<typeof SearchField>;
 
 export default meta;
@@ -26,7 +30,9 @@ const fieldOf = (find: Find): Find => closest(find, '[role="group"]');
 export const Empty: Story = {};
 export const EmptyDark: Story = { ...Empty, ...dark };
 
-export const WithValue: Story = { args: { defaultValue: "王小明" } };
+export const WithValue: Story = {
+  args: { defaultValue: text("王小明", "Grace Lin") },
+};
 export const WithValueDark: Story = { ...WithValue, ...dark };
 
 export const Hover: Story = {
@@ -44,7 +50,7 @@ export const Invalid: Story = {
   args: {
     defaultValue: "@",
     isInvalid: true,
-    errorMessage: "至少輸入 2 個字",
+    errorMessage: text("至少輸入 2 個字", "Type at least 2 characters"),
   },
 };
 export const InvalidDark: Story = { ...Invalid, ...dark };
@@ -57,7 +63,7 @@ export const Keyboard: Story = {
     await tabTo(input);
     await expectFocusRing(fieldOf(input));
     await expectTarget(fieldOf(input));
-    await userEvent.keyboard("王");
+    await userEvent.keyboard(text("王", "G"));
     await expectTarget(() => screen.getByRole("button"));
     await userEvent.keyboard("{Escape}");
     await expect(input()).toHaveValue("");
@@ -78,11 +84,7 @@ export const TraditionalChinese: Story = {
 
 export const English: Story = {
   tags: ["!dev"],
-  args: {
-    ...WithValue.args,
-    label: "Filter members",
-    placeholder: "Name or email",
-  },
+  ...WithValue,
   globals: { locale: "en" },
   play: async () => {
     await expect(
@@ -96,11 +98,16 @@ export const HiddenLabel: Story = {
   args: { isLabelHidden: true },
   play: async () => {
     await expect(
-      screen.getByRole("searchbox", { name: "篩選成員" }),
+      screen.getByRole("searchbox", {
+        name: text("篩選成員", "Filter members"),
+      }),
     ).toBeVisible();
-    await expectMeasures(() => screen.getByText("篩選成員"), {
-      height: 1,
-      width: 1,
-    });
+    await expectMeasures(
+      () => screen.getByText(text("篩選成員", "Filter members")),
+      {
+        height: 1,
+        width: 1,
+      },
+    );
   },
 };

@@ -3,25 +3,26 @@ import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { dark } from "./play";
 import { expectFocusTarget, expectMeasures } from "./storyChecks";
 import { Tab, TabList, TabPanel, Tabs } from "./Tabs";
+import { text } from "./storyText";
 
 const meta = {
   component: Tabs,
   args: {
     variant: "underline",
     children: [
-      <TabList key="list" aria-label="Work">
-        <Tab id="versions">Versions</Tab>
-        <Tab id="lyrics">Lyrics</Tab>
-        <Tab id="scores">Scores</Tab>
+      <TabList key="list" aria-label={text("作品", "Work")}>
+        <Tab id="versions">{text("版本", "Versions")}</Tab>
+        <Tab id="lyrics">{text("歌詞", "Lyrics")}</Tab>
+        <Tab id="scores">{text("樂譜", "Scores")}</Tab>
       </TabList>,
       <TabPanel key="versions" id="versions">
-        Three versions.
+        {text("三個版本。", "Three versions.")}
       </TabPanel>,
       <TabPanel key="lyrics" id="lyrics">
-        Lyrics in two languages.
+        {text("兩種語言的歌詞。", "Lyrics in two languages.")}
       </TabPanel>,
       <TabPanel key="scores" id="scores">
-        Two scores.
+        {text("兩份樂譜。", "Two scores.")}
       </TabPanel>,
     ],
   },
@@ -34,7 +35,9 @@ type Story = StoryObj<typeof meta>;
 // first tab did not line up with the content under it.
 export const Underline: Story = {
   play: async () => {
-    const tab = await screen.findByRole("tab", { name: "Versions" });
+    const tab = await screen.findByRole("tab", {
+      name: text("版本", "Versions"),
+    });
     await expectMeasures(() => tab, {
       height: 44,
       paddingInline: 12,
@@ -68,7 +71,9 @@ export const UnderlineDark: Story = { ...Underline, ...dark };
 export const Segmented: Story = {
   args: { variant: "segmented" },
   play: async () => {
-    const tab = await screen.findByRole("tab", { name: "Lyrics" });
+    const tab = await screen.findByRole("tab", {
+      name: text("歌詞", "Lyrics"),
+    });
     await expectMeasures(() => tab, { fontSize: 15 });
     const panel = await screen.findByRole("tabpanel");
     await expectMeasures(() => panel, { fontSize: "fs-md" });
@@ -79,7 +84,9 @@ export const SegmentedDark: Story = { ...Segmented, ...dark };
 export const Hovered: Story = {
   args: { variant: "segmented" },
   play: async () => {
-    await userEvent.hover(await screen.findByRole("tab", { name: "Lyrics" }));
+    await userEvent.hover(
+      await screen.findByRole("tab", { name: text("歌詞", "Lyrics") }),
+    );
   },
 };
 
@@ -88,7 +95,7 @@ export const Pressed: Story = {
   play: async () => {
     await userEvent.pointer({
       keys: "[MouseLeft>]",
-      target: await screen.findByRole("tab", { name: "Lyrics" }),
+      target: await screen.findByRole("tab", { name: text("歌詞", "Lyrics") }),
     });
   },
 };
@@ -99,17 +106,19 @@ export const Keyboard: Story = {
   tags: ["!dev"],
   args: { variant: "segmented" },
   play: async () => {
-    const versions = await screen.findByRole("tab", { name: "Versions" });
+    const versions = await screen.findByRole("tab", {
+      name: text("版本", "Versions"),
+    });
     await userEvent.tab();
     await expect(versions).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard("{ArrowRight}");
-    const lyrics = screen.getByRole("tab", { name: "Lyrics" });
+    const lyrics = screen.getByRole("tab", { name: text("歌詞", "Lyrics") });
     await expect(lyrics).toHaveFocus();
     await expectFocusTarget();
     await expect(lyrics).toHaveAttribute("aria-selected", "true");
     await expect(screen.getByRole("tabpanel")).toHaveTextContent(
-      "Lyrics in two languages.",
+      text("兩種語言的歌詞。", "Lyrics in two languages."),
     );
   },
 };
@@ -118,4 +127,10 @@ export const UnderlineKeyboard: Story = {
   tags: ["!dev"],
   ...Keyboard,
   args: { variant: "underline" },
+  // The first tab starts 12 px before the list, so without the padding a part of its hit target is off the page.
+  render: (args) => (
+    <div className="p-4">
+      <Tabs {...args} />
+    </div>
+  ),
 };

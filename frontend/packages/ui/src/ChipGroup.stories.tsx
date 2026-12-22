@@ -3,25 +3,26 @@ import { expect, screen, userEvent } from "storybook/test";
 import { Chip, ChipGroup, type ChipGroupProps } from "./ChipGroup";
 import { dark } from "./play";
 import { expectFocusTarget, expectMeasures } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: ChipGroup,
   args: {
-    "aria-label": "Language",
+    "aria-label": text("語言", "Language"),
     selectionMode: "single",
     defaultSelectedKeys: ["zh"],
     children: [
       <Chip key="zh" id="zh">
-        Chinese
+        {text("中文", "Chinese")}
       </Chip>,
       <Chip key="en" id="en">
-        English
+        {text("英文", "English")}
       </Chip>,
       <Chip key="ja" id="ja">
-        Japanese
+        {text("日文", "Japanese")}
       </Chip>,
       <Chip key="ko" id="ko">
-        Korean
+        {text("韓文", "Korean")}
       </Chip>,
     ],
   },
@@ -39,7 +40,9 @@ type Story = StoryObj<typeof meta>;
 // Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
 export const Single: Story = {
   play: async () => {
-    const chip = await screen.findByRole("row", { name: "English" });
+    const chip = await screen.findByRole("row", {
+      name: text("英文", "English"),
+    });
     await expectMeasures(() => chip, { fontSize: 13 });
   },
 };
@@ -52,7 +55,9 @@ export const MultipleDark: Story = { ...Multiple, ...dark };
 
 export const Hovered: Story = {
   play: async () => {
-    await userEvent.hover(screen.getByRole("row", { name: "English" }));
+    await userEvent.hover(
+      screen.getByRole("row", { name: text("英文", "English") }),
+    );
   },
 };
 
@@ -60,7 +65,7 @@ export const Pressed: Story = {
   play: async () => {
     await userEvent.pointer({
       keys: "[MouseLeft>]",
-      target: screen.getByRole("row", { name: "English" }),
+      target: screen.getByRole("row", { name: text("英文", "English") }),
     });
   },
 };
@@ -71,11 +76,11 @@ export const Keyboard: Story = {
   tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
-    const chinese = screen.getByRole("row", { name: "Chinese" });
+    const chinese = screen.getByRole("row", { name: text("中文", "Chinese") });
     await expect(chinese).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard("{ArrowRight}");
-    const english = screen.getByRole("row", { name: "English" });
+    const english = screen.getByRole("row", { name: text("英文", "English") });
     await expect(english).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard(" ");
@@ -92,7 +97,7 @@ export const Keyboard: Story = {
 export const OneLetterKeyboard: Story = {
   tags: ["!dev"],
   args: {
-    "aria-label": "Key",
+    "aria-label": text("調性", "Key"),
     defaultSelectedKeys: [],
     children: [
       <Chip key="c" id="c">
@@ -114,14 +119,16 @@ export const OneLetterKeyboard: Story = {
 export const Dashed: Story = {
   args: { variant: "dashed" },
   play: async () => {
-    const chip = await screen.findByRole("row", { name: "English" });
+    const chip = await screen.findByRole("row", {
+      name: text("英文", "English"),
+    });
     await expectMeasures(() => chip, {
       height: 36,
       borderStyle: "dashed",
       borderColor: "line-strong",
       color: "ink-mute",
     });
-    const selected = screen.getByRole("row", { name: "Chinese" });
+    const selected = screen.getByRole("row", { name: text("中文", "Chinese") });
     await expectMeasures(() => selected, {
       borderStyle: "solid",
       borderColor: "primary",

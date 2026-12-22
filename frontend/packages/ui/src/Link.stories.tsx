@@ -9,12 +9,13 @@ import {
   hover,
   tabTo,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const onPress = fn();
 
 const meta = {
   component: Link,
-  args: { children: "第 2 版", onPress },
+  args: { children: text("第 2 版", "Version 2"), onPress },
 } satisfies Meta<typeof Link>;
 
 export default meta;
@@ -23,14 +24,18 @@ type Story = StoryObj<typeof meta>;
 const dark = { globals: { theme: "dark" } } as const;
 const chip = { args: { variant: "chip" } } as const;
 
-export const Inline: Story = { args: { children: "下載 PDF" } };
+export const Inline: Story = {
+  args: { children: text("下載 PDF", "Download the PDF") },
+};
 export const InlineDark: Story = { ...Inline, ...dark };
 
 // Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
 export const Chip: Story = {
   ...chip,
   play: async () => {
-    const link = await screen.findByRole("link", { name: "第 2 版" });
+    const link = await screen.findByRole("link", {
+      name: text("第 2 版", "Version 2"),
+    });
     await expectMeasures(() => link, { fontSize: 13 });
   },
 };
@@ -64,7 +69,7 @@ export const Keyboard: Story = {
 // WCAG 2.5.8 exempts a link in a sentence from the target size, so the test checks only the focus ring.
 export const InlineKeyboard: Story = {
   tags: ["!dev"],
-  args: { children: "下載 PDF" },
+  args: { children: text("下載 PDF", "Download the PDF") },
   play: async () => {
     const link = () => screen.getByRole("link");
     await tabTo(link);
@@ -76,7 +81,7 @@ export const InlineKeyboard: Story = {
 
 // Regression for issue #159: each text link had an underline, and a chip did not show that it is the current one.
 export const Plain: Story = {
-  args: { variant: "plain", children: "所有歌單" },
+  args: { variant: "plain", children: text("所有歌單", "All playlists") },
   play: async () => {
     const link = () => screen.getByRole("link");
     await expectMeasures(link, { fontSize: 13, color: "ink-mute" });

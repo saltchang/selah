@@ -6,10 +6,14 @@ import { Icon } from "./Icon";
 import { StateView } from "./StateView";
 import { dark } from "./play";
 import { closest, expectMeasures } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: StateView,
-  args: { state: "loading", title: "Loading the reports" },
+  args: {
+    state: "loading",
+    title: text("正在載入回報", "Loading the reports"),
+  },
 } satisfies Meta<typeof StateView>;
 
 export default meta;
@@ -21,8 +25,11 @@ export const LoadingDark: Story = { ...Loading, ...dark };
 export const Empty: Story = {
   args: {
     state: "empty",
-    title: "No reports match the filters.",
-    description: "Change the filters or show all the reports.",
+    title: text("沒有符合篩選條件的回報。", "No reports match the filters."),
+    description: text(
+      "變更篩選條件，或顯示所有回報。",
+      "Change the filters or show all the reports.",
+    ),
   },
 };
 export const EmptyDark: Story = { ...Empty, ...dark };
@@ -30,9 +37,14 @@ export const EmptyDark: Story = { ...Empty, ...dark };
 export const Error: Story = {
   args: {
     state: "error",
-    title: "The reports could not load.",
-    description: "Check the connection and try again.",
-    action: <Button variant="secondary">Try again</Button>,
+    title: text("無法載入回報。", "The reports could not load."),
+    description: text(
+      "請檢查連線，再試一次。",
+      "Check the connection and try again.",
+    ),
+    action: (
+      <Button variant="secondary">{text("再試一次", "Try again")}</Button>
+    ),
   },
 };
 export const ErrorDark: Story = { ...Error, ...dark };
@@ -40,8 +52,11 @@ export const ErrorDark: Story = { ...Error, ...dark };
 export const Done: Story = {
   args: {
     state: "done",
-    title: "The report is sent.",
-    description: "The worship team reads it within a week.",
+    title: text("回報已送出。", "The report is sent."),
+    description: text(
+      "敬拜團隊會在一週內讀取。",
+      "The worship team reads it within a week.",
+    ),
   },
 };
 export const DoneDark: Story = { ...Done, ...dark };
@@ -52,11 +67,14 @@ export const Row: Story = {
     state: "empty",
     variant: "row",
     icon: <Icon icon={Disc3} />,
-    title: "No songs yet",
-    description: "Add versions from the library to this album.",
+    title: text("還沒有歌曲", "No songs yet"),
+    description: text(
+      "從曲庫把版本加入這張專輯。",
+      "Add versions from the library to this album.",
+    ),
   },
   play: async () => {
-    const title = screen.getByText("No songs yet");
+    const title = screen.getByText(text("還沒有歌曲", "No songs yet"));
     const row = closest(() => title, "[role=status]");
     await expectMeasures(row, {
       height: 77,
@@ -73,7 +91,13 @@ export const Row: Story = {
       color: "ink",
     });
     await expectMeasures(
-      () => screen.getByText("Add versions from the library to this album."),
+      () =>
+        screen.getByText(
+          text(
+            "從曲庫把版本加入這張專輯。",
+            "Add versions from the library to this album.",
+          ),
+        ),
       { fontSize: 12, color: "ink-mute" },
     );
   },
@@ -86,18 +110,24 @@ export const Page: Story = {
     state: "empty",
     variant: "page",
     icon: <Icon icon={SearchX} />,
-    title: "No results for “zzzz”",
-    description:
+    title: text("找不到「zzzz」", "No results for “zzzz”"),
+    description: text(
+      "請換一個關鍵字，或回報缺少的歌曲。搜尋範圍包括歌名、歌詞、作者與專輯。",
       "Try another keyword, or report the missing song. The search covers titles, lyrics, authors and albums.",
+    ),
     action: [
       <Button key="semantic" variant="secondary">
-        Search by meaning
+        {text("依意思搜尋", "Search by meaning")}
       </Button>,
-      <Button key="report">Report a missing song</Button>,
+      <Button key="report">
+        {text("回報缺少的歌曲", "Report a missing song")}
+      </Button>,
     ],
   },
   play: async () => {
-    const title = screen.getByText("No results for “zzzz”");
+    const title = screen.getByText(
+      text("找不到「zzzz」", "No results for “zzzz”"),
+    );
     await expectMeasures(() => title, {
       fontSize: "fs-2xl",
       color: "ink-soft",
@@ -110,12 +140,18 @@ export const Page: Story = {
       height: 56,
       color: "ink-faint",
     });
-    await expectMeasures(() => screen.getByText(/^Try another keyword/u), {
-      fontSize: "fs-xs",
-      color: "ink-mute",
-    });
+    await expectMeasures(
+      () =>
+        screen.getByText(
+          new RegExp(text("^請換一個關鍵字", "^Try another keyword"), "u"),
+        ),
+      {
+        fontSize: "fs-xs",
+        color: "ink-mute",
+      },
+    );
     const report = screen.getByRole("button", {
-      name: "Report a missing song",
+      name: text("回報缺少的歌曲", "Report a missing song"),
     });
     await expectMeasures(() => report.parentElement ?? report, { gap: 8 });
   },

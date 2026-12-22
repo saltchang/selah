@@ -3,10 +3,15 @@ import { expect, screen, userEvent } from "storybook/test";
 import { dark, viewport } from "./play";
 import { StatCard } from "./StatCard";
 import { closest, expectFocusTarget, expectMeasures } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: StatCard,
-  args: { label: "Works", value: "248", change: "+6 this month" },
+  args: {
+    label: text("作品", "Works"),
+    value: "248",
+    change: text("本月 +6", "+6 this month"),
+  },
   render: (args) => (
     <div className="max-w-xs p-1">
       <StatCard {...args} />
@@ -26,7 +31,8 @@ export const WithoutChangeDark: Story = { ...WithoutChange, ...dark };
 export const Link: Story = { args: { href: "#works" } };
 export const LinkDark: Story = { ...Link, ...dark };
 
-const card = () => screen.getByRole("link", { name: /Works/ });
+const card = () =>
+  screen.getByRole("link", { name: new RegExp(text("作品", "Works"), "u") });
 
 export const Hovered: Story = {
   ...Link,
@@ -68,10 +74,13 @@ export const Wide: Story = {
       paddingInline: 16,
       borderRadius: 6,
     });
-    await expectMeasures(() => screen.getByText("+6 this month"), {
-      fontSize: 12,
-      color: "ink-mute",
-    });
+    await expectMeasures(
+      () => screen.getByText(text("本月 +6", "+6 this month")),
+      {
+        fontSize: 12,
+        color: "ink-mute",
+      },
+    );
   },
 };
 export const WideDark: Story = {
@@ -81,8 +90,11 @@ export const WideDark: Story = {
 export const GoldChange: Story = {
   args: { changeTone: "gold" },
   play: async () => {
-    await expectMeasures(() => screen.getByText("+6 this month"), {
-      color: "gold-text",
-    });
+    await expectMeasures(
+      () => screen.getByText(text("本月 +6", "+6 this month")),
+      {
+        color: "gold-text",
+      },
+    );
   },
 };

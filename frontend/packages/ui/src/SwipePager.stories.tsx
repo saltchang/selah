@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { dark } from "./play";
 import { expectFocusTarget, holdPress, hover } from "./storyChecks";
 import { SwipePager, type SwipePagerProps } from "./SwipePager";
+import { text } from "./storyText";
 
 type Song = Readonly<{ id: string; title: string }>;
 
@@ -26,11 +27,12 @@ function Paged(args: Readonly<SwipePagerProps<Song>>) {
 const meta = {
   component: SwipePager,
   args: {
-    "aria-label": "Playlist",
+    "aria-label": text("歌單", "Playlist"),
     items: songs,
     index: 0,
     onIndexChange: () => undefined,
-    pageLabel: (position, count) => `${position} of ${count}`,
+    pageLabel: (position, count) =>
+      text(`第 ${position} 首，共 ${count} 首`, `${position} of ${count}`),
     children: (song) => (
       <div className="flex size-full items-center justify-center bg-paper-soft text-fs-xl text-ink">
         {song.title}
@@ -61,13 +63,20 @@ export const Dark: Story = dark;
 
 export const Second: Story = { args: { index: 1 } };
 
-export const Hovered: Story = { play: () => hover(marker("2 of 3")) };
-export const Pressed: Story = { play: () => holdPress(marker("2 of 3")) };
+export const Hovered: Story = {
+  play: () => hover(marker(text("第 2 首，共 3 首", "2 of 3"))),
+};
+export const Pressed: Story = {
+  play: () => holdPress(marker(text("第 2 首，共 3 首", "2 of 3"))),
+};
 
 export const Disabled: Story = {
   args: { isDisabled: true },
   play: async () => {
-    await expect(marker("2 of 3")()).toHaveAttribute("aria-disabled", "true");
+    await expect(marker(text("第 2 首，共 3 首", "2 of 3"))()).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await expect(getComputedStyle(track()).overflowX).toBe("hidden");
     const element = track();
     element.scrollBy({ left: element.clientWidth, behavior: "instant" });
@@ -80,16 +89,16 @@ export const Keyboard: Story = {
   tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
-    await expect(marker("1 of 3")()).toHaveFocus();
+    await expect(marker(text("第 1 首，共 3 首", "1 of 3"))()).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard("{ArrowRight}");
-    await expectOn(1, "2 of 3");
-    await expect(marker("2 of 3")()).toHaveFocus();
+    await expectOn(1, text("第 2 首，共 3 首", "2 of 3"));
+    await expect(marker(text("第 2 首，共 3 首", "2 of 3"))()).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard("{ArrowRight}");
-    await expectOn(2, "3 of 3");
+    await expectOn(2, text("第 3 首，共 3 首", "3 of 3"));
     await userEvent.keyboard("{ArrowLeft}");
-    await expectOn(1, "2 of 3");
+    await expectOn(1, text("第 2 首，共 3 首", "2 of 3"));
   },
 };
 
@@ -105,7 +114,7 @@ export const PageKeys: Story = {
     await expect(screen.getByRole("tabpanel")).toHaveFocus();
     const element = track();
     element.scrollBy({ left: element.clientWidth, behavior: "instant" });
-    await expectOn(1, "2 of 3");
+    await expectOn(1, text("第 2 首，共 3 首", "2 of 3"));
     await waitFor(async () =>
       expect(screen.getByRole("tabpanel")).toHaveFocus(),
     );
@@ -120,11 +129,14 @@ export const Swipe: Story = {
   play: async () => {
     const element = track();
     element.scrollBy({ left: element.clientWidth * 0.6, behavior: "instant" });
-    await expectOn(1, "2 of 3");
+    await expectOn(1, text("第 2 首，共 3 首", "2 of 3"));
     await waitFor(async () =>
       expect(element.scrollLeft).toBe(element.clientWidth),
     );
-    await expect(marker("2 of 3")()).toHaveAttribute("aria-selected", "true");
+    await expect(marker(text("第 2 首，共 3 首", "2 of 3"))()).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   },
 };
 
@@ -133,7 +145,9 @@ export const WithoutMarkers: Story = {
   args: { hasMarkers: false },
   play: async () => {
     await expect(screen.queryByRole("tab")).toBeNull();
-    const page = screen.getByRole("tabpanel", { name: "1 of 3" });
+    const page = screen.getByRole("tabpanel", {
+      name: text("第 1 首，共 3 首", "1 of 3"),
+    });
     await expect(page.getBoundingClientRect().height).toBe(
       track().parentElement?.getBoundingClientRect().height,
     );
@@ -141,6 +155,6 @@ export const WithoutMarkers: Story = {
     await expect(page).toHaveFocus();
     const element = track();
     element.scrollBy({ left: element.clientWidth, behavior: "instant" });
-    await expectOn(1, "2 of 3");
+    await expectOn(1, text("第 2 首，共 3 首", "2 of 3"));
   },
 };

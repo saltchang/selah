@@ -5,12 +5,13 @@ import { Dialog, DialogTrigger } from "./Dialog";
 import { dark, expectFocusedTarget } from "./play";
 import { Sheet, SheetTrigger } from "./Sheet";
 import { clearToasts, showToast, ToastRegion } from "./Toast";
+import { text } from "./storyText";
 
 const showTwo = () => {
-  showToast({ title: "The link is copied." });
+  showToast({ title: text("已複製連結。", "The link is copied.") });
   showToast({
-    title: "The version is published.",
-    description: "Members can open it now.",
+    title: text("已發布版本。", "The version is published."),
+    description: text("成員現在可以開啟它。", "Members can open it now."),
   });
   return clearToasts;
 };
@@ -23,9 +24,11 @@ const meta = {
     <>
       <Button
         variant="secondary"
-        onPress={() => showToast({ title: "The link is copied." })}
+        onPress={() =>
+          showToast({ title: text("已複製連結。", "The link is copied.") })
+        }
       >
-        Copy the link
+        {text("複製連結", "Copy the link")}
       </Button>
       <ToastRegion />
     </>
@@ -47,17 +50,19 @@ export const Keyboard: Story = {
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
     const message = await screen.findByRole("alert");
-    await expect(message).toHaveTextContent("The link is copied.");
-    await expectFocusedTarget("button", "Copy the link");
+    await expect(message).toHaveTextContent(
+      text("已複製連結。", "The link is copied."),
+    );
+    await expectFocusedTarget("button", text("複製連結", "Copy the link"));
     await userEvent.keyboard("{F6}");
     await expect(screen.getByRole("region")).toHaveFocus();
     await userEvent.tab();
     await expect(screen.getByRole("alertdialog")).toHaveFocus();
     await userEvent.tab();
-    await expectFocusedTarget("button", "關閉");
+    await expectFocusedTarget("button", text("關閉", "Close"));
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(message).not.toBeInTheDocument());
-    await expectFocusedTarget("button", "Copy the link");
+    await expectFocusedTarget("button", text("複製連結", "Copy the link"));
   },
 };
 
@@ -83,8 +88,10 @@ export const LocaleChinese: Story = {
 // Regression for issue #159: the scrim of an open dialog or sheet covered a toast.
 const expectToastOnTop = async () => {
   await screen.findByRole("dialog");
-  showToast({ title: "The changes are not saved." });
-  const message = await screen.findByText("The changes are not saved.");
+  showToast({ title: text("尚未儲存修改。", "The changes are not saved.") });
+  const message = await screen.findByText(
+    text("尚未儲存修改。", "The changes are not saved."),
+  );
   const { left, top, width, height } = message.getBoundingClientRect();
   const hit = document.elementFromPoint(left + width / 2, top + height / 2);
   await expect(hit?.closest(".selah-toast-region")).not.toBeNull();
@@ -96,8 +103,10 @@ export const OverDialog: Story = {
     <>
       <ToastRegion />
       <DialogTrigger defaultOpen>
-        <Button>Open</Button>
-        <Dialog title="Invite a member">The member gets an email.</Dialog>
+        <Button>{text("開啟", "Open")}</Button>
+        <Dialog title={text("邀請成員", "Invite a member")}>
+          {text("成員會收到一封 email。", "The member gets an email.")}
+        </Dialog>
       </DialogTrigger>
     </>
   ),
@@ -110,8 +119,10 @@ export const OverSheet: Story = {
     <>
       <ToastRegion />
       <SheetTrigger defaultOpen>
-        <Button>Open</Button>
-        <Sheet title="Add to a playlist">Pick the playlist.</Sheet>
+        <Button>{text("開啟", "Open")}</Button>
+        <Sheet title={text("加入歌單", "Add to a playlist")}>
+          {text("選擇歌單。", "Pick the playlist.")}
+        </Sheet>
       </SheetTrigger>
     </>
   ),

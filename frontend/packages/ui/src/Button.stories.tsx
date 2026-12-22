@@ -5,10 +5,11 @@ import { Icon } from "./Icon";
 import { dark, viewport } from "./play";
 import { expectFocusTarget, expectMeasures, expectTarget } from "./storyChecks";
 import { expect, screen, userEvent } from "storybook/test";
+import { text } from "./storyText";
 
 const meta = {
   component: Button,
-  args: { children: "Save" },
+  args: { children: text("儲存", "Save") },
 } satisfies Meta<typeof Button>;
 
 export default meta;
@@ -20,18 +21,20 @@ export const PrimaryDark: Story = { ...Primary, ...dark };
 export const Secondary: Story = { args: { variant: "secondary" } };
 export const SecondaryDark: Story = { ...Secondary, ...dark };
 
-export const Ghost: Story = { args: { variant: "ghost", children: "Cancel" } };
+export const Ghost: Story = {
+  args: { variant: "ghost", children: text("取消", "Cancel") },
+};
 export const GhostDark: Story = { ...Ghost, ...dark };
 
 export const Danger: Story = {
-  args: { variant: "danger", children: "Delete" },
+  args: { variant: "danger", children: text("刪除", "Delete") },
 };
 export const DangerDark: Story = { ...Danger, ...dark };
 
 export const IconOnly: Story = {
   args: {
     variant: "icon",
-    "aria-label": "Search",
+    "aria-label": text("搜尋", "Search"),
     children: <Icon icon={Search} />,
   },
 };
@@ -43,20 +46,23 @@ export const Floating: Story = {
     children: (
       <>
         <Icon icon={Plus} />
-        Playlist
+        {text("歌單", "Playlist")}
       </>
     ),
   },
 };
 export const FloatingDark: Story = { ...Floating, ...dark };
 
-export const Chip: Story = { args: { variant: "chip", children: "PDF" } };
-export const ChipDark: Story = { ...Chip, ...dark };
+export const Chip: Story = {
+  tags: ["untranslated"],
+  args: { variant: "chip", children: "PDF" },
+};
+export const ChipDark: Story = { tags: ["untranslated"], ...Chip, ...dark };
 
 // A chip is 36 px high; its transparent area must make the hit target 44 px high, including the border. A one-letter
 // label, such as a key, keeps the chip narrowest.
 export const ChipKeyboard: Story = {
-  tags: ["!dev"],
+  tags: ["!dev", "untranslated"],
   args: { variant: "chip", children: "G" },
   render: (args: Readonly<ButtonProps>) => (
     <div className="p-2">
@@ -78,12 +84,14 @@ export const FontSize: Story = {
   tags: ["!dev"],
   render: () => (
     <div className="flex gap-2 p-2">
-      <Button variant="primary">Save</Button>
+      <Button variant="primary">{text("儲存", "Save")}</Button>
       <Button variant="chip">PDF</Button>
     </div>
   ),
   play: async () => {
-    const save = await screen.findByRole("button", { name: "Save" });
+    const save = await screen.findByRole("button", {
+      name: text("儲存", "Save"),
+    });
     await expectMeasures(() => save, { fontSize: 14 });
     const pdf = screen.getByRole("button", { name: "PDF" });
     await expectMeasures(() => pdf, { fontSize: 13 });
@@ -97,36 +105,38 @@ export const Variants: Story = {
       <Button variant="chip">
         <>
           <Icon icon={Pencil} tone="gold" />
-          Edit
+          {text("編輯", "Edit")}
         </>
       </Button>
       <Button variant="dashed">
         <>
           <Icon icon={Plus} />
-          Add from library
+          {text("從曲庫加入", "Add from library")}
         </>
       </Button>
-      <Button variant="dashed-large">New playlist</Button>
-      <Button variant="dashed-icon" aria-label="Add member">
+      <Button variant="dashed-large">{text("新增歌單", "New playlist")}</Button>
+      <Button variant="dashed-icon" aria-label={text("新增成員", "Add member")}>
         <Icon icon={Plus} />
       </Button>
       <Button variant="dashed-row">
         <>
           <Icon icon={Plus} />
-          Add section
+          {text("新增段落", "Add section")}
         </>
       </Button>
-      <Button variant="danger-text">Delete playlist</Button>
-      <Button variant="icon-square" aria-label="Dark theme">
+      <Button variant="danger-text">
+        {text("刪除歌單", "Delete playlist")}
+      </Button>
+      <Button variant="icon-square" aria-label={text("深色主題", "Dark theme")}>
         <Icon icon={Moon} />
       </Button>
       <Button variant="floating-card">
         <>
           <Icon icon={Plus} />
-          Playlist
+          {text("歌單", "Playlist")}
         </>
       </Button>
-      <Button variant="floating-icon" aria-label="Create">
+      <Button variant="floating-icon" aria-label={text("建立", "Create")}>
         <Icon icon={Plus} />
       </Button>
     </div>
@@ -135,14 +145,17 @@ export const Variants: Story = {
     const button = (name: string) => () => screen.getByRole("button", { name });
     const iconOf = (name: string) => () =>
       button(name)().querySelector("svg") ?? document.body;
-    await expectMeasures(button("Edit"), {
+    await expectMeasures(button(text("編輯", "Edit")), {
       height: 36,
       fontSize: 13,
       color: "ink-soft",
       borderColor: "line",
     });
-    await expectMeasures(iconOf("Edit"), { width: 14, color: "gold" });
-    await expectMeasures(button("Add from library"), {
+    await expectMeasures(iconOf(text("編輯", "Edit")), {
+      width: 14,
+      color: "gold",
+    });
+    await expectMeasures(button(text("從曲庫加入", "Add from library")), {
       height: 36,
       fontSize: 13,
       color: "ink-mute",
@@ -151,7 +164,7 @@ export const Variants: Story = {
       paddingInline: 16,
       gap: 8,
     });
-    await expectMeasures(button("New playlist"), {
+    await expectMeasures(button(text("新增歌單", "New playlist")), {
       height: 44,
       fontSize: 14,
       color: "ink-mute",
@@ -159,14 +172,14 @@ export const Variants: Story = {
       borderColor: "line",
       borderStyle: "dashed",
     });
-    await expectMeasures(button("Add member"), {
+    await expectMeasures(button(text("新增成員", "Add member")), {
       width: 32,
       height: 32,
       color: "ink-mute",
       borderColor: "line",
       borderStyle: "dashed",
     });
-    await expectMeasures(button("Add section"), {
+    await expectMeasures(button(text("新增段落", "Add section")), {
       width: 304,
       height: 52,
       fontSize: 14,
@@ -179,32 +192,32 @@ export const Variants: Story = {
       gap: 8,
       justifyContent: "start",
     });
-    await expectMeasures(button("Delete playlist"), {
+    await expectMeasures(button(text("刪除歌單", "Delete playlist")), {
       height: 44,
       fontSize: 14,
       color: "danger",
       borderColor: "transparent",
     });
-    await expectMeasures(button("Dark theme"), {
+    await expectMeasures(button(text("深色主題", "Dark theme")), {
       width: 44,
       height: 44,
       borderColor: "line",
       borderRadius: 6,
     });
-    await expectMeasures(button("Playlist"), {
+    await expectMeasures(button(text("歌單", "Playlist")), {
       height: 48,
       color: "ink",
       backgroundColor: "card",
     });
-    await expectMeasures(button("Create"), {
+    await expectMeasures(button(text("建立", "Create")), {
       width: 60,
       height: 60,
       color: "on-primary",
       backgroundColor: "primary",
     });
-    await expectTarget(button("Edit"));
-    await expectTarget(button("Add from library"));
-    await expectTarget(button("Add member"));
+    await expectTarget(button(text("編輯", "Edit")));
+    await expectTarget(button(text("從曲庫加入", "Add from library")));
+    await expectTarget(button(text("新增成員", "Add member")));
   },
 };
 export const VariantsDark: Story = { ...Variants, ...dark };
@@ -214,11 +227,12 @@ export const FloatingIconNarrow: Story = {
   ...viewport(1199),
   args: {
     variant: "floating-icon",
-    "aria-label": "New playlist",
+    "aria-label": text("新增歌單", "New playlist"),
     children: <Icon icon={Plus} />,
   },
   play: async () => {
-    const button = () => screen.getByRole("button", { name: "New playlist" });
+    const button = () =>
+      screen.getByRole("button", { name: text("新增歌單", "New playlist") });
     await expectMeasures(button, { width: 56, height: 56 });
   },
 };

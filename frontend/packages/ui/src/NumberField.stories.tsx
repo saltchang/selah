@@ -10,6 +10,7 @@ import {
   hover,
   tabTo,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: NumberField,
@@ -41,7 +42,13 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Invalid: Story = {
-  args: { isInvalid: true, errorMessage: "BPM 介於 20 與 300 之間" },
+  args: {
+    isInvalid: true,
+    errorMessage: text(
+      "BPM 介於 20 與 300 之間",
+      "The BPM is between 20 and 300",
+    ),
+  },
 };
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
@@ -53,8 +60,12 @@ export const Keyboard: Story = {
     await tabTo(input);
     await expectFocusRing(fieldOf(input));
     await expectTarget(fieldOf(input));
-    await expectTarget(() => screen.getByRole("button", { name: "放大 BPM" }));
-    await expectTarget(() => screen.getByRole("button", { name: "縮小 BPM" }));
+    await expectTarget(() =>
+      screen.getByRole("button", { name: text("放大 BPM", "Increase BPM") }),
+    );
+    await expectTarget(() =>
+      screen.getByRole("button", { name: text("縮小 BPM", "Decrease BPM") }),
+    );
     await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowDown}");
     await expect(input()).toHaveValue("73");
   },
@@ -62,7 +73,7 @@ export const Keyboard: Story = {
 
 // The buttons' names come from React Aria Components in the locale of the Storybook toolbar.
 export const TraditionalChinese: Story = {
-  tags: ["!dev"],
+  tags: ["!dev", "untranslated"],
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
     await expect(
@@ -75,7 +86,7 @@ export const TraditionalChinese: Story = {
 };
 
 export const English: Story = {
-  tags: ["!dev"],
+  tags: ["!dev", "untranslated"],
   globals: { locale: "en" },
   play: async () => {
     await expect(
@@ -90,7 +101,7 @@ export const English: Story = {
 // Issue #159: a year has no thousands separator and no minus and plus buttons.
 export const Year: Story = {
   args: {
-    label: "年份",
+    label: text("年份", "Year"),
     defaultValue: 2023,
     minValue: 1000,
     maxValue: 9999,
@@ -98,7 +109,7 @@ export const Year: Story = {
     hidesButtons: true,
   },
   play: async () => {
-    const input = screen.getByRole("textbox", { name: "年份" });
+    const input = screen.getByRole("textbox", { name: text("年份", "Year") });
     await expect(input).toHaveValue("2023");
     await expect(screen.queryByRole("button")).toBeNull();
     await expect(getComputedStyle(input).fontFamily).toContain(

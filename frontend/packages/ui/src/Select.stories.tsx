@@ -10,6 +10,7 @@ import {
   hover,
   tabTo,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const firstOption = (): Element =>
   within(screen.getByRole("listbox")).getAllByRole("option")[0] ??
@@ -18,16 +19,16 @@ const firstOption = (): Element =>
 const meta = {
   component: Select,
   args: {
-    label: "調性",
+    label: text("調性", "Key"),
     children: [
       <Option key="c" id="C">
-        C 大調
+        {text("C 大調", "C major")}
       </Option>,
       <Option key="d" id="D">
-        D 大調
+        {text("D 大調", "D major")}
       </Option>,
       <Option key="e" id="E">
-        E 大調
+        {text("E 大調", "E major")}
       </Option>,
     ],
   },
@@ -52,7 +53,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Invalid: Story = {
-  args: { isInvalid: true, errorMessage: "選一個調性" },
+  args: { isInvalid: true, errorMessage: text("選一個調性", "Pick a key") },
 };
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
@@ -69,7 +70,7 @@ export const Keyboard: Story = {
     await userEvent.keyboard("{ArrowDown}{Enter}");
     // The closing popover keeps its dismiss buttons until it has faded out.
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-    await expect(trigger()).toHaveTextContent("D 大調");
+    await expect(trigger()).toHaveTextContent(text("D 大調", "D major"));
   },
 };
 
@@ -98,7 +99,11 @@ export const English: Story = {
 export const Open: Story = {
   args: { defaultValue: "D" },
   play: async () => {
-    await userEvent.click(await screen.findByRole("button", { name: /調性/ }));
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(text("調性", "Key"), "u"),
+      }),
+    );
     await expectMeasures(firstOption, { fontSize: "fs-md" });
   },
 };
@@ -107,9 +112,16 @@ export const Open: Story = {
 export const HiddenLabel: Story = {
   args: { defaultValue: "D", isLabelHidden: true },
   play: async () => {
-    await expect(screen.getByRole("button", { name: /調性/ })).toBeVisible();
+    await expect(
+      screen.getByRole("button", {
+        name: new RegExp(text("調性", "Key"), "u"),
+      }),
+    ).toBeVisible();
     await expectMeasures(
-      () => screen.getByText("調性", { selector: ".selah-visually-hidden" }),
+      () =>
+        screen.getByText(text("調性", "Key"), {
+          selector: ".selah-visually-hidden",
+        }),
       { height: 1, width: 1 },
     );
   },

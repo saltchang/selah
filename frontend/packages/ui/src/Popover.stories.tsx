@@ -4,24 +4,25 @@ import { Button } from "./Button";
 import { DialogTrigger } from "./Dialog";
 import { dark, expectFocusedTarget } from "./play";
 import { Popover, type PopoverProps } from "./Popover";
+import { text } from "./storyText";
 
 const meta = {
   component: Popover,
   args: {
-    "aria-label": "Key",
+    "aria-label": text("調性", "Key"),
     children: [
       <p key="text" className="text-fs-sm text-ink-soft">
-        Pick the keys to show.
+        {text("選擇要顯示的調性。", "Pick the keys to show.")}
       </p>,
       <Button key="apply" variant="secondary" slot="close">
-        Apply
+        {text("套用", "Apply")}
       </Button>,
     ],
   },
   // isOpen opens the story's DialogTrigger, so Esc can still close the popover.
   render: ({ isOpen, ...args }: Readonly<PopoverProps>) => (
     <DialogTrigger defaultOpen={isOpen}>
-      <Button variant="secondary">Key</Button>
+      <Button variant="secondary">{text("調性", "Key")}</Button>
       <Popover {...args} />
     </DialogTrigger>
   ),
@@ -38,11 +39,13 @@ export const Keyboard: Story = {
   play: async () => {
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
-    const popover = await screen.findByRole("dialog", { name: "Key" });
+    const popover = await screen.findByRole("dialog", {
+      name: text("調性", "Key"),
+    });
     await userEvent.tab();
-    await expectFocusedTarget("button", "Apply");
+    await expectFocusedTarget("button", text("套用", "Apply"));
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(popover).not.toBeInTheDocument());
-    await expectFocusedTarget("button", "Key");
+    await expectFocusedTarget("button", text("調性", "Key"));
   },
 };

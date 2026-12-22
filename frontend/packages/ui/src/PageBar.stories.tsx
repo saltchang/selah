@@ -7,29 +7,30 @@ import { Icon } from "./Icon";
 import { PageBar } from "./PageBar";
 import { dark } from "./play";
 import { expectFocusTarget } from "./storyChecks";
+import { text } from "./storyText";
 
 const onBack = fn();
 
 const meta = {
   component: PageBar,
   args: {
-    back: { label: "返回", onPress: onBack },
+    back: { label: text("返回", "Back"), onPress: onBack },
     children: (
       <Breadcrumbs>
         <Breadcrumb id="work" href="#work">
-          奇異恩典
+          {text("奇異恩典", "Amazing Grace")}
         </Breadcrumb>
-        <Breadcrumb id="version">鋼琴版</Breadcrumb>
+        <Breadcrumb id="version">{text("鋼琴版", "Piano version")}</Breadcrumb>
       </Breadcrumbs>
     ),
     actions: [
-      <Button key="share" variant="icon" aria-label="分享">
+      <Button key="share" variant="icon" aria-label={text("分享", "Share")}>
         <Icon icon={Share2} />
       </Button>,
       <Button key="edit" variant="ghost">
         <>
           <Icon icon={Pencil} />
-          編輯
+          {text("編輯", "Edit")}
         </>
       </Button>,
     ],
@@ -43,7 +44,11 @@ export const Default: Story = {};
 export const DefaultDark: Story = { ...Default, ...dark };
 
 export const TitleOnly: Story = {
-  args: { back: undefined, actions: undefined, children: "歌單" },
+  args: {
+    back: undefined,
+    actions: undefined,
+    children: text("歌單", "Playlist"),
+  },
 };
 export const TitleOnlyDark: Story = { ...TitleOnly, ...dark };
 
@@ -51,10 +56,10 @@ export const Keyboard: Story = {
   tags: ["!dev"],
   play: async () => {
     for (const [role, name] of [
-      ["button", "返回"],
-      ["link", "奇異恩典"],
-      ["button", "分享"],
-      ["button", "編輯"],
+      ["button", text("返回", "Back")],
+      ["link", text("奇異恩典", "Amazing Grace")],
+      ["button", text("分享", "Share")],
+      ["button", text("編輯", "Edit")],
     ] as const) {
       await userEvent.tab();
       await expect(screen.getByRole(role, { name })).toHaveFocus();
@@ -63,7 +68,9 @@ export const Keyboard: Story = {
     for (let step = 0; step < 3; step += 1) {
       await userEvent.tab({ shift: true });
     }
-    await expect(screen.getByRole("button", { name: "返回" })).toHaveFocus();
+    await expect(
+      screen.getByRole("button", { name: text("返回", "Back") }),
+    ).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     await expect(onBack).toHaveBeenCalledOnce();
   },

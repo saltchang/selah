@@ -5,33 +5,52 @@ import { expect, screen, within } from "storybook/test";
 import { Card } from "./Card";
 import { dark } from "./play";
 import { closest, expectMeasures } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: ActivityList,
   args: {
-    "aria-label": "Recent activity",
+    "aria-label": text("最近的動態", "Recent activity"),
     events: [
       {
         id: "e1",
         icon: Plus,
         tone: "gold",
-        text: "Grace Lin added Amazing Grace",
-        meta: "Piano version · D",
+        text: text(
+          "Grace Lin 新增了 Amazing Grace",
+          "Grace Lin added Amazing Grace",
+        ),
+        meta: text("鋼琴版 · D", "Piano version · D"),
         time: { dateTime: "2026-12-16T09:30:00+08:00", label: "09:30" },
       },
       {
         id: "e2",
         icon: PenLine,
-        text: "Aaron Wu edited the lyrics of Holy, Holy, Holy",
-        time: { dateTime: "2026-12-15T18:02:00+08:00", label: "Yesterday" },
+        text: text(
+          "Aaron Wu 修改了 Holy, Holy, Holy 的歌詞",
+          "Aaron Wu edited the lyrics of Holy, Holy, Holy",
+        ),
+        time: {
+          dateTime: "2026-12-15T18:02:00+08:00",
+          label: text("昨天", "Yesterday"),
+        },
       },
       {
         id: "e3",
         icon: Flag,
         tone: "danger",
-        text: "Esther Chen reported a wrong chord",
-        meta: "Be Thou My Vision · verse 2",
-        time: { dateTime: "2026-12-12T20:15:00+08:00", label: "Dec 12" },
+        text: text(
+          "Esther Chen 回報和弦有錯",
+          "Esther Chen reported a wrong chord",
+        ),
+        meta: text(
+          "Be Thou My Vision · 第 2 節",
+          "Be Thou My Vision · verse 2",
+        ),
+        time: {
+          dateTime: "2026-12-12T20:15:00+08:00",
+          label: text("12 月 12 日", "Dec 12"),
+        },
       },
     ],
   },
@@ -92,21 +111,30 @@ export const TonesDark: Story = { ...Tones, ...dark };
 // Issue #159: the prototype's list of open reports has the kind of the report at the start of each row.
 export const WithBadge: Story = {
   args: {
-    "aria-label": "Open reports",
+    "aria-label": text("待處理的回報", "Open reports"),
     events: [
       {
         id: "r1",
-        badge: { children: "Missing score", tone: "gold-soft" },
+        badge: {
+          children: text("缺少樂譜", "Missing score"),
+          tone: "gold-soft",
+        },
         text: <b>Amazing Grace</b>,
-        meta: "The second page of the score is missing.",
+        meta: text(
+          "樂譜少了第 2 頁。",
+          "The second page of the score is missing.",
+        ),
         time: { dateTime: "2026-12-16T09:30:00+08:00", label: "09:30" },
       },
       {
         id: "r2",
-        badge: { children: "Typo", tone: "danger-soft" },
+        badge: { children: text("錯字", "Typo"), tone: "danger-soft" },
         text: <b>Be Thou My Vision</b>,
-        meta: "Verse 2 repeats a line.",
-        time: { dateTime: "2026-12-12T20:15:00+08:00", label: "Dec 12" },
+        meta: text("第 2 節有一行重複。", "Verse 2 repeats a line."),
+        time: {
+          dateTime: "2026-12-12T20:15:00+08:00",
+          label: text("12 月 12 日", "Dec 12"),
+        },
       },
     ],
   },
@@ -116,10 +144,14 @@ export const WithBadge: Story = {
     const left = (text: string) =>
       report.getByText(text).getBoundingClientRect().left;
     await expect(left("Amazing Grace")).toBe(
-      left("The second page of the score is missing."),
+      left(
+        text("樂譜少了第 2 頁。", "The second page of the score is missing."),
+      ),
     );
-    await expect(left("Missing score")).toBeLessThan(left("Amazing Grace"));
-    await expectMeasures(() => screen.getByText("Typo"), {
+    await expect(left(text("缺少樂譜", "Missing score"))).toBeLessThan(
+      left("Amazing Grace"),
+    );
+    await expectMeasures(() => screen.getByText(text("錯字", "Typo")), {
       color: "danger",
       backgroundColor: "danger-soft",
       borderColor: "transparent",

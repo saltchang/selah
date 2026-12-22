@@ -9,15 +9,16 @@ import {
   tabTo,
 } from "./storyChecks";
 import { TagField } from "./TagField";
+import { text } from "./storyText";
 
 const onChange = fn();
 
 const meta = {
   component: TagField,
   args: {
-    label: "主題",
-    description: "以逗號或 Enter 分隔",
-    defaultTags: ["恩典", "感恩"],
+    label: text("主題", "Topics"),
+    description: text("以逗號或 Enter 分隔", "Separate with a comma or Enter"),
+    defaultTags: [text("恩典", "Grace"), text("感恩", "Thanksgiving")],
     onChange,
   },
 } satisfies Meta<typeof TagField>;
@@ -43,10 +44,16 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Invalid: Story = {
-  args: { defaultTags: [], errorMessage: "至少加入一個主題" },
+  args: {
+    defaultTags: [],
+    errorMessage: text("至少加入一個主題", "Add at least one topic"),
+  },
   play: () =>
     expect(screen.getByRole("textbox")).toHaveAccessibleDescription(
-      "以逗號或 Enter 分隔 至少加入一個主題",
+      text(
+        "以逗號或 Enter 分隔 至少加入一個主題",
+        "Separate with a comma or Enter Add at least one topic",
+      ),
     ),
 };
 export const InvalidDark: Story = { ...Invalid, ...dark };
@@ -58,15 +65,21 @@ export const Keyboard: Story = {
     await tabTo(input);
     await expectFocusRing(input);
     await expectTarget(input);
-    await userEvent.keyboard("{End}聖靈，十字架{Enter}");
+    await userEvent.keyboard(
+      text("{End}聖靈，十字架{Enter}", "{End}Holy Spirit,Cross{Enter}"),
+    );
     await expect(onChange).toHaveBeenLastCalledWith([
-      "恩典",
-      "感恩",
-      "聖靈",
-      "十字架",
+      text("恩典", "Grace"),
+      text("感恩", "Thanksgiving"),
+      text("聖靈", "Holy Spirit"),
+      text("十字架", "Cross"),
     ]);
     await userEvent.keyboard("{Backspace}");
-    await expect(onChange).toHaveBeenLastCalledWith(["恩典", "感恩", "聖靈"]);
+    await expect(onChange).toHaveBeenLastCalledWith([
+      text("恩典", "Grace"),
+      text("感恩", "Thanksgiving"),
+      text("聖靈", "Holy Spirit"),
+    ]);
   },
 };
 
@@ -75,20 +88,27 @@ export const Removable: Story = {
   args: {
     description: undefined,
     isLabelHidden: true,
-    placeholder: "新增主題",
-    removeLabel: (tag: string) => `移除 ${tag}`,
+    placeholder: text("新增主題", "Add a topic"),
+    removeLabel: (tag: string) => text(`移除 ${tag}`, `Remove ${tag}`),
   },
   play: async () => {
-    const tag = () => screen.getByText("恩典", { selector: ".selah-tag" });
+    const tag = () =>
+      screen.getByText(text("恩典", "Grace"), { selector: ".selah-tag" });
     await expectMeasures(tag, { height: 32, borderRadius: 999 });
     await expect(
       getComputedStyle(screen.getByRole("textbox"), "::after").content,
-    ).toBe('"新增主題"');
-    await expectTarget(() => screen.getByRole("button", { name: "移除 恩典" }));
-    await userEvent.click(screen.getByRole("button", { name: "移除 恩典" }));
-    await expect(onChange).toHaveBeenLastCalledWith(["感恩"]);
+    ).toBe(text('"新增主題"', '"Add a topic"'));
+    await expectTarget(() =>
+      screen.getByRole("button", { name: text("移除 恩典", "Remove Grace") }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: text("移除 恩典", "Remove Grace") }),
+    );
+    await expect(onChange).toHaveBeenLastCalledWith([
+      text("感恩", "Thanksgiving"),
+    ]);
     await expect(
-      screen.queryByText("恩典", { selector: ".selah-tag" }),
+      screen.queryByText(text("恩典", "Grace"), { selector: ".selah-tag" }),
     ).toBeNull();
   },
 };

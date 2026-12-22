@@ -3,19 +3,20 @@ import { expect, screen, userEvent } from "storybook/test";
 import { Breadcrumb, Breadcrumbs, type BreadcrumbsProps } from "./Breadcrumbs";
 import { dark } from "./play";
 import { expectFocusTarget, expectMeasures } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: Breadcrumbs,
   args: {
     children: [
       <Breadcrumb key="library" id="library" href="#library">
-        Library
+        {text("曲庫", "Library")}
       </Breadcrumb>,
       <Breadcrumb key="work" id="work" href="#work">
         Amazing Grace
       </Breadcrumb>,
       <Breadcrumb key="version" id="version">
-        Piano version
+        {text("鋼琴版", "Piano version")}
       </Breadcrumb>,
     ],
   },
@@ -29,9 +30,13 @@ type Story = StoryObj<typeof meta>;
 // Issue #159: the prototype separates the pages with a slash, 8 px from the text at each side.
 export const Default: Story = {
   play: async () => {
-    const current = await screen.findByRole("link", { name: "Piano version" });
+    const current = await screen.findByRole("link", {
+      name: text("鋼琴版", "Piano version"),
+    });
     await expectMeasures(() => current, { opacity: 1, color: "ink" });
-    const library = await screen.findByRole("link", { name: "Library" });
+    const library = await screen.findByRole("link", {
+      name: text("曲庫", "Library"),
+    });
     const separators = screen.getAllByText("/");
     await expect(separators).toHaveLength(2);
     await expectMeasures(() => library, {
@@ -50,7 +55,9 @@ export const Dark: Story = { ...Default, ...dark };
 
 export const Hovered: Story = {
   play: async () => {
-    await userEvent.hover(await screen.findByRole("link", { name: "Library" }));
+    await userEvent.hover(
+      await screen.findByRole("link", { name: text("曲庫", "Library") }),
+    );
   },
 };
 
@@ -58,7 +65,9 @@ export const Pressed: Story = {
   play: async () => {
     await userEvent.pointer({
       keys: "[MouseLeft>]",
-      target: await screen.findByRole("link", { name: "Library" }),
+      target: await screen.findByRole("link", {
+        name: text("曲庫", "Library"),
+      }),
     });
   },
 };
@@ -74,7 +83,9 @@ export const Keyboard: Story = {
     </div>
   ),
   play: async () => {
-    const library = await screen.findByRole("link", { name: "Library" });
+    const library = await screen.findByRole("link", {
+      name: text("曲庫", "Library"),
+    });
     await userEvent.tab();
     await expect(library).toHaveFocus();
     await expectFocusTarget();
@@ -84,7 +95,7 @@ export const Keyboard: Story = {
     ).toHaveFocus();
     await expectFocusTarget();
     await expect(
-      screen.getByRole("link", { name: "Piano version" }),
+      screen.getByRole("link", { name: text("鋼琴版", "Piano version") }),
     ).toHaveAttribute("aria-current", "page");
   },
 };
@@ -117,7 +128,9 @@ export const Underlined: Story = {
     const work = await screen.findByRole("link", { name: "Amazing Grace" });
     await expectMeasures(() => work, { color: "ink-soft" });
     await expect(getComputedStyle(work).textDecorationLine).toBe("underline");
-    const current = screen.getByRole("link", { name: "Piano version" });
+    const current = screen.getByRole("link", {
+      name: text("鋼琴版", "Piano version"),
+    });
     await expectMeasures(() => current, { color: "ink" });
     await expect(getComputedStyle(current).textDecorationLine).toBe("none");
   },

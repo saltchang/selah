@@ -15,6 +15,7 @@ import {
   type LibraryPickerProps,
   type PickerWork,
 } from "./LibraryPicker";
+import { text } from "@selah/ui/storyText";
 
 const works: readonly PickerWork[] = [
   {
@@ -22,15 +23,29 @@ const works: readonly PickerWork[] = [
     title: "Amazing Grace",
     subtitle: "John Newton",
     versions: [
-      { id: "v1", label: "Piano · English", meta: "D · PDF" },
-      { id: "v2", label: "Guitar · 華語", meta: "C · Chords" },
+      {
+        id: "v1",
+        label: text("鋼琴 · 英文", "Piano · English"),
+        meta: "D · PDF",
+      },
+      {
+        id: "v2",
+        label: text("Guitar · 華語", "Guitar · Mandarin"),
+        meta: text("C · 和弦譜", "C · Chords"),
+      },
     ],
   },
   {
     id: "w2",
     title: "Be Thou My Vision",
-    subtitle: "Irish hymn",
-    versions: [{ id: "v3", label: "Piano · English", meta: "Eb · PDF" }],
+    subtitle: text("愛爾蘭聖詩", "Irish hymn"),
+    versions: [
+      {
+        id: "v3",
+        label: text("鋼琴 · 英文", "Piano · English"),
+        meta: "Eb · PDF",
+      },
+    ],
   },
 ];
 
@@ -40,7 +55,9 @@ function Picker(props: Readonly<LibraryPickerProps>) {
   const [isOpen, setOpen] = useState(props.isOpen);
   return (
     <>
-      <Button onPress={() => setOpen(true)}>Add songs</Button>
+      <Button onPress={() => setOpen(true)}>
+        {text("加入歌曲", "Add songs")}
+      </Button>
       <LibraryPicker
         {...props}
         isOpen={isOpen}
@@ -59,11 +76,11 @@ function Picker(props: Readonly<LibraryPickerProps>) {
 const meta = {
   component: LibraryPicker,
   args: {
-    title: "Add from the library",
+    title: text("從曲庫加入", "Add from the library"),
     isOpen: true,
     onOpenChange: () => undefined,
     search: {
-      label: "Search the library",
+      label: text("搜尋曲庫", "Search the library"),
       value: "",
       onChange: () => undefined,
     },
@@ -73,10 +90,10 @@ const meta = {
     onSelectionChange: () => undefined,
     empty: (
       <p className="py-6 text-center text-fs-sm text-ink-mute">
-        No works match.
+        {text("沒有符合的作品。", "No works match.")}
       </p>
     ),
-    doneLabel: "Done",
+    doneLabel: text("完成", "Done"),
   },
   render: (args: Readonly<LibraryPickerProps>) => <Picker {...args} />,
 } satisfies Meta<typeof LibraryPicker>;
@@ -89,7 +106,7 @@ export const Wide: Story = {
   ...viewport(1200),
   play: async () => {
     const dialog = await screen.findByRole("dialog", {
-      name: "Add from the library",
+      name: text("從曲庫加入", "Add from the library"),
     });
     await expect(dialog.getBoundingClientRect().bottom).toBeLessThan(
       innerHeight,
@@ -105,7 +122,7 @@ export const Narrow: Story = {
   ...viewport(767),
   play: async () => {
     const sheet = await screen.findByRole("dialog", {
-      name: "Add from the library",
+      name: text("從曲庫加入", "Add from the library"),
     });
     await waitFor(() =>
       expect(sheet.getBoundingClientRect().bottom).toBe(innerHeight),
@@ -131,7 +148,7 @@ export const Empty: Story = {
   ...viewport(1200),
   args: {
     search: {
-      label: "Search the library",
+      label: text("搜尋曲庫", "Search the library"),
       value: "zzz",
       onChange: () => undefined,
     },
@@ -179,12 +196,12 @@ export const Keyboard: Story = {
   ...viewport(1200),
   play: async () => {
     const dialog = await screen.findByRole("dialog", {
-      name: "Add from the library",
+      name: text("從曲庫加入", "Add from the library"),
     });
     await waitFor(() => expect(dialog).toHaveFocus());
     await userEvent.tab();
     const search = screen.getByRole("searchbox", {
-      name: "Search the library",
+      name: text("搜尋曲庫", "Search the library"),
     });
     await expect(search).toHaveFocus();
     const field = closest(() => search, '[role="group"]');
@@ -199,7 +216,9 @@ export const Keyboard: Story = {
     await userEvent.keyboard("{Enter}");
     await expect(work).toHaveAttribute("aria-expanded", "true");
     await userEvent.tab();
-    const version = screen.getByRole("row", { name: /Piano · English/ });
+    const version = screen.getByRole("row", {
+      name: new RegExp(text("鋼琴 · 英文", "Piano · English"), "u"),
+    });
     await expect(version).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard(" ");
@@ -212,7 +231,7 @@ const clearName = (locale: string, name: string): Story => ({
   globals: { ...viewport(1200).globals, locale },
   args: {
     search: {
-      label: "Search the library",
+      label: text("搜尋曲庫", "Search the library"),
       value: "grace",
       onChange: () => undefined,
     },

@@ -4,24 +4,28 @@ import { Button } from "./Button";
 import { dark, expectFocusedTarget, expectHidden, viewport } from "./play";
 import { Sheet, type SheetProps, SheetTrigger } from "./Sheet";
 import { closest, expectMeasures } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: Sheet,
   args: {
-    title: "Add to a playlist",
+    title: text("加入歌單", "Add to a playlist"),
     children: [
       <p key="text" className="text-fs-sm text-ink-soft">
-        Pick the playlist for this version.
+        {text(
+          "選擇這個版本要加入的歌單。",
+          "Pick the playlist for this version.",
+        )}
       </p>,
       <Button key="done" slot="close">
-        Done
+        {text("完成", "Done")}
       </Button>,
     ],
   },
   // isOpen opens the story's SheetTrigger, so Esc and the buttons can still close the sheet.
   render: ({ isOpen, ...args }: Readonly<SheetProps>) => (
     <SheetTrigger defaultOpen={isOpen}>
-      <Button>Add</Button>
+      <Button>{text("加入", "Add")}</Button>
       <Sheet {...args} />
     </SheetTrigger>
   ),
@@ -42,7 +46,10 @@ export const Panel: Story = {
     position: "panel",
     children: (
       <p className="p-6 text-fs-sm text-ink-soft">
-        DetailLayout lays out the panel.
+        {text(
+          "DetailLayout 排出這個面板。",
+          "DetailLayout lays out the panel.",
+        )}
       </p>
     ),
   },
@@ -55,15 +62,15 @@ export const Keyboard: Story = {
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
     const sheet = await screen.findByRole("dialog", {
-      name: "Add to a playlist",
+      name: text("加入歌單", "Add to a playlist"),
     });
     // The sheet hides the rest of the page once it has slid in.
-    await waitFor(async () => expectHidden("button", "Add"));
+    await waitFor(async () => expectHidden("button", text("加入", "Add")));
     await userEvent.tab();
-    await expectFocusedTarget("button", "Done");
+    await expectFocusedTarget("button", text("完成", "Done"));
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(sheet).not.toBeInTheDocument());
-    await expectFocusedTarget("button", "Add");
+    await expectFocusedTarget("button", text("加入", "Add"));
   },
 };
 
@@ -72,11 +79,13 @@ export const Keyboard: Story = {
 const drawer = {
   isOpen: true,
   position: "right",
-  title: "Member menu",
+  title: text("成員選單", "Member menu"),
   isTitleHidden: true,
 } as const;
 const expectDrawer = async (width: number) => {
-  const dialog = await screen.findByRole("dialog", { name: "Member menu" });
+  const dialog = await screen.findByRole("dialog", {
+    name: text("成員選單", "Member menu"),
+  });
   const sheet = closest(() => dialog, ".selah-sheet");
   await expectMeasures(sheet, { width, backgroundColor: "card" });
   await expect(screen.getByRole("heading")).toHaveClass(

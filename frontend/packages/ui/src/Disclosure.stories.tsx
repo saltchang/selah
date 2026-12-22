@@ -8,14 +8,17 @@ import {
 } from "./Disclosure";
 import { dark } from "./play";
 import { expectFocusTarget, expectMeasures } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: Disclosure,
   args: {
     children: [
-      <DisclosureHeader key="header">Chinese · 2 versions</DisclosureHeader>,
+      <DisclosureHeader key="header">
+        {text("中文 · 2 個版本", "Chinese · 2 versions")}
+      </DisclosureHeader>,
       <DisclosurePanel key="panel">
-        Piano version, Band version
+        {text("鋼琴版、樂團版", "Piano version, Band version")}
       </DisclosurePanel>,
     ],
   },
@@ -28,7 +31,7 @@ type Story = StoryObj<typeof meta>;
 export const Collapsed: Story = {
   play: async () => {
     const header = await screen.findByRole("button", {
-      name: "Chinese · 2 versions",
+      name: text("中文 · 2 個版本", "Chinese · 2 versions"),
     });
     await expectMeasures(() => header, { fontSize: "fs-md" });
   },
@@ -42,12 +45,18 @@ export const Group: Story = {
   render: () => (
     <DisclosureGroup defaultExpandedKeys={["zh"]}>
       <Disclosure id="zh">
-        <DisclosureHeader>Chinese · 2 versions</DisclosureHeader>
-        <DisclosurePanel>Piano version, Band version</DisclosurePanel>
+        <DisclosureHeader>
+          {text("中文 · 2 個版本", "Chinese · 2 versions")}
+        </DisclosureHeader>
+        <DisclosurePanel>
+          {text("鋼琴版、樂團版", "Piano version, Band version")}
+        </DisclosurePanel>
       </Disclosure>
       <Disclosure id="en">
-        <DisclosureHeader>English · 1 version</DisclosureHeader>
-        <DisclosurePanel>Hymn version</DisclosurePanel>
+        <DisclosureHeader>
+          {text("英文 · 1 個版本", "English · 1 version")}
+        </DisclosureHeader>
+        <DisclosurePanel>{text("聖詩版", "Hymn version")}</DisclosurePanel>
       </Disclosure>
     </DisclosureGroup>
   ),
@@ -76,12 +85,14 @@ export const Keyboard: Story = {
   play: async () => {
     await userEvent.tab();
     const trigger = screen.getByRole("button", {
-      name: "Chinese · 2 versions",
+      name: text("中文 · 2 個版本", "Chinese · 2 versions"),
     });
     await expect(trigger).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard("{Enter}");
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
-    await expect(screen.getByText("Piano version, Band version")).toBeVisible();
+    await expect(
+      screen.getByText(text("鋼琴版、樂團版", "Piano version, Band version")),
+    ).toBeVisible();
   },
 };

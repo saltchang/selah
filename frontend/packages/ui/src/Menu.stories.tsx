@@ -11,31 +11,32 @@ import {
   MenuTrigger,
 } from "./Menu";
 import { dark, expectFocusedTarget } from "./play";
+import { text } from "./storyText";
 
 const onAction = fn();
 
 const meta = {
   component: Menu,
   args: {
-    "aria-label": "Member actions",
+    "aria-label": text("成員的操作", "Member actions"),
     onAction,
     children: [
       <MenuItem key="role" id="role">
-        Change the role
+        {text("變更角色", "Change the role")}
       </MenuItem>,
       <MenuItem key="resend" id="resend">
-        Resend the invitation
+        {text("重新寄送邀請", "Resend the invitation")}
       </MenuItem>,
       <MenuSeparator key="separator" />,
       <MenuItem key="remove" id="remove">
-        Remove the member
+        {text("移除成員", "Remove the member")}
       </MenuItem>,
     ],
   },
   // isOpen opens the story's MenuTrigger, so Esc and the items can still close the menu.
   render: ({ isOpen, ...args }: Readonly<MenuProps>) => (
     <MenuTrigger defaultOpen={isOpen}>
-      <Button variant="icon" aria-label="Member actions">
+      <Button variant="icon" aria-label={text("成員的操作", "Member actions")}>
         <Icon icon={Ellipsis} />
       </Button>
       <Menu {...args} />
@@ -64,7 +65,7 @@ const item = (name: string): HTMLElement =>
 export const Hovered: Story = {
   args: { isOpen: true },
   play: async () => {
-    await userEvent.hover(item("Change the role"));
+    await userEvent.hover(item(text("變更角色", "Change the role")));
   },
 };
 
@@ -72,7 +73,7 @@ export const Focused: Story = {
   args: { isOpen: true },
   play: async () => {
     await userEvent.keyboard("{ArrowDown}");
-    await expectFocusedTarget("menuitem", "Change the role");
+    await expectFocusedTarget("menuitem", text("變更角色", "Change the role"));
   },
 };
 
@@ -81,7 +82,7 @@ export const Pressed: Story = {
   play: async () => {
     await userEvent.pointer({
       keys: "[MouseLeft>]",
-      target: item("Change the role"),
+      target: item(text("變更角色", "Change the role")),
     });
   },
 };
@@ -89,7 +90,7 @@ export const Pressed: Story = {
 export const Disabled: Story = {
   args: { isOpen: true, disabledKeys: ["resend"] },
   play: async () =>
-    expect(item("Resend the invitation")).toHaveAttribute(
+    expect(item(text("重新寄送邀請", "Resend the invitation"))).toHaveAttribute(
       "aria-disabled",
       "true",
     ),
@@ -101,11 +102,13 @@ export const Keyboard: Story = {
     onAction.mockClear();
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
-    const menu = await screen.findByRole("menu", { name: "Member actions" });
-    await expectFocusedTarget("menuitem", "Change the role");
+    const menu = await screen.findByRole("menu", {
+      name: text("成員的操作", "Member actions"),
+    });
+    await expectFocusedTarget("menuitem", text("變更角色", "Change the role"));
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(menu).not.toBeInTheDocument());
-    await expectFocusedTarget("button", "Member actions");
+    await expectFocusedTarget("button", text("成員的操作", "Member actions"));
     await userEvent.keyboard("{Enter}");
     await screen.findByRole("menu");
     await userEvent.keyboard("{ArrowDown}");
@@ -114,6 +117,6 @@ export const Keyboard: Story = {
     await waitFor(() =>
       expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
     );
-    await expectFocusedTarget("button", "Member actions");
+    await expectFocusedTarget("button", text("成員的操作", "Member actions"));
   },
 };

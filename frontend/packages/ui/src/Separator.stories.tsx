@@ -6,6 +6,7 @@ import { expectMeasures } from "./storyChecks";
 
 const meta = {
   component: Separator,
+  tags: ["untranslated"],
   render: (args) => (
     <div className="flex h-12 w-80 items-center">
       <Separator {...args} />

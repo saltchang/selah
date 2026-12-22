@@ -11,19 +11,26 @@ import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { dark } from "./play";
 import { expectFocusTarget, expectMeasures } from "./storyChecks";
+import { text } from "./storyText";
 
 const comments: readonly ThreadComment[] = [
   {
     id: "c1",
     author: "Grace Lin",
-    meta: "Grace Church · 2 days ago",
-    body: "We sing the second verse a step lower so the congregation can join.",
+    meta: text("Grace Church · 2 天前", "Grace Church · 2 days ago"),
+    body: text(
+      "第 2 節我們降一個全音，讓會眾容易跟著唱。",
+      "We sing the second verse a step lower so the congregation can join.",
+    ),
   },
   {
     id: "c2",
     author: "Aaron Wu",
-    meta: "Hope Church · 1 week ago",
-    body: "A piano and a cello work well for this version.",
+    meta: text("Hope Church · 1 週前", "Hope Church · 1 week ago"),
+    body: text(
+      "這個版本很適合鋼琴與大提琴。",
+      "A piano and a cello work well for this version.",
+    ),
   },
 ];
 
@@ -39,7 +46,7 @@ function Thread(props: Readonly<CommentThreadProps>) {
           {
             id: `c${all.length + 1}`,
             author: "Esther Chen",
-            meta: "Just now",
+            meta: text("剛剛", "Just now"),
             body,
           },
         ])
@@ -51,14 +58,17 @@ function Thread(props: Readonly<CommentThreadProps>) {
 const meta = {
   component: CommentThread,
   args: {
-    "aria-label": "Notes",
+    "aria-label": text("筆記", "Notes"),
     comments,
     field: {
-      label: "Your note",
-      description: "Your church shows with the note.",
-      errorMessage: "Write a note first.",
+      label: text("你的筆記", "Your note"),
+      description: text(
+        "筆記會顯示你的教會。",
+        "Your church shows with the note.",
+      ),
+      errorMessage: text("請先寫下筆記。", "Write a note first."),
     },
-    submitLabel: "Send",
+    submitLabel: text("送出", "Send"),
     onSubmit: () => undefined,
   },
   render: (args: Readonly<CommentThreadProps>) => (
@@ -71,7 +81,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const send = () => screen.getByRole("button", { name: "Send" });
+const send = () => screen.getByRole("button", { name: text("送出", "Send") });
 
 export const Default: Story = {};
 export const Dark: Story = dark;
@@ -92,11 +102,15 @@ export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Invalid: Story = {
   play: async () => {
-    const field = screen.getByRole("textbox", { name: "Your note" });
+    const field = screen.getByRole("textbox", {
+      name: text("你的筆記", "Your note"),
+    });
     await userEvent.type(field, "   ");
     await userEvent.click(send());
     await expect(field).toBeInvalid();
-    await expect(field).toHaveAccessibleDescription(/Write a note first\./);
+    await expect(field).toHaveAccessibleDescription(
+      new RegExp(text("請先寫下筆記。", "Write a note first\\."), "u"),
+    );
   },
 };
 
@@ -106,20 +120,24 @@ export const Keyboard: Story = {
   tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
-    const field = screen.getByRole("textbox", { name: "Your note" });
+    const field = screen.getByRole("textbox", {
+      name: text("你的筆記", "Your note"),
+    });
     await expect(field).toHaveFocus();
     await expectFocusTarget();
-    await userEvent.keyboard("The bridge needs one more bar.");
+    await userEvent.keyboard(
+      text("橋段還需要一個小節。", "The bridge needs one more bar."),
+    );
     await userEvent.tab();
     await expect(send()).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard("{Enter}");
-    const log = screen.getByRole("log", { name: "Notes" });
+    const log = screen.getByRole("log", { name: text("筆記", "Notes") });
     await waitFor(() =>
       expect(within(log).getAllByRole("listitem")).toHaveLength(3),
     );
     await expect(within(log).getAllByRole("listitem").at(-1)).toHaveTextContent(
-      "The bridge needs one more bar.",
+      text("橋段還需要一個小節。", "The bridge needs one more bar."),
     );
     await expect(field).toHaveValue("");
   },
@@ -130,56 +148,70 @@ export const Keyboard: Story = {
 export const FieldAtStart: Story = {
   args: {
     fieldPosition: "start",
-    submitLabel: "Add note",
+    submitLabel: text("新增筆記", "Add note"),
     submitVariant: "secondary",
     submitIcon: Plus,
-    submitHint: "⌘/Ctrl + Enter to send",
+    submitHint: text("按 ⌘/Ctrl + Enter 送出", "⌘/Ctrl + Enter to send"),
     comments: [
       {
         id: "r2",
         icon: RotateCcw,
         tone: "gold",
-        text: "Grace Lin reopened the report.",
-        meta: "1 hour ago",
+        text: text(
+          "Grace Lin 重新開啟了回報。",
+          "Grace Lin reopened the report.",
+        ),
+        meta: text("1 小時前", "1 hour ago"),
       },
       {
         id: "r1",
         icon: Check,
         tone: "success",
-        text: "Aaron Wu closed the report.",
-        meta: "2 days ago",
+        text: text("Aaron Wu 關閉了回報。", "Aaron Wu closed the report."),
+        meta: text("2 天前", "2 days ago"),
       },
       ...comments,
     ],
   },
   play: async () => {
-    const field = screen.getByRole("textbox", { name: "Your note" });
-    const log = screen.getByRole("log", { name: "Notes" });
+    const field = screen.getByRole("textbox", {
+      name: text("你的筆記", "Your note"),
+    });
+    const log = screen.getByRole("log", { name: text("筆記", "Notes") });
     await expect(
       field.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    const text = screen.getByText("Aaron Wu closed the report.");
-    await expectMeasures(() => text, { fontSize: "fs-2xs", color: "ink" });
-    await expectMeasures(() => screen.getByText("2 days ago"), {
+    const event = screen.getByText(
+      text("Aaron Wu 關閉了回報。", "Aaron Wu closed the report."),
+    );
+    await expectMeasures(() => event, { fontSize: "fs-2xs", color: "ink" });
+    await expectMeasures(() => screen.getByText(text("2 天前", "2 days ago")), {
       fontSize: 12,
       color: "ink-mute",
     });
-    const record = within(log).getAllByRole("listitem")[1] ?? log;
-    await expectMeasures(() => record, { gap: 12 });
-    await expect(getComputedStyle(record).paddingTop).toBe("10px");
-    await expectMeasures(() => record.firstElementChild ?? record, {
+    const item = within(log).getAllByRole("listitem")[1] ?? log;
+    await expectMeasures(() => item, { gap: 12 });
+    await expect(getComputedStyle(item).paddingTop).toBe("10px");
+    await expectMeasures(() => item.firstElementChild ?? item, {
       width: 24,
       height: 24,
       color: "success",
     });
-    const hint = screen.getByText("⌘/Ctrl + Enter to send");
+    const hint = screen.getByText(
+      text("按 ⌘/Ctrl + Enter 送出", "⌘/Ctrl + Enter to send"),
+    );
     await expectMeasures(() => hint, { fontSize: 12, color: "ink-mute" });
-    const add = screen.getByRole("button", { name: "Add note" });
+    const add = screen.getByRole("button", {
+      name: text("新增筆記", "Add note"),
+    });
     await expect(add.querySelector("svg")).toBeVisible();
     await expect(hint.getBoundingClientRect().right).toBeLessThan(
       add.getBoundingClientRect().left,
     );
-    await userEvent.type(field, "Fixed the second verse.");
+    await userEvent.type(
+      field,
+      text("已修正第 2 節。", "Fixed the second verse."),
+    );
     await userEvent.keyboard("{Enter}");
     await expect(within(log).getAllByRole("listitem")).toHaveLength(4);
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
@@ -199,14 +231,16 @@ export const WithActions: Story = {
         <Button variant="ghost">
           <>
             <Icon icon={Pencil} size="xsmall" />
-            Edit
+            {text("編輯", "Edit")}
           </>
         </Button>
       ),
     })),
   },
   play: async () => {
-    const [edit] = screen.getAllByRole("button", { name: "Edit" });
+    const [edit] = screen.getAllByRole("button", {
+      name: text("編輯", "Edit"),
+    });
     if (edit === undefined) throw new Error("no Edit button");
     await expectMeasures(() => edit, {
       height: 44,
