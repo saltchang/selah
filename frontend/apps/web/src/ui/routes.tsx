@@ -151,11 +151,12 @@ function FocusOnNavigation() {
 }
 
 // The router restores the scroll position before a screen's data arrives when the client opens on a back navigation,
-// so this scrolls there once the page is tall enough, unless the member scrolls or types first.
+// so this scrolls there once the page is tall enough, unless the member scrolls, presses or types first. It leaves the
+// page as it is under the side panel, which a scroll of the page closes.
 function RestoreScrollOnOpen() {
-  const [savedOnOpen] = useState(
-    useElementScrollRestoration({ getElement: () => window }),
-  );
+  const saved = useElementScrollRestoration({ getElement: () => window });
+  const isPanel = useOpenedWork() === "panel";
+  const [savedOnOpen] = useState(isPanel ? undefined : saved);
   useEffect(() => {
     if (savedOnOpen === undefined || savedOnOpen.scrollY === 0) return;
     const observer = new ResizeObserver(() => {
@@ -168,12 +169,14 @@ function RestoreScrollOnOpen() {
       scrollTo(savedOnOpen.scrollX, savedOnOpen.scrollY);
     });
     const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    // React Aria stops the presses on its buttons and links, so this listens before they do.
+    const first = { capture: true };
     const stop = () => {
       observer.disconnect();
-      for (const input of inputs) removeEventListener(input, stop);
+      for (const input of inputs) removeEventListener(input, stop, first);
     };
     observer.observe(document.body);
-    for (const input of inputs) addEventListener(input, stop, { once: true });
+    for (const input of inputs) addEventListener(input, stop, first);
     return stop;
   }, [savedOnOpen]);
   return null;

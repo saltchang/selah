@@ -22,6 +22,7 @@ import {
   musicWorkQuery,
   savedMusicWorksQuery,
   useCanChangeMusicWorks,
+  useRetry,
 } from "./queries";
 import { useDiscardLabels, useMusicWorkEdit } from "./useMusicWorkEdit";
 import { useOnline } from "./useOnline";
@@ -95,7 +96,7 @@ const useMusicWork = (id: string, library: LibraryActions): FoundMusicWork => {
       query.data === undefined ? (device.error ?? query.error) : query.error,
     online,
     isOffline: !online || unreachable,
-    retry: () => void query.refetch(),
+    retry: useRetry(),
   };
 };
 

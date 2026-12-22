@@ -614,6 +614,24 @@ test.each<[string, () => Promise<unknown>]>([
   expect((await button("編輯")).hasAttribute("disabled")).toBe(false);
 });
 
+test("reads the role again too when the member tries again", async () => {
+  let reachable = false;
+  const once =
+    <T,>(answer: () => Promise<T>) =>
+    () =>
+      reachable ? answer() : failing("unavailable")();
+  await show({
+    get: once(() => ok(hymn)),
+    role: once(() => ok("editor" as const)),
+  });
+  await screen.findByRole("alert");
+
+  reachable = true;
+  await press("再試一次");
+
+  expect((await button("編輯")).hasAttribute("disabled")).toBe(false);
+});
+
 test("reads the work and the role when a client that opened offline is online again", async () => {
   const network = goOffline();
   const online =

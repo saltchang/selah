@@ -7,7 +7,7 @@ import type { SavedMusicWork } from "@selah/core/application/offline";
 import type { Result } from "@selah/core/application/result";
 import type { listVersions } from "@selah/core/application/scoreFile";
 import { canChangeMusicWorks } from "@selah/core/domain/role";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isKind, LoadError } from "./errors";
 
 export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
@@ -63,4 +63,16 @@ export const useCanChangeMusicWorks = (role: CurrentRole): boolean => {
   // A server that is older than the App has no operation for the role, and refuses a change that the role forbids.
   if (isKind(error, "notFound")) return true;
   return data !== undefined && canChangeMusicWorks(data);
+};
+
+/** Reads everything again that failed, such as the work and the role after the server could not be reached. */
+export const useRetry = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    void queryClient.refetchQueries({
+      predicate: ({
+        state,
+      }: Readonly<{ state: Readonly<{ status: string }> }>) =>
+        state.status === "error",
+    });
 };

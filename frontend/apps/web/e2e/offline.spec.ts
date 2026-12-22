@@ -108,6 +108,35 @@ test("opens the detail of a saved work offline, without its background and witho
   await expect(panel.getByText("背景說明需要連線。")).toHaveCount(0);
 });
 
+test("keeps the side panel open when the connection returns after the member had scrolled the list", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const title = `E2E offline scroll ${Date.now()}`;
+  await saveToDevice(page, title);
+  // Not as far as the end: the page is shorter after the reload, and the client restores only a position that it has.
+  await page.evaluate(() => scrollTo(0, 1500));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(1500);
+
+  await page.context().setOffline(true);
+  await page.reload();
+  await savedOnDevice(page).getByRole("link", { name: title }).click();
+  const panel = page.getByRole("dialog", { name: title });
+  await expect(panel.getByText("背景說明需要連線。")).toBeVisible();
+  const scrolled = await page.evaluate(() => scrollY);
+  await page.context().setOffline(false);
+
+  await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
+  // The list under the panel is long again. A scroll of the page now would close the panel once it has finished opening.
+  await expect(
+    page.getByRole("button", { name: "載入更多", includeHidden: true }),
+  ).toBeAttached();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+  await expect(panel).toBeVisible();
+});
+
 test("says that a work is not available offline when the device cannot store it", async ({
   page,
 }: {

@@ -23,6 +23,7 @@ import {
   musicWorkQuery,
   musicWorksKey,
   useCanChangeMusicWorks,
+  useRetry,
   type CurrentRole,
   type GetMusicWork,
   type ListMusicWorks,
@@ -131,6 +132,7 @@ export default function MusicWorkList({
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });
+  const retry = useRetry();
   const works = query.data?.pages.flatMap((page) => page.items);
   const canRetry = query.isError && !works;
   const canLoadMore = query.hasNextPage || canRetry;
@@ -171,9 +173,7 @@ export default function MusicWorkList({
         <LoadMore
           label={_(canRetry ? messages.retry : messages.loadMore)}
           isPending={query.isFetching}
-          onPress={() =>
-            void (canRetry ? query.refetch() : query.fetchNextPage())
-          }
+          onPress={() => (canRetry ? retry() : void query.fetchNextPage())}
         />
       )}
     </>
