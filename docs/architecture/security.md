@@ -19,7 +19,7 @@
 
 | # | 元件 | 威脅 | STRIDE | 對策 |
 | --- | --- | --- | --- | --- |
-| 1 | API server | 猜密碼 | Spoofing | Argon2id；每個 email 每 15 分鐘最多 5 次密碼登入失敗；每個 client IP（IPv6 以 /64 網段計算）每分鐘最多 20 次；[密碼規則](#帳號) |
+| 1 | API server | 猜密碼 | Spoofing | Argon2id；每個 email 每 15 分鐘最多 5 次密碼登入失敗；每個 client IP（IPv6 以 /64 網段計算）每分鐘最多 20 次；每位成員每 15 分鐘最多 5 次錯誤的 TOTP 碼或復原碼；[密碼規則](#帳號) |
 | 2 | API server | 偷登入工作階段 token | Spoofing | 見[登入工作階段](#登入工作階段)、[web client](#web-client) 與 [Tauri App](#tauri-app) |
 | 3 | Web client | CSRF | Tampering | Cookie 用 `SameSite=Lax`；server 拒絕跨站的修改請求（檢查 `Sec-Fetch-Site` 與 `Origin`）；request body 只收 JSON |
 | 4 | Web client | 經由歌詞、評論或名稱的 XSS | Tampering、Information disclosure | React 跳脫文字，client 不把內容當成 HTML 插入；[CSP](#http-安全標頭) 不允許 inline script；Trusted Types |
@@ -119,7 +119,7 @@
 | 登入連結 | Server 把單次使用、10 分鐘有效的連結寄到成員的 email。沒有 SMTP 設定時沒有這種登入方法。 |
 | Passkey | WebAuthn 的 passkey，登入時要求裝置驗證成員（生物辨識或裝置密碼），所以 passkey 本身就是 MFA。成員可以登錄多個 passkey。Server 只存公鑰。 |
 | Email | 成員改 email 時，server 寄確認連結到新的 email；成員開啟連結後新的 email 才生效，server 並通知舊的 email。 |
-| TOTP | 啟用後，成員以 passkey 以外的登入方法登入時，都要再輸入 TOTP 碼。成員有單次使用的復原碼。 |
+| TOTP | 啟用後，成員以 passkey 以外的登入方法登入時，都要再輸入 TOTP 碼。輸入之前，server 只建立 10 分鐘有效的[等待驗證的登入](README.md#術語表)，不建立登入工作階段。Server 接受前一個、目前與下一個 30 秒的碼，每個碼只能使用一次。成員有 10 個單次使用的復原碼。停用 TOTP 或重新產生復原碼時，成員要輸入目前的 TOTP 碼或一個復原碼。 |
 | MFA | 管理者與編輯者必須用 MFA：以 passkey 登入，或以其他登入方法加 TOTP 登入。其他成員可選用。Server 不讓管理者與編輯者只以 passkey 以外的一種登入方法完成登入：這兩種權限角色的成員有 passkey 但沒有啟用 TOTP 時，只能以 passkey 登入。還沒有 passkey 也沒有 TOTP 的管理者或編輯者，登入後只能設定其中一種，設定完成前不能做其他操作；剛被改為這兩種權限角色的成員也一樣。以教會 provider 登入時見[教會 provider](#教會-provider)規則 4。 |
 | MFA 的復原 | 成員無法取得 TOTP 碼時用復原碼登入，再重設 TOTP。復原碼也遺失，或 passkey 遺失時，管理者確認該成員的身分後在後台重設 MFA：server 移除該成員的 TOTP、復原碼與 passkey，並撤銷該成員所有登入工作階段。該成員以其他登入方法登入後重新設定；沒有其他登入方法時，管理者產生重設密碼連結。唯一的管理者由維運者執行 `selah create-admin`（見「第一位管理者」列）。 |
 | 重設密碼 | Server 寄出單次使用、30 分鐘有效的連結。重設後撤銷該成員所有登入工作階段。重設密碼不移除 TOTP：成員以新密碼登入時仍要輸入 TOTP 碼。 |
@@ -267,6 +267,7 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 | 登入工作階段 | Token 的 hash、client 類型、user agent、時間 | 到絕對逾時 |
 | 邀請 | 受邀的 email、權限角色 | 邀請被接受、過期或撤銷後 30 天 |
 | 登入嘗試 | 要求登入連結的 email、瀏覽器 cookie 與連結的 token hash、到期時間 | 到期約 1 天後，下一次有人要求登入連結時刪除 |
+| 等待驗證的登入 | 成員 ID、瀏覽器 cookie 的 token hash、時間 | 到期後，下一次有啟用 TOTP 的成員登入時刪除 |
 | 活動紀錄 | 成員 ID、動作、對象、動作的細節、時間 | 5 年 |
 | 使用事件 | 成員 ID、事件種類、client 類型、client 的發行版、時間 | 25 個月；server 清除超過 13 個月的使用事件中的成員 ID |
 | 登入次數 | 密碼登入、Google 登入與要求登入連結的 client IP 與時間，存在 server 的記憶體 | 最多 1 小時；server 重新啟動時清除 |

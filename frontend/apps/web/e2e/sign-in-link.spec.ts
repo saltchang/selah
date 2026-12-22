@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { setupLink } from "./admin";
+import { setPassword, setupLink, signIn } from "./admin";
 import { allowAndTrade, appSignInRequest } from "./app";
 import { clearMail, mailCount, signInLinkMailedTo } from "./mailpit";
+import { enableTotp, enterCode } from "./totp";
 
 // Each run uses new emails, because the server counts the requests of an email for an hour.
 const run = Date.now();
@@ -65,6 +66,32 @@ test("a member who starts in the App signs in with a mailed link and the browser
   await expect(page.getByRole("status")).toHaveText(linkSent);
 
   await signInWith(page, await signInLinkMailedTo(page, member));
+
+  expect(await allowAndTrade(page, baseURL, request)).not.toBe("");
+});
+
+test("asks a member who enabled TOTP for a code after the link, also for the App", async ({
+  page,
+  baseURL,
+}: {
+  readonly page: Page;
+  readonly baseURL: string | undefined;
+}) => {
+  const withTotp = `e2e-link-totp-${run}@selah.test`;
+  await setPassword(page, setupLink(withTotp));
+  await signIn(page, withTotp);
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  const app = await enableTotp(page);
+  await page.getByRole("button", { name: "登出" }).click();
+  const request = appSignInRequest("link-totp");
+  await clearMail(page, withTotp);
+  await page.goto(request.page);
+  await page.getByLabel("Email").fill(withTotp);
+  await page.getByRole("button", { name: "寄登入連結給我" }).click();
+  await expect(page.getByRole("status")).toHaveText(linkSent);
+
+  await signInWith(page, await signInLinkMailedTo(page, withTotp));
+  await enterCode(page, await app.nextCode());
 
   expect(await allowAndTrade(page, baseURL, request)).not.toBe("");
 });

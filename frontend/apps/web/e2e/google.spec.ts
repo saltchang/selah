@@ -3,6 +3,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { setupLink } from "./admin";
 import { allowAndTrade, appSignInRequest, bearer, withoutCookie } from "./app";
 import { clearMail, signInLinkMailedTo } from "./mailpit";
+import { enableTotp, enterCode } from "./totp";
 
 // e2e/oidc-mock.ts stands in for Google. `selah create-admin` creates the member that the Google account belongs to.
 const email = "e2e-google@selah.test";
@@ -88,6 +89,26 @@ test("a member who starts in the App signs in with Google and the browser asks t
     await withoutCookie(baseURL)
   ).get("/api/v1/music-works", bearer(token));
   expect(works.status()).toBe(200);
+});
+
+test("a member who enabled TOTP enters a code after Google", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const member = `e2e-google-totp-${Date.now()}@selah.test`;
+  setupLink(member);
+  await atGoogle(page, member);
+  await continueAtGoogle(page);
+  await expectSignedIn(page);
+  const app = await enableTotp(page);
+  await signOut(page);
+
+  await atGoogle(page, member);
+  await continueAtGoogle(page);
+  await enterCode(page, await app.nextCode());
+
+  await expectSignedIn(page);
 });
 
 for (const tamper of ["signature", "issuer", "audience", "nonce"]) {

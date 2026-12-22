@@ -12,6 +12,7 @@
 - [identity.md](identity.md)：`selah create-admin` 的設定連結、設定密碼、密碼登入、登出，以及活動紀錄。
 - [google-sign-in.md](google-sign-in.md)：以 Google 帳號登入、登入身分的連結，以及沒有設定 Google 的部署。
 - [sign-in-link.md](sign-in-link.md)：要求登入連結、以登入連結登入、寄信重試，以及沒有 SMTP 設定的部署。
+- [totp.md](totp.md)：在個人設定啟用與停用 TOTP、登入時輸入 TOTP 碼或復原碼、重新產生復原碼、次數上限，以及 `selah generate-key`。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 - [music-work-changes.md](music-work-changes.md)：建立作品與修改標題的表單與 API、讀取一件作品的 API、同時編輯、重送的請求、跨站的請求、權限角色與活動紀錄。
 - [score-files.md](score-files.md)：上傳 PDF 樂譜檔、慢速上傳的逾時、以樂譜閱讀器閱讀、下載與 `Range`、取代與清理，以及 `selah check-storage`。

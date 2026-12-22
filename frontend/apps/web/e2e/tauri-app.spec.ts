@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { setPassword, setupLink, signIn } from "./admin";
+import { enableTotp, enterCode } from "./totp";
 
 // The Linux build of the Tauri App, which tauri-driver starts. Without it, as in `pnpm e2e`, this test is skipped.
 const application = process.env["SELAH_APP"];
@@ -117,7 +118,7 @@ test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs in to the Tauri App in the system browser after the App's process ended, and signs out", async ({
+test("signs a member with TOTP in to the Tauri App in the system browser after the App's process ended, and signs out", async ({
   page,
 }: {
   readonly page: Page;
@@ -125,6 +126,11 @@ test("signs in to the Tauri App in the system browser after the App's process en
   // Starting the App three times, two sign-ins and the hand-over of the link take longer than the default 30 seconds.
   test.setTimeout(240_000);
   await setPassword(page, setupLink(email));
+  await signIn(page, email);
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  const totp = await enableTotp(page);
+  await page.getByRole("button", { name: "登出" }).click();
+  await expect(page.getByRole("heading", { name: "登入" })).toBeVisible();
   const first = await startApp();
   try {
     await first.type("input[name=url]", server);
@@ -144,6 +150,7 @@ test("signs in to the Tauri App in the system browser after the App's process en
 
   await page.goto(lastOpened());
   await signIn(page, email);
+  await enterCode(page, await totp.nextCode());
   await allowApp(page);
   const link =
     (await page

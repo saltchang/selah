@@ -4,9 +4,9 @@
 
 ## Sub-features
 
-- `identity.create-admin`：`selah create-admin --email <email>` 移除這位管理者的密碼、登入工作階段與已連結的第三方登入身分，印出設定連結 `<http.public_url>/setup-password#token=<token>`，exit code 是 0。沒有設定 `http.public_url` 時，exit code 是 1，log 寫出這個 key。
+- `identity.create-admin`：`selah create-admin --email <email>` 移除這位管理者的密碼、TOTP、復原碼、登入工作階段與已連結的第三方登入身分，印出設定連結 `<http.public_url>/setup-password#token=<token>`，exit code 是 0。沒有設定 `http.public_url` 時，exit code 是 1，log 寫出這個 key。
 - `identity.setup-link`：設定連結只能設定一次密碼，印出後 30 分鐘失效。已使用或逾期的設定連結使 `POST /api/v1/password-setup` 回 `404`，設定密碼頁寫出原因。
-- `identity.sign-in`：`POST /api/v1/session` 在 email 與密碼相符時回 `204` 並設定 cookie `__Host-selah_session`，屬性是 `Path=/`、`Secure`、`HttpOnly` 與 `SameSite=Lax`。不相符時回 `401`。
+- `identity.sign-in`：`POST /api/v1/session` 在 email 與密碼相符時回 `204` 並設定 cookie `__Host-selah_session`，屬性是 `Path=/`、`Secure`、`HttpOnly` 與 `SameSite=Lax`。不相符時回 `401`。成員啟用 TOTP 時，見 [`totp.sign-in`](totp.md)。
 - `identity.rate-limit`：同一個 email 在 15 分鐘內密碼登入失敗 5 次後，下一次登入回 `429` 與 `Retry-After`。
 - `identity.client-limit`：同一個 client IP 在 1 分鐘內第 21 次密碼登入時，server 回 `429` 與 `Retry-After`，不檢查密碼。Server 以連線對端的位址作為 client IP，IPv6 以 /64 網段計算。只有對端是 `http.trusted_proxies` 列出的反向 proxy 時，server 才取 `X-Forwarded-For` 的最後一個位址。
 - `identity.required`：沒有登入工作階段的請求讀 `GET /api/v1/music-works` 時回 `401`；web client 顯示登入頁。
