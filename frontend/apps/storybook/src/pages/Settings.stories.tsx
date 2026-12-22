@@ -3,7 +3,7 @@ import { screen, userEvent } from "storybook/test";
 import Settings from "web/ui/Settings";
 import { fails, page, succeeds, withMemberShell } from "./page";
 
-const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+const secret = "JBSWY3DPEHPK3PXP".repeat(2);
 const recoveryCodes = Array.from(
   { length: 10 },
   (_, index) => `ab${index}c-d3ef-gh4j-km5n`,
@@ -31,12 +31,8 @@ const off = {
   totp: { ...totp, status: status(false, 0) },
 };
 
-const press = async (chinese: string, english: string) =>
-  userEvent.click(
-    await screen.findByRole("button", {
-      name: new RegExp(`${chinese}|${english}`, "u"),
-    }),
-  );
+const press = async (name: Readonly<RegExp>) =>
+  userEvent.click(await screen.findByRole("button", { name }));
 
 const meta = {
   ...page,
@@ -65,7 +61,7 @@ export const Off: Story = {
 export const SetUp: Story = {
   args: off,
   play: async () => {
-    await press("設定 TOTP", "Set up TOTP");
+    await press(/設定 TOTP|Set up TOTP/u);
     await screen.findByRole("img", { name: /QR code/u });
   },
 };
@@ -73,16 +69,16 @@ export const SetUp: Story = {
 export const RecoveryCodes: Story = {
   args: off,
   play: async () => {
-    await press("設定 TOTP", "Set up TOTP");
+    await press(/設定 TOTP|Set up TOTP/u);
     await userEvent.type(await screen.findByRole("textbox"), "123456");
-    await press("啟用 TOTP", "Enable TOTP");
+    await press(/啟用 TOTP|Enable TOTP/u);
     await screen.findByText("ab0c-d3ef-gh4j-km5n");
   },
 };
 
 export const Disable: Story = {
   play: async () => {
-    await press("停用 TOTP", "Disable TOTP");
+    await press(/停用 TOTP|Disable TOTP/u);
     await screen.findByRole("dialog");
   },
 };
