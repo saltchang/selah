@@ -168,7 +168,14 @@ function RestoreScrollOnOpen() {
       stop();
       scrollTo(savedOnOpen.scrollX, savedOnOpen.scrollY);
     });
-    const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    // Assistive technology may send only a click.
+    const inputs = [
+      "wheel",
+      "touchstart",
+      "keydown",
+      "pointerdown",
+      "click",
+    ] as const;
     // React Aria stops the presses on its buttons and links, so this listens before they do.
     const first = { capture: true };
     const stop = () => {
