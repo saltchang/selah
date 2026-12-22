@@ -132,9 +132,15 @@ test("signs in to the Tauri App in the system browser after the App's process en
 }: {
   readonly page: Page;
 }) => {
-  // Starting the App three times, two sign-ins and the hand-over of the link take longer than the default 30 seconds.
+  // Starting the App three times, three sign-ins and the hand-over of the link take longer than the default 30 seconds.
   test.setTimeout(240_000);
   await setPassword(page, setupLink(email));
+  // This session belongs to the host of baseURL, so the browser still has none for the server that the App calls.
+  await signIn(page, email);
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  const invited = `e2e-app-invited-${Date.now()}@selah.test`;
+  const invitation = await invitationPath(page, invited);
+
   const first = await startApp();
   try {
     await first.type("input[name=url]", server);
@@ -159,8 +165,6 @@ test("signs in to the Tauri App in the system browser after the App's process en
     (await page
       .getByRole("link", { name: "開啟 selah App" })
       .getAttribute("href")) ?? "";
-  const invited = `e2e-app-invited-${Date.now()}@selah.test`;
-  const invitation = await invitationPath(page, invited);
 
   const app = await startApp();
   try {
