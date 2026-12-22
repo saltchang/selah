@@ -1,0 +1,46 @@
+.selah-app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-fs-md);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* shortcut: the side padding approximates the shell-pad token, which @selah/tokens does not define yet: 20 px, 36 px
+   from 768 px and 56 px from 1,200 px, without the 14 px at 360 px or less. */
+.selah-app-shell-offline,
+.selah-app-shell-bar {
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 5);
+
+  @media (width >= 768px) {
+    padding-inline: calc(var(--spacing) * 9);
+  }
+
+  @media (width >= 1200px) {
+    padding-inline: calc(var(--spacing) * 14);
+  }
+}
+
+.selah-app-shell-bar {
+  display: flex;
+  gap: calc(var(--spacing) * 3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: calc(var(--spacing) * 14);
+}
+
+.selah-app-shell-actions {
+  display: flex;
+  gap: var(--spacing);
+  align-items: center;
+}
+
+.selah-app-shell-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}

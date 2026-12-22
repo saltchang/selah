@@ -2,9 +2,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   type DesignSystem,
   classProblems,
+  componentClassProblems,
   componentCssProblems,
   cssProblems,
   styleProblems,
+  styleSheetProblems,
   loadDesignSystem,
 } from "./designLint.ts";
 
@@ -132,14 +134,113 @@ describe("styleProblems", () => {
 });
 
 describe("componentCssProblems", () => {
-  it("rejects a CSS file in a component package, whose values no token check reads", () => {
+  it("rejects a CSS file beside a component", () => {
     expect(
       componentCssProblems({
         file: "frontend/packages/ui/src/Button.css",
         content: ".a { color: #ff0000; font-size: 13px; }",
       }),
     ).toEqual([
-      "frontend/packages/ui/src/Button.css: a component sets its styles with the classes of design tokens, not a CSS file",
+      "frontend/packages/ui/src/Button.css: a component takes its styles from @selah/styles, not from a CSS file of its own",
+    ]);
+  });
+});
+
+describe("styleSheetProblems", () => {
+  const lintCss = (content: string): readonly string[] =>
+    styleSheetProblems({ file: "button.css", content });
+  const inRule = (declaration: string): readonly string[] =>
+    lintCss(`.selah-button {\n  ${declaration}\n}\n`);
+
+  it("accepts design tokens, relative values and a breakpoint", () => {
+    expect(
+      lintCss(`/* 44 px, #fff */
+.selah-button {
+  height: calc(var(--spacing) * 9);
+  min-height: 100dvh;
+  border: var(--border-width-thin) solid var(--color-line);
+  background-color: transparent;
+  letter-spacing: 0.1em;
+  rotate: 90deg;
+  &:is(a):hover {
+    inset: 0 50%;
+  }
+  @media (width >= 640px) {
+    padding: 0;
+  }
+}`),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["color: #ff0000;", "color uses #ff0000"],
+    ["background-color: rgb(0 0 0);", "background-color uses rgb("],
+    ["border: 0 solid red;", "border uses red"],
+    ["font-size: 13px;", "font-size uses 13px"],
+    ["padding: 0 .5rem", "padding uses .5rem"],
+    ["margin: calc(var(--spacing) + 1px);", "margin uses 1px"],
+    ["font-size: 2em;", "font-size uses 2em"],
+    ["transition-duration: 150ms;", "transition-duration uses 150ms"],
+    ["color: Highlight;", "color uses Highlight"],
+    ["color: var(--color-primry);", "color uses --color-primry"],
+    ["color: var(--palette-navy-900);", "color uses --palette-navy-900"],
+    ["text-shadow: 0 0 var(--spacing) red;", "text-shadow uses red"],
+    ["filter: drop-shadow(0 0 var(--spacing) red);", "filter uses red"],
+    ["column-rule: 0 solid red;", "column-rule uses red"],
+  ])("rejects %s", (declaration, problem) => {
+    expect(inRule(declaration)).toEqual([
+      `button.css:2: ${problem}, which is not a design token`,
+    ]);
+  });
+
+  it("accepts a system color in forced colors mode only", () => {
+    expect(
+      lintCss(
+        ".a {\n  @media (forced-colors: active) {\n    color: Mark;\n  }\n  color: Mark;\n}",
+      ),
+    ).toEqual(["button.css:5: color uses Mark, which is not a design token"]);
+  });
+
+  it("rejects a system color outside forced colors mode", () => {
+    expect(
+      lintCss("@media not (forced-colors: active) {\n  .a { color: Mark; }\n}"),
+    ).toEqual(["button.css:2: color uses Mark, which is not a design token"]);
+  });
+
+  it("rejects a width that is not a breakpoint", () => {
+    expect(lintCss("@media (width >= 700px) {\n}")).toEqual([
+      "button.css:1: 700px is not the value of a breakpoint token",
+    ]);
+  });
+});
+
+describe("componentClassProblems", () => {
+  const lintTsx = (content: string): readonly string[] =>
+    componentClassProblems({ file: "Button.tsx", content });
+
+  it("accepts the classes of @selah/styles", () => {
+    expect(
+      lintTsx(
+        '<a className="selah-button selah-link" /><b className={x === "y" ? "selah-a" : "selah-b"} />',
+      ),
+    ).toEqual([]);
+  });
+
+  it("rejects a Tailwind class", () => {
+    expect(lintTsx('<a\n  className={x ? "selah-a" : "flex p-2"} />')).toEqual([
+      "Button.tsx:2: flex is not a class of @selah/styles",
+      "Button.tsx:2: p-2 is not a class of @selah/styles",
+    ]);
+  });
+
+  it.each([
+    ["{PAD}", "PAD"],
+    ['{on ? PAD : "selah-a"}', "PAD"],
+    ['{PAD ?? "selah-a"}', 'PAD ?? "selah-a"'],
+    ["{`selah-a ${PAD}`}", "`selah-a ${PAD"],
+  ])("rejects a class that it cannot read in %s", (expression, value) => {
+    expect(lintTsx(`<a className=${expression} />`)).toEqual([
+      `Button.tsx:1: className takes ${value}; write the class of @selah/styles in className`,
     ]);
   });
 });

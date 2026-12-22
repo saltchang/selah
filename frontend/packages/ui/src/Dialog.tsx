@@ -29,9 +29,6 @@ export type DialogProps = Pick<
     role?: "dialog" | "alertdialog";
   }>;
 
-const motion =
-  "transition duration-base ease-out entering:opacity-0 exiting:opacity-0";
-
 /** A centered modal dialog. Open it with a DialogTrigger, or with `isOpen` and `onOpenChange`. */
 export function Dialog({
   title,
@@ -44,13 +41,11 @@ export function Dialog({
     <ModalOverlay
       {...props}
       isDismissable={isDismissable}
-      className={`fixed inset-0 flex items-center justify-center bg-scrim p-4 ${motion}`}
+      className="selah-dialog-overlay"
     >
-      <Modal
-        className={`max-h-full w-full max-w-md overflow-auto overscroll-contain rounded-lg bg-card font-sans text-ink shadow-dialog entering:scale-95 exiting:scale-95 forced-colors:border forced-colors:bg-[Canvas] ${motion}`}
-      >
-        <AriaDialog role={role} className="flex flex-col gap-4 p-6 outline-0">
-          <Heading slot="title" className="text-fs-xl font-semibold">
+      <Modal className="selah-dialog-box">
+        <AriaDialog role={role} className="selah-dialog">
+          <Heading slot="title" className="selah-dialog-heading">
             {title}
           </Heading>
           {children}

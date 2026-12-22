@@ -1,0 +1,56 @@
+.selah-chip-group {
+  font-family: var(--font-sans);
+}
+
+.selah-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+}
+
+.selah-chip {
+  position: relative;
+  display: flex;
+  gap: calc(var(--spacing) * 1.5);
+  align-items: center;
+  justify-content: center;
+  min-width: var(--spacing-hit-min);
+  height: calc(var(--spacing) * 9);
+  padding-inline: calc(var(--spacing) * 3);
+  border: var(--border-width-thin) solid var(--color-ink-faint);
+  border-radius: var(--radius-full);
+  color: var(--color-ink-soft);
+  font-weight: 500;
+  cursor: default;
+
+  /* Makes the hit target 44 px high. */
+  &::before {
+    position: absolute;
+    inset: calc(var(--spacing) * -1.25) calc(var(--border-width-thin) * -1);
+    content: "";
+  }
+
+  &[data-hovered] {
+    background-color: var(--color-hover);
+  }
+
+  &[data-pressed] {
+    background-color: var(--color-pressed);
+    scale: var(--scale-pressed);
+  }
+
+  &[data-selected] {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+    font-weight: 600;
+
+    &[data-hovered] {
+      background-color: var(--color-primary-hover);
+    }
+
+    @media (forced-colors: active) {
+      border-color: Highlight;
+    }
+  }
+}

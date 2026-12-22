@@ -357,6 +357,42 @@
       }
     }
   },
+  "border-width": {
+    "$type": "dimension",
+    "thin": {
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    },
+    "thick": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    }
+  },
+  "container": {
+    "$type": "dimension",
+    "xs": {
+      "$value": {
+        "value": 20,
+        "unit": "rem"
+      }
+    },
+    "sm": {
+      "$value": {
+        "value": 24,
+        "unit": "rem"
+      }
+    },
+    "md": {
+      "$value": {
+        "value": 28,
+        "unit": "rem"
+      }
+    }
+  },
   "breakpoint": {
     "$type": "dimension",
     "sm": {

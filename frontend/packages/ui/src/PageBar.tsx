@@ -15,17 +15,15 @@ export type PageBarProps = Readonly<{
 /** The bar at the top of a screen: back, where the member is, and the screen's actions. It stays at the top on scroll. */
 export function PageBar({ children, back, actions }: PageBarProps) {
   return (
-    <div className="sticky top-0 z-10 flex min-h-16 items-center gap-2 border-b border-line bg-paper px-2 py-2.5 font-sans sm:px-4">
+    <div className="selah-page-bar">
       {back === undefined ? null : (
         <Button variant="icon" aria-label={back.label} onPress={back.onPress}>
           <Icon icon={ChevronLeft} />
         </Button>
       )}
-      <div className="flex min-w-0 flex-1 items-center text-fs-sm text-ink-mute">
-        {children}
-      </div>
+      <div className="selah-page-bar-location">{children}</div>
       {actions === undefined ? null : (
-        <div className="flex shrink-0 items-center gap-1">{actions}</div>
+        <div className="selah-page-bar-actions">{actions}</div>
       )}
     </div>
   );

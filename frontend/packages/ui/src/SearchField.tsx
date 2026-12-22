@@ -12,7 +12,6 @@ import {
   FieldGroup,
   FieldParts,
   Label,
-  inputStyles,
 } from "./Field";
 import { Icon } from "./Icon";
 
@@ -41,15 +40,15 @@ export function SearchField({
   ...props
 }: Readonly<SearchFieldProps>) {
   return (
-    <AriaSearchField {...props} className="group flex flex-col gap-1 font-sans">
+    <AriaSearchField {...props} className="selah-field selah-search-field">
       <Label isRequired={props.isRequired}>{label}</Label>
       <FieldGroup variant="pill">
         <Icon icon={Search} />
         <Input
           placeholder={placeholder}
-          className={`${inputStyles} [&::-webkit-search-cancel-button]:hidden`}
+          className="selah-field-input selah-search-field-input"
         />
-        <span className="contents group-empty:hidden">
+        <span className="selah-search-field-clear">
           <FieldButton>
             <Icon icon={X} />
           </FieldButton>

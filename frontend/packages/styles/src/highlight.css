@@ -1,0 +1,6 @@
+.selah-highlight {
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: underline var(--border-width-thick) var(--color-hit);
+  text-underline-offset: var(--spacing);
+}

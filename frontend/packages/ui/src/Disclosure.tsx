@@ -12,9 +12,7 @@ import {
   type DisclosureProps as AriaDisclosureProps,
   type Key,
 } from "react-aria-components";
-import { tv } from "tailwind-variants";
 import type { Content } from "./content";
-import { focusRing } from "./focusRing";
 
 export type DisclosureProps = Pick<
   AriaDisclosureProps,
@@ -23,18 +21,8 @@ export type DisclosureProps = Pick<
   Readonly<{ children: Content }>;
 
 export function Disclosure(props: Readonly<DisclosureProps>) {
-  return (
-    <AriaDisclosure
-      {...props}
-      className="group border-b border-line font-sans text-ink"
-    />
-  );
+  return <AriaDisclosure {...props} className="selah-disclosure" />;
 }
-
-const trigger = tv({
-  extend: focusRing,
-  base: "flex min-h-hit-min w-full cursor-default items-center gap-2 px-2 text-start text-fs-md font-medium text-ink transition -outline-offset-2 hover:bg-hover pressed:bg-pressed disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
-});
 
 export type DisclosureHeaderProps = Readonly<{
   children: Content;
@@ -50,12 +38,12 @@ export function DisclosureHeader({
   level = 3,
 }: Readonly<DisclosureHeaderProps>) {
   return (
-    <Heading level={level}>
-      <Button slot="trigger" className={trigger}>
+    <Heading level={level} className="selah-disclosure-heading">
+      <Button slot="trigger" className="selah-disclosure-trigger">
         <ChevronRight
           aria-hidden
           strokeWidth={1.5}
-          className="size-5 shrink-0 text-ink-mute transition-transform group-expanded:rotate-90 motion-reduce:transition-none"
+          className="selah-disclosure-chevron"
         />
         {children}
       </Button>
@@ -63,14 +51,13 @@ export function DisclosureHeader({
   );
 }
 
-// shortcut: the panel opens without a height animation, because the design lint allows no arbitrary height or
-// transition property; add a motion token for it when the prototype animates the panel.
+// shortcut: the panel opens without a height animation; add one when the prototype animates the panel.
 export type DisclosurePanelProps = Readonly<{ children: Content }>;
 
 export function DisclosurePanel({ children }: Readonly<DisclosurePanelProps>) {
   return (
-    <AriaDisclosurePanel className="overflow-clip">
-      <div className="px-2 pb-3 pl-9">{children}</div>
+    <AriaDisclosurePanel className="selah-disclosure-panel">
+      <div className="selah-disclosure-content">{children}</div>
     </AriaDisclosurePanel>
   );
 }
@@ -87,5 +74,5 @@ export type DisclosureGroupProps = Pick<
 
 /** A group of Disclosures. With `allowsMultipleExpanded`, more than one can be expanded at a time. */
 export function DisclosureGroup(props: Readonly<DisclosureGroupProps>) {
-  return <AriaDisclosureGroup {...props} className="flex flex-col" />;
+  return <AriaDisclosureGroup {...props} className="selah-disclosure-group" />;
 }

@@ -1,0 +1,22 @@
+.selah-popover {
+  border: var(--border-width-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  outline: 0;
+  background-color: var(--color-card);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+
+  @media (forced-colors: active) {
+    background-color: Canvas;
+  }
+}
+
+.selah-popover-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 3);
+  max-width: var(--container-xs);
+  padding: calc(var(--spacing) * 4);
+  outline: 0;
+}

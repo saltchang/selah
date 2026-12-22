@@ -52,24 +52,21 @@ export function CommentThread({
     setBody("");
   };
   return (
-    <section className="flex flex-col gap-4 font-sans text-ink">
+    <section className="selah-comment-thread">
       <div role="log" aria-label={label}>
-        <ol className="flex flex-col">
+        <ol className="selah-comment-list">
           {comments.map(({ id, author, avatar, meta, body: text }) => (
-            <li
-              key={id}
-              className="flex gap-3 border-b border-line py-4 last:border-b-0"
-            >
+            <li key={id} className="selah-comment">
               <Avatar
                 name={author}
                 {...(avatar === undefined ? {} : { src: avatar })}
               />
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className="flex flex-wrap items-baseline gap-x-3">
-                  <span className="text-fs-md font-medium">{author}</span>
-                  <span className="text-fs-2xs text-ink-mute">{meta}</span>
+              <div className="selah-comment-content">
+                <p className="selah-comment-heading">
+                  <span className="selah-comment-author">{author}</span>
+                  <span className="selah-comment-meta">{meta}</span>
                 </p>
-                <p className="text-fs-sm text-pretty text-ink-soft">{text}</p>
+                <p className="selah-comment-text">{text}</p>
               </div>
             </li>
           ))}
@@ -87,7 +84,7 @@ export function CommentThread({
           value={body}
           onChange={setBody}
         />
-        <div className="flex justify-end">
+        <div className="selah-comment-actions">
           <Button type="submit" isDisabled={isDisabled}>
             {submitLabel}
           </Button>

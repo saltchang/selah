@@ -1,0 +1,25 @@
+.selah-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing);
+}
+
+.selah-stat-label {
+  color: var(--color-ink-mute);
+  font-size: var(--text-fs-3xs);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.selah-stat-value {
+  font-family: var(--font-mono);
+  font-size: var(--text-fs-3xl);
+  font-weight: 500;
+}
+
+.selah-stat-change {
+  color: var(--color-gold-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-fs-3xs);
+}

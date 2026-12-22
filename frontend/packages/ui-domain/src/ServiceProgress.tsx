@@ -28,18 +28,19 @@ export function ServiceProgress({
       minValue={0}
       maxValue={count}
       valueLabel={valueText}
-      className="flex w-full items-center gap-3 font-mono text-fs-2xs text-ink-mute"
+      className="selah-service-progress"
     >
-      <span aria-hidden className="flex h-1 flex-1 gap-0.5">
+      <span aria-hidden className="selah-service-progress-segments">
         {Array.from({ length: count }, (_, index) => (
           <span
             key={index}
-            className={`flex-1 rounded-full ${index < position ? "bg-gold forced-colors:bg-[Highlight]" : "bg-line forced-colors:bg-[GrayText]"}`}
+            className="selah-service-progress-segment"
+            data-filled={index < position || undefined}
           />
         ))}
       </span>
-      <span aria-hidden className="shrink-0">
-        <b className="font-medium text-ink">{position}</b> / {count}
+      <span aria-hidden className="selah-service-progress-counter">
+        <b className="selah-service-progress-position">{position}</b> / {count}
       </span>
     </ProgressBar>
   );

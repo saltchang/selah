@@ -1,0 +1,45 @@
+.selah-menu-popover {
+  overflow: auto;
+  min-width: calc(var(--spacing) * 48);
+}
+
+.selah-menu {
+  padding: var(--spacing);
+  outline: 0;
+}
+
+.selah-menu-item {
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+  align-items: center;
+  min-height: var(--spacing-hit-min);
+  padding-inline: calc(var(--spacing) * 3);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-size: var(--text-fs-sm);
+  cursor: default;
+
+  &[data-hovered] {
+    background-color: var(--color-hover);
+  }
+
+  &[data-pressed] {
+    background-color: var(--color-pressed);
+  }
+}
+
+.selah-menu-item-check {
+  display: flex;
+  align-items: center;
+  width: calc(var(--spacing) * 5);
+  height: calc(var(--spacing) * 5);
+}
+
+.selah-menu-item-label {
+  flex: 1;
+}
+
+.selah-menu-separator {
+  margin: var(--spacing) calc(var(--spacing) * 3);
+  border-bottom: var(--border-width-thin) solid var(--color-line);
+}

@@ -1,0 +1,108 @@
+.selah-manage-layout {
+  display: flex;
+  min-height: 100%;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+.selah-manage-layout-rail {
+  display: none;
+  flex-shrink: 0;
+  width: calc(var(--spacing) * 60);
+  padding: calc(var(--spacing) * 3);
+  border-inline-end: var(--border-width-thin) solid var(--color-line);
+  background-color: var(--color-paper-soft);
+
+  @media (width >= 1200px) {
+    display: block;
+  }
+}
+
+.selah-manage-layout-popover {
+  width: calc(var(--spacing) * 60);
+}
+
+.selah-manage-layout-menu {
+  @media (width >= 1200px) {
+    display: none;
+  }
+}
+
+.selah-manage-layout-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing);
+}
+
+.selah-manage-layout-link {
+  display: flex;
+  gap: calc(var(--spacing) * 3);
+  align-items: center;
+  min-height: var(--spacing-hit-min);
+  padding-inline: calc(var(--spacing) * 3);
+  border-radius: var(--radius-md);
+  color: var(--color-ink-soft);
+  font-weight: 500;
+  cursor: default;
+
+  &[data-current] {
+    background-color: var(--color-card);
+    box-shadow: var(--shadow-card);
+    color: var(--color-ink);
+  }
+
+  &[data-hovered] {
+    background-color: var(--color-hover);
+    color: var(--color-ink);
+  }
+
+  &[data-pressed] {
+    background-color: var(--color-pressed);
+  }
+}
+
+.selah-manage-layout-link-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.selah-manage-layout-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.selah-manage-layout-bar {
+  display: flex;
+  gap: calc(var(--spacing) * 3);
+  align-items: center;
+  min-height: var(--spacing-hit-min);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  border-bottom: var(--border-width-thin) solid var(--color-line);
+
+  @media (width >= 640px) {
+    padding-inline: calc(var(--spacing) * 8);
+  }
+}
+
+.selah-manage-layout-header {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 3);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.selah-manage-layout-main {
+  flex: 1;
+  min-width: 0;
+  padding: calc(var(--spacing) * 6) calc(var(--spacing) * 4);
+
+  @media (width >= 640px) {
+    padding: calc(var(--spacing) * 8);
+  }
+}

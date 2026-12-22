@@ -1,0 +1,14 @@
+.selah-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--spacing) * 6);
+  padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 1.5);
+  border: var(--border-width-thin) solid var(--color-ink-faint);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-card);
+  color: var(--color-ink-mute);
+  font-family: var(--font-mono);
+  font-size: var(--text-fs-3xs);
+  line-height: 1;
+}

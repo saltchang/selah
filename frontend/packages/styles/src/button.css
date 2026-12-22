@@ -1,0 +1,90 @@
+.selah-button {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: calc(var(--spacing) * 2);
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  border: var(--border-width-thin) solid transparent;
+  border-radius: var(--radius-button);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  text-align: center;
+  cursor: default;
+
+  &:not([data-variant="icon"], [data-variant="chip"]) {
+    min-height: var(--spacing-hit-min);
+    padding-block: calc(var(--spacing) * 2);
+  }
+
+  &:is([data-variant="primary"], [data-variant="floating"]) {
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+
+  &:is(
+    [data-variant="primary"],
+    [data-variant="secondary"],
+    [data-variant="danger"]
+  ) {
+    padding-inline: calc(var(--spacing) * 5);
+  }
+
+  &[data-variant="secondary"] {
+    border-color: var(--color-ink-faint);
+  }
+
+  &[data-variant="ghost"] {
+    padding-inline: calc(var(--spacing) * 4);
+  }
+
+  &[data-variant="danger"] {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+
+  &[data-variant="icon"] {
+    width: var(--spacing-hit-min);
+    height: var(--spacing-hit-min);
+  }
+
+  &[data-variant="floating"] {
+    padding-inline: calc(var(--spacing) * 6);
+    box-shadow: var(--shadow-popover);
+  }
+
+  &[data-variant="chip"] {
+    min-width: var(--spacing-hit-min);
+    height: calc(var(--spacing) * 9);
+    padding-inline: calc(var(--spacing) * 3);
+    border-color: var(--color-ink-faint);
+    color: var(--color-ink-soft);
+
+    /* Makes the hit target 44 px high. */
+    &::before {
+      position: absolute;
+      inset: calc(var(--spacing) * -1.25) calc(var(--border-width-thin) * -1);
+      content: "";
+    }
+  }
+
+  &[data-pressed] {
+    scale: var(--scale-pressed);
+  }
+
+  &:is([data-variant="primary"], [data-variant="floating"])[data-hovered] {
+    background-color: var(--color-primary-hover);
+  }
+
+  &:not([data-variant="primary"], [data-variant="floating"]) {
+    &[data-hovered] {
+      background-color: var(--color-hover);
+    }
+
+    &[data-pressed] {
+      background-color: var(--color-pressed);
+    }
+  }
+}

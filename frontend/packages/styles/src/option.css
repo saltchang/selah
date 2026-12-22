@@ -1,0 +1,48 @@
+.selah-option-popover {
+  overflow: auto;
+  min-width: calc(var(--spacing) * 64);
+}
+
+.selah-option-list {
+  padding: var(--spacing);
+  outline: 0;
+}
+
+.selah-option {
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+  align-items: center;
+  min-height: var(--spacing-hit-min);
+  padding-inline: calc(var(--spacing) * 3);
+  border-radius: var(--radius-sm);
+  outline: 0;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+  forced-color-adjust: none;
+
+  &[data-focused] {
+    background-color: var(--color-hover);
+  }
+
+  &[data-pressed] {
+    background-color: var(--color-pressed);
+  }
+
+  &[data-selected] {
+    font-weight: 600;
+  }
+
+  @media (forced-colors: active) {
+    &[data-focused] {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+  }
+}
+
+.selah-option-label {
+  flex: 1;
+}

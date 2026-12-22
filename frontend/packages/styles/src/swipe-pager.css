@@ -1,0 +1,77 @@
+.selah-swipe-pager {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+/* The markers come before the pages in the DOM and show under them. */
+.selah-swipe-pager-markers {
+  display: flex;
+  order: 9999;
+  justify-content: center;
+}
+
+.selah-swipe-pager-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-hit-min);
+  height: var(--spacing-hit-min);
+  border-radius: var(--radius-full);
+  cursor: default;
+
+  &::after {
+    width: calc(var(--spacing) * 2);
+    height: calc(var(--spacing) * 2);
+    border-radius: var(--radius-full);
+    background-color: var(--color-line);
+    content: "";
+    transition: all var(--duration-fast) var(--ease-out);
+  }
+
+  &[data-selected]::after {
+    width: calc(var(--spacing) * 5);
+    background-color: var(--color-gold);
+  }
+
+  &[data-hovered]::after {
+    background-color: var(--color-ink-faint);
+  }
+
+  @media (forced-colors: active) {
+    &:not([data-selected], [data-hovered])::after {
+      background-color: ButtonText;
+    }
+
+    &[data-selected]:not([data-hovered])::after {
+      background-color: Highlight;
+    }
+  }
+}
+
+.selah-swipe-pager-track {
+  display: flex;
+  overflow: auto hidden;
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+
+  &[data-disabled] {
+    overflow-x: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    scroll-behavior: smooth;
+  }
+}
+
+.selah-swipe-pager-page {
+  flex-shrink: 0;
+  overflow-y: auto;
+  width: 100%;
+  height: 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}

@@ -1,13 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import {
-  type Key,
-  Tab,
-  TabList,
-  TabPanel,
-  type TabRenderProps,
-  Tabs,
-} from "react-aria-components";
-import { focusRing } from "./focusRing";
+import { type Key, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 
 export type SwipePagerProps<Item extends Readonly<{ id: string }>> = Readonly<{
   /** The name of the list of page markers, such as 「歌單」. */
@@ -37,12 +29,6 @@ const indexOf = ({ scrollLeft, clientWidth }: Track): number =>
 // Safari before 26.2 has no scrollend event, so the pager settles after scroll events stop for this long.
 const SETTLE_MS = 120;
 const HAS_SCROLLEND = typeof window !== "undefined" && "onscrollend" in window;
-
-const marker = ({ isSelected, isFocusVisible }: Readonly<TabRenderProps>) =>
-  focusRing({
-    isFocusVisible,
-    className: `flex size-hit-min cursor-default items-center justify-center rounded-full after:h-2 after:rounded-full after:transition-all hover:after:bg-ink-faint disabled:opacity-50 ${isSelected ? "after:w-5 after:bg-gold forced-colors:after:bg-[Highlight]" : "after:w-2 after:bg-line forced-colors:after:bg-[ButtonText]"}`,
-  });
 
 type Pager = Readonly<{
   index: number;
@@ -142,16 +128,16 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
       selectedKey={items[index]?.id}
       onSelectionChange={select}
       isDisabled={isDisabled}
-      className="flex size-full flex-col"
+      className="selah-swipe-pager"
     >
       {/* The markers come first in the DOM, as React Aria needs their ids for the pages, and show under the pages. */}
-      <TabList {...props} className="order-last flex justify-center">
+      <TabList {...props} className="selah-swipe-pager-markers">
         {items.map((item, position) => (
           <Tab
             key={item.id}
             id={item.id}
             aria-label={pageLabel(position + 1, count)}
-            className={marker}
+            className="selah-swipe-pager-marker"
           />
         ))}
       </TabList>
@@ -159,20 +145,21 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
         ref={track}
         onScrollEnd={onScrollEnd}
         onScroll={onScroll}
-        className={`flex min-h-0 flex-1 snap-x snap-mandatory overflow-y-hidden overscroll-x-contain motion-safe:scroll-smooth ${isDisabled ? "overflow-x-hidden" : "overflow-x-auto"}`}
+        className="selah-swipe-pager-track"
+        data-disabled={isDisabled || undefined}
       >
         {items.map((item) => (
           <TabPanel
             key={item.id}
             id={item.id}
             shouldForceMount
-            className="size-full shrink-0 snap-center snap-always overflow-y-auto outline-focus -outline-offset-2 focus-visible:outline-2 forced-colors:outline-[Highlight]"
+            className="selah-swipe-pager-page"
           >
             {children(item)}
           </TabPanel>
         ))}
       </div>
-      <output className="sr-only">{message}</output>
+      <output className="selah-visually-hidden">{message}</output>
     </Tabs>
   );
 }

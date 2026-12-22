@@ -8,11 +8,8 @@ import {
   Link,
   type BreadcrumbProps as AriaBreadcrumbProps,
   type BreadcrumbsProps as AriaBreadcrumbsProps,
-  type LinkRenderProps,
 } from "react-aria-components";
-import { tv } from "tailwind-variants";
 import type { Content } from "./content";
-import { focusRing } from "./focusRing";
 
 export type BreadcrumbsProps = Pick<
   AriaBreadcrumbsProps<object>,
@@ -21,25 +18,8 @@ export type BreadcrumbsProps = Pick<
   Readonly<{ children: Content }>;
 
 export function Breadcrumbs(props: Readonly<BreadcrumbsProps>) {
-  return (
-    <AriaBreadcrumbs
-      {...props}
-      className="flex min-w-0 flex-wrap items-center font-sans text-fs-sm"
-    />
-  );
+  return <AriaBreadcrumbs {...props} className="selah-breadcrumbs" />;
 }
-
-const link = tv({
-  extend: focusRing,
-  base: "inline-flex min-h-hit-min min-w-hit-min items-center justify-center rounded-sm px-1 text-ink-mute underline-offset-4 transition",
-  variants: {
-    isCurrent: {
-      true: "font-medium text-ink",
-      false: "cursor-pointer hover:text-ink hover:underline pressed:bg-pressed",
-    },
-    isDisabled: { true: "opacity-50" },
-  },
-});
 
 export type BreadcrumbProps = Omit<
   AriaBreadcrumbProps,
@@ -57,22 +37,17 @@ export function Breadcrumb({
   ...props
 }: Readonly<BreadcrumbProps>) {
   return (
-    <AriaBreadcrumb {...props} className="flex items-center">
+    <AriaBreadcrumb {...props} className="selah-breadcrumb">
       {({ isCurrent }: Readonly<{ isCurrent: boolean }>) => (
         <>
-          <Link
-            href={href}
-            className={(renderProps: Readonly<LinkRenderProps>) =>
-              link({ ...renderProps, isCurrent })
-            }
-          >
+          <Link href={href} className="selah-breadcrumb-link">
             {children}
           </Link>
           {isCurrent ? null : (
             <ChevronRight
               aria-hidden
               strokeWidth={1.5}
-              className="size-4 text-ink-faint"
+              className="selah-breadcrumb-separator"
             />
           )}
         </>

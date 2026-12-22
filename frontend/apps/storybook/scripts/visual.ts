@@ -143,7 +143,7 @@ const screenshot = (
   output: string,
 ): readonly Outcome[] => {
   if (ids.length === 0) return [];
-  spawnSync("pnpm", ["exec", "playwright", "test"], {
+  spawnSync("pnpm", ["exec", "playwright", "test", "stories.spec.ts"], {
     cwd: STORYBOOK_DIR,
     stdio: "inherit",
     env: {
@@ -168,6 +168,15 @@ const screenshot = (
         .some(({ name }) => name === `${title}-actual.png`),
     }));
 };
+
+// Only on the head: the Storybook of the base has the base's Button, but the page loads the CSS of the head.
+const plainHtmlProblems = (): readonly string[] =>
+  spawnSync("pnpm", ["exec", "playwright", "test", "plain-html.spec.ts"], {
+    cwd: STORYBOOK_DIR,
+    stdio: "inherit",
+  }).status === 0
+    ? []
+    : ["a component on the plain HTML page looks different from its story"];
 
 const run = (command: string, args: readonly string[], cwd: string): void => {
   execFileSync(command, args, { cwd, stdio: "inherit" });
@@ -266,7 +275,7 @@ if (import.meta.main) {
       "cache-key",
       cacheKeyOf(process.env["CACHE_PREFIX"] ?? "ui-base"),
     );
-  const problems = problemsOf(result, labeled);
+  const problems = [...problemsOf(result, labeled), ...plainHtmlProblems()];
   problems.forEach((problem) => console.error(problem));
   process.exitCode = problems.length === 0 ? 0 : 1;
 }

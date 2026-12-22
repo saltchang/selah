@@ -1,0 +1,183 @@
+/* The rules that many components share. index.css imports this file last, so a state here wins over the base rule of a
+   component. */
+
+.selah-select-value,
+.selah-option-label,
+.selah-menu-item-label,
+.selah-drop-zone-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selah-breadcrumb-link,
+.selah-button,
+.selah-card[data-variant="pressable"],
+.selah-checkbox,
+.selah-checkbox-box,
+.selah-chip,
+.selah-data-table-arrow,
+.selah-disclosure-chevron,
+.selah-disclosure-trigger,
+.selah-drop-zone,
+.selah-field-button,
+.selah-field-group,
+.selah-grid-list-item,
+.selah-link,
+.selah-manage-layout-link,
+.selah-menu-item,
+.selah-radio,
+.selah-radio-mark,
+.selah-select-trigger,
+.selah-slider-dot,
+.selah-tab,
+.selah-tab-indicator,
+.selah-tag-input,
+.selah-text-input,
+.selah-toggle-button,
+.selah-dialog-overlay,
+.selah-dialog-box,
+.selah-popover {
+  transition-duration: var(--duration-fast);
+  transition-property:
+    color, background-color, border-color, outline-color, text-decoration-color,
+    opacity, box-shadow, transform, translate, scale, rotate;
+  transition-timing-function: var(--ease-out);
+}
+
+.selah-dialog-overlay,
+.selah-dialog-box,
+.selah-popover {
+  transition-duration: var(--duration-base);
+
+  &:is([data-entering], [data-exiting]) {
+    opacity: 0;
+  }
+}
+
+/* The focus ring. */
+.selah-breadcrumb-link,
+.selah-button,
+.selah-card,
+.selah-checkbox-box,
+.selah-chip,
+.selah-data-table-cell,
+.selah-data-table-column,
+.selah-data-table-row,
+.selah-disclosure-trigger,
+.selah-drop-zone,
+.selah-field-button,
+.selah-field-group,
+.selah-grid-list-item,
+.selah-link,
+.selah-manage-layout-link,
+.selah-menu-item,
+.selah-radio[data-variant="segmented"],
+.selah-radio-mark,
+.selah-select-trigger,
+.selah-slider-dot,
+.selah-swipe-pager-marker,
+.selah-swipe-pager-page,
+.selah-tab,
+.selah-tab-panel,
+.selah-tag-input,
+.selah-text-input,
+.selah-toast,
+.selah-toast-region,
+.selah-toggle-button {
+  outline-color: var(--color-focus);
+  outline-offset: calc(var(--spacing) * 0.5);
+
+  /* These four keep the browser's own ring when React Aria does not mark the focus as visible. */
+  &:where(
+    :not(
+      .selah-menu-item,
+      .selah-swipe-pager-page,
+      .selah-toast,
+      .selah-toast-region
+    )
+  ) {
+    outline-width: 0;
+    outline-style: solid;
+  }
+
+  &[data-focus-visible],
+  .selah-checkbox[data-focus-visible] > &,
+  .selah-radio[data-focus-visible] > &,
+  .selah-slider-thumb[data-focus-visible] > & {
+    outline-width: var(--border-width-thick);
+    outline-style: solid;
+  }
+
+  @media (forced-colors: active) {
+    &:not(.selah-drop-zone, .selah-radio) {
+      outline-color: Highlight;
+    }
+  }
+}
+
+/* A text box shows the ring whenever it has focus, because typing needs the caret's position, whether the focus came
+   from the keyboard or a pointer. */
+.selah-text-input[data-focused],
+.selah-tag-input[data-focused],
+.selah-field-group[data-focus-within] {
+  outline-width: var(--border-width-thick);
+}
+
+/* An element that fills its container shows the ring inside its edge, where the container does not clip it. */
+.selah-data-table-cell,
+.selah-data-table-column,
+.selah-data-table-row,
+.selah-disclosure-trigger,
+.selah-grid-list-item,
+.selah-menu-item,
+.selah-swipe-pager-page,
+.selah-tab[data-variant="underline"] {
+  outline-offset: calc(var(--spacing) * -0.5);
+}
+
+.selah-breadcrumb-link,
+.selah-button,
+.selah-card,
+.selah-checkbox,
+.selah-chip,
+.selah-data-table-row,
+.selah-disclosure-trigger,
+.selah-field-button,
+.selah-field-group,
+.selah-grid-list-item,
+.selah-link,
+.selah-manage-layout-link,
+.selah-menu-item,
+.selah-option,
+.selah-radio,
+.selah-select-trigger,
+.selah-slider-track,
+.selah-swipe-pager-marker,
+.selah-tab,
+.selah-tag-input,
+.selah-text-input,
+.selah-toggle-button {
+  &[data-disabled] {
+    opacity: 0.5;
+  }
+}
+
+.selah-button,
+.selah-checkbox,
+.selah-chip,
+.selah-data-table-row,
+.selah-disclosure-trigger,
+.selah-grid-list-item,
+.selah-link,
+.selah-manage-layout-link,
+.selah-menu-item,
+.selah-option,
+.selah-radio,
+.selah-tab {
+  @media (forced-colors: active) {
+    &[data-disabled][data-disabled] {
+      color: GrayText;
+    }
+  }
+}

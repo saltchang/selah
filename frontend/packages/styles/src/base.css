@@ -1,0 +1,68 @@
+/* The page's defaults that the components inherit. A page that uses the components on its own gets the same line
+   height and font as the client. :where() keeps the specificity at 0, so a rule of the page wins unless it is in an
+   earlier cascade layer. */
+:where(:root) {
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Removes the browser's own styles from the elements of the components only, not from the rest of the page. */
+:where([class*="selah-"]) {
+  &,
+  &::before,
+  &::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+
+  &:is(a, button, input, textarea, h1, h2, h3, h4, h5, h6) {
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+
+  &:is(a) {
+    text-decoration: inherit;
+  }
+
+  &:is(button, input, textarea) {
+    border-radius: 0;
+    background-color: transparent;
+  }
+
+  &:is(button) {
+    appearance: button;
+  }
+
+  &:is(textarea) {
+    resize: vertical;
+  }
+
+  &:is(ol, ul) {
+    list-style: none;
+  }
+
+  &:is(svg, img) {
+    display: block;
+    vertical-align: middle;
+  }
+
+  &:is(table) {
+    border-color: inherit;
+    text-indent: 0;
+  }
+
+  &:is(hr) {
+    height: 0;
+    color: inherit;
+  }
+
+  &::placeholder {
+    opacity: 1;
+  }
+}

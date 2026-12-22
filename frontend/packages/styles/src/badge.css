@@ -1,0 +1,28 @@
+.selah-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 2);
+  border: var(--border-width-thin) solid var(--color-line);
+  border-radius: var(--radius-full);
+  background-color: var(--color-paper-soft);
+  color: var(--color-ink-mute);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  line-height: 1;
+
+  &[data-tone="gold"] {
+    border-color: var(--color-gold);
+    color: var(--color-gold-text);
+  }
+
+  &[data-tone="success"] {
+    border-color: var(--color-success);
+    color: var(--color-success);
+  }
+
+  &[data-tone="danger"] {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+}

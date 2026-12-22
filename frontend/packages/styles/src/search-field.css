@@ -1,0 +1,11 @@
+.selah-search-field-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.selah-search-field-clear {
+  display: contents;
+
+  .selah-search-field[data-empty] & {
+    display: none;
+  }
+}

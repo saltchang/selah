@@ -28,7 +28,7 @@ type Story = StoryObj<typeof meta>;
 
 const dark = { globals: { theme: "dark" } } as const;
 // The thumb is a 44 px area around a 20 px dot, which shows the ring.
-const thumbOf = (find: Find): Find => closest(find, ".group\\/thumb");
+const thumbOf = (find: Find): Find => closest(find, ".selah-slider-thumb");
 
 export const Default: Story = {};
 export const DefaultDark: Story = { ...Default, ...dark };

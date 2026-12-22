@@ -17,7 +17,8 @@
 - `ds.image`：`main` 的每個 commit 有一個只含 Storybook 靜態檔的 image `ghcr.io/saltchang/selah-storybook`，它在 port `8080` 提供與 `pnpm build` 相同的 Storybook。
 - `ds.stories`：`pnpm stories` 在 Chromium 執行受影響的 story 檔並檢查 WCAG 2.2 AA，`pnpm stories:all` 執行全部的 story。
 - `ds.ai`：`pnpm components` 列出元件、story 與 props，`pnpm screenshot` 取得一個 story 的截圖，兩者結束時不留下 process。
-- `ds.lint`：`pnpm lint` 擋下 design token 以外的 class 與值、base token、元件的 `style` prop 與 CSS 檔，以及在 JSON 以外設定的 token，以及 client 的 `ui` 中原生的 `button`、`input`、`select`、`dialog` 與 Tailwind 的 arbitrary value。
+- `ds.styles`：不使用 React 與 Tailwind 的 HTML 頁面載入 `@selah/tokens` 的 `tokens.css` 與 `@selah/styles` 的 `index.css`，再寫上 class 與 `data-*` 屬性，就顯示與 story 相同的 Button。
+- `ds.lint`：`pnpm lint` 擋下 `@selah/styles` 的 CSS 中寫死的顏色、長度與時間、元件中 `@selah/styles` 以外的 class、design token 以外的 class 與值、base token、元件的 `style` prop 與 CSS 檔、在 JSON 以外設定的 token，以及 client 的 `ui` 中原生的 `button`、`input`、`select`、`dialog` 與 Tailwind 的 arbitrary value。
 - `ds.layers`：`pnpm lint:layers` 依[設計系統](../architecture/design-system.md)的分層表擋下跨層的匯入。
 
 ## How to get to it (user POV)
@@ -39,7 +40,8 @@ Scenario：
 - **Storybook 的 image**：在 repo 的根目錄執行 `docker buildx build --file deploy/storybook.Dockerfile --tag selah-storybook:dev --load .`，再執行 `docker run --detach --name selah-storybook --read-only --tmpfs /tmp --publish 127.0.0.1:18081:8080 selah-storybook:dev`。以瀏覽器開啟 `http://127.0.0.1:18081/`，它顯示 Storybook，側欄有 Button、Icon 與 design token 的頁面；`/iframe.html` 與 `/index.json` 回 `200`。結束後執行 `docker rm --force selah-storybook`。
 - **Token 的 alias**：把 `frontend/packages/tokens/tokens/semantic.json` 中一個 semantic token 的 alias 改指另一個 base token，再執行 `pnpm --filter @selah/tokens build`。`frontend/packages/tokens/dist/tokens.css` 的 CSS 變數與 `dist/tailwind.css` 的 `@theme` 改成新的值。
 - **對比檢查**：把 `ink-faint` 的深色值改成接近 `card` 的顏色，再執行 `pnpm --filter @selah/tokens check; echo "exit $?"`。輸出有一列 `ink-faint on card (dark theme): <比值>:1, needs at least 3:1`，`exit` 後的數字是 1。還原後輸出沒有任何一列，數字是 0。
-- **Lint 擋下 token 以外的值**：在 `frontend/packages/ui/src/Button.tsx` 的 class 加上 `bg-blue-600`、`text-[13px]` 或 `bg-navy-900`，或在 `frontend/apps/web/src` 的 CSS 寫 `--color-ink: #000`，再在 repo 的根目錄執行 `pnpm lint`。它失敗，並寫出檔案、行號與該 class 或變數。在 `frontend/apps/web/src/ui` 的元件寫 `<button>`、`<input>`、`<select>` 或 `<dialog>`，或寫 class `w-[13px]` 時，`pnpm lint` 失敗，並寫出檔案、行號與該元素或 class。
+- **Lint 擋下 token 以外的值**：做下列任一項修改：在 `frontend/packages/styles/src/button.css` 寫 `color: #ff0000` 或 `font-size: 13px`；在 `frontend/packages/ui/src/Button.tsx` 的 `className` 加上 `bg-primary`；在 `frontend/apps/web/src` 的 CSS 寫 `--color-ink: #000`。再在 repo 的根目錄執行 `pnpm lint`。它失敗，並寫出檔案、行號與該值、class 或變數。在 `frontend/apps/web/src/ui` 的元件寫 `<button>`、`<input>`、`<select>` 或 `<dialog>`，或寫 class `w-[13px]` 時，`pnpm lint` 失敗，並寫出檔案、行號與該元素或 class。
+- **純 HTML 頁面的 Button**：在 `frontend/apps/storybook` 執行 `pnpm build && pnpm exec playwright test visual/plain-html.spec.ts`。它開啟只載入 `tokens.css` 與 `index.css` 的 HTML 頁面，再比對頁面的 Button 與 story 的 Button 的截圖。輸出是 `11 passed`。
 - **導覽與資料顯示的元件**：在 `frontend/apps/storybook` 執行 `pnpm components`。它列出 Tabs、ChipGroup、Badge、Card、GridList、Disclosure、Breadcrumbs、Highlight、Avatar、Thumbnail、Separator、SectionHeading、Kbd 與 Logo，與[設計系統](../architecture/design-system.md)元件清單的「導覽與資料顯示」一組相同。以瀏覽器開啟 `storybook-static/index.html`，再做下列檢查：
   - GridList 的 `FiveThousandRows` story 的 DOM 中，`role="row"` 的元素不超過 100 個。按 `End` 後，focus 在第 5,000 列。
   - Highlight 的 story 以金色細底線與粗體標出符合的文字，標示的元素沒有 `role`。

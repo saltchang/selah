@@ -1,0 +1,36 @@
+.selah-banner {
+  display: flex;
+  gap: calc(var(--spacing) * 2.5);
+  align-items: flex-start;
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 3.5);
+  border-radius: var(--radius-md);
+  background-color: var(--color-paper-soft);
+  color: var(--color-ink-soft);
+  font-family: var(--font-sans);
+
+  &[data-tone="warning"] {
+    background-color: var(--color-selected);
+  }
+
+  &[data-tone="danger"] {
+    color: var(--color-ink);
+  }
+
+  @media (forced-colors: active) {
+    border-width: var(--border-width-thin);
+  }
+}
+
+.selah-banner-icon {
+  display: flex;
+  color: var(--color-gold);
+
+  .selah-banner[data-tone="danger"] > & {
+    color: var(--color-danger);
+  }
+}
+
+.selah-banner-message {
+  flex: 1;
+  min-width: 0;
+}
