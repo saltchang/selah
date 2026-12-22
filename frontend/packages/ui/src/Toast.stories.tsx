@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { Button } from "./Button";
-import { Dialog } from "./Dialog";
+import { Dialog, DialogTrigger } from "./Dialog";
 import { dark, expectFocusedTarget } from "./play";
-import { Sheet } from "./Sheet";
+import { Sheet, SheetTrigger } from "./Sheet";
 import { clearToasts, showToast, ToastRegion } from "./Toast";
 
 const showTwo = () => {
@@ -92,9 +92,10 @@ export const Issue159OverDialog: Story = {
   render: () => (
     <>
       <ToastRegion />
-      <Dialog isOpen title="Invite a member">
-        The member gets an email.
-      </Dialog>
+      <DialogTrigger defaultOpen>
+        <Button>Open</Button>
+        <Dialog title="Invite a member">The member gets an email.</Dialog>
+      </DialogTrigger>
     </>
   ),
   play: expectToastOnTop,
@@ -105,9 +106,10 @@ export const Issue159OverSheet: Story = {
   render: () => (
     <>
       <ToastRegion />
-      <Sheet isOpen title="Add to a playlist">
-        Pick the playlist.
-      </Sheet>
+      <SheetTrigger defaultOpen>
+        <Button>Open</Button>
+        <Sheet title="Add to a playlist">Pick the playlist.</Sheet>
+      </SheetTrigger>
     </>
   ),
   play: expectToastOnTop,
