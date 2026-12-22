@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Banner } from "./Banner";
-import { screen } from "storybook/test";
+import { Pencil } from "lucide-react";
+import { expect, screen } from "storybook/test";
 import { dark } from "./play";
 import { expectMeasures } from "./storyChecks";
 
@@ -42,3 +43,26 @@ export const Issue159FontSize: Story = {
     await expectMeasures(() => banner, { fontSize: 14 });
   },
 };
+
+// Regression for issue #159: the banner over a page that a member edits had round corners, no line and a fixed icon.
+export const Issue159Bar: Story = {
+  args: { variant: "bar", icon: Pencil },
+  play: async () => {
+    const banner = await screen.findByRole("status");
+    await expectMeasures(() => banner, {
+      borderRadius: 0,
+      paddingInline: 20,
+      gap: 10,
+      fontSize: 14,
+      color: "ink-soft",
+      backgroundColor: "selected-soft",
+      borderBottomWidth: 1,
+    });
+    await expect(banner.querySelector(".lucide-pencil")).not.toBeNull();
+    await expectMeasures(
+      () => banner.querySelector(".selah-banner-icon") ?? banner,
+      { color: "gold" },
+    );
+  },
+};
+export const Issue159BarDark: Story = { ...Issue159Bar, ...dark };

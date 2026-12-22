@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { Card } from "./Card";
 import {
   DataTable,
   type DataTableColumn,
@@ -8,7 +9,11 @@ import {
   type SortDescriptor,
 } from "./DataTable";
 import { dark, viewport } from "./play";
-import { expectFocusTarget, expectMeasures } from "./storyChecks";
+import {
+  expectFocusTarget,
+  expectMeasures,
+  type Measures,
+} from "./storyChecks";
 
 type Member = Readonly<{
   id: string;
@@ -227,4 +232,63 @@ export const Issue159StartAlignAndRowLines: Story = {
       borderBottomWidth: 0,
     });
   },
+};
+
+const expectHeaderAndCells = async (
+  measures: Readonly<{ header: Measures; cell: Measures }>,
+): Promise<void> => {
+  const email = await header("Email");
+  await expectMeasures(() => email, {
+    fontSize: 12,
+    fontWeight: 500,
+    letterSpacing: 1.68,
+    color: "ink-mute",
+    ...measures.header,
+  });
+  await expect(getComputedStyle(email).textTransform).toBe("uppercase");
+  const cell = screen.getByRole("gridcell", { name: /grace@example.org/ });
+  await expectMeasures(() => cell, { fontSize: 14, ...measures.cell });
+};
+
+// Regression for issue #159: the header had 15 px text, and a table could not share a card with its title.
+export const Issue159Header: Story = {
+  ...viewport(1200),
+  play: () =>
+    expectHeaderAndCells({
+      header: { paddingInline: 18 },
+      cell: { paddingInline: 18 },
+    }),
+};
+export const Issue159HeaderDark: Story = {
+  ...Issue159Header,
+  globals: { ...Issue159Header.globals, ...dark.globals },
+};
+
+export const Issue159PlainInCard: Story = {
+  ...viewport(1200),
+  args: { variant: "plain" },
+  render: (args: Readonly<DataTableProps<Member>>) => (
+    <Card padding="none">
+      <SortedTable {...args} />
+    </Card>
+  ),
+  play: async () => {
+    await expectHeaderAndCells({
+      header: { paddingInline: 20 },
+      cell: { paddingInline: 20 },
+    });
+    const table = screen.getByRole("grid");
+    await expectMeasures(() => table.closest(".selah-data-table") ?? table, {
+      borderBottomWidth: 0,
+      borderRadius: 0,
+    });
+    const group = screen.getAllByRole("rowgroup")[0];
+    await expectMeasures(() => group ?? table, {
+      backgroundColor: "transparent",
+    });
+  },
+};
+export const Issue159PlainInCardDark: Story = {
+  ...Issue159PlainInCard,
+  globals: { ...Issue159PlainInCard.globals, ...dark.globals },
 };

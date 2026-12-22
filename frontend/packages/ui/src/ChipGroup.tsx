@@ -25,12 +25,24 @@ export type ChipGroupProps = Pick<
     selectedKeys?: readonly Key[];
     defaultSelectedKeys?: readonly Key[];
     disabledKeys?: readonly Key[];
+    /**
+     * - `solid`: chips that filter what the screen shows.
+     * - `dashed`: chips that a member may add to a search, such as the quick filters of the home page.
+     * @default 'solid'
+     */
+    variant?: "solid" | "dashed";
   }>;
 
-export function ChipGroup({ children, ...props }: Readonly<ChipGroupProps>) {
+export function ChipGroup({
+  children,
+  variant = "solid",
+  ...props
+}: Readonly<ChipGroupProps>) {
   return (
     <TagGroup {...props} className="selah-chip-group">
-      <TagList className="selah-chip-list">{children}</TagList>
+      <TagList className="selah-chip-list" data-variant={variant}>
+        {children}
+      </TagList>
     </TagGroup>
   );
 }

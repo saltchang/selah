@@ -17,6 +17,13 @@
     color: var(--color-ink);
   }
 
+  &[data-variant="bar"] {
+    padding-inline: calc(var(--spacing) * 5);
+    border-bottom: var(--border-width-thin) solid var(--color-selected-line);
+    border-radius: 0;
+    background-color: var(--color-selected-soft);
+  }
+
   @media (forced-colors: active) {
     border-width: var(--border-width-thin);
   }

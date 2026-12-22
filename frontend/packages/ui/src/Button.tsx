@@ -23,6 +23,7 @@ export type ButtonProps = Omit<
      * - `floating-icon`: a round `floating` button with only an Icon.
      * - `chip`: a small button among filters and formats; a transparent area makes its hit target 44 px high.
      * - `dashed`: a `chip` with a dashed border, for a button that adds an item.
+     * - `dashed-large`: a `dashed` button on the color of a card, as high as a text button.
      * - `dashed-icon`: a round `dashed` button with only an Icon, such as the one after a row of Avatars.
      * - `dashed-row`: a `dashed` button as wide as its container, under the rows that it adds to.
      * @default 'primary'
@@ -40,6 +41,7 @@ export type ButtonProps = Omit<
       | "floating-icon"
       | "chip"
       | "dashed"
+      | "dashed-large"
       | "dashed-icon"
       | "dashed-row";
   }>;

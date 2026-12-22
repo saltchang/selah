@@ -1,5 +1,5 @@
 // Based on starters/tailwind/src/Link.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
-// Changed: the `inline` and `chip` variants with design tokens only; no className or style.
+// Changed: the `inline`, `plain` and `chip` variants with design tokens only; no className or style.
 import {
   Link as AriaLink,
   type LinkProps as AriaLinkProps,
@@ -14,10 +14,13 @@ export type LinkProps = Pick<
     /**
      * - `inline`: an underlined link in a sentence. Like other links in text, it keeps the line's height
      *   (WCAG 2.5.8 exempts it from the target size).
-     * - `chip`: a round link, such as a version; a transparent area makes its hit target 44 px.
+     * - `plain`: a quiet link that stands alone, such as the one to all the items of a section; a transparent area
+     *   makes its hit target 44 px high.
+     * - `chip`: a round link, such as a version; a transparent area makes its hit target 44 px. With `aria-current`,
+     *   it shows that it is the current one.
      * @default 'inline'
      */
-    variant?: "inline" | "chip";
+    variant?: "inline" | "plain" | "chip";
   }>;
 
 // A Link with `href` navigates through the RouterProvider of the screen that uses it.

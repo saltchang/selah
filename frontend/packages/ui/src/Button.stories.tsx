@@ -104,6 +104,7 @@ export const Issue159Variants: Story = {
           Add from library
         </>
       </Button>
+      <Button variant="dashed-large">New playlist</Button>
       <Button variant="dashed-icon" aria-label="Add member">
         <Icon icon={Plus} />
       </Button>
@@ -123,7 +124,7 @@ export const Issue159Variants: Story = {
           Playlist
         </>
       </Button>
-      <Button variant="floating-icon" aria-label="New playlist">
+      <Button variant="floating-icon" aria-label="Create">
         <Icon icon={Plus} />
       </Button>
     </div>
@@ -147,6 +148,14 @@ export const Issue159Variants: Story = {
       borderStyle: "dashed",
       paddingInline: 16,
       gap: 8,
+    });
+    await expectMeasures(button("New playlist"), {
+      height: 44,
+      fontSize: 14,
+      color: "ink-mute",
+      backgroundColor: "card",
+      borderColor: "line",
+      borderStyle: "dashed",
     });
     await expectMeasures(button("Add member"), {
       width: 32,
@@ -185,7 +194,7 @@ export const Issue159Variants: Story = {
       color: "ink",
       backgroundColor: "card",
     });
-    await expectMeasures(button("New playlist"), {
+    await expectMeasures(button("Create"), {
       width: 60,
       height: 60,
       color: "on-primary",

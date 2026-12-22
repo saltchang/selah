@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { screen } from "storybook/test";
+import { expect, screen } from "storybook/test";
 import { dark } from "./play";
 import { expectMeasures } from "./storyChecks";
 import { Badge } from "./Badge";
@@ -39,4 +39,38 @@ export const Issue159FontSize: Story = {
     const badge = await screen.findByText("Lyrics");
     await expectMeasures(() => badge, { fontSize: 12, color: "gold-text" });
   },
+};
+
+// Regression for issue #159: each badge had a beige background, and no badge had only text.
+export const Issue159OutlineAndPlain: Story = {
+  render: () => (
+    <div className="flex items-center gap-2">
+      <Badge tone="outline">Call to worship</Badge>
+      <Badge tone="plain">BETA</Badge>
+    </div>
+  ),
+  play: async () => {
+    const outline = await screen.findByText("Call to worship");
+    await expectMeasures(() => outline, {
+      height: 29,
+      fontSize: 12,
+      paddingInline: 10,
+      backgroundColor: "card",
+      borderColor: "line",
+      color: "ink-mute",
+    });
+    const plain = screen.getByText("BETA");
+    await expectMeasures(() => plain, {
+      fontSize: 12,
+      paddingInline: 0,
+      backgroundColor: "transparent",
+      borderColor: "transparent",
+      color: "ink-mute",
+    });
+    await expect(getComputedStyle(plain).fontFamily).toMatch(/^"?JetBrains/);
+  },
+};
+export const Issue159OutlineAndPlainDark: Story = {
+  ...Issue159OutlineAndPlain,
+  ...dark,
 };

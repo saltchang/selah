@@ -73,3 +73,35 @@ export const Issue159FontSize: Story = {
     await expectMeasures(() => link, { fontSize: 13 });
   },
 };
+
+// Regression for issue #159: each text link had an underline, and a chip did not show that it is the current one.
+export const Issue159Plain: Story = {
+  args: { variant: "plain", children: "所有歌單" },
+  play: async () => {
+    const link = () => screen.getByRole("link");
+    await expectMeasures(link, { fontSize: 13, color: "ink-mute" });
+    await expect(getComputedStyle(link()).textDecorationLine).toBe("none");
+    await tabTo(link);
+    await expectFocusRing(link);
+    await expectTarget(link);
+  },
+};
+export const Issue159PlainDark: Story = { ...Issue159Plain, ...dark };
+
+export const Issue159CurrentChip: Story = {
+  args: { variant: "chip", "aria-current": "true" },
+  play: async () => {
+    const link = await screen.findByRole("link", { current: true });
+    await expectMeasures(() => link, {
+      height: 36,
+      fontWeight: 500,
+      color: "ink",
+      borderColor: "gold",
+      backgroundColor: "selected",
+    });
+  },
+};
+export const Issue159CurrentChipDark: Story = {
+  ...Issue159CurrentChip,
+  ...dark,
+};

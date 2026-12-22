@@ -103,12 +103,18 @@
 
   &:is(
     [data-variant="dashed"],
+    [data-variant="dashed-large"],
     [data-variant="dashed-icon"],
     [data-variant="dashed-row"]
   ) {
     border-style: dashed;
     border-color: var(--color-line);
     color: var(--color-ink-mute);
+  }
+
+  &[data-variant="dashed-large"] {
+    padding-inline: calc(var(--spacing) * 5);
+    background-color: var(--color-card);
   }
 
   &[data-variant="dashed-row"] {

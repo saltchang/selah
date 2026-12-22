@@ -13,6 +13,9 @@
 
   &[data-variant="underline"] {
     position: relative;
+    gap: calc(var(--spacing) * 0.5);
+    max-width: none;
+    margin-inline: calc(var(--spacing) * -3);
     isolation: isolate;
 
     /* The line is inside the list: overflow-x clips a tab that overlaps a border of the list. */
@@ -48,6 +51,10 @@
   cursor: default;
   isolation: isolate;
 
+  &[data-variant="underline"] {
+    padding-inline: calc(var(--spacing) * 3);
+  }
+
   &[data-variant="segmented"] {
     min-width: var(--spacing-hit-min);
     border-radius: var(--radius-sm);
@@ -71,8 +78,8 @@
 
   .selah-tab[data-variant="underline"] > & {
     bottom: 0;
-    border-bottom: var(--border-width-thick) solid var(--color-ink);
-    inset-inline: 0;
+    border-bottom: var(--border-width-thick) solid var(--color-gold);
+    inset-inline: calc(var(--spacing) * 3);
   }
 
   .selah-tab[data-variant="segmented"] > & {

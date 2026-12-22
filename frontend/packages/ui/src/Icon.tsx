@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // The props Icon passes to a Lucide icon component. Every Lucide icon, such as `Search`, matches this type.
-type Glyph = (
+export type Glyph = (
   props: Readonly<{
     "aria-hidden": true;
     className: string;

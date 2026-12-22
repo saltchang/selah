@@ -112,6 +112,7 @@ export type Measures = Readonly<
     width: number;
     fontSize: number | string;
     fontWeight: number;
+    letterSpacing: number;
     color: string;
     backgroundColor: string;
     borderColor: string;
@@ -137,6 +138,7 @@ const readers: Readonly<
   width: (find) => Math.round(boxOf(find).width),
   fontSize: (find) => px(styleOf(find).fontSize),
   fontWeight: (find) => Number(styleOf(find).fontWeight),
+  letterSpacing: (find) => px(styleOf(find).letterSpacing),
   color: (find) => styleOf(find).color,
   backgroundColor: (find) => styleOf(find).backgroundColor,
   borderColor: (find) => styleOf(find).borderTopColor,

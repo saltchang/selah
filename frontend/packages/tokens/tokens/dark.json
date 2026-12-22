@@ -12,6 +12,9 @@
     "line": {
       "$value": "{palette.night.700}"
     },
+    "line-strong": {
+      "$value": "{palette.night.600}"
+    },
     "ink": {
       "$value": "{palette.parchment.100}"
     },
@@ -62,6 +65,12 @@
     },
     "selected": {
       "$value": "{palette.gold.400-a16}"
+    },
+    "selected-soft": {
+      "$value": "{palette.gold.400-a8}"
+    },
+    "selected-line": {
+      "$value": "{palette.gold.400-a28}"
     },
     "danger-soft": {
       "$value": "{palette.ember.300-a16}"

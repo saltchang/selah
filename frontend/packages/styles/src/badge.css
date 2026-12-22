@@ -12,6 +12,20 @@
   font-weight: 500;
   line-height: 1;
 
+  &[data-tone="outline"] {
+    padding: var(--spacing) calc(var(--spacing) * 2.5);
+    background-color: var(--color-card);
+    line-height: 1.6;
+  }
+
+  &[data-tone="plain"] {
+    padding-inline: 0;
+    border-color: transparent;
+    background-color: transparent;
+    font-family: var(--font-mono);
+    letter-spacing: 0.04em;
+  }
+
   &[data-tone="gold"] {
     border-color: var(--color-gold);
     color: var(--color-gold-text);

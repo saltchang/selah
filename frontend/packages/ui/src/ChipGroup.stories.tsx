@@ -109,3 +109,24 @@ export const Issue159FontSize: Story = {
     await expectMeasures(() => chip, { fontSize: 13 });
   },
 };
+
+// Regression for issue #159: the quick filters of the home page had a solid dark border.
+export const Issue159Dashed: Story = {
+  args: { variant: "dashed" },
+  play: async () => {
+    const chip = await screen.findByRole("row", { name: "English" });
+    await expectMeasures(() => chip, {
+      height: 36,
+      borderStyle: "dashed",
+      borderColor: "line-strong",
+      color: "ink-mute",
+    });
+    const selected = screen.getByRole("row", { name: "Chinese" });
+    await expectMeasures(() => selected, {
+      borderStyle: "solid",
+      borderColor: "primary",
+      color: "on-primary",
+    });
+  },
+};
+export const Issue159DashedDark: Story = { ...Issue159Dashed, ...dark };
