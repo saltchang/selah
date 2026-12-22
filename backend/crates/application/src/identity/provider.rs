@@ -119,8 +119,8 @@ impl ProviderSignIn {
     }
 
     /// Ends the browser's attempt and starts a session, or a pending sign-in for a member who enabled TOTP, for the
-    /// member that the provider account belongs to. The first time, links the account to the member with its email when Google is authoritative for
-    /// the email.
+    /// member that the provider account belongs to. The first time, links the account to the member with its email when
+    /// Google is authoritative for the email.
     ///
     /// # Errors
     ///

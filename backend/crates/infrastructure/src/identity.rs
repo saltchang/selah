@@ -347,7 +347,6 @@ fn provider_of(name: &str) -> Option<Provider> {
     (name == Provider::Google.as_str()).then_some(Provider::Google)
 }
 
-/// Stores a session of the client created at the time of the event, and writes the event.
 /// Starts a web session, or stores a pending sign-in when the member enabled TOTP.
 async fn insert_sign_in(
     transaction: &mut sqlx::PgTransaction<'_>,
@@ -382,6 +381,7 @@ async fn insert_sign_in(
     Ok(FirstFactor::NeedsCode)
 }
 
+/// Stores a session of the client created at the time of the event, and writes the event.
 async fn insert_session(
     transaction: &mut sqlx::PgTransaction<'_>,
     member: MemberId,
