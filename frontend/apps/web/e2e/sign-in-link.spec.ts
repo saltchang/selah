@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { setPassword, setupLink, signIn } from "./admin";
+import { setPassword, setupLink, signIn, signOut } from "./admin";
 import { allowAndTrade, appSignInRequest } from "./app";
 import { clearMail, mailCount, signInLinkMailedTo } from "./mailpit";
 import { enableTotp, enterCode } from "./totp";
@@ -82,7 +82,7 @@ test("asks a member who enabled TOTP for a code after the link, also for the App
   await signIn(page, withTotp);
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
   const app = await enableTotp(page);
-  await page.getByRole("button", { name: "登出" }).click();
+  await signOut(page);
   const request = appSignInRequest("link-totp");
   await clearMail(page, withTotp);
   await page.goto(request.page);

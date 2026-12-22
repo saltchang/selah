@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { setPassword, setupLink, signIn } from "./admin";
+import { setPassword, setupLink, signIn, signOut } from "./admin";
 import {
   authenticator,
   enableTotp,
@@ -127,7 +127,7 @@ test("signs in with a recovery code once and shows how many are left", async ({
   await expect(page.getByRole("status")).toHaveText("剩下的復原碼：9 個");
   await page.getByRole("button", { name: "繼續使用 selah" }).click();
   await expectSignedIn(page);
-  await page.getByRole("button", { name: "登出" }).click();
+  await signOut(page);
 
   await enter();
   await expect(page.getByRole("alert")).toHaveText(wrongRecoveryCode);
