@@ -33,12 +33,13 @@ const reads = [
 const update = { name: "update-music-work", p95: 200, p99: 400 };
 const signIn = { name: "sign-in", p95: 500, p99: 1000 };
 
-// The scenarios add up to the peak request rate of 50 requests per second. One of them is a sign-in.
-const atRate = (rate, run) => ({
+// The scenarios add up to the peak request rate of 50 requests per second. The server admits 20 sign-ins per minute from
+// one client address (CLIENT_LIMIT in backend/crates/api/src/lib.rs), and the setup signs in once.
+const atRate = (rate, run, timeUnit = "1s") => ({
   executor: "constant-arrival-rate",
   exec: run,
   rate,
-  timeUnit: "1s",
+  timeUnit,
   duration: "1m",
   preAllocatedVUs: rate,
   maxVUs: rate * 4,
@@ -46,9 +47,9 @@ const atRate = (rate, run) => ({
 
 export const options = {
   scenarios: {
-    reads: atRate(37, "read"),
+    reads: atRate(38, "read"),
     updates: atRate(12, "updateOwnWork"),
-    signIns: atRate(1, "signInOnce"),
+    signIns: atRate(15, "signInOnce", "1m"),
   },
   thresholds: Object.fromEntries([
     ["http_req_failed", ["rate==0"]],
