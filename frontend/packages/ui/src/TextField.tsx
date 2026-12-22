@@ -19,6 +19,7 @@ export type TextFieldProps = Pick<
   | "value"
   | "defaultValue"
   | "onChange"
+  | "onKeyDown"
   | "isReadOnly"
   | "autoComplete"
   | "minLength"

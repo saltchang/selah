@@ -31,19 +31,37 @@ export type GridListProps = Pick<
 > &
   Readonly<{
     children: Content;
+    /**
+     * - `framed`: a card with a line between the rows.
+     * - `dashed`: no card, and a dashed line between the rows, such as the songs of an album or a playlist.
+     * - `plain`: no card and no line, such as the versions of a work.
+     * - `inset`: as wide as the Card around it, with a dashed line between the rows, such as the versions in a search
+     *   result.
+     * - `master`: a card beside the detail of its selected row. A gold bar at the start of the row marks the selection
+     *   instead of a check icon.
+     * @default 'framed'
+     */
+    variant?: "framed" | "dashed" | "plain" | "inset" | "master";
     selectedKeys?: readonly Key[];
     defaultSelectedKeys?: readonly Key[];
     disabledKeys?: readonly Key[];
   }>;
 
 /** A list that fills the height of its container and scrolls. Give the container a height. */
-export function GridList(props: Readonly<GridListProps>) {
+export function GridList({
+  variant = "framed",
+  ...props
+}: Readonly<GridListProps>) {
   return (
     <Virtualizer
       layout={ListLayout}
       layoutOptions={{ estimatedRowHeight: ESTIMATED_ROW_HEIGHT }}
     >
-      <AriaGridList {...props} className="selah-grid-list" />
+      <AriaGridList
+        {...props}
+        className="selah-grid-list"
+        data-variant={variant}
+      />
     </Virtualizer>
   );
 }

@@ -19,6 +19,33 @@
   &:not(:last-child) {
     border-bottom: var(--border-width-thin) solid var(--color-line);
   }
+
+  &[data-kind="record"] {
+    padding-block: calc(var(--spacing) * 2.5);
+  }
+}
+
+.selah-comment-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--spacing) * 6);
+  height: calc(var(--spacing) * 6);
+  border: var(--border-width-thin) solid var(--color-line);
+  border-radius: var(--radius-full);
+  background-color: var(--color-paper);
+  color: var(--color-ink-mute);
+
+  &[data-tone="gold"] {
+    background-color: var(--color-selected-soft);
+    color: var(--color-gold);
+  }
+
+  &[data-tone="success"] {
+    background-color: var(--color-success-soft);
+    color: var(--color-success);
+  }
 }
 
 .selah-comment-content {
@@ -49,9 +76,45 @@
   color: var(--color-ink-soft);
   font-size: var(--text-fs-sm);
   text-wrap: pretty;
+
+  .selah-comment[data-kind="record"] & {
+    color: var(--color-ink);
+    font-size: var(--text-fs-2xs);
+  }
+
+  & b {
+    font-weight: 500;
+  }
+}
+
+.selah-comment[data-kind="record"] .selah-comment-meta,
+.selah-comment-hint {
+  color: var(--color-ink-mute);
+  font-family: var(--font-mono);
+  font-size: var(--text-fs-3xs);
 }
 
 .selah-comment-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 3);
+  margin-top: var(--spacing);
+
+  & .selah-button[data-variant="ghost"] {
+    margin-inline-start: calc(var(--spacing) * -1.5);
+    padding-inline: calc(var(--spacing) * 1.5);
+    color: var(--color-ink-mute);
+  }
+}
+
+.selah-comment-submit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+  align-items: center;
   justify-content: flex-end;
+}
+
+.selah-comment-hint {
+  margin-inline-end: auto;
 }

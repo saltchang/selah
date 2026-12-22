@@ -101,7 +101,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | Menu | 一組操作的選單 | `selah-am__menu*`、`selah-vd__open-popover*`、`selah-pdf-toolbar__preset*`、`selah-home__user-drawer-item` 的選單項目 | starter | #104 |
 | Toast | 不移動 focus 的短暫通知 | `selah-adm__flash*`、`selah-vd__share-copy` 的「已複製」、`selah-alb` 的 `role="status"` 訊息 | starter | #104 |
 | Banner | 畫面頂端或區塊內的持續提示。Tone：`info`、`warning`、`danger`。Variant `bar` 橫跨畫面，放在頂端列的下方，例如編輯中的提示 | `selah-sd__editing-banner`、`selah-vd__editing-banner`、`selah-alb__editing-banner`、`selah-sd__interpret-caution*`、離線的狀態列 | 手寫 | #104 |
-| StateView | 區塊的載入中、空、錯誤與完成的狀態 | `selah-search-empty*`、`selah-results__empty`、`selah-ar__empty*`、`selah-pls__empty*`、`selah-am__empty`、`selah-am__invites-empty`、`selah-sd__empty`、`selah-ana__empty`、`selah-ana-prev__empty`、`selah-ans-done*`、`selah-vd__report-done*` | 手寫 | #104 |
+| StateView | 區塊的載入中、空、錯誤與完成的狀態。Variant：`section`、`row`、`page`。`row` 是虛線框的橫列，取代很短的列表。`page` 是整個畫面的狀態，例如搜尋沒有結果。圖示可以換成 Icon 或 Logo | `selah-search-empty*`、`selah-results__empty`、`selah-ar__empty*`、`selah-pls__empty*`、`selah-am__empty`、`selah-am__invites-empty`、`selah-sd__empty`、`selah-ana__empty`、`selah-ana-prev__empty`、`selah-ans-done*`、`selah-vd__report-done*` | 手寫 | #104 |
 
 原型沒有載入中與錯誤的樣式。StateView 加上它們，因為 #110 到 #127 的每個畫面都要顯示載入中、錯誤與空狀態。
 
@@ -113,7 +113,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | ChipGroup | 以 chip 選一項或多項，如篩選條件。Variant：`solid`、`dashed` | `.selah-chip`、`.selah-chip--active`、`.selah-chip--ghost`、`selah-home__quick-filters*`、`selah-results__filters`、`selah-results__filter*` | starter（TagGroup） | #105 |
 | Badge | 不可互動的計數或狀態標籤。Tone：`neutral`、`outline`、`plain`、`gold`、`gold-soft`、`success`、`danger`、`danger-soft`。`gold` 與 `gold-soft` 的文字用 `gold-text` | `selah-ar__row-pill`、`selah-ar-d__status-pill`、`selah-adm__rail-badge`、`selah-pls__tab-count`、`selah-ar__tab-n`、`selah-result__hit-tag`、`selah-sd__interpret-chip`、`selah-fbar__chip-badge`、`selah-results__filter-count`、`selah-am__skill*`、`selah-am__person-tag`、`selah-ans-prev__theme*`、`selah-pld__format-pill.is-readonly` | 手寫 | #105 |
 | Card | 卡片的容器。Variant：`static`、`pressable`。背景是 `card` 或 `paper`。內容含有延伸到邊緣的列時，用 `padding="none"` | `.selah-card`、`selah-adm-card*`、`selah-ans__card*`、`selah-pls__card` 的外框、`selah-result` 的外框 | 手寫 | #105 |
-| GridList | 可選取、可捲動的列表，以 virtualization 顯示大量的列 | `.selah-row`、`selah-home__songrow*`、`selah-home__recent-row`、`selah-sd__version*`、`selah-sd__related-*`、`selah-vd__appears-*`、`selah-alb__row*`、`selah-ana__row*`、`selah-libp__list`、`selah-libp__songrow*`、`selah-libp__verrow`、`selah-ar__list*`、`selah-ar__row*`、`selah-result__version`、`selah-result__version-*` | starter | #105 |
+| GridList | 可選取、可捲動的列表，以 virtualization 顯示大量的列。Variant：`framed`、`dashed`、`plain`、`inset`、`master`。`dashed` 與 `plain` 沒有外框，`inset` 貼齊 Card 的左右邊。`master` 放在選取項目的內容旁，以金色直線標示選取的列 | `.selah-row`、`selah-home__songrow*`、`selah-home__recent-row`、`selah-sd__version*`、`selah-sd__related-*`、`selah-vd__appears-*`、`selah-alb__row*`、`selah-ana__row*`、`selah-libp__list`、`selah-libp__songrow*`、`selah-libp__verrow`、`selah-ar__list*`、`selah-ar__row*`、`selah-result__version`、`selah-result__version-*` | starter | #105 |
 | Disclosure | 展開與收合一個區塊，如依語言分組的版本 | `selah-result__lang-row`、`selah-libp__song-head`、`selah-libp__caret`、`selah-libp__versions`、`selah-sd__lang-row` | starter（Disclosure 與 DisclosureGroup） | #105 |
 | Breadcrumbs | 目前畫面在階層中的位置 | `selah-page__crumb`、`selah-adm__crumb*` | starter | #105 |
 | Highlight | 以金色細底線與粗體標出符合搜尋的文字 | `.selah-hit`、`Highlight`、`HighlightFragment`、`selah-result__hit` | 手寫 | #105 |
@@ -136,7 +136,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
-| SortableList | 以拖曳或鍵盤調整順序的列表 | `DragList`、`selah-pld__list`、`selah-pld__row*`、`selah-pld__handle`、`selah-pld__num`、`selah-alb__row-edit-tools`、`selah-alb__row-icon-btn`、`selah-ana__tools` | 組合（GridList 加 React Aria 的拖放） | #107 |
+| SortableList | 以拖曳或鍵盤調整順序的列表。Variant 與 GridList 相同 | `DragList`、`selah-pld__list`、`selah-pld__row*`、`selah-pld__handle`、`selah-pld__num`、`selah-alb__row-edit-tools`、`selah-alb__row-icon-btn`、`selah-ana__tools` | 組合（GridList 加 React Aria 的拖放） | #107 |
 | SwipePager | 以左右滑動，或在頁面標記上按方向鍵，切換項目 | `selah-pls-svc__viewport`、`selah-pls-svc__track`、`selah-pls-svc__slide` | 手寫 | #107 |
 | ServiceChrome | 服事模式的控制列，不操作 4 秒後隱藏 | `selah-svc__chrome*`、`selah-svc__nav`、`selah-svc__foot`、`selah-svc__settings*`、`selah-pls-svc__chrome*`、`selah-pls-svc__controls`、`selah-pls-svc__cluster`、`selah-pls-svc__btn`、`selah-pls-svc__nav-arrow*`、`selah-pls-svc__foot*`、`selah-pls-svc__title-block`、`selah-pls-svc__eyebrow`、`selah-pls-svc__title`、`selah-pls-svc__sub` | 手寫 | #107 |
 | ServiceProgress | 服事模式中目前的位置與總數 | `selah-svc__progress*`、`selah-pls-svc__progress*`、`selah-pls-svc__counter` | starter（ProgressBar） | #107 |
@@ -149,7 +149,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | --- | --- | --- | --- | --- |
 | ManageLayout | 管理用畫面的版面：1,200 px 以上顯示側邊的導覽，較窄時收進選單。導覽的項目，以及導覽頂部與底部的內容，由使用它的畫面傳入。selah 以它顯示後台、編輯者管理曲庫與回報收件匣，#108 的「後台版面」指它 | `selah-adm`、`selah-adm__rail*`、`selah-adm__main`、`selah-adm__topbar`、`selah-adm__utility`、`selah-adm__role*`、`selah-adm__env`、`selah-adm__content` | 手寫 | #108 |
 | DataTable | 可排序、可在儲存格之間以鍵盤移動的資料表；640 px 以下改以列表顯示。Variant：`framed`、`plain`。`plain` 沒有外框，與標題放在同一張 Card 中 | `selah-am__table*`、`selah-am__actions-cell`、`selah-am__person*`、`selah-am__email`、`selah-am__lastactive`、`selah-adm-lib*` | starter（Table） | #108 |
-| CommentThread | 一串留言與輸入新留言的欄位 | `selah-sd__comment*`、`selah-ar-d__thread*`、`selah-ar-d__compose*` | 組合（Avatar、TextField、Button） | #108 |
+| CommentThread | 一串留言與輸入新留言的欄位。欄位在留言之後或之前。留言之間可以有處理紀錄，每則留言可以有操作的按鈕。Command 或 Control 加 Enter 送出留言 | `selah-sd__comment*`、`selah-ar-d__thread*`、`selah-ar-d__compose*` | 組合（Avatar、TextField、Button） | #108 |
 | ActivityList | 依時間排列的事件。每一列的開頭是圓框中的圖示，或事件類別的 Badge | `selah-adm-activity*`、`selah-sd__timeline*`、`selah-adm-report*` | 手寫 | #108 |
 | StatCard | 一個指標的數字、標籤與變化。需要成員注意的變化用金色 | `selah-adm-stat*`、`selah-am__dist*`、`selah-am__count` | 組合（Card） | #108 |
 | LibraryPicker | 從曲庫搜尋並挑選作品或版本 | `LibraryPicker`、`selah-libp`（`selah-libp__head`、`selah-libp__title`、`selah-libp__sub`、`selah-libp__close`、`selah-libp__foot`、`selah-libp__count`、`selah-libp__empty`、`selah-libp__song`、`selah-libp__song-meta`、`selah-libp__song-title`、`selah-libp__lang*`、`selah-libp__ver*`）、`AnaPickerOverlay` | 組合（Dialog、Sheet、SearchField、GridList、Disclosure） | #108 |
@@ -247,7 +247,7 @@ Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Token
 | `hover` | 滑鼠移到列、chip 與按鈕上時疊加的顏色 | `rgb(26 44 91 / 0.04)` | `rgb(236 229 211 / 0.06)` |
 | `pressed` | 按下時疊加的顏色 | `rgb(26 44 91 / 0.08)` | `rgb(236 229 211 / 0.12)` |
 | `selected` | 選取的列與項目疊加的顏色 | `rgb(167 137 71 / 0.14)` | `rgb(216 185 106 / 0.16)` |
-| `selected-soft` | 比 `selected` 淡的底色，例如編輯中的提示 | `rgb(167 137 71 / 0.07)` | `rgb(216 185 106 / 0.08)` |
+| `selected-soft` | 比 `selected` 淡的底色，例如編輯中的提示與 `master` 的 GridList 選取的列 | `rgb(167 137 71 / 0.07)` | `rgb(216 185 106 / 0.08)` |
 | `selected-line` | `selected-soft` 的底色的邊線 | `rgb(167 137 71 / 0.28)` | `rgb(216 185 106 / 0.28)` |
 | `danger-soft` | `danger` 的文字後方疊加的顏色 | `rgb(161 71 37 / 0.08)` | `rgb(233 146 108 / 0.16)` |
 | `success-soft` | `success` 的文字後方疊加的顏色 | `rgb(57 108 67 / 0.1)` | `rgb(134 194 148 / 0.16)` |

@@ -6,7 +6,7 @@ import {
   type Key,
   useDragAndDrop,
 } from "react-aria-components";
-import { GridList } from "./GridList";
+import { GridList, type GridListProps } from "./GridList";
 
 export type SortableItem = Readonly<{
   id: string;
@@ -26,6 +26,8 @@ export type SortableListProps<Item extends SortableItem> = Readonly<{
    * The text screen readers read after a move, such as 「Amazing Grace，第 2 首，共 5 首」. `position` counts from 1.
    */
   movedMessage: (item: Item, position: number, count: number) => string;
+  /** The look of the list, as the `variant` of GridList. @default 'framed' */
+  variant?: GridListProps["variant"];
   /** The `id`s of the items the member cannot move or open. */
   disabledKeys?: readonly string[];
 }>;
