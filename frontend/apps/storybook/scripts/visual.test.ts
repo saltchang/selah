@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { problemsOf, resultOf, storiesToCheck } from "./visual.ts";
+import { outcomesOf, problemsOf, resultOf, storiesToCheck } from "./visual.ts";
 
 const stories = [
   {
@@ -29,14 +29,26 @@ describe("resultOf", () => {
     baseIds: ["button--primary", "button--ghost", "icon--decorative"],
     checked: 3,
     failed: [
-      { id: "button--primary", screenshot: true },
-      { id: "button--ghost", screenshot: false },
+      {
+        id: "button--primary",
+        shots: [{ name: "button--primary", actual: "a.png" }],
+      },
+      { id: "button--ghost", shots: [] },
+      ...["light", "dark"].map((theme) => ({
+        id: "pages-signin--default",
+        shots: [
+          { name: `pages-signin--default-320-${theme}`, actual: "a.png" },
+        ],
+      })),
     ],
     baseFailed: ["card--disabled"],
   });
 
-  it("lists a failed story with a screenshot as changed", () => {
-    expect(result.changed).toEqual(["button--primary"]);
+  it("lists a failed story with a screenshot as changed, and a page once for both themes", () => {
+    expect(result.changed).toEqual([
+      "button--primary",
+      "pages-signin--default",
+    ]);
   });
 
   it("lists a story without a screenshot of the base or the head as an error", () => {
@@ -53,6 +65,62 @@ describe("resultOf", () => {
 
   it("counts the checked stories of all the head's stories", () => {
     expect([result.checked, result.total]).toEqual([3, 3]);
+  });
+});
+
+describe("outcomesOf", () => {
+  const reportOf = (errors: readonly string[], images: readonly string[]) => ({
+    suites: [
+      {
+        specs: [
+          {
+            title: "pages-signin--default dark",
+            ok: false,
+            tests: [
+              {
+                results: [
+                  {
+                    errors,
+                    attachments: images.map((name) => ({
+                      name: `${name}.png`,
+                      path: `out/${name}.png`,
+                    })),
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+  it("lists the screenshots of a story that differs", () => {
+    expect(
+      outcomesOf(reportOf(["a differs"], ["a-expected", "a-actual", "a-diff"])),
+    ).toEqual([
+      {
+        id: "pages-signin--default",
+        shots: [{ name: "a", actual: "out/a-actual.png" }],
+      },
+    ]);
+  });
+
+  it("lists no screenshot of a story that stopped after a difference", () => {
+    expect(
+      outcomesOf(
+        reportOf(
+          ["a differs", "timeout"],
+          ["a-expected", "a-actual", "a-diff"],
+        ),
+      ),
+    ).toEqual([{ id: "pages-signin--default", shots: [] }]);
+  });
+
+  it("lists no screenshot of a story that never renders the same way twice", () => {
+    expect(
+      outcomesOf(reportOf(["a differs"], ["a-previous", "a-actual", "a-diff"])),
+    ).toEqual([{ id: "pages-signin--default", shots: [] }]);
   });
 });
 

@@ -2,6 +2,7 @@
 @import "@selah/tokens/tailwind.css";
 @import "@selah/styles/index.css";
 @import "@selah/styles/domain.css";
+@source "../../web/src/ui";
 @source "../../../packages/ui/src";
 @source "../../../packages/ui-domain/src";
 

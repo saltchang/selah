@@ -90,7 +90,7 @@ Scenario：
 
 - `pnpm stories` 只看沒有 commit 的修改。修改已 commit 時，它不執行任何 story 就通過，所以檢查已 commit 的修改要用 `pnpm stories:all`。
 - `pnpm screenshot` 讀 `storybook-static`。沒有重新執行 `pnpm build` 時，截圖顯示舊的元件，scenario 會在元件壞掉時通過。
-- 沒有 Docker 的機器不能執行「Storybook 的 image」。這時以 PR 的 `image-check` job 的「Run the Storybook image」步驟為證據，它讀取同樣的三個頁面，但不以瀏覽器開啟。
+- 沒有 Docker 的機器不能執行「Storybook 的 image」。這時以 PR 的 `image-check` job 的「Run the Storybook image」步驟為證據，它讀取同樣的三個頁面。「Open the Board of the Storybook image」步驟以瀏覽器開啟這個 image 的 Board，但不檢查側欄。
 - GridList 在 Vitest 中需要 `VIRT_ON`。少了它，React Stately 在 test 中畫出每一列，5,000 列的 story 失敗，原因與 GridList 無關。
 - 「管理與回饋」的 `Wide` 與 `Narrow` story 以 globals 的 viewport 設定寬度。Storybook 的畫面、Vitest 與 `pnpm screenshot` 都依這個寬度開啟 story；直接開啟 `iframe.html` 時，story 依瀏覽器視窗的寬度顯示，所以 `Narrow` 的 story 在寬的視窗中顯示寬版。
 - 機器同時執行其他重的工作時，「受影響的 story」會超過時間上限，原因與設計系統無關。

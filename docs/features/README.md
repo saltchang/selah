@@ -20,6 +20,7 @@
 - [releases.md](releases.md)：發行版的 image tag、平台、簽章與 attestation 的驗證、附上的 Compose 檔、release notes 的升級限制，以及 beta 與 stable 兩個 channel。它的 scenario 需要一個公開的發行版，不用 verify-selah 的 Launch。
 - [reference-deployment.md](reference-deployment.md)：以 `deploy/` 的 Docker Compose 檔啟動 selah 與 Caddy、migration 失敗時不啟動 selah，以及升級、備份與還原。它的 scenario 需要 Docker，不用 verify-selah 的 Launch。
 - [design-system.md](design-system.md)：設計系統的 design token、對比檢查、Storybook 與它的 image、「動作與表單」的元件、浮層與回饋的元件、版面的元件、「管理與回饋」的元件、「歌單與服事模式」的元件、React Aria Components 內建文字的語系、story 的檢查、AI 用的指令、lint 與分層檢查。它的 scenario 不用 verify-selah 的 Launch。
+- [board.md](board.md)：Storybook 的 Board 在一張畫布上顯示每個頁面的六種畫面與每個元件的 story、縮放與平移、外觀改變的畫面修改前與修改後的圖，以及每個寬度的水平溢出檢查。它的 scenario 不用 verify-selah 的 Launch。
 - [visual-comparison.md](visual-comparison.md)：CI 的 `ui-check` 比對 PR head 與 merge-base 的 story 截圖、label `ui-change`、差異的圖、PR body 的「外觀改變」區塊、merge-base 截圖的 cache，以及 `ui-check` 比對全部或 skipped 的時機。它的 scenario 需要 GitHub 的 PR，不用 verify-selah 的 Launch。
 
 ## 所有 scenario 需要的狀態

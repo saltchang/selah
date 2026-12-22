@@ -16,9 +16,11 @@
   },
   "include": [
     "src",
+    "../../packages/i18n/src/po.d.ts",
     ".storybook",
     "scripts",
     "visual",
+    "e2e",
     "playwright.config.ts",
     "vite.config.ts"
   ]

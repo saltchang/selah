@@ -142,6 +142,7 @@ flowchart TB
 | `infrastructure` | 各 client 的 `infrastructure`、`frontend/packages/offline` | `domain`、`application`、`api-client`、瀏覽器與 Tauri API |
 | `ui` | 各 client 的 `ui` | `domain`、`application`、`@selah/ui-domain`、`@selah/tokens`、`@selah/ui`、React、TanStack Router、Valibot、React Aria Components 的 `RouterProvider`，以及 `@selah/ui` 的 `I18nProvider` |
 | `@selah/ui-domain` | `frontend/packages/ui-domain` | 見[設計系統](design-system.md)的套件表 |
+| Storybook | `frontend/apps/storybook` | `web` 的 `ui`、`@selah/i18n`、`@selah/styles`、`@selah/tokens`、`@selah/ui`、`@selah/ui-domain`、npm 套件 |
 | `@selah/tokens`、`@selah/styles`、`@selah/ui` | `frontend/packages/tokens`、`frontend/packages/styles`、`frontend/packages/ui` | 見[設計系統](design-system.md)的套件表 |
 | `api-client` | `frontend/packages/api-client` | 只有產生的程式碼與它的 runtime |
 | `i18n` | `frontend/packages/i18n` | 只有自己與 Lingui；`ui` 與進入點可匯入它 |
@@ -185,7 +186,7 @@ selah/
 │   ├── apps/
 │   │   ├── web/                Vite PWA
 │   │   ├── app/                Tauri App（桌面與行動裝置），含 Tauri 的 Rust crate
-│   │   └── storybook/          Storybook，收集 ui 與 ui-domain 的 story
+│   │   └── storybook/          Storybook，收集 ui 與 ui-domain 的 story，並放 web client 的頁面 story
 │   ├── packages/
 │   │   ├── core/               前端 domain 與 application 層
 │   │   ├── tokens/             design token（DTCG JSON）與字型
