@@ -84,7 +84,7 @@ export const Issue159FontSize: Story = {
   play: async () => {
     const tab = await screen.findByRole("tab", { name: "Lyrics" });
     await expectMeasures(() => tab, { fontSize: 15 });
-    const panel = screen.getByRole("tabpanel");
+    const panel = await screen.findByRole("tabpanel");
     await expectMeasures(() => panel, { fontSize: "fs-md" });
   },
 };
