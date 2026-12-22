@@ -424,6 +424,10 @@ msgid "library.updateMusicWork.save"
 msgstr "Save"
 
 #. js-lingui-explicit-id
+msgid "library.updateMusicWork.saving"
+msgstr "Saving…"
+
+#. js-lingui-explicit-id
 msgid "library.updateMusicWork.stale"
 msgstr "Someone changed this work, and your changes are not saved. Reload shows the latest content and discards your changes."
 

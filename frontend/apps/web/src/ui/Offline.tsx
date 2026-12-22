@@ -92,7 +92,7 @@ function SavedWork({
     <li>
       <Card>
         <div className="flex flex-col gap-3">
-          <p className="font-sans text-fs-lg font-semibold text-ink">
+          <p className="font-sans text-fs-lg font-semibold wrap-anywhere text-ink">
             <MusicWorkLink work={work} />
           </p>
           <div>

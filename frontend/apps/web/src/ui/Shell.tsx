@@ -1,13 +1,14 @@
 import { I18nProvider } from "@lingui/react";
 import { i18n } from "@selah/i18n";
 import {
+  onlineManager,
   QueryCache,
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
 import { AppShell } from "@selah/ui/AppShell";
 import { Logo } from "@selah/ui-domain/Logo";
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { endsSession, kindOf, type Message } from "./errors";
 import { LocalePicker } from "./LocalePicker";
 
@@ -30,7 +31,14 @@ export function Shell({
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false } },
+        defaultOptions: {
+          queries: {
+            retry: false,
+            // Without a connection, a request fails at once instead of waiting, so a screen can show the copy on the device.
+            networkMode: "always",
+            refetchOnReconnect: true,
+          },
+        },
         queryCache: new QueryCache({
           onError: (error: Readonly<Error>) => {
             if (endsSession(kindOf(error))) onUnauthenticated();
@@ -38,6 +46,9 @@ export function Shell({
         }),
       }),
   );
+  // TanStack Query assumes a connection at the start, so without this a client that opened offline reads nothing again
+  // when the connection comes back.
+  useEffect(() => onlineManager.setOnline(navigator.onLine), []);
 
   return (
     <I18nProvider i18n={i18n}>

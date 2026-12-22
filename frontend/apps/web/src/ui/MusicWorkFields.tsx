@@ -161,8 +161,9 @@ export function MusicWorkFields({
   const form = useRef<HTMLDivElement>(null);
   const { typed, invalid, rejections, failure } = draft;
   useEffect(() => {
-    if (rejections === 0) return;
-    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    // The button that started the edit is gone, so the focus moves to the first field.
+    const target = rejections === 0 ? "input" : '[aria-invalid="true"]';
+    form.current?.querySelector<HTMLElement>(target)?.focus();
   }, [rejections]);
 
   return (

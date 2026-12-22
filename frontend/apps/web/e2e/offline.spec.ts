@@ -103,6 +103,9 @@ test("opens the detail of a saved work offline, without its background and witho
     panel.getByRole("button", { name: "編輯", disabled: false }),
   ).toHaveCount(0);
   await page.context().setOffline(false);
+
+  await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
+  await expect(panel.getByText("背景說明需要連線。")).toHaveCount(0);
 });
 
 test("says that a work is not available offline when the device cannot store it", async ({

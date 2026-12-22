@@ -424,6 +424,10 @@ msgid "library.updateMusicWork.save"
 msgstr "儲存"
 
 #. js-lingui-explicit-id
+msgid "library.updateMusicWork.saving"
+msgstr "正在儲存…"
+
+#. js-lingui-explicit-id
 msgid "library.updateMusicWork.stale"
 msgstr "這件作品已被修改，你的修改沒有儲存。重新載入會顯示最新的內容，並捨棄你的修改。"
 

@@ -385,6 +385,7 @@ test("locks the edit while it saves", async () => {
   await fill("標題", "Grace");
   await press("儲存");
 
+  expect(screen.getByText("正在儲存…")).toBeDefined();
   expect((await field("背景說明")).readOnly).toBe(true);
   for (const name of ["取消", "儲存", "關閉"])
     expect((await button(name)).hasAttribute("disabled")).toBe(true);
@@ -608,6 +609,29 @@ test.each<[string, () => Promise<unknown>]>([
   await screen.findByText("背景說明需要連線。");
 
   await reconnect();
+
+  expect(await screen.findByText("What it says.")).toBeDefined();
+  expect((await button("編輯")).hasAttribute("disabled")).toBe(false);
+});
+
+test("reads the work and the role when a client that opened offline is online again", async () => {
+  const network = goOffline();
+  const online =
+    <T,>(answer: () => Promise<T>) =>
+    () =>
+      window.navigator.onLine ? answer() : failing("unavailable")();
+  await show({
+    get: online(() => ok(hymn)),
+    role: online(() => ok("editor" as const)),
+    offline: {
+      ...readable.offline,
+      works: () => ok([{ work: summary, versions }]),
+    },
+  });
+  await screen.findByText("背景說明需要連線。");
+
+  network.mockReturnValue(true);
+  fireEvent(window, new Event("online"));
 
   expect(await screen.findByText("What it says.")).toBeDefined();
   expect((await button("編輯")).hasAttribute("disabled")).toBe(false);

@@ -31,9 +31,6 @@ export const musicWorkKey = (id: string) => ["music-work", id];
 export const musicWorkQuery = (get: GetMusicWork, id: string) =>
   queryOptions({
     queryKey: musicWorkKey(id),
-    // Without a connection, the request fails at once instead of waiting, so the page shows the copy on the device.
-    networkMode: "always",
-    refetchOnReconnect: true,
     queryFn: () => loaded(get(id)),
   });
 
@@ -52,7 +49,6 @@ export const savedMusicWorksQuery = (
 ) =>
   queryOptions({
     queryKey: ["saved-music-works"],
-    networkMode: "always",
     // Drops the list once no screen shows it, so it never shows works that sign-out deleted from the device.
     gcTime: 0,
     queryFn: () => loaded(works()),

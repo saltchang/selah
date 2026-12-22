@@ -136,7 +136,7 @@ export function MusicWorkItem({
     <li>
       <Card>
         <div className="flex flex-col gap-3">
-          <p className="font-sans text-fs-lg font-semibold text-ink">
+          <p className="font-sans text-fs-lg font-semibold wrap-anywhere text-ink">
             <MusicWorkLink work={work} />{" "}
             <span className="text-fs-xs font-normal text-ink-mute">
               · {_({ ...messages.versions, values: { count: versionCount } })}

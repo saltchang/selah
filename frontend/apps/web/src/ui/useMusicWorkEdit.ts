@@ -17,6 +17,10 @@ const messages = {
     id: "library.updateMusicWork.unsaved",
     message: "Changes not saved",
   },
+  saving: /*i18n*/ {
+    id: "library.updateMusicWork.saving",
+    message: "Saving…",
+  },
   unchanged: /*i18n*/ {
     id: "library.updateMusicWork.unchanged",
     message: "No changes yet",
@@ -91,9 +95,10 @@ export const useMusicWorkEdit = (update: UpdateMusicWork) => {
       stop();
     });
   };
+  const unsaved = isChanged ? messages.unsaved : messages.unchanged;
   const bar = (current: Draft): DetailEdit => ({
     ...discardLabels,
-    status: _(isChanged ? messages.unsaved : messages.unchanged),
+    status: _(isSaving ? messages.saving : unsaved),
     cancelLabel: _(messages.cancel),
     doneLabel: _(messages.save),
     onDone: () => save(current),
