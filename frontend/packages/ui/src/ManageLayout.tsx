@@ -26,20 +26,26 @@ export type ManageLayoutProps = Readonly<{
   items: readonly ManageNavItem[];
   /** The `id` of the item of the current screen. */
   currentId: string;
+  /** The top of the navigation, such as the logo and the name of the managing area. */
+  railHeader?: Content;
+  /** The bottom of the navigation, such as the link that leaves the managing area. */
+  railFooter?: Content;
   /** The top bar's content after the menu button, such as Breadcrumbs and the member's role. */
   header: Content;
   children: Content;
 }>;
 
+type RailProps = Pick<
+  ManageLayoutProps,
+  "items" | "currentId" | "railHeader" | "railFooter"
+> &
+  Readonly<{ onNavigate?: () => void }>;
+
 function NavList({
   items,
   currentId,
   onNavigate,
-}: Readonly<{
-  items: readonly ManageNavItem[];
-  currentId: string;
-  onNavigate?: () => void;
-}>) {
+}: Pick<RailProps, "items" | "currentId" | "onNavigate">) {
   return (
     <ul className="selah-manage-layout-nav">
       {items.map(({ id, label, href, icon, count, isDisabled }) => (
@@ -53,11 +59,27 @@ function NavList({
           >
             <Icon icon={icon} />
             <span className="selah-manage-layout-link-label">{label}</span>
-            {count === undefined ? null : <Badge tone="gold">{count}</Badge>}
+            {count === undefined ? null : (
+              <Badge tone="gold-soft">{count}</Badge>
+            )}
           </Link>
         </li>
       ))}
     </ul>
+  );
+}
+
+function Rail({ railHeader, railFooter, ...list }: RailProps) {
+  return (
+    <>
+      {railHeader === undefined ? null : (
+        <div className="selah-manage-layout-rail-header">{railHeader}</div>
+      )}
+      <NavList {...list} />
+      {railFooter === undefined ? null : (
+        <div className="selah-manage-layout-rail-footer">{railFooter}</div>
+      )}
+    </>
   );
 }
 
@@ -68,16 +90,15 @@ function NavList({
 export function ManageLayout({
   navigationLabel,
   menuLabel,
-  items,
-  currentId,
   header,
   children,
+  ...rail
 }: ManageLayoutProps) {
   const [isMenuOpen, setMenuOpen] = useState(false);
   return (
     <div className="selah-manage-layout">
       <nav aria-label={navigationLabel} className="selah-manage-layout-rail">
-        <NavList items={items} currentId={currentId} />
+        <Rail {...rail} />
       </nav>
       <div className="selah-manage-layout-content">
         <header className="selah-manage-layout-bar">
@@ -94,11 +115,7 @@ export function ManageLayout({
                   aria-label={navigationLabel}
                   className="selah-manage-layout-popover"
                 >
-                  <NavList
-                    items={items}
-                    currentId={currentId}
-                    onNavigate={() => setMenuOpen(false)}
-                  />
+                  <Rail {...rail} onNavigate={() => setMenuOpen(false)} />
                 </nav>
               </Popover>
             </DialogTrigger>

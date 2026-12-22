@@ -20,6 +20,19 @@ export type DialogProps = Pick<
   Readonly<{
     /** The heading of the dialog, which is also its name for screen readers. */
     title: string;
+    /** A short label above the title, in capital letters for Latin text. */
+    eyebrow?: string;
+    /**
+     * The largest width: 448 px for `md` and 520 px for `lg`.
+     * @default 'md'
+     */
+    size?: "md" | "lg";
+    /**
+     * `lg` for a dialog whose title is a question that starts a task, such as naming a playlist. `sm` for a dialog
+     * whose content matters more than its title, such as a report.
+     * @default 'md'
+     */
+    titleSize?: "sm" | "md" | "lg";
     /** The content. A Button with `slot="close"` closes the dialog. */
     children: Content;
     /**
@@ -32,6 +45,9 @@ export type DialogProps = Pick<
 /** A centered modal dialog. Open it with a DialogTrigger, or with `isOpen` and `onOpenChange`. */
 export function Dialog({
   title,
+  eyebrow,
+  size = "md",
+  titleSize = "md",
   children,
   role,
   isDismissable = true,
@@ -43,11 +59,20 @@ export function Dialog({
       isDismissable={isDismissable}
       className="selah-dialog-overlay"
     >
-      <Modal className="selah-dialog-box">
+      <Modal className="selah-dialog-box" data-size={size}>
         <AriaDialog role={role} className="selah-dialog">
-          <Heading slot="title" className="selah-dialog-heading">
-            {title}
-          </Heading>
+          <div className="selah-dialog-header">
+            {eyebrow === undefined ? null : (
+              <p className="selah-dialog-eyebrow">{eyebrow}</p>
+            )}
+            <Heading
+              slot="title"
+              className="selah-dialog-heading"
+              data-size={titleSize}
+            >
+              {title}
+            </Heading>
+          </div>
           {children}
         </AriaDialog>
       </Modal>

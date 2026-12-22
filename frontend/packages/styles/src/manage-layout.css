@@ -6,21 +6,43 @@
   font-family: var(--font-sans);
 }
 
+/* The rail stays in view while the page scrolls, so its footer is always within reach. */
 .selah-manage-layout-rail {
+  position: sticky;
+  top: 0;
   display: none;
+  flex-direction: column;
   flex-shrink: 0;
-  width: calc(var(--spacing) * 60);
-  padding: calc(var(--spacing) * 3);
+  align-self: start;
+  width: calc(var(--spacing) * 58);
+  height: 100dvh;
   border-inline-end: var(--border-width-thin) solid var(--color-line);
   background-color: var(--color-paper-soft);
 
   @media (width >= 1200px) {
-    display: block;
+    display: flex;
   }
 }
 
+/* The rail's own padding replaces the padding of the popover. */
 .selah-manage-layout-popover {
-  width: calc(var(--spacing) * 60);
+  width: calc(var(--spacing) * 58);
+  margin: calc(var(--spacing) * -4);
+}
+
+.selah-manage-layout-rail-header {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 1.5);
+  align-items: start;
+  padding: calc(var(--spacing) * 5.5) calc(var(--spacing) * 5)
+    calc(var(--spacing) * 3.5);
+  border-bottom: var(--border-width-thin) solid var(--color-line);
+}
+
+.selah-manage-layout-rail-footer {
+  padding: calc(var(--spacing) * 3);
+  border-top: var(--border-width-thin) solid var(--color-line);
 }
 
 .selah-manage-layout-menu {
@@ -31,26 +53,47 @@
 
 .selah-manage-layout-nav {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--spacing);
+  gap: calc(var(--spacing) * 0.5);
+  overflow-y: auto;
+  min-height: 0;
+  padding: calc(var(--spacing) * 3);
 }
 
 .selah-manage-layout-link {
+  position: relative;
   display: flex;
   gap: calc(var(--spacing) * 3);
   align-items: center;
+  overflow: hidden;
   min-height: var(--spacing-hit-min);
-  padding-inline: calc(var(--spacing) * 3);
+  padding-inline: calc(var(--spacing) * 3.5);
   border-radius: var(--radius-md);
   color: var(--color-ink-soft);
   font-size: var(--text-fs-xs);
   font-weight: 500;
   cursor: default;
 
+  & > svg {
+    color: var(--color-ink-mute);
+  }
+
   &[data-current] {
     background-color: var(--color-card);
-    box-shadow: var(--shadow-card);
     color: var(--color-ink);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      border-inline-start: var(--border-width-thick) solid var(--color-gold);
+    }
+
+    & > svg {
+      color: var(--color-gold);
+    }
   }
 
   &[data-hovered] {

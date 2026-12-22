@@ -94,9 +94,9 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
-| Dialog | 置中的 modal dialog，如邀請成員與從曲庫挑選 | `selah-am-invite__card`、`selah-am-invite__title`、`selah-am-invite__actions`、`selah-libp`（768 px 以上） | starter（Dialog 與 Modal） | #104 |
+| Dialog | 置中的 modal dialog，如邀請成員與從曲庫挑選。標題上方可以有小標。Size：`md`、`lg`。標題的 size：`sm`、`md`、`lg` | `selah-am-invite__card`、`selah-am-invite__title`、`selah-am-invite__actions`、`selah-libp`（768 px 以上） | starter（Dialog 與 Modal） | #104 |
 | AlertDialog | 確認一個操作。Variant：`default`、`danger` | `AdminConfirmDialog`、`SelahConfirm`、`selah-ar-confirm*` | starter | #104 |
-| Sheet | 從畫面邊緣滑入的面板。Position：`bottom`、`right`、`panel`（DetailLayout 的 side panel） | `selah-vd__sheet*`、`selah-plc__sheet*`、`selah-plc__backdrop`、`selah-plc__grip`、`selah-fbar__sheet*`、`selah-fbar__scrim`、`selah-alb__picker*`、`selah-libp__scrim`、`selah-libp__handle`、`selah-home__user-root`、`selah-home__user-backdrop`、`selah-home__user-drawer*` | starter | #104 |
+| Sheet | 從畫面邊緣滑入的面板。Position：`bottom`、`right`、`panel`（DetailLayout 的 side panel）。`right` 可以把標題只給螢幕閱讀器 | `selah-vd__sheet*`、`selah-plc__sheet*`、`selah-plc__backdrop`、`selah-plc__grip`、`selah-fbar__sheet*`、`selah-fbar__scrim`、`selah-alb__picker*`、`selah-libp__scrim`、`selah-libp__handle`、`selah-home__user-root`、`selah-home__user-backdrop`、`selah-home__user-drawer*` | starter | #104 |
 | Popover | 依附在觸發元件旁的浮層 | `selah-fbar__pop*` | starter | #104 |
 | Menu | 一組操作的選單 | `selah-am__menu*`、`selah-vd__open-popover*`、`selah-pdf-toolbar__preset*`、`selah-home__user-drawer-item` 的選單項目 | starter | #104 |
 | Toast | 不移動 focus 的短暫通知 | `selah-adm__flash*`、`selah-vd__share-copy` 的「已複製」、`selah-alb` 的 `role="status"` 訊息 | starter | #104 |
@@ -111,7 +111,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | --- | --- | --- | --- | --- |
 | Tabs | 切換同一區塊的內容。Variant：`underline`、`segmented` | `selah-sd__tabs`、`selah-sd__tab`、`selah-pls__tabs`、`selah-pls__tab*`、`selah-ar__tabs`、`selah-ar__tab*`、`selah-score-page__formats`、`selah-score-page__format` | starter | #105 |
 | ChipGroup | 以 chip 選一項或多項，如篩選條件 | `.selah-chip`、`.selah-chip--active`、`.selah-chip--ghost`、`selah-home__quick-filters*`、`selah-results__filters`、`selah-results__filter*` | starter（TagGroup） | #105 |
-| Badge | 不可互動的計數或狀態標籤。Tone：`neutral`、`gold`、`success`、`danger`。`gold` 的文字用 `gold-text` | `selah-ar__row-pill`、`selah-ar-d__status-pill`、`selah-adm__rail-badge`、`selah-pls__tab-count`、`selah-ar__tab-n`、`selah-result__hit-tag`、`selah-sd__interpret-chip`、`selah-fbar__chip-badge`、`selah-results__filter-count`、`selah-am__skill*`、`selah-am__person-tag`、`selah-ans-prev__theme*`、`selah-pld__format-pill.is-readonly` | 手寫 | #105 |
+| Badge | 不可互動的計數或狀態標籤。Tone：`neutral`、`gold`、`gold-soft`、`success`、`danger`。`gold` 與 `gold-soft` 的文字用 `gold-text` | `selah-ar__row-pill`、`selah-ar-d__status-pill`、`selah-adm__rail-badge`、`selah-pls__tab-count`、`selah-ar__tab-n`、`selah-result__hit-tag`、`selah-sd__interpret-chip`、`selah-fbar__chip-badge`、`selah-results__filter-count`、`selah-am__skill*`、`selah-am__person-tag`、`selah-ans-prev__theme*`、`selah-pld__format-pill.is-readonly` | 手寫 | #105 |
 | Card | 白色卡片的容器。Variant：`static`、`pressable` | `.selah-card`、`selah-adm-card*`、`selah-ans__card*`、`selah-pls__card` 的外框、`selah-result` 的外框 | 手寫 | #105 |
 | GridList | 可選取、可捲動的列表，以 virtualization 顯示大量的列 | `.selah-row`、`selah-home__songrow*`、`selah-home__recent-row`、`selah-sd__version*`、`selah-sd__related-*`、`selah-vd__appears-*`、`selah-alb__row*`、`selah-ana__row*`、`selah-libp__list`、`selah-libp__songrow*`、`selah-libp__verrow`、`selah-ar__list*`、`selah-ar__row*`、`selah-result__version`、`selah-result__version-*` | starter | #105 |
 | Disclosure | 展開與收合一個區塊，如依語言分組的版本 | `selah-result__lang-row`、`selah-libp__song-head`、`selah-libp__caret`、`selah-libp__versions`、`selah-sd__lang-row` | starter（Disclosure 與 DisclosureGroup） | #105 |
@@ -147,7 +147,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
-| ManageLayout | 管理用畫面的版面：1,200 px 以上顯示側邊的導覽，較窄時收進選單。導覽的項目由使用它的畫面傳入。selah 以它顯示後台、編輯者管理曲庫與回報收件匣，#108 的「後台版面」指它 | `selah-adm`、`selah-adm__rail*`、`selah-adm__main`、`selah-adm__topbar`、`selah-adm__utility`、`selah-adm__role*`、`selah-adm__env`、`selah-adm__content` | 手寫 | #108 |
+| ManageLayout | 管理用畫面的版面：1,200 px 以上顯示側邊的導覽，較窄時收進選單。導覽的項目，以及導覽頂部與底部的內容，由使用它的畫面傳入。selah 以它顯示後台、編輯者管理曲庫與回報收件匣，#108 的「後台版面」指它 | `selah-adm`、`selah-adm__rail*`、`selah-adm__main`、`selah-adm__topbar`、`selah-adm__utility`、`selah-adm__role*`、`selah-adm__env`、`selah-adm__content` | 手寫 | #108 |
 | DataTable | 可排序、可在儲存格之間以鍵盤移動的資料表；640 px 以下改以列表顯示 | `selah-am__table*`、`selah-am__actions-cell`、`selah-am__person*`、`selah-am__email`、`selah-am__lastactive`、`selah-adm-lib*` | starter（Table） | #108 |
 | CommentThread | 一串留言與輸入新留言的欄位 | `selah-sd__comment*`、`selah-ar-d__thread*`、`selah-ar-d__compose*` | 組合（Avatar、TextField、Button） | #108 |
 | ActivityList | 依時間排列的事件 | `selah-adm-activity*`、`selah-sd__timeline*`、`selah-adm-report*` | 手寫 | #108 |
@@ -321,8 +321,7 @@ Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Token
 | `shell-pad` | 360 px 以下 14 px；640 px 以下 20 px；768 px 以上 36 px；1,200 px 以上 56 px | 畫面左右的留白 |
 | `border-width-thin` | 1 px | 一般的邊框與分隔線 |
 | `border-width-thick` | 2 px | Focus 外框、選取狀態與控制項的粗邊框 |
-| `container-xs` | 20 rem | Popover 的最大寬度 |
-| `container-sm` | 24 rem | 右側 Sheet 的最大寬度 |
+| `container-xs` | 20 rem | Popover 的最大寬度，以及 1,200 px 以下右側 Sheet 的最大寬度 |
 | `container-md` | 28 rem | Dialog 的最大寬度 |
 | `breakpoint-sm` | 640 px | 手機與平板的分界；DetailLayout 從這個寬度起使用 side panel |
 | `breakpoint-md` | 768 px | 平板，主要的使用情境 |

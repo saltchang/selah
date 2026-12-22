@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { Button } from "./Button";
 import { Dialog, DialogTrigger, type DialogProps } from "./Dialog";
 import { PageBar } from "./PageBar";
-import { closest, type Find } from "./storyChecks";
+import { closest, expectMeasures, type Find } from "./storyChecks";
 import { dark, expectFocusedTarget, expectHidden } from "./play";
 
 const meta = {
@@ -82,5 +82,53 @@ export const Issue159ScrimOverPageBar: Story = {
     );
     const zIndex = (find: Find) => Number(getComputedStyle(find()).zIndex) || 0;
     await expect(zIndex(overlay)).toBeGreaterThan(zIndex(bar));
+  },
+};
+
+// Issue #159: the prototype's invitation has a label above the title and is 520 px wide.
+export const Issue159Large: Story = {
+  args: {
+    isOpen: true,
+    title: "Send an invitation",
+    eyebrow: "Invite a member",
+    size: "lg",
+  },
+  play: async () => {
+    const dialog = await screen.findByRole("dialog", {
+      name: "Send an invitation",
+    });
+    const box = closest(() => dialog, ".selah-dialog-box");
+    await waitFor(() => expectMeasures(box, { width: 520, borderRadius: 14 }));
+    await expectMeasures(() => dialog, { paddingInline: 28 });
+    await expectMeasures(() => screen.getByRole("heading"), {
+      fontSize: "fs-xl",
+      fontWeight: 500,
+      color: "ink",
+    });
+    await expectMeasures(() => screen.getByText("Invite a member"), {
+      fontSize: 12,
+      fontWeight: 500,
+      color: "ink-mute",
+    });
+  },
+};
+export const Issue159LargeDark: Story = { ...Issue159Large, ...dark };
+
+// Issue #159: the title of the prototype's new playlist is 28 px, and that of its version report is 19 px.
+export const Issue159TitleLarge: Story = {
+  args: { isOpen: true, titleSize: "lg", eyebrow: "New playlist" },
+  play: async () => {
+    const heading = await screen.findByRole("heading");
+    await expectMeasures(() => heading, {
+      fontSize: "fs-2xl",
+      fontWeight: 500,
+    });
+  },
+};
+export const Issue159TitleSmall: Story = {
+  args: { isOpen: true, titleSize: "sm" },
+  play: async () => {
+    const heading = await screen.findByRole("heading");
+    await expectMeasures(() => heading, { fontSize: "fs-lg", fontWeight: 500 });
   },
 };

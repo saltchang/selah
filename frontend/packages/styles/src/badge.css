@@ -17,6 +17,13 @@
     color: var(--color-gold-text);
   }
 
+  &[data-tone="gold-soft"] {
+    border-color: transparent;
+    background-color: var(--color-selected);
+    color: var(--color-gold-text);
+    font-family: var(--font-mono);
+  }
+
   &[data-tone="success"] {
     border-color: var(--color-success);
     color: var(--color-success);

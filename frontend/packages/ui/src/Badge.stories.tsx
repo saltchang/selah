@@ -18,6 +18,9 @@ export const NeutralDark: Story = { ...Neutral, ...dark };
 export const Gold: Story = { args: { tone: "gold", children: "Lyrics" } };
 export const GoldDark: Story = { ...Gold, ...dark };
 
+export const GoldSoft: Story = { args: { tone: "gold-soft" } };
+export const GoldSoftDark: Story = { ...GoldSoft, ...dark };
+
 export const Success: Story = { args: { tone: "success", children: "Done" } };
 export const SuccessDark: Story = { ...Success, ...dark };
 

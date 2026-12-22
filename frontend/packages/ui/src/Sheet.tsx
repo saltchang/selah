@@ -18,6 +18,8 @@ export type SheetProps = Pick<SheetOverlayProps, "isOpen" | "onOpenChange"> &
   Readonly<{
     /** The heading of the sheet, which is also its name for screen readers. */
     title: string;
+    /** Gives the title only to screen readers, such as in the drawer of the member's menu. `panel` always does. */
+    isTitleHidden?: boolean;
     /** The content. A Button with `slot="close"` closes the sheet. */
     children: Content;
     /**
@@ -35,6 +37,7 @@ export function Sheet({
   title,
   children,
   position = "bottom",
+  isTitleHidden = position === "panel",
   ...props
 }: Readonly<SheetProps>) {
   return (
@@ -52,9 +55,7 @@ export function Sheet({
           <Heading
             slot="title"
             className={
-              position === "panel"
-                ? "selah-visually-hidden"
-                : "selah-sheet-heading"
+              isTitleHidden ? "selah-visually-hidden" : "selah-sheet-heading"
             }
           >
             {title}

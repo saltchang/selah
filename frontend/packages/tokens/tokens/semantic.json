@@ -401,12 +401,6 @@
         "unit": "rem"
       }
     },
-    "sm": {
-      "$value": {
-        "value": 24,
-        "unit": "rem"
-      }
-    },
     "md": {
       "$value": {
         "value": 28,
