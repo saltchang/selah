@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use application::identity::{FirstFactor, IdentityStore, SignInLinkStore};
 use domain::audit::AuditAction;
 use domain::shared::SignInAttemptId;
@@ -206,4 +208,54 @@ async fn a_new_setup_link_removes_the_totp_the_recovery_codes_and_the_pending_si
         .unwrap();
     assert_eq!(rows(&pool, "totp").await, 0);
     assert_eq!(rows(&pool, "pending_sign_in").await, 0);
+}
+
+/// Runs the statement in a transaction that keeps its row locks until both requests wait for a lock.
+async fn hold(pool: &PgPool, lock: &'static str) {
+    let mut transaction = pool.begin().await.unwrap();
+    sqlx::query(lock).execute(&mut *transaction).await.unwrap();
+    let waiting = "SELECT count(*) FROM pg_stat_activity
+                   WHERE datname = current_database() AND wait_event_type = 'Lock'";
+    while sqlx::query_scalar::<_, i64>(waiting).fetch_one(pool).await.unwrap() < 2 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    transaction.commit().await.unwrap();
+}
+
+#[sqlx::test]
+async fn disabling_totp_while_a_sign_in_finishes_does_not_deadlock(pool: PgPool) {
+    let (store, member) = with_totp(&pool).await;
+    let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
+    store.sign_in(member, link(1), signed_in).await.unwrap();
+    let disabled = event(member, AuditAction::TotpDisabled, NOW);
+    let ((), disable, finish) = tokio::join!(
+        hold(&pool, "SELECT FROM recovery_code FOR UPDATE"),
+        async {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            store.disable(member, Proof::TimeStep(101), disabled).await
+        },
+        async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            store
+                .finish_sign_in(link(1), Proof::TimeStep(102), link(5), signed_in)
+                .await
+        },
+    );
+    assert!(disable.unwrap());
+    assert_eq!(finish.unwrap(), None);
+}
+
+#[sqlx::test]
+async fn disabling_totp_twice_at_the_same_time_does_not_deadlock(pool: PgPool) {
+    let (store, member) = with_totp(&pool).await;
+    let disabled = event(member, AuditAction::TotpDisabled, NOW);
+    let disable = |code| {
+        let store = &store;
+        async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            store.disable(member, Proof::RecoveryCode(link(code)), disabled).await
+        }
+    };
+    let ((), first, second) = tokio::join!(hold(&pool, "SELECT FROM totp FOR UPDATE"), disable(11), disable(12));
+    assert_ne!(first.unwrap(), second.unwrap());
 }

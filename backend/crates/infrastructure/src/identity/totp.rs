@@ -136,7 +136,7 @@ impl PgIdentityStore {
     ) -> Result<Option<u32>, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
         let member = sqlx::query_scalar!(
-            "DELETE FROM pending_sign_in WHERE token_hash = $1 RETURNING member_id",
+            "SELECT member_id FROM pending_sign_in WHERE token_hash = $1",
             pending.0.as_slice(),
         )
         .fetch_optional(&mut *transaction)
@@ -145,6 +145,15 @@ impl PgIdentityStore {
             return Ok(None);
         };
         if !use_proof(&mut transaction, member, proof).await? {
+            return Ok(None);
+        }
+        let used = sqlx::query!(
+            "DELETE FROM pending_sign_in WHERE token_hash = $1",
+            pending.0.as_slice()
+        )
+        .execute(&mut *transaction)
+        .await?;
+        if used.rows_affected() == 0 {
             return Ok(None);
         }
         insert_session(&mut transaction, member, session, Client::Web, event).await?;
@@ -159,9 +168,16 @@ impl PgIdentityStore {
     }
 }
 
-/// Uses the proof up. The row lock of the update or the delete makes a second request with the same proof wait, and then
-/// find nothing.
+/// Uses the proof up. The lock of the `totp` row makes a second request of the member wait, and then find nothing when it
+/// has the same proof. Each transaction locks `totp`, then `recovery_code`, then `pending_sign_in`; another order can
+/// deadlock.
 async fn use_proof(transaction: &mut PgTransaction<'_>, member: MemberId, proof: Proof) -> Result<bool, sqlx::Error> {
+    sqlx::query!(
+        "SELECT member_id FROM totp WHERE member_id = $1 FOR UPDATE",
+        member.as_uuid()
+    )
+    .fetch_optional(&mut **transaction)
+    .await?;
     let used = match proof {
         Proof::TimeStep(time_step) => {
             sqlx::query!(

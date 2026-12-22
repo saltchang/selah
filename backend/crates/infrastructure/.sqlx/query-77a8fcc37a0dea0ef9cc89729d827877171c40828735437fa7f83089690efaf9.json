@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM pending_sign_in WHERE token_hash = $1 RETURNING member_id",
+  "query": "SELECT member_id FROM totp WHERE member_id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "pending_sign_in",
+            "table": "totp",
             "name": "member_id"
           }
         }
@@ -17,12 +17,12 @@
     ],
     "parameters": {
       "Left": [
-        "Bytea"
+        "Uuid"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "a5e2f924eb42f578f80d603966d558855153e89249e92885f4e072bb52bb10f1"
+  "hash": "77a8fcc37a0dea0ef9cc89729d827877171c40828735437fa7f83089690efaf9"
 }

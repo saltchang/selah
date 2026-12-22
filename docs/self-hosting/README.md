@@ -219,6 +219,8 @@ docker compose up --detach --wait --no-deps selah
 
 再次升級之前，在舊的目錄只以這個指令啟動 selah。
 
+舊的發行版不支援 [TOTP](../features/totp.md) 時，它不要求 TOTP 碼。回退後，啟用 TOTP 的成員只以密碼、登入連結或 Google 就能登入。再次升級後，selah 恢復要求 TOTP 碼。
+
 Release notes 不允許以 image 回退到 `OLD` 時，舊的發行版不能在新的 schema 上執行。這時以舊的發行版還原升級前的備份。把 `<dump>` 換成升級第 3 步印出的路徑；舊的目錄沒有 `restore.sh` 時，先從新的目錄複製一份：
 
 ```sh
