@@ -114,3 +114,17 @@ export const Issue159Slash: Story = {
   },
 };
 export const Issue159SlashDark: Story = { ...Issue159Slash, ...dark };
+
+// Issue #159: on the version's page of the prototype, the pages above the current one are underlined.
+export const Issue159Underlined: Story = {
+  args: { variant: "underlined" },
+  play: async () => {
+    const work = await screen.findByRole("link", { name: "Amazing Grace" });
+    await expectMeasures(() => work, { color: "ink-soft" });
+    await expect(getComputedStyle(work).textDecorationLine).toBe("underline");
+    const current = screen.getByRole("link", { name: "Piano version" });
+    await expectMeasures(() => current, { color: "ink" });
+    await expect(getComputedStyle(current).textDecorationLine).toBe("none");
+  },
+};
+export const Issue159UnderlinedDark: Story = { ...Issue159Underlined, ...dark };

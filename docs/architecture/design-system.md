@@ -115,13 +115,13 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | Card | 卡片的容器。Variant：`static`、`pressable`。背景是 `card` 或 `paper`。內容含有延伸到邊緣的列時，用 `padding="none"` | `.selah-card`、`selah-adm-card*`、`selah-ans__card*`、`selah-pls__card` 的外框、`selah-result` 的外框 | 手寫 | #105 |
 | GridList | 可選取、可捲動的列表，以 virtualization 顯示大量的列。Variant：`framed`、`dashed`、`plain`、`inset`、`master`。`dashed` 與 `plain` 沒有外框，`inset` 貼齊 Card 的左右邊。`master` 放在選取項目的內容旁，以金色直線標示選取的列 | `.selah-row`、`selah-home__songrow*`、`selah-home__recent-row`、`selah-sd__version*`、`selah-sd__related-*`、`selah-vd__appears-*`、`selah-alb__row*`、`selah-ana__row*`、`selah-libp__list`、`selah-libp__songrow*`、`selah-libp__verrow`、`selah-ar__list*`、`selah-ar__row*`、`selah-result__version`、`selah-result__version-*` | starter | #105 |
 | Disclosure | 展開與收合一個區塊，如依語言分組的版本 | `selah-result__lang-row`、`selah-libp__song-head`、`selah-libp__caret`、`selah-libp__versions`、`selah-sd__lang-row` | starter（Disclosure 與 DisclosureGroup） | #105 |
-| Breadcrumbs | 目前畫面在階層中的位置 | `selah-page__crumb`、`selah-adm__crumb*` | starter | #105 |
+| Breadcrumbs | 目前畫面在階層中的位置。Variant：`plain`、`underlined`。`underlined` 的上一層一直有底線 | `selah-page__crumb`、`selah-adm__crumb*` | starter | #105 |
 | Highlight | 以金色細底線與粗體標出符合搜尋的文字 | `.selah-hit`、`Highlight`、`HighlightFragment`、`selah-result__hit` | 手寫 | #105 |
 | Avatar | 成員的頭像或名字的第一個字。Size：22、32、36、40 px。Tone `ink` 標示登入的成員與作者，其他的 tone 讓人分辨一份名單中的成員 | `selah-home__avatar*`、`selah-pls__card-avatar`、`selah-pld__avatar*`、`selah-am__avatar`、`selah-sd__comment-avatar`、`selah-results__person-avatar` | 手寫 | #105 |
 | Thumbnail | 方形或圓形的預留圖，圖示或一個字與色調由使用它的畫面以 props 傳入。Size：32、36、44、76 px，以及專輯封面的 132 至 180 px。selah 以它顯示作品、專輯、人物與版本 | `SuggestPlaceholder`、`selah-suggest-ph`、`selah-results__album-cover`、`selah-alb__cover`、`selah-ana-prev__cover`、`selah-sd__version-thumb`、`selah-ans-prev__ver-thumb`、`selah-vd__appears-cover`、`selah-pls-svc__sb-thumb`、`VersionTypeIcon` | 手寫 | #105 |
 | Separator | 分隔線。Variant：`line`、`ornament`。`ornament` 的中間是花形符號 | `.selah-rule`、`Ornament`、`selah-home__ornament`、`selah-ans-prev__divider`、`selah-ana-prev__divider`、`selah-pdf-toolbar__sep` | starter | #105 |
 | SectionHeading | 區塊的標題與 eyebrow 標籤。Size：`title`、`label`。`label` 的標題與 eyebrow 的外觀相同，用在內容比標題重要的區塊 | `.selah-eyebrow`、各畫面的 `__eyebrow`、`selah-home__section-head`、`selah-results__section-head`、`selah-results__section-hint`、`selah-sd__section-h*`、`selah-vd__section-h*` | 手寫 | #105 |
-| Logo | selah 的標誌與字標 | `SelahMark`、`SelahWordmark` | 手寫 | #105 |
+| Logo | selah 的標誌與字標。字標的尺寸：`md`、`sm` | `SelahMark`、`SelahWordmark` | 手寫 | #105 |
 | Kbd | 鍵盤按鍵的提示 | `selah-pill-kbd`、`selah-search-dropdown__hint` | 手寫 | #105 |
 
 ### 版面
@@ -137,10 +137,10 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
 | SortableList | 以拖曳或鍵盤調整順序的列表。Variant 與 GridList 相同 | `DragList`、`selah-pld__list`、`selah-pld__row*`、`selah-pld__handle`、`selah-pld__num`、`selah-alb__row-edit-tools`、`selah-alb__row-icon-btn`、`selah-ana__tools` | 組合（GridList 加 React Aria 的拖放） | #107 |
-| SwipePager | 以左右滑動，或在頁面標記上按方向鍵，切換項目 | `selah-pls-svc__viewport`、`selah-pls-svc__track`、`selah-pls-svc__slide` | 手寫 | #107 |
-| ServiceChrome | 服事模式的控制列，不操作 4 秒後隱藏 | `selah-svc__chrome*`、`selah-svc__nav`、`selah-svc__foot`、`selah-svc__settings*`、`selah-pls-svc__chrome*`、`selah-pls-svc__controls`、`selah-pls-svc__cluster`、`selah-pls-svc__btn`、`selah-pls-svc__nav-arrow*`、`selah-pls-svc__foot*`、`selah-pls-svc__title-block`、`selah-pls-svc__eyebrow`、`selah-pls-svc__title`、`selah-pls-svc__sub` | 手寫 | #107 |
-| ServiceProgress | 服事模式中目前的位置與總數 | `selah-svc__progress*`、`selah-pls-svc__progress*`、`selah-pls-svc__counter` | starter（ProgressBar） | #107 |
-| LyricSection | 歌詞的一個段落：標籤與文字 | `selah-lyric-sec*`、`selah-chord-sec*`、`selah-svc__sec*`、`selah-pls-svc__sec*`、`selah-pls-svc__chord-row`、`selah-svc__chord-row`、`selah-vd__lyric-sec`、`selah-vd__lyric-label`、`selah-vd__lyric-line` | 手寫 | #107 |
+| SwipePager | 以左右滑動，或在頁面標記上按方向鍵，切換項目。頁面標記可以隱藏 | `selah-pls-svc__viewport`、`selah-pls-svc__track`、`selah-pls-svc__slide` | 手寫 | #107 |
+| ServiceChrome | 服事模式的控制列，浮在歌詞或樂譜上，不操作 4 秒後隱藏。畫面窄或直放時，置中的標題自成一列。標題也可以靠左 | `selah-svc__chrome*`、`selah-svc__nav`、`selah-svc__foot`、`selah-svc__settings*`、`selah-pls-svc__chrome*`、`selah-pls-svc__controls`、`selah-pls-svc__cluster`、`selah-pls-svc__btn`、`selah-pls-svc__nav-arrow*`、`selah-pls-svc__foot*`、`selah-pls-svc__title-block`、`selah-pls-svc__eyebrow`、`selah-pls-svc__title`、`selah-pls-svc__sub` | 手寫 | #107 |
+| ServiceProgress | 服事模式中目前的位置。Variant：`bar`、`segments`。同一個檔案的 ServiceCounter 以數字顯示位置與總數，可以和進度條分開放 | `selah-svc__progress*`、`selah-pls-svc__progress*`、`selah-pls-svc__counter` | starter（ProgressBar） | #107 |
+| LyricSection | 歌詞的一個段落：標籤、文字與和弦。Size：`page`、`score`、`service`。服事模式的字級有 `md`、`lg` 與 `xl` | `selah-lyric-sec*`、`selah-chord-sec*`、`selah-svc__sec*`、`selah-pls-svc__sec*`、`selah-pls-svc__chord-row`、`selah-svc__chord-row`、`selah-vd__lyric-sec`、`selah-vd__lyric-label`、`selah-vd__lyric-line` | 手寫 | #107 |
 | ZoomToolbar | 樂譜閱讀器的縮放：符合寬度、符合頁面、滑桿與預設比例 | `selah-pdf-toolbar*` | 組合（Button、Slider、Menu） | #107 |
 
 ### 管理與回饋
@@ -230,6 +230,9 @@ Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Token
 | `card` | 卡片、dialog、選單與欄位的背景 | `#ffffff` | `#222532` |
 | `line` | 卡片的邊與分隔線。只做裝飾，不是辨識元件的唯一依據 | `#e5dfd5` | `#2f3344` |
 | `line-strong` | 較深的裝飾線，例如 `ornament` 的分隔線與虛線的 chip | `#d6cfc0` | `#434860` |
+| `service-paper` | 服事模式的背景 | `#f6f1e8` | `#161821` |
+| `service-ink` | 服事模式的歌詞與標題 | `#1f2434` | `#ece5d3` |
+| `service-ink-mute` | 服事模式的副標題、計數與橋段的歌詞 | `#6b6e7a` | `#a7a8b2` |
 | `ink` | 主要的文字 | `#1a2c5b` | `#ece5d3` |
 | `ink-soft` | 次要的標題文字 | `#2c3e72` | `#d6cfbd` |
 | `ink-mute` | 說明、時間等次要文字與 placeholder | `#5a617d` | `#a7a8b2` |
@@ -254,7 +257,7 @@ Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Token
 | `info-soft` | `info` 的文字後方疊加的顏色 | `rgb(0 78 113 / 0.1)` | `rgb(132 192 228 / 0.16)` |
 | `scrim` | Dialog 與 sheet 背後的遮罩 | `rgb(26 44 91 / 0.28)` | `rgb(0 0 0 / 0.6)` |
 
-淺色的值沿用原型的 `brand.css`，下列 token 除外。它們改值是為了在背景上，以及疊加 `hover`、`pressed` 或 `selected` 之後，都符合對比的要求：
+`service-*` 的淺色的值沿用原型的服事模式。其他淺色的值沿用原型的 `brand.css`，下列 token 除外。它們改值是為了在背景上，以及疊加 `hover`、`pressed` 或 `selected` 之後，都符合對比的要求：
 
 | Token | 原型的值 | 原型的對比 | 本設計的值 |
 | --- | --- | --- | --- |
@@ -269,21 +272,23 @@ Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Token
 
 ### 對比
 
-文字至少 4.5:1，圖示與欄位的邊框至少 3:1（[a11y](architecture.md#a11y) 的機制 2）。下表的每一組都符合。值是「淺色 / 深色」。每一格是背景本身，以及背景疊加 `hover`、`pressed` 或 `selected` 之後，其中最低的對比。`danger`、`success` 與 `info` 另包含疊加各自的 `-soft` 之後的背景：
+文字至少 4.5:1，圖示與欄位的邊框至少 3:1（[a11y](architecture.md#a11y) 的機制 2）。下表的每一組都符合。值是「淺色 / 深色」。每一格是背景本身，以及背景疊加 `hover`、`pressed` 或 `selected` 之後，其中最低的對比。`service-ink-mute` 只有背景本身。`danger`、`success` 與 `info` 另包含疊加各自的 `-soft` 之後的背景：
 
-| 前景 | 在 `paper` 上 | 在 `paper-soft` 上 | 在 `card` 上 | 要求 |
-| --- | --- | --- | --- | --- |
-| `ink` | 11.08 / 10.18 | 10.05 / 9.34 | 11.65 / 8.63 | 4.5 |
-| `ink-soft` | 8.45 / 8.24 | 7.67 / 7.56 | 8.88 / 6.98 | 4.5 |
-| `ink-mute` | 5.01 / 5.42 | 4.54 / 4.97 | 5.26 / 4.59 | 4.5 |
-| `gold-text` | 5.01 / 6.74 | 4.55 / 6.19 | 5.27 / 5.72 | 4.5 |
-| `danger` | 5.00 / 5.36 | 4.54 / 4.91 | 5.26 / 4.54 | 4.5 |
-| `success` | 5.07 / 6.19 | 4.60 / 5.68 | 5.33 / 5.25 | 4.5 |
-| `info` | 7.26 / 6.48 | 6.60 / 5.95 | 7.63 / 5.50 | 4.5 |
-| `ink-faint` | 3.36 / 3.60 | 3.05 / 3.30 | 3.53 / 3.05 | 3 |
-| `gold` | 3.36 / 6.74 | 3.05 / 6.19 | 3.53 / 5.72 | 3 |
-| `focus`（外框） | 5.00 / 5.36 | 4.54 / 4.91 | 5.26 / 4.54 | 3 |
-| `primary`（按鈕的邊界） | 12.83 / 9.33 | — | 13.50 / 8.03 | 3 |
+| 前景 | 在 `paper` 上 | 在 `paper-soft` 上 | 在 `card` 上 | 在 `service-paper` 上 | 要求 |
+| --- | --- | --- | --- | --- | --- |
+| `ink` | 11.08 / 10.18 | 10.05 / 9.34 | 11.65 / 8.63 | 10.38 / 10.18 | 4.5 |
+| `ink-soft` | 8.45 / 8.24 | 7.67 / 7.56 | 8.88 / 6.98 | 7.92 / 8.24 | 4.5 |
+| `ink-mute` | 5.01 / 5.42 | 4.54 / 4.97 | 5.26 / 4.59 | 4.69 / 5.42 | 4.5 |
+| `service-ink` | — | — | — | 11.87 / 10.18 | 4.5 |
+| `service-ink-mute` | — | — | — | 4.51 / 7.49 | 4.5 |
+| `gold-text` | 5.01 / 6.74 | 4.55 / 6.19 | 5.27 / 5.72 | 4.70 / 6.74 | 4.5 |
+| `danger` | 5.00 / 5.36 | 4.54 / 4.91 | 5.26 / 4.54 | 4.69 / 5.36 | 4.5 |
+| `success` | 5.07 / 6.19 | 4.60 / 5.68 | 5.33 / 5.25 | 4.75 / 6.19 | 4.5 |
+| `info` | 7.26 / 6.48 | 6.60 / 5.95 | 7.63 / 5.50 | 6.81 / 6.48 | 4.5 |
+| `ink-faint` | 3.36 / 3.60 | 3.05 / 3.30 | 3.53 / 3.05 | 3.15 / 3.60 | 3 |
+| `gold` | 3.36 / 6.74 | 3.05 / 6.19 | 3.53 / 5.72 | 3.15 / 6.74 | 3 |
+| `focus`（外框） | 5.00 / 5.36 | 4.54 / 4.91 | 5.26 / 4.54 | 4.69 / 5.36 | 3 |
+| `primary`（按鈕的邊界） | 12.83 / 9.33 | — | 13.50 / 8.03 | — | 3 |
 
 `on-primary` 在 `primary` 上是 12.83 / 9.33，在 `primary-hover` 上是 9.78 / 10.91。
 

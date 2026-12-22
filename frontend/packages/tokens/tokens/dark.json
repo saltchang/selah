@@ -15,6 +15,15 @@
     "line-strong": {
       "$value": "{palette.night.600}"
     },
+    "service-paper": {
+      "$value": "{palette.night.950}"
+    },
+    "service-ink": {
+      "$value": "{palette.parchment.100}"
+    },
+    "service-ink-mute": {
+      "$value": "{palette.slate.300}"
+    },
     "ink": {
       "$value": "{palette.parchment.100}"
     },

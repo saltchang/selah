@@ -16,6 +16,29 @@
     "line-strong": {
       "$value": "{palette.cream.300}"
     },
+    "service-paper": {
+      "$value": "{palette.cream.150}"
+    },
+    "service-ink": {
+      "$value": "{palette.graphite.900}",
+      "$extensions": {
+        "org.selah.contrast": {
+          "min": 4.5,
+          "backgrounds": ["{color.service-paper}"],
+          "overlays": ["{color.hover}", "{color.pressed}", "{color.selected}"]
+        }
+      }
+    },
+    "service-ink-mute": {
+      "$value": "{palette.graphite.500}",
+      "$extensions": {
+        "org.selah.contrast": {
+          "min": 4.5,
+          "backgrounds": ["{color.service-paper}"],
+          "overlays": []
+        }
+      }
+    },
     "ink": {
       "$value": "{palette.navy.900}",
       "$extensions": {
@@ -24,7 +47,8 @@
           "backgrounds": [
             "{color.paper}",
             "{color.paper-soft}",
-            "{color.card}"
+            "{color.card}",
+            "{color.service-paper}"
           ],
           "overlays": ["{color.hover}", "{color.pressed}", "{color.selected}"]
         }
@@ -38,7 +62,8 @@
           "backgrounds": [
             "{color.paper}",
             "{color.paper-soft}",
-            "{color.card}"
+            "{color.card}",
+            "{color.service-paper}"
           ],
           "overlays": ["{color.hover}", "{color.pressed}", "{color.selected}"]
         }
@@ -52,7 +77,8 @@
           "backgrounds": [
             "{color.paper}",
             "{color.paper-soft}",
-            "{color.card}"
+            "{color.card}",
+            "{color.service-paper}"
           ],
           "overlays": ["{color.hover}", "{color.pressed}", "{color.selected}"]
         }
@@ -66,7 +92,8 @@
           "backgrounds": [
             "{color.paper}",
             "{color.paper-soft}",
-            "{color.card}"
+            "{color.card}",
+            "{color.service-paper}"
           ],
           "overlays": ["{color.hover}", "{color.pressed}", "{color.selected}"]
         }
@@ -103,7 +130,8 @@
           "backgrounds": [
             "{color.paper}",
             "{color.paper-soft}",
-            "{color.card}"
+            "{color.card}",
+            "{color.service-paper}"
           ],
           "overlays": ["{color.hover}", "{color.pressed}", "{color.selected}"]
         }
@@ -117,7 +145,8 @@
           "backgrounds": [
             "{color.paper}",
             "{color.paper-soft}",
-            "{color.card}"
+            "{color.card}",
+            "{color.service-paper}"
           ],
           "overlays": ["{color.hover}", "{color.pressed}", "{color.selected}"]
         }
@@ -131,7 +160,8 @@
           "backgrounds": [
             "{color.paper}",
             "{color.paper-soft}",
-            "{color.card}"
+            "{color.card}",
+            "{color.service-paper}"
           ],
           "overlays": [
             "{color.hover}",
@@ -150,7 +180,8 @@
           "backgrounds": [
             "{color.paper}",
             "{color.paper-soft}",
-            "{color.card}"
+            "{color.card}",
+            "{color.service-paper}"
           ],
           "overlays": [
             "{color.hover}",
@@ -169,7 +200,8 @@
           "backgrounds": [
             "{color.paper}",
             "{color.paper-soft}",
-            "{color.card}"
+            "{color.card}",
+            "{color.service-paper}"
           ],
           "overlays": [
             "{color.hover}",
@@ -188,7 +220,8 @@
           "backgrounds": [
             "{color.paper}",
             "{color.paper-soft}",
-            "{color.card}"
+            "{color.card}",
+            "{color.service-paper}"
           ],
           "overlays": ["{color.hover}", "{color.pressed}", "{color.selected}"]
         }

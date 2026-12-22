@@ -25,8 +25,16 @@
   text-underline-offset: var(--spacing);
   cursor: pointer;
 
-  &[data-hovered] {
+  .selah-breadcrumbs[data-variant="underlined"] & {
+    color: var(--color-ink-soft);
+    text-decoration-color: var(--color-line-strong);
+    text-decoration-line: underline;
+  }
+
+  &[data-hovered],
+  .selah-breadcrumbs[data-variant="underlined"] &[data-hovered] {
     color: var(--color-ink);
+    text-decoration-color: var(--color-gold);
     text-decoration-line: underline;
   }
 
@@ -35,7 +43,8 @@
   }
 
   /* The current page shows no hover or pressed state. */
-  &[data-current] {
+  &[data-current],
+  .selah-breadcrumbs[data-variant="underlined"] &[data-current] {
     background-color: transparent;
     color: var(--color-ink);
     text-decoration-line: none;

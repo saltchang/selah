@@ -1,3 +1,4 @@
+import type { Content } from "@selah/ui/content";
 import { type ReactElement, useEffect, useState } from "react";
 
 export type ServiceChromeProps = Readonly<{
@@ -5,8 +6,14 @@ export type ServiceChromeProps = Readonly<{
   title: string;
   /** The line above the title, such as 「服事模式 · 和弦譜」. */
   eyebrow?: string;
-  /** The line below the title, such as the key, the time signature and the tempo. */
-  subtitle?: string;
+  /** The line below the title, such as the key, the time signature and the tempo. A `<b>` in it is gold. */
+  subtitle?: Content;
+  /**
+   * - `center`: the title is in the middle of the screen. On a narrow or upright screen it takes a row of its own.
+   * - `start`: the title follows the Buttons before it, such as for a single version.
+   * @default 'center'
+   */
+  titleAlign?: "center" | "start";
   /** The Buttons before the title, such as the one that leaves service mode. */
   start?: Readonly<ReactElement>;
   /** The Buttons after the title, such as the format and the theme. */
@@ -53,8 +60,9 @@ const useIdle = (ms: number): boolean => {
 };
 
 /**
- * The frame of service mode: a bar at the top with the title over the lyrics or the score, and a bar at the bottom
- * under them, which keeps its space when hidden so that it never covers the content's own controls.
+ * The frame of service mode: a bar at the top with the title and a bar at the bottom, both over the lyrics or the score,
+ * which fade out under them. Only the controls of a bar take taps. Give the content room at its top and bottom, so that
+ * the member can scroll its first and last lines out from under the bars.
  * The bars hide after 4 seconds without a key press, a tap or a mouse move, and show again on the next one. Give the
  * container a height.
  *
@@ -65,6 +73,7 @@ export function ServiceChrome({
   title,
   eyebrow,
   subtitle,
+  titleAlign = "center",
   start,
   end,
   footer,
@@ -73,8 +82,11 @@ export function ServiceChrome({
   const idle = useIdle(HIDE_AFTER_MS);
   return (
     <div className="selah-service-chrome" data-idle={idle || undefined}>
-      <div className="selah-service-chrome-header">
-        {start}
+      <div
+        className="selah-service-chrome-header"
+        data-title-align={titleAlign}
+      >
+        <div className="selah-service-chrome-start">{start}</div>
         <div className="selah-service-chrome-heading">
           {eyebrow === undefined ? null : (
             <p className="selah-service-chrome-eyebrow">{eyebrow}</p>
@@ -84,7 +96,7 @@ export function ServiceChrome({
             <p className="selah-service-chrome-subtitle">{subtitle}</p>
           )}
         </div>
-        {end}
+        <div className="selah-service-chrome-end">{end}</div>
       </div>
       <div className="selah-service-chrome-content">{children}</div>
       {footer === undefined ? null : (

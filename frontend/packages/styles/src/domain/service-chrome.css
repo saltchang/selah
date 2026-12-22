@@ -5,70 +5,124 @@
   flex-direction: column;
   width: 100%;
   height: 100%;
-  background-color: var(--color-paper);
-  color: var(--color-ink);
+  background-color: var(--color-service-paper);
+  color: var(--color-service-ink);
   font-family: var(--font-sans);
   isolation: isolate;
 }
 
+/* The padding fades the lyrics under a bar but lets taps through to them; only the bar's controls take taps. */
 .selah-service-chrome-header,
 .selah-service-chrome-footer {
-  display: flex;
-  padding-inline: calc(var(--spacing) * 4);
+  position: absolute;
+  z-index: 10;
+  padding-inline: calc(var(--spacing) * 3.5);
+  inset-inline: 0;
+  pointer-events: none;
   transition: opacity var(--duration-base) var(--ease-out);
+
+  @media (width >= 640px) and (orientation: landscape) {
+    padding-inline: calc(var(--spacing) * 4.5);
+  }
 
   .selah-service-chrome[data-idle] > & {
     opacity: 0;
-    pointer-events: none;
   }
-}
-
-/* The padding fades the lyrics under the bar but lets taps through to them; only the bar's controls take taps. */
-.selah-service-chrome-header {
-  position: absolute;
-  z-index: 10;
-  top: 0;
-  gap: calc(var(--spacing) * 3);
-  align-items: center;
-  padding-block: calc(var(--spacing) * 4) calc(var(--spacing) * 12);
-  background-image: linear-gradient(
-    to bottom in oklab,
-    var(--color-paper) 40%,
-    transparent
-  );
-  inset-inline: 0;
-  pointer-events: none;
 
   .selah-service-chrome:not([data-idle]) > & > * {
     pointer-events: auto;
   }
 }
 
+.selah-service-chrome-header {
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+  align-items: center;
+  justify-content: flex-end;
+  padding-block: calc(var(--spacing) * 2.5) calc(var(--spacing) * 37.5);
+  background-image: linear-gradient(
+    to bottom in oklab,
+    var(--color-service-paper) 30%,
+    transparent
+  );
+
+  &[data-title-align="start"] {
+    flex-wrap: nowrap;
+  }
+
+  @media (width >= 640px) and (orientation: landscape) {
+    gap: calc(var(--spacing) * 3);
+    padding-top: calc(var(--spacing) * 3.5);
+
+    &[data-title-align="center"] {
+      display: grid;
+      grid-template-columns:
+        minmax(max-content, 1fr) minmax(0, auto)
+        minmax(max-content, 1fr);
+    }
+  }
+}
+
+.selah-service-chrome-start,
+.selah-service-chrome-end {
+  display: flex;
+  gap: inherit;
+  align-items: center;
+}
+
+.selah-service-chrome-end {
+  justify-self: end;
+}
+
 .selah-service-chrome-heading {
   flex: 1;
   min-width: 0;
-  text-align: center;
+
+  .selah-service-chrome-header[data-title-align="center"] > & {
+    flex-basis: 100%;
+    order: -1;
+    text-align: center;
+
+    @media (width >= 640px) and (orientation: landscape) {
+      order: 0;
+    }
+  }
 }
 
 .selah-service-chrome-eyebrow {
-  color: var(--color-ink-mute);
+  color: var(--color-service-ink-mute);
   font-size: var(--text-fs-3xs);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 
 .selah-service-chrome-title {
   overflow: hidden;
-  font-size: var(--text-fs-lg);
+  margin-top: calc(var(--spacing) * 0.5);
+  font-size: var(--text-fs-sm);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  @media (width >= 640px) and (orientation: landscape) {
+    font-size: var(--text-fs-lg);
+  }
 }
 
 .selah-service-chrome-subtitle {
-  color: var(--color-ink-mute);
+  margin-top: var(--spacing);
+  color: var(--color-service-ink-mute);
   font-family: var(--font-mono);
   font-size: var(--text-fs-3xs);
+  letter-spacing: 0.04em;
+
+  & b {
+    margin-inline: var(--spacing);
+    color: var(--color-gold-text);
+    font-weight: 500;
+  }
 }
 
 .selah-service-chrome-content {
@@ -77,7 +131,18 @@
 }
 
 .selah-service-chrome-footer {
+  bottom: 0;
+  display: flex;
   flex-direction: column;
   gap: calc(var(--spacing) * 2);
-  padding-block: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  padding-block: calc(var(--spacing) * 18) calc(var(--spacing) * 3);
+  background-image: linear-gradient(
+    to bottom in oklab,
+    transparent,
+    var(--color-service-paper) 70%
+  );
+
+  @media (width >= 640px) and (orientation: landscape) {
+    padding-block: calc(var(--spacing) * 37.5) calc(var(--spacing) * 3.5);
+  }
 }

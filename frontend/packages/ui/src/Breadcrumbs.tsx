@@ -14,10 +14,27 @@ export type BreadcrumbsProps = Pick<
   AriaBreadcrumbsProps<object>,
   "isDisabled"
 > &
-  Readonly<{ children: Content }>;
+  Readonly<{
+    /**
+     * - `plain`: the pages above the current one get an underline on hover.
+     * - `underlined`: they always have one, such as on the version's page.
+     * @default 'plain'
+     */
+    variant?: "plain" | "underlined";
+    children: Content;
+  }>;
 
-export function Breadcrumbs(props: Readonly<BreadcrumbsProps>) {
-  return <AriaBreadcrumbs {...props} className="selah-breadcrumbs" />;
+export function Breadcrumbs({
+  variant = "plain",
+  ...props
+}: Readonly<BreadcrumbsProps>) {
+  return (
+    <AriaBreadcrumbs
+      {...props}
+      className="selah-breadcrumbs"
+      data-variant={variant}
+    />
+  );
 }
 
 export type BreadcrumbProps = Omit<

@@ -19,6 +19,11 @@ export type SwipePagerProps<Item extends Readonly<{ id: string }>> = Readonly<{
   children: (item: Item) => ReactNode;
   /** Keeps the item on view: the markers take no press and the pages do not scroll. */
   isDisabled?: boolean;
+  /**
+   * Shows the row of page markers. Without it, the screen gives the member its own previous and next Buttons.
+   * @default true
+   */
+  hasMarkers?: boolean;
 }>;
 
 type Track = Readonly<{ scrollLeft: number; clientWidth: number }>;
@@ -95,8 +100,8 @@ const useTrack = ({
 };
 
 /**
- * Shows one item at a time, with a row of page markers under it. The member swipes left or right, or moves along the
- * markers with the arrow keys, to show the next or previous item. The pages scroll natively and snap, so the browser
+ * Shows one item at a time, with an optional row of page markers under it. The member swipes left or right, or moves
+ * along the markers with the arrow keys, to show the next or previous item. The pages scroll natively and snap, so the browser
  * runs the swipe; a change of `index`, such as from the screen's next Button, scrolls to that item. Give the container a
  * height.
  */
@@ -107,6 +112,7 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
   pageLabel,
   children,
   isDisabled = false,
+  hasMarkers = true,
   ...props
 }: SwipePagerProps<Item>) {
   const count = items.length;
@@ -130,17 +136,20 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
       isDisabled={isDisabled}
       className="selah-swipe-pager"
     >
-      {/* The markers come first in the DOM, as React Aria needs their ids for the pages, and show under the pages. */}
-      <TabList {...props} className="selah-swipe-pager-markers">
-        {items.map((item, position) => (
-          <Tab
-            key={item.id}
-            id={item.id}
-            aria-label={pageLabel(position + 1, count)}
-            className="selah-swipe-pager-marker"
-          />
-        ))}
-      </TabList>
+      {/* The markers come first in the DOM, as React Aria needs their ids for the pages, and show under the pages.
+          Hidden markers still name the pages. */}
+      <div className="selah-swipe-pager-marker-row" hidden={!hasMarkers}>
+        <TabList {...props} className="selah-swipe-pager-markers">
+          {items.map((item, position) => (
+            <Tab
+              key={item.id}
+              id={item.id}
+              aria-label={pageLabel(position + 1, count)}
+              className="selah-swipe-pager-marker"
+            />
+          ))}
+        </TabList>
+      </div>
       <div
         ref={track}
         onScrollEnd={onScrollEnd}
