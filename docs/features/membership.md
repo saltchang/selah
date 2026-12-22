@@ -12,7 +12,7 @@
 - `membership.revoke`：管理者撤銷邀請後，連結失效，邀請變成 `revoked`。
 - `membership.resend`：管理者重新寄出 `pending` 或 `expired` 的邀請後，舊連結失效，新連結的期限是 7 天。
 - `membership.not-sent`：沒有 SMTP 設定，或寄信工作失敗時，成員頁在這筆邀請顯示「信沒有寄出」與「產生連結」。`POST /api/v1/invitations/<id>/link` 回新連結的 token，舊連結失效，期限不變。SMTP 服務暫時失敗時，寄信工作在約 2 小時內重試，重試成功後「信沒有寄出」消失。
-- `membership.permissions`：編輯者、`contributor` 與 `viewer` 看不到後台的入口。他們讀取邀請時得到 `404`，建立邀請時得到 `403`。管理者的 session 失效後，另一位成員在同一個分頁登入時，client 先清除管理者載入的資料。
+- `membership.permissions`：編輯者、`contributor` 與 `viewer` 看不到後台的入口。他們讀取邀請時得到 `404`，建立邀請時得到 `403`。
 - `membership.client-limit`：同一個 client IP 在 1 分鐘內第 21 次讀取邀請的連結，或第 21 次接受邀請時，server 回 `429` 與 `Retry-After`。兩者的次數分開計算。
 - `membership.audit`：建立、撤銷、重新寄出、產生連結與接受邀請，各在活動紀錄寫一筆，對象是這筆邀請。資料庫只存 token 的 hash。
 
