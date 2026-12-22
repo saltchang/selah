@@ -9,6 +9,8 @@ use super::super::tests::{MINUTE, NOW, actions, email, event, link, with_link};
 use super::*;
 
 const SEALED: [u8; 61] = [7; 61];
+/// How long a test waits for a lock before it fails.
+const LOCK_WAIT: Duration = Duration::from_secs(30);
 
 /// A member who enabled TOTP in the time step 100, with the recovery codes `link(11)` and `link(12)`.
 async fn with_totp(pool: &PgPool) -> (PgIdentityStore, MemberId) {
@@ -129,6 +131,20 @@ async fn a_new_pending_sign_in_removes_the_expired_ones(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_new_pending_sign_in_does_not_wait_for_an_expired_one_that_another_request_locks(pool: PgPool) {
+    let (store, member) = with_totp(&pool).await;
+    let sign_in = |token, at| store.sign_in(member, link(token), event(member, AuditAction::SignInSucceeded, at));
+    sign_in(1, NOW).await.unwrap();
+    let mut other = pool.begin().await.unwrap();
+    sqlx::query("SELECT FROM pending_sign_in FOR UPDATE")
+        .execute(&mut *other)
+        .await
+        .unwrap();
+    let signed_in = tokio::time::timeout(LOCK_WAIT, sign_in(2, NOW + 10 * MINUTE)).await;
+    assert_eq!(signed_in.unwrap().unwrap(), FirstFactor::NeedsCode);
+}
+
+#[sqlx::test]
 async fn a_proof_finishes_a_pending_sign_in_once(pool: PgPool) {
     let (store, member) = with_totp(&pool).await;
     let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
@@ -216,9 +232,12 @@ async fn hold(pool: &PgPool, lock: &'static str) {
     sqlx::query(lock).execute(&mut *transaction).await.unwrap();
     let waiting = "SELECT count(*) FROM pg_stat_activity
                    WHERE datname = current_database() AND wait_event_type = 'Lock'";
-    while sqlx::query_scalar::<_, i64>(waiting).fetch_one(pool).await.unwrap() < 2 {
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    let both_wait = async {
+        while sqlx::query_scalar::<_, i64>(waiting).fetch_one(pool).await.unwrap() < 2 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(LOCK_WAIT, both_wait).await.unwrap();
     transaction.commit().await.unwrap();
 }
 

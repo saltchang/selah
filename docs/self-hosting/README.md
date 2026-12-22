@@ -159,20 +159,25 @@ Caddy 在 Docker 網路 `172.31.81.0/29` 上以固定位址 `172.31.81.2` 連到
    NEW=0.3.0
    ```
 
-2. 下載並解開新的發行版，再把設定複製到新的目錄：
+2. 下載並解開新的發行版：
 
    ```sh
    curl --fail --location --remote-name "https://github.com/saltchang/selah/releases/download/v$NEW/selah-deploy-$NEW.tar.gz"
    tar --extract --gzip --file "selah-deploy-$NEW.tar.gz"
-   cp "selah-deploy-$OLD/.env" "selah-deploy-$NEW/"
-   if [ -f "selah-deploy-$OLD/google.env" ]; then cp "selah-deploy-$OLD/google.env" "selah-deploy-$NEW/"; fi
    ```
 
-   新的 `.env` 沒有 `SELAH_TOTP_KEY` 時，產生一個 [TOTP 金鑰](#totp-金鑰)並加進去。之後每次升級都沿用這個金鑰：
+   舊的 `.env` 沒有 `SELAH_TOTP_KEY` 時，產生一個 [TOTP 金鑰](#totp-金鑰)並加進舊的 `.env`。舊的發行版不讀它。[回退](#回退)後再次升級時，舊的 `.env` 已有這個金鑰，所以 selah 沿用它：
 
    ```sh
-   grep --quiet '^SELAH_TOTP_KEY=.' "selah-deploy-$NEW/.env" ||
-     echo "SELAH_TOTP_KEY=$(docker run --rm "ghcr.io/saltchang/selah:$NEW" generate-key)" >> "selah-deploy-$NEW/.env"
+   grep --quiet '^SELAH_TOTP_KEY=.' "selah-deploy-$OLD/.env" ||
+     echo "SELAH_TOTP_KEY=$(docker run --rm "ghcr.io/saltchang/selah:$NEW" generate-key)" >> "selah-deploy-$OLD/.env"
+   ```
+
+   把設定複製到新的目錄：
+
+   ```sh
+   cp "selah-deploy-$OLD/.env" "selah-deploy-$NEW/"
+   if [ -f "selah-deploy-$OLD/google.env" ]; then cp "selah-deploy-$OLD/google.env" "selah-deploy-$NEW/"; fi
    ```
 
 3. [備份](#備份)。指令最後印出 dump 的路徑；release notes 不允許以 image 回退時，回退要用這個 dump。
@@ -219,7 +224,7 @@ docker compose up --detach --wait --no-deps selah
 
 再次升級之前，在舊的目錄只以這個指令啟動 selah。
 
-舊的發行版不支援 [TOTP](../features/totp.md) 時，它不要求 TOTP 碼。回退後，啟用 TOTP 的成員只以密碼、登入連結或 Google 就能登入。再次升級後，selah 恢復要求 TOTP 碼，但回退期間建立的登入工作階段仍然有效。
+舊的發行版不支援 [TOTP](../features/totp.md) 時，啟用 TOTP 的成員在回退後只以密碼、登入連結或 Google 就能登入。再次升級後，selah 恢復要求 TOTP 碼，但回退期間建立的登入工作階段仍然有效。
 
 Release notes 不允許以 image 回退到 `OLD` 時，舊的發行版不能在新的 schema 上執行。這時以舊的發行版還原升級前的備份。把 `<dump>` 換成升級第 3 步印出的路徑；舊的目錄沒有 `restore.sh` 時，先從新的目錄複製一份：
 

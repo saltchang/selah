@@ -364,8 +364,10 @@ async fn insert_sign_in(
         insert_session(transaction, member, token, Client::Web, event).await?;
         return Ok(FirstFactor::SignedIn);
     }
+    // Waiting for a row that another request deletes can deadlock, so this skips it.
     sqlx::query!(
-        "DELETE FROM pending_sign_in WHERE created_at <= $1",
+        "DELETE FROM pending_sign_in WHERE token_hash IN
+         (SELECT token_hash FROM pending_sign_in WHERE created_at <= $1 FOR UPDATE SKIP LOCKED)",
         OffsetDateTime::from(event.occurred_at - PENDING_SIGN_IN_LIFETIME),
     )
     .execute(&mut **transaction)

@@ -69,9 +69,9 @@ api --cookie "$cookie" --upload-file "$pdf" --header 'Content-Type: application/
 check_library
 
 step "Upgrade to this commit as docs/self-hosting/README.md#升級 says"
+grep --quiet '^SELAH_TOTP_KEY=.' "$release/.env" ||
+  echo "SELAH_TOTP_KEY=$(docker run --rm "$SELAH_IMAGE" generate-key)" >>"$release/.env"
 cp "$release/.env" "$deploy/.env"
-grep --quiet '^SELAH_TOTP_KEY=.' "$deploy/.env" ||
-  echo "SELAH_TOTP_KEY=$(docker run --rm "$SELAH_IMAGE" generate-key)" >>"$deploy/.env"
 "$deploy/backup.sh" "$work/backup"
 docker compose --file "$deploy/compose.yaml" up --detach --wait
 docker compose --file "$deploy/compose.yaml" ps --all --format '{{.Service}} {{.Image}} {{.State}} {{.ExitCode}}'
