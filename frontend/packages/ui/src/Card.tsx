@@ -1,7 +1,13 @@
 import { Link } from "react-aria-components";
 import type { Content } from "./content";
 
-export type CardProps = Readonly<{ children: Content }> &
+export type CardProps = Readonly<{
+  children: Content;
+  /** `none`: the content, such as rows with lines between them, reaches the edges of the card. @default 'md' */
+  padding?: "none" | "md";
+  /** The background. `paper` is the color of the page. @default 'card' */
+  tone?: "card" | "paper";
+}> &
   (
     | Readonly<{
         /** `static`: a container without interaction. @default 'static' */
@@ -17,8 +23,13 @@ export type CardProps = Readonly<{ children: Content }> &
 
 /** A card. A `pressable` card navigates through the RouterProvider of React Aria Components. */
 export function Card(props: Readonly<CardProps>) {
-  if (props.variant !== "pressable")
-    return <div className="selah-card">{props.children}</div>;
-  const { variant, ...link } = props;
-  return <Link {...link} className="selah-card" data-variant={variant} />;
+  const { padding = "md", tone = "card", ...rest } = props;
+  const look = {
+    className: "selah-card",
+    "data-padding": padding,
+    "data-tone": tone,
+  };
+  if (rest.variant !== "pressable") return <div {...look}>{rest.children}</div>;
+  const { variant, ...link } = rest;
+  return <Link {...link} {...look} data-variant={variant} />;
 }

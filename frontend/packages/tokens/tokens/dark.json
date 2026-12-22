@@ -45,6 +45,9 @@
     "success": {
       "$value": "{palette.green.300}"
     },
+    "info": {
+      "$value": "{palette.blue.300}"
+    },
     "focus": {
       "$value": "{palette.ember.300}"
     },
@@ -59,6 +62,15 @@
     },
     "selected": {
       "$value": "{palette.gold.400-a16}"
+    },
+    "danger-soft": {
+      "$value": "{palette.ember.300-a16}"
+    },
+    "success-soft": {
+      "$value": "{palette.green.300-a16}"
+    },
+    "info-soft": {
+      "$value": "{palette.blue.300-a16}"
     },
     "scrim": {
       "$value": "{palette.black-a60}"

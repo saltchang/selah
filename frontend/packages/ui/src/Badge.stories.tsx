@@ -21,6 +21,11 @@ export const GoldDark: Story = { ...Gold, ...dark };
 export const GoldSoft: Story = { args: { tone: "gold-soft" } };
 export const GoldSoftDark: Story = { ...GoldSoft, ...dark };
 
+export const DangerSoft: Story = {
+  args: { tone: "danger-soft", children: "Typo" },
+};
+export const DangerSoftDark: Story = { ...DangerSoft, ...dark };
+
 export const Success: Story = { args: { tone: "success", children: "Done" } };
 export const SuccessDark: Story = { ...Success, ...dark };
 

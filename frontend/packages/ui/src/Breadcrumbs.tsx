@@ -1,7 +1,6 @@
 // Based on starters/tailwind/src/Breadcrumbs.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
-// Changed: a link is at least 44 × 44 px and the current page shows no hover or pressed state, with design tokens
+// Changed: a slash separates the pages, a link is at least 44 × 44 px and the current page shows no hover or pressed state, with design tokens
 // only; no className or style.
-import { ChevronRight } from "lucide-react";
 import {
   Breadcrumb as AriaBreadcrumb,
   Breadcrumbs as AriaBreadcrumbs,
@@ -44,11 +43,9 @@ export function Breadcrumb({
             {children}
           </Link>
           {isCurrent ? null : (
-            <ChevronRight
-              aria-hidden
-              strokeWidth={1.5}
-              className="selah-breadcrumb-separator"
-            />
+            <span aria-hidden className="selah-breadcrumb-separator">
+              /
+            </span>
           )}
         </>
       )}

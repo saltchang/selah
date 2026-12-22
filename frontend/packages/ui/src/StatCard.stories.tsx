@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent } from "storybook/test";
-import { dark } from "./play";
+import { dark, viewport } from "./play";
 import { StatCard } from "./StatCard";
-import { expectFocusTarget } from "./storyChecks";
+import { closest, expectFocusTarget, expectMeasures } from "./storyChecks";
 
 const meta = {
   component: StatCard,
@@ -50,5 +50,38 @@ export const Keyboard: Story = {
     await userEvent.tab();
     await expect(card()).toHaveFocus();
     await expectFocusTarget();
+  },
+};
+
+// Issue #159: the prototype's value is 28 px, and only a change that the member should notice is gold.
+export const Issue159Value: Story = {
+  ...viewport(1200),
+  play: async () => {
+    const value = () => screen.getByText("248");
+    await expectMeasures(value, {
+      fontSize: 28,
+      fontWeight: 500,
+      color: "ink",
+    });
+    await expectMeasures(closest(value, ".selah-card"), {
+      paddingInline: 16,
+      borderRadius: 6,
+    });
+    await expectMeasures(() => screen.getByText("+6 this month"), {
+      fontSize: 12,
+      color: "ink-mute",
+    });
+  },
+};
+export const Issue159ValueDark: Story = {
+  ...Issue159Value,
+  globals: { ...Issue159Value.globals, ...dark.globals },
+};
+export const Issue159GoldChange: Story = {
+  args: { changeTone: "gold" },
+  play: async () => {
+    await expectMeasures(() => screen.getByText("+6 this month"), {
+      color: "gold-text",
+    });
   },
 };

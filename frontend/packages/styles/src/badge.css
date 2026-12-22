@@ -33,4 +33,10 @@
     border-color: var(--color-danger);
     color: var(--color-danger);
   }
+
+  &[data-tone="danger-soft"] {
+    border-color: transparent;
+    background-color: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
 }

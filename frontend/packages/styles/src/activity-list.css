@@ -7,9 +7,9 @@
 
 .selah-activity {
   display: flex;
-  gap: calc(var(--spacing) * 3);
+  gap: calc(var(--spacing) * 3.5);
   align-items: flex-start;
-  padding-block: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 5);
 
   &:not(:last-child) {
     border-bottom: var(--border-width-thin) solid var(--color-line);
@@ -17,8 +17,26 @@
 }
 
 .selah-activity-icon {
-  margin-top: calc(var(--spacing) * 0.5);
-  color: var(--color-ink-mute);
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--spacing) * 5.5);
+  height: calc(var(--spacing) * 5.5);
+  border: var(--border-width-thin) solid var(--color-line);
+  border-radius: var(--radius-full);
+  background-color: var(--color-paper);
+  color: var(--color-ink-soft);
+
+  &[data-tone="gold"] {
+    border-color: var(--color-gold);
+    color: var(--color-gold);
+  }
+
+  &[data-tone="danger"] {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
 }
 
 .selah-activity-content {
@@ -31,6 +49,10 @@
 
 .selah-activity-text {
   font-size: var(--text-fs-xs);
+
+  & b {
+    font-weight: 500;
+  }
 }
 
 .selah-activity-meta,
@@ -42,5 +64,11 @@
 
 .selah-activity-time {
   flex-shrink: 0;
+  align-self: center;
   white-space: nowrap;
+}
+
+/* The kind and the text of an event are words, not figures. */
+.selah-activity:has(> .selah-badge) :is(.selah-badge, .selah-activity-meta) {
+  font-family: var(--font-sans);
 }

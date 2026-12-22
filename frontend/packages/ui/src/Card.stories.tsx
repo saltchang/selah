@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Card, type CardProps } from "./Card";
 import { dark } from "./play";
-import { expectFocusTarget } from "./storyChecks";
+import { expectFocusTarget, expectMeasures } from "./storyChecks";
 import { expect, screen, userEvent } from "storybook/test";
 
 const meta = {
@@ -55,4 +55,29 @@ export const Keyboard: Story = {
     await expect(card).toHaveFocus();
     await expectFocusTarget();
   },
+};
+
+// Issue #159: rows of the prototype reach the edges of their card, and the cards of a version page have the color of
+// the page.
+export const Issue159FlushPaper: Story = {
+  args: {
+    padding: "none",
+    tone: "paper",
+    children: <p className="p-4">Amazing Grace · 3 versions</p>,
+  },
+  play: async () => {
+    const card = () =>
+      screen.getByText("Amazing Grace · 3 versions").parentElement ??
+      document.body;
+    await expectMeasures(card, {
+      paddingInline: 0,
+      backgroundColor: "paper",
+      borderColor: "line",
+      borderRadius: 6,
+    });
+  },
+};
+export const Issue159FlushPaperDark: Story = {
+  ...Issue159FlushPaper,
+  ...dark,
 };

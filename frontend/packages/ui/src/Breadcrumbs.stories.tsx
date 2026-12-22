@@ -94,3 +94,23 @@ export const Issue159CurrentPageOpaque: Story = {
     await expectMeasures(() => current, { opacity: 1, color: "ink" });
   },
 };
+
+// Issue #159: the prototype separates the pages with a slash, 8 px from the text at each side.
+export const Issue159Slash: Story = {
+  play: async () => {
+    const library = await screen.findByRole("link", { name: "Library" });
+    const separators = screen.getAllByText("/");
+    await expect(separators).toHaveLength(2);
+    await expectMeasures(() => library, {
+      fontSize: 15,
+      fontWeight: 500,
+      color: "ink-mute",
+      paddingInline: 4,
+    });
+    await expectMeasures(() => separators[0] ?? document.body, {
+      paddingInline: 4,
+      color: "line",
+    });
+  },
+};
+export const Issue159SlashDark: Story = { ...Issue159Slash, ...dark };

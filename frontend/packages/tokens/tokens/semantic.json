@@ -130,7 +130,12 @@
             "{color.paper-soft}",
             "{color.card}"
           ],
-          "overlays": ["{color.hover}", "{color.pressed}", "{color.selected}"]
+          "overlays": [
+            "{color.hover}",
+            "{color.pressed}",
+            "{color.selected}",
+            "{color.danger-soft}"
+          ]
         }
       }
     },
@@ -144,7 +149,31 @@
             "{color.paper-soft}",
             "{color.card}"
           ],
-          "overlays": ["{color.hover}", "{color.pressed}", "{color.selected}"]
+          "overlays": [
+            "{color.hover}",
+            "{color.pressed}",
+            "{color.selected}",
+            "{color.success-soft}"
+          ]
+        }
+      }
+    },
+    "info": {
+      "$value": "{palette.blue.700}",
+      "$extensions": {
+        "org.selah.contrast": {
+          "min": 4.5,
+          "backgrounds": [
+            "{color.paper}",
+            "{color.paper-soft}",
+            "{color.card}"
+          ],
+          "overlays": [
+            "{color.hover}",
+            "{color.pressed}",
+            "{color.selected}",
+            "{color.info-soft}"
+          ]
         }
       }
     },
@@ -173,6 +202,15 @@
     },
     "selected": {
       "$value": "{palette.gold.500-a14}"
+    },
+    "danger-soft": {
+      "$value": "{palette.ember.700-a8}"
+    },
+    "success-soft": {
+      "$value": "{palette.green.700-a10}"
+    },
+    "info-soft": {
+      "$value": "{palette.blue.700-a10}"
     },
     "scrim": {
       "$value": "{palette.navy.900-a28}"
