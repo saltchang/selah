@@ -12,6 +12,7 @@ use crate::audit::AuditLog;
 use crate::clock::Clock;
 use crate::error::{AppError, PortFuture};
 
+pub mod membership;
 pub mod provider;
 mod sign_in_link;
 mod throttle;

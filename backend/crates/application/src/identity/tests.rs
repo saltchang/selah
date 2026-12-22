@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use domain::identity::DisplayName;
 use domain::shared::Role;
 use uuid::Uuid;
 
@@ -27,7 +28,10 @@ pub(super) struct State {
     pub(super) attempts: HashMap<TokenHash, SignInAttempt>,
     pub(super) identities: HashMap<(Provider, String), MemberId>,
     app_authorizations: HashMap<TokenHash, (MemberId, CodeChallenge, SystemTime)>,
-    events: Vec<(Option<MemberId>, AuditAction)>,
+    pub(super) events: Vec<(Option<MemberId>, AuditAction)>,
+    pub(super) invitations: Vec<super::membership::tests::Stored>,
+    pub(super) accepted: Vec<(MemberId, Option<DisplayName>, Role)>,
+    pub(super) acceptance_races: bool,
     link_races: bool,
     pub(super) down: bool,
 }
@@ -49,7 +53,7 @@ fn index_of(member: MemberId) -> usize {
 }
 
 impl InMemory {
-    fn respond<T: Send + 'static>(&self, change: impl FnOnce(&mut State) -> T) -> PortFuture<'_, T> {
+    pub(super) fn respond<T: Send + 'static>(&self, change: impl FnOnce(&mut State) -> T) -> PortFuture<'_, T> {
         let mut state = self.state.lock().unwrap();
         let result = if state.down {
             Err(AppError::Unavailable("database".to_owned()))

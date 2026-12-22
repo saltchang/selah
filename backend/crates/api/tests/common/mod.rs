@@ -21,7 +21,7 @@ use application::library::score_file::{
 use domain::audit::AuditEvent;
 use domain::identity::{Client, CodeChallenge, CodeVerifier, Email, Password, Provider, Token, TokenHash};
 use domain::library::{ContentHash, ScoreFile, ScoreFormat, VersionSummary};
-use domain::shared::{Actor, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId};
+use domain::shared::{Actor, Locale, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId};
 use uuid::Uuid;
 
 pub const EMAIL: &str = "admin@example.com";
@@ -265,6 +265,10 @@ impl SignInLinkStore for Members {
 
 impl Mailer for Members {
     fn send_sign_in_link<'a>(&'a self, _: &'a Email, link: &'a Token) -> PortFuture<'a, ()> {
+        self.respond(|state| state.mailed.push(link.expose().to_owned()))
+    }
+
+    fn send_invitation<'a>(&'a self, _: &'a Email, link: &'a Token, _: Locale) -> PortFuture<'a, ()> {
         self.respond(|state| state.mailed.push(link.expose().to_owned()))
     }
 }

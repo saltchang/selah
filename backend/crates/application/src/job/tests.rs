@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use domain::audit::AuditEvent;
 use domain::identity::{CodeChallenge, CodeVerifier, Email, SIGN_IN_ATTEMPT_LIFETIME, Token, TokenHash};
-use domain::shared::MemberId;
+use domain::shared::{Locale, MemberId};
 use uuid::Uuid;
 
 use super::*;
@@ -135,6 +135,10 @@ impl Mailer for Fake {
             return ready(Err(AppError::Unavailable("smtp".to_owned())));
         }
         state.sent += 1;
+        ready(Ok(()))
+    }
+
+    fn send_invitation<'a>(&'a self, _: &'a Email, _: &'a Token, _: Locale) -> PortFuture<'a, ()> {
         ready(Ok(()))
     }
 }
