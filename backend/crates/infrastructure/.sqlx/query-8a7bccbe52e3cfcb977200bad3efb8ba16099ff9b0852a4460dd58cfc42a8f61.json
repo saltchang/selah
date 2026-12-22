@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invitation SET mail = 'sent' WHERE id = $1 AND token_hash = $2 AND mail = 'queued'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8a7bccbe52e3cfcb977200bad3efb8ba16099ff9b0852a4460dd58cfc42a8f61"
+}

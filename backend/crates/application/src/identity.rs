@@ -296,4 +296,4 @@ const fn event(member: Option<MemberId>, action: AuditAction, occurred_at: Syste
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

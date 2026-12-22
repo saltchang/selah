@@ -2,9 +2,10 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use domain::audit::AuditAction;
-use domain::identity::{Client, Email, Provider, SIGN_IN_ATTEMPT_LIFETIME, Token};
+use domain::identity::{Client, DisplayName, Email, Provider, SIGN_IN_ATTEMPT_LIFETIME, Token};
 use domain::shared::MemberId;
 
+use super::membership::{InvitationClaim, MemberStore};
 use super::{IdentityStore, TokenSource, event};
 use crate::audit::AuditLog;
 use crate::clock::Clock;
@@ -26,6 +27,7 @@ pub struct ProviderAccount {
     pub subject: String,
     pub email: Option<String>,
     pub email_verified: bool,
+    pub name: Option<String>,
     /// The Google Workspace domain of the account (`hd`).
     pub hosted_domain: Option<String>,
     pub nonce: Option<String>,
@@ -63,6 +65,7 @@ pub struct ProviderSignIn {
     provider: Provider,
     client: Arc<dyn OpenIdProvider>,
     store: Arc<dyn IdentityStore>,
+    members: Arc<dyn MemberStore>,
     audit: Arc<dyn AuditLog>,
     tokens: Arc<dyn TokenSource>,
     clock: Arc<dyn Clock>,
@@ -74,6 +77,7 @@ impl ProviderSignIn {
         provider: Provider,
         client: Arc<dyn OpenIdProvider>,
         store: Arc<dyn IdentityStore>,
+        members: Arc<dyn MemberStore>,
         audit: Arc<dyn AuditLog>,
         tokens: Arc<dyn TokenSource>,
         clock: Arc<dyn Clock>,
@@ -82,6 +86,7 @@ impl ProviderSignIn {
             provider,
             client,
             store,
+            members,
             audit,
             tokens,
             clock,
@@ -119,13 +124,14 @@ impl ProviderSignIn {
     }
 
     /// Ends the browser's attempt and returns the token of a new session for the member that the provider account
-    /// belongs to. The first time, links the account to the member with its email when Google is authoritative for
-    /// the email.
+    /// belongs to. The first time, when Google is authoritative for the account's email, links the account to the
+    /// member with the email, or accepts the email's pending invitation and links the account to the new member.
     ///
     /// # Errors
     ///
     /// Returns `AppError::Unauthenticated` when the browser has no unexpired attempt with this state, the provider
-    /// refuses the code, the nonce differs or no member has the account or its authoritative email; or a port's error.
+    /// refuses the code, the nonce differs, or the account and its authoritative email have neither a member nor a
+    /// pending invitation; or a port's error.
     pub async fn finish(&self, browser: Option<&Token>, state: &str, code: &str) -> Result<Token, AppError> {
         let now = self.clock.now();
         let attempt = match browser {
@@ -163,14 +169,30 @@ impl ProviderSignIn {
         let Some(email) = account.authoritative_email() else {
             return Ok(None);
         };
-        let Some(credential) = self.store.credential(&email).await? else {
-            return Ok(None);
+        let known = self.store.credential(&email).await?.map(|credential| credential.member);
+        let member = match known {
+            Some(member) => Some(member),
+            None => self.accept_invitation(&email, account.name.as_deref(), now).await?,
         };
-        let event = event(Some(credential.member), AuditAction::ExternalIdentityLinked, now);
-        self.store
-            .link(credential.member, self.provider, &account.subject, event)
-            .await?;
-        Ok(Some(credential.member))
+        let Some(member) = member else { return Ok(None) };
+        let event = event(Some(member), AuditAction::ExternalIdentityLinked, now);
+        self.store.link(member, self.provider, &account.subject, event).await?;
+        Ok(Some(member))
+    }
+
+    /// Accepts the email's pending invitation without a password. The member has no name when the provider gives none
+    /// that is valid.
+    async fn accept_invitation(
+        &self,
+        email: &Email,
+        name: Option<&str>,
+        now: SystemTime,
+    ) -> Result<Option<MemberId>, AppError> {
+        let name = name.and_then(|name| DisplayName::parse(name).ok());
+        let event = event(None, AuditAction::InvitationAccepted, now);
+        self.members
+            .accept(InvitationClaim::Email(email), name.as_ref(), None, event)
+            .await
     }
 }
 

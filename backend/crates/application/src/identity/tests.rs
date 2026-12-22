@@ -21,7 +21,7 @@ pub(super) struct Session {
 }
 
 #[derive(Default)]
-pub(super) struct State {
+pub(crate) struct State {
     pub(super) members: Vec<(Email, Option<String>)>,
     links: HashMap<TokenHash, (MemberId, SystemTime, bool)>,
     pub(super) sessions: HashMap<TokenHash, Session>,
@@ -37,7 +37,7 @@ pub(super) struct State {
 }
 
 #[derive(Default)]
-pub(super) struct InMemory {
+pub(crate) struct InMemory {
     pub(super) state: Mutex<State>,
     now: Mutex<Duration>,
     tokens: AtomicU64,
@@ -316,7 +316,7 @@ fn identity() -> (Identity, Arc<InMemory>) {
     (identity, ports)
 }
 
-pub(super) fn email() -> Email {
+pub(crate) fn email() -> Email {
     Email::parse("admin@example.org").unwrap()
 }
 
