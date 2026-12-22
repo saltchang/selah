@@ -12,7 +12,7 @@ use application::audit::AuditLog;
 use application::clock::Clock;
 use application::error::{AppError, PortFuture};
 use application::idempotency::IdempotencyKey;
-use application::identity::membership::{InvitationClaim, MemberStore, NewInvitation};
+use application::identity::membership::{InvitationClaim, MemberStore, Membership, NewInvitation};
 use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
 use application::identity::{
     Credential, Identity, IdentityStore, Mailer, PasswordHasher, SignInLinkStore, SignInLinks, TokenSource,
@@ -462,6 +462,17 @@ pub fn identity(members: &Arc<Members>) -> Arc<Identity> {
     Arc::new(Identity::new(
         members.clone(),
         members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+    ))
+}
+
+/// The use cases of a deployment with SMTP.
+pub fn membership(members: &Arc<Members>) -> Arc<Membership> {
+    Arc::new(Membership::new(
+        members.clone(),
+        Some(members.clone()),
         members.clone(),
         members.clone(),
         members.clone(),

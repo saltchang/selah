@@ -230,6 +230,8 @@ paths:
           $ref: problem.yaml#/components/responses/TooLarge
         "422":
           $ref: problem.yaml#/components/responses/Validation
+        "429":
+          $ref: problem.yaml#/components/responses/RateLimited
         "500":
           $ref: problem.yaml#/components/responses/Internal
         "503":
@@ -266,6 +268,8 @@ paths:
           $ref: problem.yaml#/components/responses/TooLarge
         "422":
           $ref: problem.yaml#/components/responses/Validation
+        "429":
+          $ref: problem.yaml#/components/responses/RateLimited
         "500":
           $ref: problem.yaml#/components/responses/Internal
         "503":

@@ -1,18 +1,21 @@
+pub mod membership;
+
 use std::sync::Arc;
 
 use application::error::AppError;
-use axum::Json;
 use axum::extract::{Query, Request, State};
 use axum::http::header::{AUTHORIZATION, COOKIE, LOCATION, SET_COOKIE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::Next;
 use axum::response::{AppendHeaders, IntoResponse, Response};
+use axum::{Extension, Json};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use domain::identity::{
     Client, CodeChallenge, CodeVerifier, Email, IdentityError, Password, SESSION_ABSOLUTE_TIMEOUT,
     SIGN_IN_ATTEMPT_LIFETIME, Token,
 };
+use domain::shared::Actor;
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
@@ -129,6 +132,11 @@ pub struct SignInMethods {
     sign_in_link: bool,
 }
 
+#[derive(Serialize)]
+pub struct Session {
+    role: &'static str,
+}
+
 /// Both values, or a validation problem that lists each invalid field.
 fn fields<A, B>(
     first: (&str, Result<A, IdentityError>),
@@ -238,6 +246,11 @@ pub async fn sign_in(
     let session = state.identity.sign_in(&email, &password).await?;
     let cookie = session_cookie(session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs());
     Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie)]))
+}
+
+pub async fn session(Extension(actor): Extension<Actor>) -> Json<Session> {
+    let role = actor.role.as_str();
+    Json(Session { role })
 }
 
 pub async fn sign_out(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<impl IntoResponse, Problem> {

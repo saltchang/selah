@@ -6,6 +6,7 @@ mod identity;
 mod json;
 mod library;
 mod problem;
+mod request;
 mod score_file;
 mod security_headers;
 mod web_client;
@@ -16,6 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use application::clock::Clock;
+use application::identity::membership::Membership;
 use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks};
 use application::library::MusicWorkRepository;
@@ -26,6 +28,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{any, get, post, put};
 use client_limit::ClientLimit;
+use identity::membership;
 use tower::{Layer, ServiceBuilder};
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::limit::RequestBodyLimitLayer;
@@ -48,6 +51,7 @@ pub struct AppState {
     pub score_files: Arc<dyn ScoreFileRepository>,
     pub score_store: Arc<dyn ScoreFileStore>,
     pub identity: Arc<Identity>,
+    pub membership: Arc<Membership>,
     /// Signing in with Google, when the operator configured it.
     pub google: Option<Arc<ProviderSignIn>>,
     /// `None` when the deployment has no SMTP configuration, so it offers no sign-in link.
@@ -76,7 +80,8 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
             "/api/v1/session",
             post(identity::sign_in)
                 .route_layer(per_client(Duration::from_mins(1)))
-                .delete(identity::sign_out),
+                .delete(identity::sign_out)
+                .merge(get(identity::session).route_layer(require_session.clone())),
         )
         .route("/api/v1/app-authorizations", post(identity::authorize_app))
         .route("/api/v1/app-sessions", post(identity::create_app_session))
@@ -92,6 +97,15 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
             post(identity::request_sign_in_link).route_layer(per_client(Duration::from_hours(1))),
         )
         .route("/api/v1/sign-in-links/session", post(identity::sign_in_with_link))
+        .merge(member_administration().route_layer(require_session.clone()))
+        .route(
+            "/api/v1/held-invitation",
+            post(membership::held).route_layer(per_client(Duration::from_mins(1))),
+        )
+        .route(
+            "/api/v1/invitation-acceptances",
+            post(membership::accept).route_layer(per_client(Duration::from_mins(1))),
+        )
         .route(
             "/api/v1/music-works",
             get(library::list)
@@ -145,6 +159,18 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
                     problem::Problem::internal().into_response()
                 })),
         )
+}
+
+fn member_administration() -> Router<Arc<AppState>> {
+    Router::new()
+        .route("/api/v1/members", get(membership::members))
+        .route(
+            "/api/v1/invitations",
+            get(membership::invitations).post(membership::invite),
+        )
+        .route("/api/v1/invitations/{id}/revocation", post(membership::revoke))
+        .route("/api/v1/invitations/{id}/mail", post(membership::resend))
+        .route("/api/v1/invitations/{id}/link", post(membership::create_link))
 }
 
 fn timeout(limit: Duration) -> TimeoutLayer {

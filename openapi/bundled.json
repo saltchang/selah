@@ -1000,6 +1000,9 @@
           "422": {
             "$ref": "#/components/responses/Validation"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "500": {
             "$ref": "#/components/responses/Internal"
           },
@@ -1052,6 +1055,9 @@
           },
           "422": {
             "$ref": "#/components/responses/Validation"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
