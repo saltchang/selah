@@ -180,7 +180,10 @@ export const Issue159HeroClear: Story = {
     await expect(input()).toHaveValue("奇異恩典");
     const clear = () => screen.getByRole("button", { name: "清除搜尋" });
     await expectTarget(clear);
-    await userEvent.click(clear());
+    await userEvent.tab();
+    await expect(clear()).toHaveFocus();
+    await expectFocusRing(clear);
+    await userEvent.keyboard("{Enter}");
     await expect(input()).toHaveValue("");
     await expect(input()).toHaveFocus();
     await expect(screen.queryByRole("button", { name: "清除搜尋" })).toBeNull();

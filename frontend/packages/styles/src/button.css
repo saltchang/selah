@@ -34,6 +34,10 @@
   ) {
     background-color: var(--color-primary);
     color: var(--color-on-primary);
+
+    &[data-hovered] {
+      background-color: var(--color-primary-hover);
+    }
   }
 
   &:is(
@@ -173,14 +177,6 @@
 
   &[data-pressed] {
     scale: var(--scale-pressed);
-  }
-
-  &:is(
-      [data-variant="primary"],
-      [data-variant="floating"],
-      [data-variant="floating-icon"]
-    )[data-hovered] {
-    background-color: var(--color-primary-hover);
   }
 
   /* The hover and pressed colors are translucent, and a floating button must hide the screen under it. */

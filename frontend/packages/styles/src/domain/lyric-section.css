@@ -49,7 +49,11 @@
     letter-spacing: 0.2em;
   }
 
-  .selah-lyric-section[data-size="service"][data-text-size="lg"] > & {
+  .selah-lyric-section[data-size="service"]:is(
+      [data-text-size="lg"],
+      [data-text-size="xl"]
+    )
+    > & {
     margin-bottom: calc(var(--spacing) * 8);
     font-size: var(--text-fs-xs);
   }
@@ -149,6 +153,11 @@
   .selah-lyric-section[data-size="service"][data-text-size="xl"] & {
     font-size: var(--text-fs-display);
     line-height: 1.6;
+
+    /* The prototype's sizes are 1.2 and 1.4 times the base, and no token is larger than fs-display. */
+    @media (width >= 1200px) {
+      font-size: calc(var(--text-fs-display) * 1.4 / 1.2);
+    }
   }
 
   .selah-lyric-section[data-size="service"][data-kind="chorus"] & {

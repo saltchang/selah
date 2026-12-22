@@ -86,7 +86,9 @@ export function TagField({
     () => new TagValue(defaultTags.map((text) => ({ type: "token", text }))),
   );
   const change = (next: Segments) => {
-    if (next instanceof TagValue) setValue(next);
+    setValue(
+      next instanceof TagValue ? next : new TagValue([...next.segments]),
+    );
     onChange?.(tagsOf(next));
   };
   const hasText = value.segments.some(

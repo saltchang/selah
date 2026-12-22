@@ -111,7 +111,7 @@ function ClearButton({
     <FieldButton
       slot={null}
       // While the options show, React Aria hides the button from screen readers, so Tab must not reach it either.
-      excludeFromTabOrder
+      excludeFromTabOrder={state.isOpen}
       aria-label={label}
       onPress={() => {
         state.setValue(null);

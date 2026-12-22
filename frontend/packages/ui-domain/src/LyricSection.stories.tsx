@@ -186,8 +186,11 @@ export const Issue159ServiceLarge: Story = {
 export const Issue159ServiceExtraLarge: Story = {
   args: { size: "service", textSize: "xl", kind: "bridge" },
   play: async () => {
+    await expectMeasures(() => screen.getByText("Verse 1"), {
+      fontSize: "fs-xs",
+    });
     await expectMeasures(lyric, {
-      fontSize: "fs-display",
+      fontSize: wide() ? 51.3333 : "fs-display",
       color: "service-ink-mute",
     });
   },
