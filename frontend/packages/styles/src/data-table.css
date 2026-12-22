@@ -45,11 +45,8 @@
   color: var(--color-ink-mute);
   font-weight: 500;
   letter-spacing: 0.025em;
+  text-align: start;
   cursor: default;
-
-  &[data-align="start"] {
-    text-align: start;
-  }
 
   &[data-align="end"] {
     text-align: end;
@@ -106,9 +103,13 @@
 .selah-data-table-cell {
   height: var(--spacing-hit-min);
   padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  text-align: start;
 
-  &[data-align="start"] {
-    text-align: start;
+  /* Below 640 px, the row draws the line under its card instead. */
+  @media (width >= 640px) {
+    .selah-data-table-row:not(:last-child) > & {
+      border-bottom: var(--border-width-thin) solid var(--color-line);
+    }
   }
 
   &[data-align="end"] {

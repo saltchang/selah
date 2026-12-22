@@ -136,7 +136,8 @@
   outline-offset: calc(var(--spacing) * -0.5);
 }
 
-.selah-breadcrumb-link,
+/* React Aria marks the current page of Breadcrumbs as disabled, but it is the page the member is on. */
+.selah-breadcrumb-link:not([data-current]),
 .selah-button,
 .selah-card,
 .selah-checkbox,

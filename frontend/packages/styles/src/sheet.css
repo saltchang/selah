@@ -1,5 +1,7 @@
 .selah-sheet-overlay {
   position: fixed;
+  /* Above the sticky PageBar and EditBar. */
+  z-index: 20;
   inset: 0;
 }
 
