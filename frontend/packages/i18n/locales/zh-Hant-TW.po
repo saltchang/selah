@@ -208,6 +208,30 @@ msgid "identity.signOut"
 msgstr "登出"
 
 #. js-lingui-explicit-id
+msgid "identity.totp.body"
+msgstr "你的帳號啟用了 TOTP，登入還需要一個步驟。"
+
+#. js-lingui-explicit-id
+msgid "identity.totp.continue"
+msgstr "繼續使用 selah"
+
+#. js-lingui-explicit-id
+msgid "identity.totp.recoveryCodeUsed.body"
+msgstr "你剛才輸入的復原碼不能再使用。如果遺失了驗證器 App，請在個人設定以另一個復原碼停用 TOTP，再重新啟用。"
+
+#. js-lingui-explicit-id
+msgid "identity.totp.recoveryCodeUsed.title"
+msgstr "你已經登入"
+
+#. js-lingui-explicit-id
+msgid "identity.totp.submit"
+msgstr "完成登入"
+
+#. js-lingui-explicit-id
+msgid "identity.totp.title"
+msgstr "輸入 TOTP 碼"
+
+#. js-lingui-explicit-id
 msgid "library.createMusicWork.created"
 msgstr "已新增「{title}」。"
 
@@ -370,3 +394,115 @@ msgstr "找不到頁面"
 #. js-lingui-explicit-id
 msgid "settings.locale"
 msgstr "語言"
+
+#. js-lingui-explicit-id
+msgid "settings.title"
+msgstr "個人設定"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.about"
+msgstr "啟用 TOTP 後，以密碼、登入連結或 Google 登入時，還要輸入手機上驗證器 App 的碼。"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.disable"
+msgstr "停用 TOTP"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.disable.body"
+msgstr "之後登入不需要 TOTP 碼，復原碼也會失效。"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.enable"
+msgstr "啟用 TOTP"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.key"
+msgstr "金鑰"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.loading"
+msgstr "正在載入 TOTP 設定…"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.off"
+msgstr "TOTP 沒有啟用。"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.on"
+msgstr "TOTP 已啟用"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.qrCode"
+msgstr "驗證器 App 的 QR code"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.recoveryCodes"
+msgstr "你的復原碼"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.recoveryCodes.body"
+msgstr "請現在把這些碼存放在安全的地方。selah 不會再顯示它們。無法使用驗證器 App 時，每個碼可以讓你登入一次。"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.recoveryCodes.saved"
+msgstr "我已經存好復原碼"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.regenerate"
+msgstr "重新產生復原碼"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.regenerate.body"
+msgstr "舊的復原碼會全部失效。"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.scan"
+msgstr "以驗證器 App 掃描這個 QR code，或在 App 輸入金鑰。"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.setUp"
+msgstr "設定 TOTP"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.title"
+msgstr "TOTP"
+
+#. js-lingui-explicit-id
+msgid "totp.checking"
+msgstr "正在確認…"
+
+#. js-lingui-explicit-id
+msgid "totp.code"
+msgstr "TOTP 碼"
+
+#. js-lingui-explicit-id
+msgid "totp.code.hint"
+msgstr "驗證器 App 目前顯示的 6 位數字。"
+
+#. js-lingui-explicit-id
+msgid "totp.recoveryCode"
+msgstr "復原碼"
+
+#. js-lingui-explicit-id
+msgid "totp.recoveryCode.hint"
+msgstr "每個復原碼只能使用一次。"
+
+#. js-lingui-explicit-id
+msgid "totp.recoveryCodesLeft"
+msgstr "剩下的復原碼：{count} 個"
+
+#. js-lingui-explicit-id
+msgid "totp.useRecoveryCode"
+msgstr "使用復原碼"
+
+#. js-lingui-explicit-id
+msgid "totp.useTotpCode"
+msgstr "使用 TOTP 碼"
+
+#. js-lingui-explicit-id
+msgid "totp.wrongCode"
+msgstr "這個 TOTP 碼不正確或已經使用過。請輸入 App 目前顯示的碼。"
+
+#. js-lingui-explicit-id
+msgid "totp.wrongRecoveryCode"
+msgstr "這個復原碼不正確或已經使用過。"
