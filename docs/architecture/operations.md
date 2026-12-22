@@ -142,7 +142,7 @@ Beta 環境不在本 repo。兩邊的約定與 [dev 環境](#main-的自動部�
 | `1.x` | 較新的 `1.y`，中間有刪除欄位或資料表的發行版 | 先升到那個發行版的前一個發行版，再繼續升級 |
 | `1.x` | `2.0` 以上 | 先升到最後一個 `1.y`，再升到 `2.z` |
 
-升級的步驟：備份、驗證 image 簽章、改 image tag、啟動。API server 等 migration 成功後才啟動；維運者以 readiness 端點確認。
+升級的步驟：驗證 image 簽章、更新設定、備份、改 image tag、啟動。API server 等 migration 成功後才啟動；維運者以 readiness 端點確認。
 
 ### 回退
 
