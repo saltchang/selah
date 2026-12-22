@@ -71,6 +71,21 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
           },
         },
       },
+      membership: {
+        members: {
+          ownRole: failing("unexpected"),
+          members: failing("unexpected"),
+          invitations: failing("unexpected"),
+          invite: failing("unexpected"),
+          revoke: failing("unexpected"),
+          resend: failing("unexpected"),
+          createLink: failing("unexpected"),
+          heldInvitation: failing("unexpected"),
+          accept: failing("unexpected"),
+        },
+        copy: () => Promise.resolve(false),
+        invitationToken: null,
+      },
       identity: {
         setPassword: failing("unexpected"),
         signIn: failing("unexpected"),

@@ -215,7 +215,7 @@ function Closed({
   );
 }
 
-export function AcceptInvitation(props: AcceptInvitationProps) {
+export default function AcceptInvitation(props: AcceptInvitationProps) {
   const { _ } = useLingui();
   const { invitation, token } = props;
   const query = useQuery({

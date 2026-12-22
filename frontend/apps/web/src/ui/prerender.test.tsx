@@ -26,6 +26,21 @@ const client = (offer: SignInPage) =>
         scoreFiles: { versions: failing, upload: null, read: failing },
       },
     },
+    membership: {
+      members: {
+        ownRole: failing,
+        members: failing,
+        invitations: failing,
+        invite: failing,
+        revoke: failing,
+        resend: failing,
+        createLink: failing,
+        heldInvitation: failing,
+        accept: failing,
+      },
+      copy: () => Promise.resolve(false),
+      invitationToken: null,
+    },
     identity: {
       setPassword: failing,
       signIn: failing,

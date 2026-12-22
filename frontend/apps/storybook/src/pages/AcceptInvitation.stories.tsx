@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
-import { AcceptInvitation } from "web/ui/AcceptInvitation";
+import AcceptInvitation from "web/ui/AcceptInvitation";
 import { fails, nothing, page, succeeds } from "./page";
 
 const held = (status: "pending" | "accepted" | "expired") => ({

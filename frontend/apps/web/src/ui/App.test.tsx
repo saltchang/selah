@@ -13,7 +13,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
-import type { IdentityActions } from "./routes";
+import type { IdentityActions, Membership } from "./routes";
 import type { AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions, ListMusicWorks } from "./MusicWorkList";
 
@@ -78,6 +78,23 @@ const writes: Omit<LibraryActions, "list"> = {
   },
 };
 
+const refused = failing("unexpected");
+const membership: Membership = {
+  members: {
+    ownRole: () => Promise.resolve({ ok: true, value: "viewer" }),
+    members: refused,
+    invitations: refused,
+    invite: refused,
+    revoke: refused,
+    resend: refused,
+    createLink: refused,
+    heldInvitation: refused,
+    accept: refused,
+  },
+  copy: () => Promise.resolve(false),
+  invitationToken: null,
+};
+
 const appRequest: AppSignInRequest = {
   codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
   state: "s1",
@@ -119,6 +136,7 @@ const show = async (
   const view = render(
     await webApp({
       library: { list, ...writes, ...library },
+      membership,
       identity: { ...signedIn, ...identity },
       setupToken: arrival.setup ?? null,
       signInLinkToken: arrival.signInLink ?? null,
@@ -400,6 +418,7 @@ test("shows only a loading state until it knows whether the member is signed in 
   render(
     await webApp({
       library: { list: () => new Promise(() => {}), ...writes },
+      membership,
       identity: signedIn,
       setupToken: null,
       signInLinkToken: null,

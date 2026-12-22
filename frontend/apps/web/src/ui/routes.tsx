@@ -1,4 +1,8 @@
+import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
+import type { MemberGateway } from "@selah/core/application/member";
+import { Link } from "@selah/ui/Link";
+import { useQuery } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
   createRoute,
@@ -23,11 +27,15 @@ import {
 import { RouterProvider as DesignSystemRouter } from "react-aria-components";
 import * as v from "valibot";
 import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
+import type { CopyText } from "./Invitations";
 import type { LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
+import { LoadError } from "./errors";
 import { Shell } from "./Shell";
 import {
+  googleSignIn,
   SignIn,
+  useProviders,
   type ListSignInProviders,
   type RequestSignInLinkAction,
   type SignInAction,
@@ -63,8 +71,17 @@ export interface WebPages {
   readonly offer: SignInOffer | null;
 }
 
+/** What the members' page and the page of an invitation link need. */
+export interface Membership {
+  readonly members: MemberGateway;
+  readonly copy: CopyText;
+  /** The token of the invitation link that opened the client. */
+  readonly invitationToken: string | null;
+}
+
 export interface Client {
   readonly library: LibraryActions;
+  readonly membership: Membership;
   readonly signOut: SignOutAction;
   /** The client's sign-in screen, which a member's URL shows while no member is signed in. */
   readonly SignInScreen: (props: SignInScreenProps) => ReactElement;
@@ -156,8 +173,32 @@ function RestoreScrollOnOpen() {
 const leavesClient = (to: string): boolean =>
   to.startsWith("/api/") || /^[a-z][a-z\d+.-]*:/iu.test(to);
 
+const useOwnRole = ({ ownRole }: Pick<MemberGateway, "ownRole">) =>
+  useQuery({
+    queryKey: ["own-role"],
+    queryFn: async () => {
+      const result = await ownRole();
+      if (!result.ok) throw new LoadError(result.error);
+      return result.value;
+    },
+  }).data;
+
+const administration = /*i18n*/ {
+  id: "admin.title",
+  message: "Administration",
+};
+
+function AdminEntry({ members }: Pick<Membership, "members">) {
+  const { _ } = useLingui();
+  return useOwnRole(members) === "administrator" ? (
+    <Link variant="plain" href="/admin/members">
+      {_(administration)}
+    </Link>
+  ) : null;
+}
+
 function Root() {
-  const { signOut, guest } = rootRoute.useRouteContext();
+  const { signOut, guest, membership } = rootRoute.useRouteContext();
   const router = useRouter();
   const [signIn, setSignIn] = useState<Session["signIn"]>(
     guest ? { notice: null } : null,
@@ -168,6 +209,7 @@ function Root() {
   }));
   const session: Session = { signIn, ...change };
   const home = useMatch({ from: homeRoute.id, shouldThrow: false });
+  const admin = useMatch({ from: adminMembersRoute.id, shouldThrow: false });
 
   return (
     <SessionContext value={session}>
@@ -184,19 +226,21 @@ function Root() {
           onUnauthenticated={() => session.showSignIn(null)}
           actions={
             home !== undefined && signIn === null ? (
-              <SignOut
-                signOut={signOut}
-                onSignedOut={() => session.showSignIn(null)}
-              />
+              <>
+                <AdminEntry members={membership.members} />
+                <SignOut
+                  signOut={signOut}
+                  onSignedOut={() => session.showSignIn(null)}
+                />
+              </>
             ) : null
           }
+          isManagePage={admin !== undefined && signIn === null}
         >
-          <>
-            <Outlet />
-            <FocusOnNavigation />
-            <RestoreScrollOnOpen />
-          </>
+          <Outlet />
         </Shell>
+        <FocusOnNavigation />
+        <RestoreScrollOnOpen />
       </DesignSystemRouter>
     </SessionContext>
   );
@@ -205,6 +249,8 @@ function Root() {
 // A visitor's first page is the sign-in screen, so the pages it does not show load on their own.
 const NotFound = lazy(() => import("./NotFound"));
 const MusicWorkList = lazy(() => import("./MusicWorkList"));
+const AdminMembers = lazy(() => import("./AdminMembers"));
+const AcceptInvitation = lazy(() => import("./AcceptInvitation"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
   component: Root,
@@ -250,6 +296,20 @@ function GoHome() {
   }, [navigate]);
   return null;
 }
+
+const adminMembersRoute = createRoute({
+  getParentRoute: () => memberRoute,
+  path: "/admin/members",
+  component: function AdminMembersPage() {
+    const { members, copy } = adminMembersRoute.useRouteContext().membership;
+    const role = useOwnRole(members);
+    return role === undefined || role === "administrator" ? (
+      <AdminMembers members={members} copy={copy} />
+    ) : (
+      <GoHome />
+    );
+  },
+});
 
 const appSignInFragment = v.object({
   code_challenge: v.pipe(v.string(), v.nonEmpty()),
@@ -388,6 +448,37 @@ const signInLinkRoute = createRoute({
   }),
 });
 
+const noProviders: ListSignInProviders = () =>
+  Promise.resolve({ ok: true, value: [] });
+
+const invitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invitation",
+  component: function Invitation() {
+    const { membership, web } = invitationRoute.useRouteContext();
+    const { showSignIn } = useSession();
+    const navigate = useNavigate();
+    // A sign-in with Google returns to the browser, so the Tauri App offers none here.
+    const providers = useProviders(
+      web?.identity.listSignInProviders ?? noProviders,
+      null,
+    );
+    return membership.invitationToken === null ? (
+      <GoHome />
+    ) : (
+      <AcceptInvitation
+        invitation={membership.members}
+        token={membership.invitationToken}
+        googleUrl={providers.includes("google") ? googleSignIn : null}
+        onAccepted={() => {
+          showSignIn("passwordSet");
+          void navigate({ to: "/", replace: true });
+        }}
+      />
+    );
+  },
+});
+
 // Shows the sign-in page at the home URL with the failure, so the address bar and a reload do not keep it.
 const signInFailedRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -404,10 +495,11 @@ const signInFailedRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  memberRoute.addChildren([homeRoute, appSignInRoute]),
+  memberRoute.addChildren([homeRoute, adminMembersRoute, appSignInRoute]),
   setupPasswordRoute,
   signInLinkRoute,
   signInFailedRoute,
+  invitationRoute,
 ]);
 
 /** The router of a client's screens. The web client and the Tauri App share these routes. */

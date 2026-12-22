@@ -4,25 +4,7 @@ import type {
 } from "@selah/core/application/identity";
 import type { Result } from "@selah/core/application/result";
 import { createApiClient, type Fetch } from "@selah/api-client";
-import { failure, unreachable } from "./problem";
-
-type Answer = Readonly<{
-  error?: Readonly<{ request_id?: string }>;
-  response: Response;
-}>;
-
-const done = async (
-  request: Readonly<Promise<Answer>>,
-): Promise<Result<null>> => {
-  try {
-    const { error, response } = await request;
-    return response.ok
-      ? { ok: true, value: null }
-      : failure(response.status, error);
-  } catch {
-    return unreachable;
-  }
-};
+import { done, failure, unreachable, type Answer } from "./problem";
 
 const carried = async (
   request: Readonly<
