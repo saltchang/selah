@@ -1,6 +1,6 @@
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
-import type { MusicWorkSummary } from "@selah/core/domain/library";
+import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import { activate } from "@selah/i18n";
 import {
   act,
@@ -22,6 +22,14 @@ const work = (n: number): MusicWorkSummary => ({
   title: `Work ${n}`,
   versionCount: n,
   revision: 1,
+});
+
+const detailed = (summary: MusicWorkSummary): MusicWork => ({
+  ...summary,
+  subtitle: null,
+  year: null,
+  background: null,
+  interpretation: null,
 });
 
 const pages: Record<string, Awaited<ReturnType<ListMusicWorks>>> = {
@@ -736,7 +744,7 @@ test("keeps the created title in the message after a rename", async () => {
     {},
     {
       create: () => Promise.resolve({ ok: true, value: created }),
-      update: () => Promise.resolve({ ok: true, value: renamed }),
+      update: () => Promise.resolve({ ok: true, value: detailed(renamed) }),
     },
   );
   await screen.findByText(workText("Work 1 · 1 個版本"));
@@ -799,9 +807,9 @@ test("changes the title of a work and shows the list again", async () => {
     {},
     {},
     {
-      update: (target, title) => {
-        updates.push([target, title]);
-        return Promise.resolve({ ok: true, value: renamed });
+      update: (target, change) => {
+        updates.push([target, change]);
+        return Promise.resolve({ ok: true, value: detailed(renamed) });
       },
     },
   );
@@ -811,7 +819,7 @@ test("changes the title of a work and shows the list again", async () => {
 
   expect(await screen.findByText(workText("Grace · 1 個版本"))).toBeDefined();
   expect(screen.queryByRole("button", { name: "儲存" })).toBeNull();
-  expect(updates).toEqual([[work(1), "Grace"]]);
+  expect(updates).toEqual([[work(1), { title: "Grace" }]]);
 });
 
 test("reloads the list when someone else changed the work first", async () => {
@@ -851,14 +859,17 @@ test("reads back a created work that someone else changed first (#15)", async ()
       get: (id) =>
         Promise.resolve(
           id === created.id
-            ? { ok: true, value: theirs }
+            ? { ok: true, value: detailed(theirs) }
             : { ok: false, error: { kind: "notFound" } },
         ),
-      update: ({ revision }, title) => {
+      update: ({ revision }, change) => {
         revisions.push(revision);
         return Promise.resolve(
           revision === theirs.revision
-            ? { ok: true, value: { ...theirs, title, revision: 3 } }
+            ? {
+                ok: true,
+                value: { ...detailed(theirs), ...change, revision: 3 },
+              }
             : { ok: false, error: { kind: "conflict" } },
         );
       },

@@ -97,6 +97,16 @@ export const identityGateway = (
         return unreachable;
       }
     },
+    currentRole: async () => {
+      try {
+        const { data, error, response } = await client.GET("/api/v1/me");
+        return data
+          ? { ok: true, value: data.role }
+          : failure(response.status, error);
+      } catch {
+        return unreachable;
+      }
+    },
     requestSignInLink: (email, app) =>
       done(
         client.POST("/api/v1/sign-in-links", {

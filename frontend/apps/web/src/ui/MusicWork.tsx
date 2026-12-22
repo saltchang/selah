@@ -146,7 +146,7 @@ function EditTitleForm({
   const [attempt, submit, pending] = useActionState(
     async (_previous: Attempt, form: Readonly<FormData>): Promise<Attempt> => {
       const title = textOf(form, "title");
-      const result = await update(work, title);
+      const result = await update(work, { title });
       if (!result.ok && result.error.kind === "conflict")
         return { title, failure: (await onStale()) ?? "conflict" };
       if (!result.ok) return { title, failure: result.error.kind };
