@@ -66,7 +66,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/MusicWorkChange"
+              $ref: "#/components/schemas/NewMusicWork"
       responses:
         "201":
           description: The music work is created.
@@ -111,7 +111,7 @@ paths:
       summary: Get a music work
       description: >-
         Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its
-        current title and `ETag`.
+        current fields and `ETag`.
       responses:
         "200":
           description: The music work.
@@ -121,7 +121,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MusicWorkItem"
+                $ref: "#/components/schemas/MusicWork"
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
         "404":
@@ -137,10 +137,10 @@ paths:
     patch:
       operationId: updateMusicWork
       tags: [library]
-      summary: Change the title of a music work
+      summary: Change a music work
       description: >-
-        Changes the music work by a JSON Merge Patch (RFC 7396). Only an administrator or an editor changes a music
-        work. `If-Match` holds the `ETag` that the client read last.
+        Changes the music work by a JSON Merge Patch (RFC 7396): an absent field keeps its value and `null` removes it.
+        Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.
       parameters:
         - name: If-Match
           in: header
@@ -163,7 +163,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MusicWorkItem"
+                $ref: "#/components/schemas/MusicWork"
         "400":
           $ref: problem.yaml#/components/responses/BadRequest
         "401":
@@ -439,7 +439,44 @@ components:
           description: The revision that `If-Match` sends back. It is the number in `ETag`.
           type: integer
           minimum: 1
-    MusicWorkChange:
+    MusicWork:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          title,
+          version_count,
+          revision,
+          subtitle,
+          year,
+          background,
+          interpretation,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        version_count:
+          type: integer
+          minimum: 0
+        revision:
+          description: The revision that `If-Match` sends back. It is the number in `ETag`.
+          type: integer
+          minimum: 1
+        subtitle:
+          $ref: "#/components/schemas/Subtitle"
+        year:
+          $ref: "#/components/schemas/Year"
+        background:
+          $ref: "#/components/schemas/Background"
+        interpretation:
+          $ref: "#/components/schemas/Interpretation"
+    NewMusicWork:
       type: object
       additionalProperties: false
       required: [title]
@@ -448,6 +485,44 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+    MusicWorkChange:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        subtitle:
+          $ref: "#/components/schemas/Subtitle"
+        year:
+          $ref: "#/components/schemas/Year"
+        background:
+          $ref: "#/components/schemas/Background"
+        interpretation:
+          $ref: "#/components/schemas/Interpretation"
+    Subtitle:
+      description: The subtitle, such as the title in another language, or `null` without one.
+      type: [string, "null"]
+      minLength: 1
+      maxLength: 200
+    Year:
+      description: The year that the music work was written in, or `null` when it is not known.
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 9999
+    Background:
+      description: >-
+        How the music work came about, as plain text, or `null` without one. A client shows a tag as text and keeps the
+        line breaks.
+      type: [string, "null"]
+      minLength: 1
+      maxLength: 10000
+    Interpretation:
+      description: What the music work expresses, as plain text with the rules of `background`, or `null` without one.
+      type: [string, "null"]
+      minLength: 1
+      maxLength: 10000
     VersionList:
       type: object
       additionalProperties: false

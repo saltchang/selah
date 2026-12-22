@@ -36,6 +36,8 @@ paths:
     $ref: identity.yaml#/paths/sign-in-links
   /api/v1/sign-in-links/session:
     $ref: identity.yaml#/paths/sign-in-link-session
+  /api/v1/me:
+    $ref: identity.yaml#/paths/me
   /api/v1/music-works:
     $ref: library.yaml#/paths/music-works
   /api/v1/music-works/{id}:

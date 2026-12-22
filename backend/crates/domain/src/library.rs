@@ -1,10 +1,28 @@
 use crate::shared::{MusicWorkId, ScoreFileId, VersionId};
 
 const TITLE_MAX_CHARS: usize = 200;
+const SUBTITLE_MAX_CHARS: usize = 200;
+const PROSE_MAX_CHARS: usize = 10_000;
+const YEARS: std::ops::RangeInclusive<u16> = 1..=9999;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LibraryError {
     InvalidTitle,
+    InvalidSubtitle,
+    InvalidYear,
+    InvalidProse,
+}
+
+/// The text without the spaces around it, when it then holds 1 to `max_chars` characters and `is_allowed` accepts
+/// each one.
+fn text(raw: &str, max_chars: usize, is_allowed: fn(char) -> bool) -> Option<String> {
+    let text = raw.trim();
+    let fits = (1..=max_chars).contains(&text.chars().count());
+    (fits && text.chars().all(is_allowed)).then(|| text.to_owned())
+}
+
+fn is_printable(character: char) -> bool {
+    !character.is_control()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,12 +35,76 @@ impl WorkTitle {
     ///
     /// Returns `LibraryError::InvalidTitle` when the trimmed title breaks that rule.
     pub fn parse(raw: &str) -> Result<Self, LibraryError> {
-        let title = raw.trim();
-        let length = title.chars().count();
-        if length == 0 || length > TITLE_MAX_CHARS || title.chars().any(char::is_control) {
-            return Err(LibraryError::InvalidTitle);
-        }
-        Ok(Self(title.to_owned()))
+        text(raw, TITLE_MAX_CHARS, is_printable)
+            .map(Self)
+            .ok_or(LibraryError::InvalidTitle)
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Subtitle(String);
+
+impl Subtitle {
+    /// Trims the subtitle, which must then hold 1 to 200 characters and no control character.
+    ///
+    /// # Errors
+    ///
+    /// Returns `LibraryError::InvalidSubtitle` when the trimmed subtitle breaks that rule.
+    pub fn parse(raw: &str) -> Result<Self, LibraryError> {
+        text(raw, SUBTITLE_MAX_CHARS, is_printable)
+            .map(Self)
+            .ok_or(LibraryError::InvalidSubtitle)
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The year that a music work was written in, from 1 to 9999.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Year(u16);
+
+impl Year {
+    /// # Errors
+    ///
+    /// Returns `LibraryError::InvalidYear` when the year is not from 1 to 9999.
+    pub fn new(year: i64) -> Result<Self, LibraryError> {
+        u16::try_from(year)
+            .ok()
+            .filter(|year| YEARS.contains(year))
+            .map(Self)
+            .ok_or(LibraryError::InvalidYear)
+    }
+
+    #[must_use]
+    pub const fn get(self) -> u16 {
+        self.0
+    }
+}
+
+/// Plain text with paragraphs, such as the background of a music work.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Prose(String);
+
+impl Prose {
+    /// Trims the text and ends each line with `\n`. The text must then hold 1 to 10,000 characters and no control
+    /// character except `\n`.
+    ///
+    /// # Errors
+    ///
+    /// Returns `LibraryError::InvalidProse` when the text breaks that rule.
+    pub fn parse(raw: &str) -> Result<Self, LibraryError> {
+        let is_allowed = |character| character == '\n' || is_printable(character);
+        text(&raw.replace("\r\n", "\n"), PROSE_MAX_CHARS, is_allowed)
+            .map(Self)
+            .ok_or(LibraryError::InvalidProse)
     }
 
     #[must_use]
@@ -43,6 +125,66 @@ pub struct MusicWorkSummary {
     pub title: WorkTitle,
     pub version_count: u32,
     pub revision: Revision,
+}
+
+/// What members write about a music work besides its title. Each field may be absent.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkDetails {
+    pub subtitle: Option<Subtitle>,
+    pub year: Option<Year>,
+    pub background: Option<Prose>,
+    pub interpretation: Option<Prose>,
+}
+
+/// A music work with its details.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MusicWork {
+    pub summary: MusicWorkSummary,
+    pub details: WorkDetails,
+}
+
+/// What a change does to one field that may be absent.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum FieldChange<T> {
+    #[default]
+    Keep,
+    Clear,
+    Set(T),
+}
+
+impl<T> FieldChange<T> {
+    #[must_use]
+    pub fn apply(self, current: Option<T>) -> Option<T> {
+        match self {
+            Self::Keep => current,
+            Self::Clear => None,
+            Self::Set(value) => Some(value),
+        }
+    }
+}
+
+/// A change of a music work. A title of `None` keeps the title.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkChange {
+    pub title: Option<WorkTitle>,
+    pub subtitle: FieldChange<Subtitle>,
+    pub year: FieldChange<Year>,
+    pub background: FieldChange<Prose>,
+    pub interpretation: FieldChange<Prose>,
+}
+
+impl WorkChange {
+    /// The title and the details of `work` after the change.
+    #[must_use]
+    pub fn apply(self, work: MusicWork) -> (WorkTitle, WorkDetails) {
+        let details = WorkDetails {
+            subtitle: self.subtitle.apply(work.details.subtitle),
+            year: self.year.apply(work.details.year),
+            background: self.background.apply(work.details.background),
+            interpretation: self.interpretation.apply(work.details.interpretation),
+        };
+        (self.title.unwrap_or(work.summary.title), details)
+    }
 }
 
 /// The largest score file that a member may upload: 50 MB (docs/architecture/README.md#規模上限).

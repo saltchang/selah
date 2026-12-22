@@ -1,18 +1,19 @@
 use std::sync::Arc;
 
 use application::error::AppError;
-use axum::Json;
 use axum::extract::{Query, Request, State};
 use axum::http::header::{AUTHORIZATION, COOKIE, LOCATION, SET_COOKIE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::Next;
 use axum::response::{AppendHeaders, IntoResponse, Response};
+use axum::{Extension, Json};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use domain::identity::{
     Client, CodeChallenge, CodeVerifier, Email, IdentityError, Password, SESSION_ABSOLUTE_TIMEOUT,
     SIGN_IN_ATTEMPT_LIFETIME, Token,
 };
+use domain::shared::Actor;
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
@@ -402,6 +403,17 @@ pub async fn sign_in_with_link(
     Ok(match AppSignInRequest::of(&headers) {
         Some(app) => (StatusCode::OK, cookies, Json(app)).into_response(),
         None => (StatusCode::NO_CONTENT, cookies).into_response(),
+    })
+}
+
+#[derive(Serialize)]
+pub struct CurrentMember {
+    role: &'static str,
+}
+
+pub async fn current_member(Extension(actor): Extension<Actor>) -> Json<CurrentMember> {
+    Json(CurrentMember {
+        role: actor.role.as_str(),
     })
 }
 

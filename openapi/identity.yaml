@@ -111,6 +111,31 @@ paths:
           $ref: problem.yaml#/components/responses/Internal
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
+  me:
+    get:
+      operationId: getCurrentMember
+      tags: [identity]
+      summary: Read the signed-in member
+      description: >-
+        Returns the role of the member. A client hides the operations that the role does not allow; the server checks
+        the role of each request again.
+      responses:
+        "200":
+          description: The signed-in member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentMember"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
   sign-in-providers:
     get:
       operationId: listSignInProviders
@@ -431,6 +456,14 @@ components:
           schema:
             type: string
   schemas:
+    CurrentMember:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [administrator, editor, contributor, viewer]
     SignInProviders:
       type: object
       additionalProperties: false
