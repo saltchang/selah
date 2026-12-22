@@ -1,5 +1,6 @@
 // Based on DropdownItem in starters/tailwind/src/ListBox.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
-// Changed: design tokens only, 44 px rows, a second line and an icon, and a bold label with a check mark for the selected option.
+// Changed: design tokens only, 44 px rows, a second line and an icon, and a bold label with a check mark for the
+// selected option.
 import { Check } from "lucide-react";
 import { type ReactElement, use, useEffect } from "react";
 import {

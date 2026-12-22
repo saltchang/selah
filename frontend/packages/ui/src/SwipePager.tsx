@@ -101,9 +101,9 @@ const useTrack = ({
 
 /**
  * Shows one item at a time, with an optional row of page markers under it. The member swipes left or right, or moves
- * along the markers with the arrow keys, to show the next or previous item. The pages scroll natively and snap, so the browser
- * runs the swipe; a change of `index`, such as from the screen's next Button, scrolls to that item. Give the container a
- * height.
+ * along the markers with the arrow keys, to show the next or previous item. The pages scroll natively and snap, so the
+ * browser runs the swipe; a change of `index`, such as from the screen's next Button, scrolls to that item. Give the
+ * container a height.
  */
 export function SwipePager<Item extends Readonly<{ id: string }>>({
   items,

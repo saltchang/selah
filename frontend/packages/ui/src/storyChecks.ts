@@ -103,8 +103,8 @@ export const hover = async (find: Find): Promise<void> => {
 
 /**
  * The computed values that a story compares with the prototype. Colors are the names of color tokens, as `ink`, or
- * `transparent`. A
- * font size is a number of pixels or the name of a font size token, as `fs-md`, whose value changes with the viewport.
+ * `transparent`. A font size is a number of pixels or the name of a font size token, as `fs-md`, whose value changes
+ * with the viewport.
  */
 export type Measures = Readonly<
   Partial<{

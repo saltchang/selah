@@ -113,8 +113,8 @@ function Entry(entry: ThreadComment | ThreadRecord) {
 }
 
 /**
- * A thread of comments and a field to write a new one. Command or Control with Enter sends the comment. The thread is a live region, so a screen reader reads a
- * comment added to its end.
+ * A thread of comments and a field to write a new one. Command or Control with Enter sends the comment. The thread is a
+ * live region, so a screen reader reads a comment added to its end.
  */
 export function CommentThread({
   "aria-label": label,

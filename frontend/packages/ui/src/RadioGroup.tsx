@@ -24,7 +24,8 @@ export type RadioGroupProps = Omit<
     children: Content;
     /**
      * - `list`: a round mark before each option; for options with longer text.
-     * - `segmented`: options side by side on a track, which wrap when a row is full; the selected one is raised and bold.
+     * - `segmented`: options side by side on a track, which wrap when a row is full; the selected one is raised and
+     *   bold.
      * @default 'list'
      */
     variant?: Variant;

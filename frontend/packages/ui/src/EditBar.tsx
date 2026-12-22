@@ -21,8 +21,8 @@ export type EditBarProps = Readonly<{
   variant?: "sticky" | "inline";
 }>;
 
-// The `sticky` bar sticks to the bottom of the screen at the end of the editing screen's content, so it never covers the last
-// field. shortcut: it has no padding for the safe area of a notched screen; add it when the App draws edge to edge.
+// The `sticky` bar sticks to the bottom of the screen at the end of the editing screen's content, so it never covers the
+// last field. shortcut: it has no padding for the safe area of a notched screen; add it when the App draws edge to edge.
 export function EditBar({
   status,
   cancelLabel,

@@ -1,6 +1,6 @@
 // Based on starters/tailwind/src/Breadcrumbs.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
-// Changed: a slash separates the pages, a link is at least 44 × 44 px and the current page shows no hover or pressed state, with design tokens
-// only; no className or style.
+// Changed: a slash separates the pages, a link is at least 44 × 44 px and the current page shows no hover or pressed
+// state, with design tokens only; no className or style.
 import {
   Breadcrumb as AriaBreadcrumb,
   Breadcrumbs as AriaBreadcrumbs,
