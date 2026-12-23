@@ -18,6 +18,7 @@ import {
 import {
   createContext,
   lazy,
+  Suspense,
   use,
   useCallback,
   useEffect,
@@ -402,10 +403,20 @@ function Records(): ReactElement {
   const navigate = useNavigate();
   const searched = useSearched();
   const search = (q: string) => void navigate({ to: "/search", search: { q } });
+  // Both share a route, so without a boundary of its own a screen whose code loads leaves the other in view, and the
+  // focus moves to the heading that then goes away.
   return searched === undefined ? (
-    <MusicWorkList library={library} onSearch={search} />
+    <Suspense key="list">
+      <MusicWorkList library={library} onSearch={search} />
+    </Suspense>
   ) : (
-    <SearchResults text={searched} search={library.search} onSearch={search} />
+    <Suspense key="search">
+      <SearchResults
+        text={searched}
+        search={library.search}
+        onSearch={search}
+      />
+    </Suspense>
   );
 }
 

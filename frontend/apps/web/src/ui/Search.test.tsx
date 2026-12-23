@@ -164,7 +164,8 @@ test("searches from the list, groups the versions by language and marks the text
 
   await searchFor(" 恩典 ");
 
-  await title("「恩典」的搜尋結果");
+  const heading = await title("「恩典」的搜尋結果");
+  await waitFor(() => expect(document.activeElement).toBe(heading));
   expect(window.location.search).toBe(`?q=${encodeURIComponent("恩典")}`);
   expect(search).toHaveBeenCalledWith("恩典", null);
   expect(await screen.findByRole("link", { name: "奇異恩典" })).toBeDefined();
