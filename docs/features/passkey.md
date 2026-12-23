@@ -10,6 +10,7 @@
 - `passkey.once`：同一個回應只能使用一次。第二次使用時，`POST /api/v1/session/passkey` 回 `401`。
 - `passkey.remove`：成員移除一個 passkey 後，不能再以它登入。成員的其他 passkey 仍能登入。
 - `passkey.last-sign-in`：成員沒有其他登入方法時，`DELETE /api/v1/passkeys/{id}` 回 `409`，頁面說明原因，並保留這個 passkey。
+- `passkey.last-mfa`：移除 passkey 使管理者或編輯者沒有 MFA 時，見 [`mfa.last`](mfa.md)。
 - `passkey.app`：成員從 Tauri App 開始登入，在系統瀏覽器以 passkey 登入。Tauri App 的個人設定列出與移除 passkey，並請成員在瀏覽器新增 passkey。
 - `passkey.create-admin`：`selah create-admin` 移除這位管理者的 passkey。
 - `passkey.audit`：登錄與移除 passkey 各在活動紀錄寫一筆。
@@ -46,5 +47,5 @@ Scenario：
 - 在 `http://127.0.0.1:18080` 開啟 web client 時，瀏覽器拒絕 passkey 的操作，因為 passkey 屬於 `localhost`。頁面寫 `Passkey 只能在維運者為 selah 設定的網址使用。請以該網址開啟 selah。`。
 - 每個 client IP 每分鐘最多開始 20 次 passkey 登入。在 1 分鐘內重跑多次 `passkey.spec.ts` 時，登入可能回 `429`，原因不在 feature。
 - 登錄與登入的 challenge 在 5 分鐘後失效。超過 5 分鐘才完成裝置的驗證時，server 拒絕回應。
-- 成員有密碼、部署有 SMTP 設定，或成員已連結 Google 帳號時，server 允許移除最後一個 passkey。
+- `auth.require_mfa` 是 `false`，而且成員有密碼、部署有 SMTP 設定，或成員已連結 Google 帳號時，server 允許移除最後一個 passkey。
 - `SELAH_APP_SERVER` 與 `SELAH_URL` 不同時，`tauri-app.spec.ts` 跳過 passkey 的測試，Playwright 仍回報成功。CI 的這兩個網址不同。
