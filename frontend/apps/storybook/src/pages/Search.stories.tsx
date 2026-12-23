@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
-import { screen, spyOn } from "storybook/test";
+import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { fails, membership, page, succeeds, totp } from "./page";
@@ -83,10 +83,15 @@ const library: Omit<LibraryActions, "search" | "role"> = {
 type SearchPageProps = Readonly<{
   search: LibraryActions["search"];
   role?: "administrator" | "editor";
+  signOut?: typeof succeeds | typeof fails;
 }>;
 
 /** The client at the URL of a search, with its own frame and routes. */
-function SearchPage({ search, role = "editor" }: SearchPageProps) {
+function SearchPage({
+  search,
+  role = "editor",
+  signOut = succeeds,
+}: SearchPageProps) {
   const [router] = useState(() =>
     clientRouter({
       library: {
@@ -96,7 +101,7 @@ function SearchPage({ search, role = "editor" }: SearchPageProps) {
       },
       totp,
       membership,
-      signOut: succeeds,
+      signOut,
       SignInScreen: () => <></>,
       guest: false,
       web: null,
@@ -139,6 +144,16 @@ export const Administrator: Story = {
 export const AdministratorEnglish: Story = {
   ...Administrator,
   globals: { locale: "en" },
+};
+/** The top bar with its longest content: the message moves above the button when it does not fit. */
+export const SignOutFailedEnglish: Story = {
+  ...AdministratorEnglish,
+  args: { role: "administrator", signOut: fails },
+  play: async () => {
+    await screen.findByRole("link", { name: "Administration" });
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await screen.findByRole("alert");
+  },
 };
 export const Loading: Story = {
   args: { search: () => new Promise(() => {}) },

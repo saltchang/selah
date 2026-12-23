@@ -30,11 +30,9 @@
   flex-wrap: wrap;
   gap: calc(var(--spacing) * 3);
   align-items: center;
-  justify-content: space-between;
   min-height: calc(var(--spacing) * 14);
 }
 
-/* On a narrow page, the controls move to a line below the logo. */
 .selah-app-shell-actions {
   display: flex;
   gap: var(--spacing);
