@@ -105,11 +105,12 @@ pub async fn suggest(repository: &dyn SearchRepository, text: &SearchText) -> Re
 }
 
 fn work_suggestion(hit: SearchHit, text: &SearchText) -> WorkSuggestion {
-    let numbers = hit.versions.iter().map(|version| version.catalog_number);
     let catalog_number = match hit.key.rank {
         TITLE_RANK => None,
-        _ => numbers
-            .into_iter()
+        _ => hit
+            .versions
+            .iter()
+            .map(|version| version.catalog_number)
             .find(|number| number.to_string().starts_with(text.as_str())),
     };
     WorkSuggestion {

@@ -118,7 +118,7 @@ fn a_failing_repository_fails_the_search() {
     assert_eq!(page(&Down, None), Err(AppError::Unavailable("database".to_owned())));
 }
 
-/// Finds one work of each rank from 0, and nothing else. Each work has versions 12, 7 and 120.
+/// Finds one work of each rank from 0, and nothing else. Each work has versions 7, 12 and 120.
 struct Ranked(std::ops::Range<u8>);
 
 impl SearchRepository for Ranked {
