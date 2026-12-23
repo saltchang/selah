@@ -64,7 +64,7 @@ function ThemeForm({
   const [refusals, setRefusals] = useState(0);
   const form = useFocusOnRefusal(refusals);
   // Without the themes, such as after an error, the member still types the name of one.
-  const { data: themes = [], isPending } = useQuery({
+  const { data: themes = [], isFetched } = useQuery({
     queryKey: [...workLinksKey, "allThemes"],
     queryFn: () => loaded(links.themes()),
   });
@@ -82,7 +82,7 @@ function ThemeForm({
       setTyped((latest) => (latest === typed ? "" : latest));
   };
   // The list of a ComboBox without options does not open.
-  if (isPending) return <LoadingRow section={_(linkLabels.themes)} />;
+  if (!isFetched) return <LoadingRow section={_(linkLabels.themes)} />;
   return (
     <div ref={form}>
       <Form

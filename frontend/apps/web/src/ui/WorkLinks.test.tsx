@@ -16,6 +16,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
@@ -275,10 +276,12 @@ test("offers the themes that the work does not have", async () => {
 
 test("lets the member type a new theme when the themes do not load", async () => {
   let fail = (): void => undefined;
-  const themes = () =>
-    new Promise<Awaited<ReturnType<Links["themes"]>>>((resolve) => {
-      fail = () => resolve({ ok: false, error: { kind: "unexpected" } });
-    });
+  const themes = vi.fn<Links["themes"]>(
+    () =>
+      new Promise((resolve) => {
+        fail = () => resolve({ ok: false, error: { kind: "unexpected" } });
+      }),
+  );
   await show({ themes });
 
   await press("編輯主題");
@@ -286,9 +289,16 @@ test("lets the member type a new theme when the themes do not load", async () =>
   expect(screen.queryByRole("combobox")).toBeNull();
   fail();
 
-  expect(
-    await screen.findByRole("combobox", { name: /^新增主題/u }),
-  ).toBeDefined();
+  const field = await screen.findByRole("combobox", { name: /^新增主題/u });
+  act(() => field.focus());
+  // The themes load again when the member returns to the window.
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  await waitFor(() => expect(themes).toHaveBeenCalledTimes(2));
+  expect(document.activeElement).toBe(field);
+  focusManager.setFocused(undefined);
 });
 
 test("refuses a theme without a name beside its field", async () => {
@@ -364,6 +374,28 @@ test("offers only the books that match the typed text", async () => {
 
   expect(await screen.findByRole("option", { name: "以弗所書" })).toBeDefined();
   expect(screen.queryByRole("option", { name: "創世記" })).toBeNull();
+});
+
+test("keeps what the member types while a reference is saved", async () => {
+  let finish = (): void => undefined;
+  await show({
+    addReference: () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ ok: true, value: ephesians });
+      }),
+  });
+
+  await press("編輯經文出處");
+  await chooseBook("以弗所書");
+  type("開始的章", "2");
+  await press("新增經文出處");
+  type("開始的章", "3");
+  finish();
+
+  expect(await screen.findByText("已新增「以弗所書 2」。")).toBeDefined();
+  expect(
+    screen.getByLabelText(/^開始的章/u, { selector: "input" }),
+  ).toHaveProperty("value", "3");
 });
 
 test("shows the error of a passage beside its field", async () => {
