@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react";
+import type { TotpGateway } from "@selah/core/application/totp";
 import { Banner } from "@selah/ui/Banner";
 import { Button } from "@selah/ui/Button";
 import { Form } from "@selah/ui/Form";
@@ -182,11 +183,13 @@ function Outdated({ side }: { readonly side: "server" | "app" }) {
 /** The Tauri App: the App's own server screen, then the web client's routes with the App's sign-in screen. */
 export function App({
   library,
+  totp,
   membership,
   connection,
   signOut,
 }: {
   readonly library: LibraryActions;
+  readonly totp: TotpGateway;
   readonly membership: Membership;
   readonly connection: AppConnection;
   readonly signOut: SignOutAction;
@@ -217,6 +220,7 @@ export function App({
       <Routes
         client={{
           library,
+          totp,
           membership,
           signOut,
           SignInScreen,

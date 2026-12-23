@@ -6,6 +6,7 @@ import type {
   SignInProvider,
   signIn,
   signInMethods,
+  SignInStep,
 } from "@selah/core/application/identity";
 import type { AppErrorKind } from "@selah/core/application/result";
 import { Banner } from "@selah/ui/Banner";
@@ -33,7 +34,7 @@ export interface SignInOffer {
 
 /** What the sign-in page says above the form, before the member tries anything. */
 export type SignInNotice =
-  "passwordSet" | "linkUnusable" | "providerFailed" | null;
+  "passwordSet" | "linkUnusable" | "providerFailed" | "codeExpired" | null;
 
 const messages = {
   title: /*i18n*/ { id: "identity.signIn.title", message: "Sign in" },
@@ -70,6 +71,10 @@ const messages = {
     id: "identity.signIn.linkUnusable",
     message:
       "This sign-in link was used, is older than 10 minutes, is not the latest link this browser asked for, or belongs to another browser. Ask for a new link in the browser that opens it.",
+  },
+  codeExpired: /*i18n*/ {
+    id: "identity.signIn.codeExpired",
+    message: "You did not enter the code within 10 minutes. Sign in again.",
   },
   invalidEmail: /*i18n*/ {
     id: "identity.signIn.invalidEmail",
@@ -142,7 +147,8 @@ interface Sent {
 interface Actions {
   readonly signIn: SignInAction;
   readonly requestSignInLink: RequestSignInLinkAction;
-  readonly onSignedIn: () => void;
+  /** The email and the password are right. */
+  readonly onAccepted: (next: SignInStep) => void;
   /**
    * The request of the Tauri App, which a sign-in with Google or with a link carries back to `/app-sign-in`. `unread`
    * on `/app-sign-in` before the client reads the request from the URL.
@@ -162,7 +168,7 @@ const googleUrl = (
 };
 
 const attemptWith =
-  ({ signIn, requestSignInLink, onSignedIn, appSignIn }: Actions) =>
+  ({ signIn, requestSignInLink, onAccepted, appSignIn }: Actions) =>
   async (_previous: Attempt, { method, form }: Sent): Promise<Attempt> => {
     const email = textOf(form, "email");
     if (method === "link") {
@@ -174,7 +180,7 @@ const attemptWith =
       return { email, failure, linkSent: result.ok };
     }
     const result = await signIn(email, textOf(form, "password"));
-    if (result.ok) onSignedIn();
+    if (result.ok) onAccepted(result.value);
     const failure = result.ok ? null : failures[result.error.kind];
     return { email, failure, linkSent: false };
   };

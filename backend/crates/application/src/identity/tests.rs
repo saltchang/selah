@@ -20,6 +20,25 @@ pub(super) struct Session {
     pub(super) revoked: bool,
 }
 
+impl Session {
+    pub(super) const fn new(member: MemberId, client: Client, event: AuditEvent) -> Self {
+        Self {
+            member,
+            client,
+            created_at: event.occurred_at,
+            used_at: event.occurred_at,
+            revoked: false,
+        }
+    }
+}
+
+pub(super) struct StoredTotp {
+    pub(super) sealed: Vec<u8>,
+    pub(super) enabled: bool,
+    pub(super) last_time_step: i64,
+    pub(super) recovery_codes: Vec<TokenHash>,
+}
+
 #[derive(Default)]
 pub(crate) struct State {
     pub(super) members: Vec<(Email, Option<String>)>,
@@ -28,11 +47,13 @@ pub(crate) struct State {
     pub(super) attempts: HashMap<TokenHash, SignInAttempt>,
     pub(super) identities: HashMap<(Provider, String), MemberId>,
     app_authorizations: HashMap<TokenHash, (MemberId, CodeChallenge, SystemTime)>,
+    pub(super) totps: HashMap<MemberId, StoredTotp>,
+    pub(super) pending: HashMap<TokenHash, (MemberId, SystemTime)>,
     pub(super) events: Vec<(Option<MemberId>, AuditAction)>,
     pub(super) invitations: Vec<super::membership::tests::Stored>,
     pub(super) accepted: Vec<(MemberId, Option<DisplayName>, Role)>,
     pub(super) acceptance_races: bool,
-    link_races: bool,
+    pub(super) link_races: bool,
     pub(super) down: bool,
 }
 
@@ -40,7 +61,7 @@ pub(crate) struct State {
 pub(crate) struct InMemory {
     pub(super) state: Mutex<State>,
     now: Mutex<Duration>,
-    tokens: AtomicU64,
+    pub(super) tokens: AtomicU64,
     verifications: AtomicU64,
 }
 
@@ -48,7 +69,7 @@ pub(super) fn member_id(index: usize) -> MemberId {
     MemberId::new(Uuid::from_u128(index as u128 + 1))
 }
 
-fn index_of(member: MemberId) -> usize {
+pub(super) fn index_of(member: MemberId) -> usize {
     usize::try_from(member.as_uuid().as_u128()).unwrap() - 1
 }
 
@@ -138,6 +159,18 @@ impl IdentityStore for InMemory {
         })
     }
 
+    fn sign_in(&self, member: MemberId, token: TokenHash, event: AuditEvent) -> PortFuture<'_, FirstFactor> {
+        self.respond(move |state| {
+            if state.totps.get(&member).is_some_and(|totp| totp.enabled) {
+                state.pending.insert(token, (member, event.occurred_at));
+                return FirstFactor::NeedsCode;
+            }
+            state.sessions.insert(token, Session::new(member, Client::Web, event));
+            state.events.push((event.member, event.action));
+            FirstFactor::SignedIn
+        })
+    }
+
     fn start_session(
         &self,
         member: MemberId,
@@ -146,14 +179,7 @@ impl IdentityStore for InMemory {
         event: AuditEvent,
     ) -> PortFuture<'_, ()> {
         self.respond(move |state| {
-            let started = Session {
-                member,
-                client,
-                created_at: event.occurred_at,
-                used_at: event.occurred_at,
-                revoked: false,
-            };
-            state.sessions.insert(session, started);
+            state.sessions.insert(session, Session::new(member, client, event));
             state.events.push((event.member, event.action));
         })
     }
@@ -347,7 +373,7 @@ pub(super) fn with_admin() -> (Identity, Arc<InMemory>) {
 #[test]
 fn an_administrator_sets_a_password_with_the_setup_link_then_signs_in() {
     let (identity, ports) = with_admin();
-    let session = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let session = block_on(identity.sign_in(&email(), &right())).unwrap().token;
     assert_eq!(
         block_on(identity.authenticate(&session, Client::Web)),
         Ok(Actor {
@@ -426,7 +452,7 @@ fn a_new_setup_link_removes_the_password_the_sessions_and_the_earlier_link() {
         Err(AppError::NotFound)
     );
     block_on(identity.set_password(&link, &right())).unwrap();
-    let session = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let session = block_on(identity.sign_in(&email(), &right())).unwrap().token;
 
     block_on(identity.create_admin(&email())).unwrap();
 
@@ -503,7 +529,7 @@ fn successful_sign_ins_are_not_limited() {
 #[test]
 fn a_revoked_session_fails_as_revoked_so_the_device_deletes_its_offline_storage() {
     let (identity, ports) = with_admin();
-    let session = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let session = block_on(identity.sign_in(&email(), &right())).unwrap().token;
     for stored in ports.state.lock().unwrap().sessions.values_mut() {
         stored.revoked = true;
     }
@@ -525,7 +551,7 @@ fn an_unknown_session_token_does_not_authenticate() {
 #[test]
 fn a_session_ends_after_30_days_without_use() {
     let (identity, ports) = with_admin();
-    let session = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let session = block_on(identity.sign_in(&email(), &right())).unwrap().token;
     ports.advance(29 * DAY);
     assert!(block_on(identity.authenticate(&session, Client::Web)).is_ok());
     ports.advance(30 * DAY);
@@ -538,7 +564,7 @@ fn a_session_ends_after_30_days_without_use() {
 #[test]
 fn a_session_in_use_ends_90_days_after_the_sign_in() {
     let (identity, ports) = with_admin();
-    let session = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let session = block_on(identity.sign_in(&email(), &right())).unwrap().token;
     for _ in 0..4 {
         ports.advance(20 * DAY);
         assert!(block_on(identity.authenticate(&session, Client::Web)).is_ok());
@@ -553,7 +579,7 @@ fn a_session_in_use_ends_90_days_after_the_sign_in() {
 #[test]
 fn signing_out_ends_the_session_and_writes_one_event() {
     let (identity, ports) = with_admin();
-    let session = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let session = block_on(identity.sign_in(&email(), &right())).unwrap().token;
     assert_eq!(block_on(identity.sign_out(&session, Client::Web)), Ok(()));
     assert_eq!(
         block_on(identity.authenticate(&session, Client::Web)),
@@ -569,7 +595,7 @@ fn signing_out_ends_the_session_and_writes_one_event() {
 #[test]
 fn signing_out_ends_an_app_session_only_with_its_client() {
     let (identity, _) = with_admin();
-    let web = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let web = block_on(identity.sign_in(&email(), &right())).unwrap().token;
     let code = block_on(identity.authorize_app(&web, challenge_of(&verifier("v")))).unwrap();
     let app = block_on(identity.start_app_session(&code, &verifier("v"))).unwrap();
     assert_eq!(
@@ -587,7 +613,7 @@ fn signing_out_ends_an_app_session_only_with_its_client() {
 #[test]
 fn each_use_case_passes_on_the_store_error() {
     let (identity, ports) = with_admin();
-    let session = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let session = block_on(identity.sign_in(&email(), &right())).unwrap().token;
     ports.state.lock().unwrap().down = true;
     let down = AppError::Unavailable("database".to_owned());
     assert_eq!(block_on(identity.create_admin(&email())).err(), Some(down.clone()));
@@ -614,7 +640,7 @@ fn each_use_case_passes_on_the_store_error() {
 /// An administrator with the password `right()`, a web session and an App authorization code for `verifier("v")`.
 fn with_app_authorization() -> (Identity, Arc<InMemory>, Token) {
     let (identity, ports) = with_admin();
-    let web = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let web = block_on(identity.sign_in(&email(), &right())).unwrap().token;
     let code = block_on(identity.authorize_app(&web, challenge_of(&verifier("v")))).unwrap();
     (identity, ports, code)
 }
@@ -637,7 +663,7 @@ fn the_app_exchanges_the_code_and_the_verifier_for_an_app_session() {
 fn an_app_session_does_not_authenticate_as_a_web_session_and_the_reverse() {
     let (identity, _, code) = with_app_authorization();
     let app = block_on(identity.start_app_session(&code, &verifier("v"))).unwrap();
-    let web = block_on(identity.sign_in(&email(), &right())).unwrap();
+    let web = block_on(identity.sign_in(&email(), &right())).unwrap().token;
     assert_eq!(
         block_on(identity.authenticate(&app, Client::Web)),
         Err(AppError::Unauthenticated)

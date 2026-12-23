@@ -13,7 +13,7 @@ use api::{AppState, SecurityHeaders, router};
 use application::error::{AppError, PortFuture};
 use application::idempotency::IdempotencyKey;
 use application::identity::provider::ProviderSignIn;
-use application::identity::{Identity, SignInLinks};
+use application::identity::{Identity, SignInLinks, Totp};
 use application::library::MusicWorkRepository;
 use axum::Router;
 use axum::body::Body;
@@ -150,6 +150,7 @@ fn contract() -> Value {
 fn app(
     works: Works,
     identity: &Arc<Identity>,
+    totp: &Arc<Totp>,
     members: &Arc<common::Members>,
     scores: &Arc<common::Scores>,
     google: Option<Arc<ProviderSignIn>>,
@@ -165,6 +166,7 @@ fn app(
         score_store: scores.clone(),
         search: Arc::new(common::Found),
         identity: identity.clone(),
+        totp: totp.clone(),
         membership: common::membership(members),
         google,
         sign_in_links,
@@ -186,6 +188,7 @@ struct Checker {
     contract: Value,
     called: BTreeSet<String>,
     identity: Arc<Identity>,
+    totp: Arc<Totp>,
     google: Option<Arc<ProviderSignIn>>,
     sign_in_links: Option<Arc<SignInLinks>>,
     members: Arc<common::Members>,
@@ -248,6 +251,7 @@ impl Checker {
         let response = app(
             works,
             &self.identity,
+            &self.totp,
             &self.members,
             &self.scores,
             self.google.clone(),
@@ -599,15 +603,10 @@ async fn signs_in_to_the_app_with_a_link(checker: &mut Checker) {
     let with_app = json!({ "email": common::EMAIL, "app_sign_in": { "code_challenge": APP_CHALLENGE, "state": "s1" } });
     let (status, _, headers) = checker.post(LINKS_PATH, &with_app).await;
     assert_eq!((status, &set_cookies(&headers)[1]), (202, &app_sign_in_cookie()));
-    let pairs = set_cookies(&headers)
-        .iter()
-        .map(|cookie| cookie.split_once("; ").unwrap().0.to_owned())
-        .collect::<Vec<_>>()
-        .join("; ");
     let link = common::mail_latest(&checker.members, &links).await.unwrap();
     let request = Request::post(LINK_SESSION_PATH)
         .header(header::CONTENT_TYPE, "application/json")
-        .header(header::COOKIE, pairs)
+        .header(header::COOKIE, pairs(&headers))
         .body(Body::from(json!({ "token": link }).to_string()))
         .unwrap();
     let (status, app, headers) = checker.call(Works::Count(0), LINK_SESSION_PATH, request).await;
@@ -616,6 +615,187 @@ async fn signs_in_to_the_app_with_a_link(checker: &mut Checker) {
         (200, json!({ "code_challenge": APP_CHALLENGE, "state": "s1" }))
     );
     assert_eq!(set_cookies(&headers)[2], NO_APP_SIGN_IN);
+}
+
+const TOTP_PATH: &str = "/api/v1/totp";
+const ENROL_PATH: &str = "/api/v1/totp/enrolment";
+const ACTIVATE_PATH: &str = "/api/v1/totp/activation";
+const DEACTIVATE_PATH: &str = "/api/v1/totp/deactivation";
+const RECOVERY_CODES_PATH: &str = "/api/v1/totp/recovery-codes";
+const FINISH_PATH: &str = "/api/v1/session/totp";
+const PENDING_COOKIE: &str = "__Host-selah_pending_sign_in";
+const NO_PENDING: &str = "__Host-selah_pending_sign_in=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax";
+
+fn code(raw: &str) -> Value {
+    json!({ "code": raw })
+}
+
+/// The `name=value` pair of the cookie of a sign-in that waits for a code.
+fn pending_pair(cookies: &[String]) -> String {
+    let cookie = cookies
+        .iter()
+        .find(|cookie| cookie.starts_with(PENDING_COOKIE))
+        .unwrap();
+    let (pair, attributes) = cookie.split_once("; ").unwrap();
+    assert_eq!(attributes, "Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax");
+    assert!(!cookies.iter().any(|cookie| cookie.starts_with("__Host-selah_session")));
+    pair.to_owned()
+}
+
+/// Enables TOTP, signs in with each method and a code, then disables TOTP. The session cookie of `checker` stays valid.
+async fn enables_and_uses_totp(checker: &mut Checker, google: Arc<ProviderSignIn>) {
+    let codes = enables_totp(checker).await;
+    signs_in_with_a_code(checker, codes[0].as_str().unwrap()).await;
+    needs_a_code_after_google_and_a_link(checker, google).await;
+    manages_totp(checker).await;
+    refuses_the_sixth_wrong_code(checker).await;
+}
+
+async fn enables_totp(checker: &mut Checker) -> Vec<Value> {
+    let (status, off) = checker.get(Works::Count(0), TOTP_PATH, TOTP_PATH).await;
+    assert_eq!(
+        (status, off),
+        (200, json!({ "enabled": false, "recovery_codes_left": 0 }))
+    );
+    assert_eq!(checker.post(ACTIVATE_PATH, &code("000001")).await.0, 404);
+    assert_eq!(checker.post(DEACTIVATE_PATH, &code("000001")).await.0, 404);
+    assert_eq!(checker.post(RECOVERY_CODES_PATH, &code("000001")).await.0, 404);
+    assert_eq!(checker.post(ENROL_PATH, &Value::Null).await.0, 200);
+    let (status, wrong, _) = checker.post(ACTIVATE_PATH, &code(common::WRONG_CODE)).await;
+    assert_eq!(
+        (status, &wrong["errors"]),
+        (422, &json!([{ "pointer": "/code", "code": "invalid" }]))
+    );
+    assert_eq!(checker.post(ACTIVATE_PATH, &code("x")).await.0, 422);
+    let (status, activated, _) = checker.post(ACTIVATE_PATH, &code("000001")).await;
+    assert_eq!(status, 200);
+    let (_, on) = checker.get(Works::Count(0), TOTP_PATH, TOTP_PATH).await;
+    assert_eq!(on, json!({ "enabled": true, "recovery_codes_left": 10 }));
+    assert_eq!(checker.post(ENROL_PATH, &Value::Null).await.0, 404);
+    activated["codes"].as_array().unwrap().clone()
+}
+
+/// Sends `finishSignIn` with only the cookie `pair`.
+async fn finish(checker: &mut Checker, pair: &str, body: &Value) -> (u16, Value, HeaderMap) {
+    let session = std::mem::replace(&mut checker.cookie, pair.to_owned());
+    let response = checker.post(FINISH_PATH, body).await;
+    checker.cookie = session;
+    response
+}
+
+async fn signs_in_with_a_code(checker: &mut Checker, recovery_code: &str) {
+    let list = "/api/v1/music-works";
+    let password = json!({ "email": common::EMAIL, "password": common::PASSWORD });
+    checker.identity = common::identity(&checker.members);
+    for (used, left) in [("000002", 10), (recovery_code, 9)] {
+        let (status, _, headers) = checker.post("/api/v1/session", &password).await;
+        assert_eq!(status, 202);
+        let pending = pending_pair(&set_cookies(&headers));
+
+        let session = std::mem::replace(&mut checker.cookie, pending.clone());
+        assert_eq!(checker.get(Works::Count(0), list, list).await.0, 401);
+        checker.cookie = session;
+
+        assert_eq!(
+            finish(checker, &pending, &code("000001")).await.0,
+            422,
+            "a used time step"
+        );
+        let (status, finished, headers) = finish(checker, &pending, &code(used)).await;
+        assert_eq!((status, finished), (200, json!({ "recovery_codes_left": left })));
+        let [session, no_pending] = set_cookies(&headers).try_into().unwrap();
+        assert!(session.starts_with("__Host-selah_session="), "{session}");
+        assert_eq!(no_pending, NO_PENDING);
+        assert_eq!(finish(checker, &pending, &code("000009")).await.0, 401);
+    }
+    assert_eq!(finish(checker, "other=1", &code("000009")).await.0, 401);
+}
+
+async fn needs_a_code_after_google_and_a_link(checker: &mut Checker, google: Arc<ProviderSignIn>) {
+    checker.google = Some(google);
+    let app = format!("?code_challenge={APP_CHALLENGE}&state=s1");
+    let app_page = format!("/app-sign-in#code_challenge={APP_CHALLENGE}&state=s1&totp");
+    for (query, page) in [("", "/#totp"), (app.as_str(), app_page.as_str())] {
+        let headers = signs_in_at_google(checker, query).await;
+        assert_eq!(headers[header::LOCATION], page);
+        pending_pair(&set_cookies(&headers));
+    }
+
+    let links = common::sign_in_links(&checker.members);
+    checker.sign_in_links = Some(links.clone());
+    let app = json!({ "code_challenge": APP_CHALLENGE, "state": "s1" });
+    for (request, pending) in [
+        (json!({ "email": common::EMAIL }), json!({})),
+        (
+            json!({ "email": common::EMAIL, "app_sign_in": app }),
+            json!({ "app_sign_in": app }),
+        ),
+    ] {
+        let (_, _, headers) = checker.post(LINKS_PATH, &request).await;
+        let link = common::mail_latest(&checker.members, &links).await.unwrap();
+        let request = Request::post(LINK_SESSION_PATH)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, pairs(&headers))
+            .body(Body::from(json!({ "token": link }).to_string()))
+            .unwrap();
+        let (status, body, headers) = checker.call(Works::Count(0), LINK_SESSION_PATH, request).await;
+        assert_eq!((status, body), (202, pending));
+        pending_pair(&set_cookies(&headers));
+    }
+}
+
+/// The headers of the Google callback after a sign-in that started with `query`.
+async fn signs_in_at_google(checker: &mut Checker, query: &str) -> HeaderMap {
+    let start = "/api/v1/sign-in/google";
+    let request = Request::get(format!("{start}{query}")).body(Body::empty()).unwrap();
+    let (_, _, headers) = checker.call(Works::Count(0), start, request).await;
+    let state = headers[header::LOCATION]
+        .to_str()
+        .unwrap()
+        .split_once("state=")
+        .unwrap()
+        .1
+        .to_owned();
+    let callback = "/api/v1/sign-in/google/callback";
+    let uri = format!("{callback}?code={}&state={state}", common::CODE.replace(' ', "%20"));
+    let request = Request::get(uri)
+        .header(header::COOKIE, pairs(&headers))
+        .body(Body::empty())
+        .unwrap();
+    let (status, _, headers) = checker.call(Works::Count(0), callback, request).await;
+    assert_eq!(status, 303);
+    headers
+}
+
+/// The `Cookie` header with the cookies that `headers` set.
+fn pairs(headers: &HeaderMap) -> String {
+    set_cookies(headers)
+        .iter()
+        .map(|cookie| cookie.split_once("; ").unwrap().0.to_owned())
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+async fn manages_totp(checker: &mut Checker) {
+    let (status, regenerated, _) = checker.post(RECOVERY_CODES_PATH, &code("000003")).await;
+    assert_eq!((status, regenerated["codes"].as_array().unwrap().len()), (200, 10));
+    assert_eq!(checker.post(DEACTIVATE_PATH, &code("000003")).await.0, 422);
+    let recovery_code = regenerated["codes"][0].as_str().unwrap().to_uppercase();
+    assert_eq!(checker.post(DEACTIVATE_PATH, &code(&recovery_code)).await.0, 204);
+}
+
+async fn refuses_the_sixth_wrong_code(checker: &mut Checker) {
+    checker.totp = common::totp(&checker.members);
+    checker.post(ENROL_PATH, &Value::Null).await;
+    let mut statuses = Vec::new();
+    let mut retry_after = None;
+    for _ in 0..6 {
+        let (status, _, headers) = checker.post(ACTIVATE_PATH, &code(common::WRONG_CODE)).await;
+        statuses.push(status);
+        retry_after = headers.get(header::RETRY_AFTER).cloned();
+    }
+    assert_eq!(statuses, [422, 422, 422, 422, 422, 429]);
+    assert_eq!(retry_after.unwrap(), "900");
 }
 
 /// Calls `createMusicWork`, `updateMusicWork` and `getMusicWork` with the statuses that only they return.
@@ -1094,10 +1274,12 @@ async fn every_operation_conforms_to_the_contract() {
     let identity = common::identity(&members);
     let link = common::setup_link(&identity).await;
     let google = common::google(&members);
+    let google_with_totp = google.clone();
     let mut checker = Checker {
         contract: contract(),
         called: BTreeSet::new(),
         identity,
+        totp: common::totp(&members),
         google: None,
         sign_in_links: Some(common::sign_in_links(&members)),
         members,
@@ -1123,6 +1305,7 @@ async fn every_operation_conforms_to_the_contract() {
     signs_the_app_in(&mut checker).await;
     signs_in_to_the_app_with_a_link(&mut checker).await;
     signs_in_with_a_link(&mut checker).await;
+    enables_and_uses_totp(&mut checker, google_with_totp).await;
     creates_and_updates_a_music_work(&mut checker).await;
     invites_a_member(&mut checker).await;
     accepts_an_invitation(&mut checker).await;

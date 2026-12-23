@@ -22,6 +22,7 @@ fn selah(args: &[&str], envs: &[(&str, &str)]) -> Child {
         .env("SELAH_HTTP__ADDR", "127.0.0.1:0")
         .env("SELAH_METRICS__ADDR", "127.0.0.1:0")
         .env("SELAH_DATABASE__URL", UNREACHABLE_DATABASE)
+        .env("SELAH_AUTH__TOTP_KEY", "0f".repeat(32))
         .envs(envs.iter().copied())
         .stdout(Stdio::piped())
         .spawn()
@@ -106,6 +107,26 @@ fn fails_and_names_the_database_url_when_it_is_not_postgresql() {
 }
 
 #[test]
+fn fails_and_names_the_totp_key_and_the_command_that_creates_it() {
+    for key in ["", "short"] {
+        let (success, log) = exit_and_log(&[("SELAH_AUTH__TOTP_KEY", key)]);
+        assert!(!success);
+        assert!(log.contains("\"key\":\"auth.totp_key\""), "{log}");
+        assert!(log.contains("selah generate-key"), "{log}");
+    }
+}
+
+#[test]
+fn generate_key_prints_a_new_key_that_serve_accepts() {
+    let [first, second] = [(); 2].map(|()| run_and_log(&["generate-key"], &[]).1.trim().to_owned());
+    assert_ne!(first, second);
+    let mut child = serve(&[("SELAH_AUTH__TOTP_KEY", &first)]);
+    read_until(&mut BufReader::new(child.stdout.take().unwrap()), "listening");
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+#[test]
 fn fails_when_the_http_port_is_taken() {
     let taken = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = taken.local_addr().unwrap().to_string();
@@ -122,7 +143,7 @@ async fn serve_stops_and_names_the_missing_migrations(_: PgPoolOptions, connect:
     assert!(log.contains("run selah migrate"), "{log}");
     assert!(
         log.contains(
-            "\"missing\":\"1_library, 2_identity, 3_member role, 4_library write, 5_mail, 6_external identity, 7_score file, 8_app, 9_session revocation, 10_music work details, 11_invitation, 12_version details, 13_search\""
+            "\"missing\":\"1_library, 2_identity, 3_member role, 4_library write, 5_mail, 6_external identity, 7_score file, 8_app, 9_session revocation, 10_music work details, 11_invitation, 12_version details, 13_search, 14_totp\""
         ),
         "{log}"
     );

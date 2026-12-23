@@ -16,6 +16,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import type { SearchLibrary } from "./queries";
 import { refusedMembership } from "./testMembership";
+import { refusedTotp } from "./testTotp";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -87,15 +88,17 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
         },
         ...library,
       },
+      totp: refusedTotp,
       membership: refusedMembership,
       identity: {
         setPassword: done,
-        signIn: done,
+        signIn: failing("unexpected"),
+        finishSignIn: failing("unexpected"),
         signOut: done,
         listSignInProviders: () => ok([]),
         signInMethods: () => ok({ signInLink: false }),
         requestSignInLink: done,
-        signInWithLink: done,
+        signInWithLink: failing("unexpected"),
       },
       setupToken: null,
       signInLinkToken: null,

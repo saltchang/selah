@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { setPassword, setupLink, signIn } from "./admin";
+import { enableTotp, enterCode } from "./totp";
 import { invitationPath } from "./membership";
 
 // The Linux build of the Tauri App, which tauri-driver starts. Without it, as in `pnpm e2e`, this test is skipped.
@@ -173,11 +174,25 @@ const openSignInPage = async () => {
   }
 };
 
+/** A new process of the App opens at the sign-in screen, with no works on it. */
+const opensSignedOut = async () => {
+  const app = await startApp();
+  try {
+    await atSignIn(app);
+    expect(await app.find("main li")).toHaveLength(0);
+  } catch (error) {
+    await app.attachScreen();
+    throw error;
+  } finally {
+    await app.quit();
+  }
+};
+
 test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs in to the Tauri App in the system browser after the App's process ended, opens a work and the membership pages, and signs out", async ({
+test("signs a member with TOTP in to the Tauri App in the system browser after the App's process ended, opens a work and the membership pages, and signs out", async ({
   page,
 }: {
   readonly page: Page;
@@ -190,10 +205,12 @@ test("signs in to the Tauri App in the system browser after the App's process en
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
   const invited = `e2e-app-invited-${Date.now()}@selah.test`;
   const invitation = await invitationPath(page, invited);
+  const totp = await enableTotp(page);
 
   await openSignInPage();
   await page.goto(lastOpened());
   await signIn(page, email);
+  await enterCode(page, await totp.nextCode());
   await allowApp(page);
   const link =
     (await page
@@ -241,14 +258,5 @@ test("signs in to the Tauri App in the system browser after the App's process en
     await app.quit();
   }
 
-  const again = await startApp();
-  try {
-    await atSignIn(again);
-    expect(await again.find("main li")).toHaveLength(0);
-  } catch (error) {
-    await again.attachScreen();
-    throw error;
-  } finally {
-    await again.quit();
-  }
+  await opensSignedOut();
 });

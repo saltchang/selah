@@ -16,12 +16,26 @@ export interface SignInMethods {
   readonly signInLink: boolean;
 }
 
+/** What follows a right password, sign-in link or provider sign-in. `needsCode` means that `finishSignIn` signs the member in. */
+export type SignInStep = "signedIn" | "needsCode";
+
+export interface LinkSignIn {
+  readonly next: SignInStep;
+  /** The App sign-in request that the browser carried, if any. */
+  readonly app: AppSignInRequest | null;
+}
+
 export interface IdentityGateway {
   readonly setPassword: (
     token: string,
     password: string,
   ) => Promise<Result<null>>;
-  readonly signIn: (email: string, password: string) => Promise<Result<null>>;
+  readonly signIn: (
+    email: string,
+    password: string,
+  ) => Promise<Result<SignInStep>>;
+  /** Sends a TOTP code or a recovery code, and returns the number of recovery codes left. */
+  readonly finishSignIn: (code: string) => Promise<Result<number>>;
   readonly signOut: () => Promise<Result<null>>;
   /** Returns an App authorization code for the member of the web session. */
   readonly authorizeApp: (codeChallenge: string) => Promise<Result<string>>;
@@ -34,10 +48,7 @@ export interface IdentityGateway {
     email: string,
     app: AppSignInRequest | null,
   ) => Promise<Result<null>>;
-  /** Returns the App sign-in request that the browser carried, if any. */
-  readonly signInWithLink: (
-    token: string,
-  ) => Promise<Result<AppSignInRequest | null>>;
+  readonly signInWithLink: (token: string) => Promise<Result<LinkSignIn>>;
 }
 
 export const setPassword =
@@ -47,8 +58,13 @@ export const setPassword =
 
 export const signIn =
   (gateway: IdentityGateway) =>
-  (email: string, password: string): Promise<Result<null>> =>
+  (email: string, password: string): Promise<Result<SignInStep>> =>
     gateway.signIn(email, password);
+
+export const finishSignIn =
+  (gateway: IdentityGateway) =>
+  (code: string): Promise<Result<number>> =>
+    gateway.finishSignIn(code);
 
 /** Whether the member is signed out after `signOut`: it succeeded, or the server had already ended the session. */
 export const signedOut = (result: Result<null>): boolean =>
@@ -92,5 +108,5 @@ export const requestSignInLink =
 
 export const signInWithLink =
   (gateway: IdentityGateway) =>
-  (token: string): Promise<Result<AppSignInRequest | null>> =>
+  (token: string): Promise<Result<LinkSignIn>> =>
     gateway.signInWithLink(token);

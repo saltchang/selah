@@ -16,6 +16,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { CurrentRole } from "./queries";
 import type { IdentityActions, Membership } from "./routes";
+import { refusedTotp } from "./testTotp";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const done = () => ok(null);
@@ -59,12 +60,13 @@ const gateway: MemberGateway = {
 
 const identity: IdentityActions = {
   setPassword: done,
-  signIn: done,
+  signIn: () => ok("signedIn" as const),
+  finishSignIn: () => ok(0),
   signOut: done,
   listSignInProviders: () => ok([]),
   signInMethods: () => ok({ signInLink: false }),
   requestSignInLink: done,
-  signInWithLink: done,
+  signInWithLink: () => ok({ next: "signedIn" as const, app: null }),
 };
 
 const open = async (
@@ -95,6 +97,7 @@ const open = async (
           scoreFiles: { versions: refused, upload: null, read: refused },
         },
       },
+      totp: refusedTotp,
       membership: {
         members: { ...gateway, ...members },
         copy: () => Promise.resolve(true),

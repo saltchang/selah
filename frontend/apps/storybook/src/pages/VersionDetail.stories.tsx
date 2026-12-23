@@ -4,7 +4,7 @@ import { useState } from "react";
 import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
-import { fails, membership, page, succeeds } from "./page";
+import { fails, membership, page, succeeds, totp } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["version"]["get"]>>;
 type VersionOfWork = Extract<Read, { ok: true }>["value"];
@@ -60,6 +60,7 @@ function VersionPage({ actions, isPanel }: VersionPageProps) {
     clientRouter({
       library: { ...library, ...actions },
       membership,
+      totp,
       signOut: succeeds,
       SignInScreen: () => <></>,
       guest: false,

@@ -3,6 +3,7 @@ import { canChangeMusicWorks } from "../domain/role";
 import type { IdentityGateway } from "./identity";
 import {
   authorizeApp,
+  finishSignIn,
   currentRole,
   listSignInProviders,
   requestSignInLink,
@@ -29,7 +30,16 @@ const recording = (result: Result<null>) => {
     };
   const gateway: IdentityGateway = {
     setPassword: answer("setPassword"),
-    signIn: answer("signIn"),
+    signIn: (...args: readonly string[]) => {
+      calls.push(["signIn", ...args]);
+      return Promise.resolve(
+        result.ok ? { ok: true as const, value: "needsCode" as const } : result,
+      );
+    },
+    finishSignIn: (code) => {
+      calls.push(["finishSignIn", code]);
+      return Promise.resolve({ ok: true, value: 9 });
+    },
     signOut: answer("signOut"),
     authorizeApp: (...args: readonly string[]) => {
       calls.push(["authorizeApp", ...args]);
@@ -50,7 +60,13 @@ const recording = (result: Result<null>) => {
       return Promise.resolve({ ok: true, value: "editor" });
     },
     requestSignInLink: answer("requestSignInLink"),
-    signInWithLink: answer("signInWithLink"),
+    signInWithLink: (token) => {
+      calls.push(["signInWithLink", token]);
+      return Promise.resolve({
+        ok: true,
+        value: { next: "signedIn", app: null },
+      });
+    },
   };
   return { calls, gateway };
 };
@@ -167,11 +183,25 @@ test("reads the sign-in methods, requests a link and signs in with it through th
   });
   expect(await signInWithLink(gateway)("t1")).toEqual({
     ok: true,
-    value: null,
+    value: { next: "signedIn", app: null },
   });
   expect(calls).toEqual([
     ["signInMethods"],
     ["requestSignInLink", "a@selah.test", app],
     ["signInWithLink", "t1"],
+  ]);
+});
+
+test("finishes a sign-in that needs a code through the gateway", async () => {
+  const { calls, gateway } = recording({ ok: true, value: null });
+
+  expect(await signIn(gateway)("a@selah.test", "correct horse")).toEqual({
+    ok: true,
+    value: "needsCode",
+  });
+  expect(await finishSignIn(gateway)("123456")).toEqual({ ok: true, value: 9 });
+  expect(calls).toEqual([
+    ["signIn", "a@selah.test", "correct horse"],
+    ["finishSignIn", "123456"],
   ]);
 });

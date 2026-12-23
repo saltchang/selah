@@ -7,7 +7,7 @@ const meta = {
   title: "Pages/SignIn",
   component: SignIn,
   args: {
-    signIn: succeeds,
+    signIn: () => Promise.resolve({ ok: true, value: "signedIn" }),
     requestSignInLink: succeeds,
     signInMethods: () =>
       Promise.resolve({ ok: true, value: { signInLink: true } }),
@@ -15,7 +15,7 @@ const meta = {
     offer: { signInLink: true, providers: ["google"] },
     notice: null,
     appSignIn: null,
-    onSignedIn: nothing,
+    onAccepted: nothing,
   },
 } satisfies Meta<typeof SignIn>;
 

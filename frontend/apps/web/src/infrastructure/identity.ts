@@ -1,33 +1,21 @@
 import type {
   AppSignInRequest,
   IdentityGateway,
+  SignInProvider,
+  SignInStep,
 } from "@selah/core/application/identity";
-import type { Result } from "@selah/core/application/result";
 import { createApiClient, type Fetch } from "@selah/api-client";
-import { done, failure, unreachable, type Answer } from "./problem";
+import { answered, done } from "./problem";
 
-const carried = async (
-  request: Readonly<
-    Promise<
-      Answer & {
-        data?: Readonly<{ code_challenge: string; state: string }>;
-      }
-    >
-  >,
-): Promise<Result<AppSignInRequest | null>> => {
-  try {
-    const { data, error, response } = await request;
-    if (!response.ok) return failure(response.status, error);
-    return {
-      ok: true,
-      value: data
-        ? { codeChallenge: data.code_challenge, state: data.state }
-        : null,
-    };
-  } catch {
-    return unreachable;
-  }
-};
+const stepOf = (status: number): SignInStep =>
+  status === 202 ? "needsCode" : "signedIn";
+
+const appSignInOf = (
+  request: Readonly<{ code_challenge: string; state: string }> | undefined,
+): AppSignInRequest | null =>
+  request
+    ? { codeChallenge: request.code_challenge, state: request.state }
+    : null;
 
 export const identityGateway = (
   baseUrl: string,
@@ -40,55 +28,33 @@ export const identityGateway = (
         client.POST("/api/v1/password-setup", { body: { token, password } }),
       ),
     signIn: (email, password) =>
-      done(client.POST("/api/v1/session", { body: { email, password } })),
+      answered(
+        client.POST("/api/v1/session", { body: { email, password } }),
+        (_data, status) => stepOf(status),
+      ),
+    finishSignIn: (code) =>
+      answered(
+        client.POST("/api/v1/session/totp", { body: { code } }),
+        (data) => data.recovery_codes_left,
+      ),
     signOut: () => done(client.DELETE("/api/v1/session")),
-    authorizeApp: async (codeChallenge) => {
-      try {
-        const { data, error, response } = await client.POST(
-          "/api/v1/app-authorizations",
-          { body: { code_challenge: codeChallenge } },
-        );
-        return data
-          ? { ok: true, value: data.code }
-          : failure(response.status, error);
-      } catch {
-        return unreachable;
-      }
-    },
-    signInProviders: async () => {
-      try {
-        const { data, error, response } = await client.GET(
-          "/api/v1/sign-in-providers",
-        );
-        return data
-          ? { ok: true, value: data.items }
-          : failure(response.status, error);
-      } catch {
-        return unreachable;
-      }
-    },
-    signInMethods: async () => {
-      try {
-        const { data, error, response } = await client.GET(
-          "/api/v1/sign-in-methods",
-        );
-        return data
-          ? { ok: true, value: { signInLink: data.sign_in_link } }
-          : failure(response.status, error);
-      } catch {
-        return unreachable;
-      }
-    },
-    currentRole: async () => {
-      try {
-        const { data, error, response } = await client.GET("/api/v1/me");
-        return data
-          ? { ok: true, value: data.role }
-          : failure(response.status, error);
-      } catch {
-        return unreachable;
-      }
-    },
+    authorizeApp: (codeChallenge) =>
+      answered(
+        client.POST("/api/v1/app-authorizations", {
+          body: { code_challenge: codeChallenge },
+        }),
+        (data) => data.code,
+      ),
+    signInProviders: () =>
+      answered(
+        client.GET("/api/v1/sign-in-providers"),
+        ({ items }: Readonly<{ items: readonly SignInProvider[] }>) => items,
+      ),
+    signInMethods: () =>
+      answered(client.GET("/api/v1/sign-in-methods"), (data) => ({
+        signInLink: data.sign_in_link,
+      })),
+    currentRole: () => answered(client.GET("/api/v1/me"), (data) => data.role),
     requestSignInLink: (email, app) =>
       done(
         client.POST("/api/v1/sign-in-links", {
@@ -104,8 +70,14 @@ export const identityGateway = (
         }),
       ),
     signInWithLink: (token) =>
-      carried(
+      answered(
         client.POST("/api/v1/sign-in-links/session", { body: { token } }),
+        (data, status) => ({
+          next: stepOf(status),
+          app: appSignInOf(
+            data && "code_challenge" in data ? data : data?.app_sign_in,
+          ),
+        }),
       ),
   };
 };

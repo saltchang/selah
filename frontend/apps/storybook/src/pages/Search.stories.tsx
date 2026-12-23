@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
-import { screen, spyOn } from "storybook/test";
+import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
-import { fails, membership, page, succeeds } from "./page";
+import type { SignOutAction } from "web/ui/SignOut";
+import { fails, membership, page, succeeds, totp } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["search"]>>;
 type SearchHit = Extract<Read, { ok: true }>["value"]["items"][number];
@@ -63,16 +64,18 @@ const finds =
   (items: readonly SearchHit[]): LibraryActions["search"] =>
   () =>
     Promise.resolve({ ok: true, value: { items, nextCursor: null } });
-const unreachable: LibraryActions["search"] = () =>
-  Promise.resolve({ ok: false, error: { kind: "unavailable" } });
+const unreachable = () =>
+  Promise.resolve({
+    ok: false as const,
+    error: { kind: "unavailable" as const },
+  });
 
-const library: Omit<LibraryActions, "search"> = {
+const library: Omit<LibraryActions, "search" | "role"> = {
   list: fails,
   get: fails,
   create: fails,
   update: fails,
   version: { get: fails, update: fails },
-  role: () => Promise.resolve({ ok: true, value: "editor" }),
   scoreFiles: { versions: fails, upload: null, read: fails },
   offline: {
     save: succeeds,
@@ -81,15 +84,28 @@ const library: Omit<LibraryActions, "search"> = {
   },
 };
 
-type SearchPageProps = Readonly<{ search: LibraryActions["search"] }>;
+type SearchPageProps = Readonly<{
+  search: LibraryActions["search"];
+  role?: "administrator" | "editor";
+  signOut?: SignOutAction;
+}>;
 
 /** The client at the URL of a search, with its own frame and routes. */
-function SearchPage({ search }: SearchPageProps) {
+function SearchPage({
+  search,
+  role = "editor",
+  signOut = succeeds,
+}: SearchPageProps) {
   const [router] = useState(() =>
     clientRouter({
-      library: { ...library, search },
+      library: {
+        ...library,
+        search,
+        role: () => Promise.resolve({ ok: true, value: role }),
+      },
+      totp,
       membership,
-      signOut: succeeds,
+      signOut,
       SignInScreen: () => <></>,
       guest: false,
       web: null,
@@ -122,6 +138,27 @@ const showsRetry: Story["play"] = async () => {
 };
 
 export const Default: Story = {};
+/** The top bar with the most links. Issue #123: it was wider than a page of 320 px in English. */
+export const Administrator: Story = {
+  args: { role: "administrator" },
+  play: async () => {
+    await screen.findByRole("link", { name: /^(後台|Administration)$/u });
+  },
+};
+export const AdministratorEnglish: Story = {
+  ...Administrator,
+  globals: { locale: "en" },
+};
+/** The top bar with its longest content. */
+export const SignOutFailedEnglish: Story = {
+  ...AdministratorEnglish,
+  args: { role: "administrator", signOut: unreachable },
+  play: async () => {
+    await screen.findByRole("link", { name: "Administration" });
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await screen.findByRole("alert");
+  },
+};
 export const Loading: Story = {
   args: { search: () => new Promise(() => {}) },
   play: async () => {

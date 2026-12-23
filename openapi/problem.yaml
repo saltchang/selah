@@ -62,7 +62,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     RateLimited:
-      description: The email or the client address sent too many requests.
+      description: The email, the client address or the member sent too many requests.
       headers:
         Retry-After:
           description: The seconds to wait before the next try.
