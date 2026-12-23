@@ -1,13 +1,13 @@
 use std::time::SystemTime;
 
 use application::error::PortFuture;
-use application::identity::SignInLinkStore;
+use application::identity::{FirstFactor, SignInLinkStore};
 use domain::audit::AuditEvent;
-use domain::identity::{Client, Email, TokenHash};
+use domain::identity::{Email, TokenHash};
 use domain::shared::{MemberId, SignInAttemptId};
 use time::OffsetDateTime;
 
-use super::{PgIdentityStore, insert_session};
+use super::{PgIdentityStore, insert_sign_in};
 use crate::job;
 use crate::postgres::port;
 
@@ -83,10 +83,10 @@ impl PgIdentityStore {
         &self,
         browser: TokenHash,
         link: TokenHash,
-        session: TokenHash,
+        token: TokenHash,
         event: AuditEvent,
-    ) -> Result<bool, sqlx::Error> {
-        let Some(member) = event.member else { return Ok(false) };
+    ) -> Result<Option<FirstFactor>, sqlx::Error> {
+        let Some(member) = event.member else { return Ok(None) };
         let mut transaction = self.pool.begin().await?;
         let used = sqlx::query_scalar!(
             "UPDATE sign_in_attempt SET used_at = $3
@@ -99,11 +99,11 @@ impl PgIdentityStore {
         .fetch_optional(&mut *transaction)
         .await?;
         if used.is_none() {
-            return Ok(false);
+            return Ok(None);
         }
-        insert_session(&mut transaction, member, session, Client::Web, event).await?;
+        let next = insert_sign_in(&mut transaction, member, token, event).await?;
         transaction.commit().await?;
-        Ok(true)
+        Ok(Some(next))
     }
 }
 
@@ -128,10 +128,10 @@ impl SignInLinkStore for PgIdentityStore {
         &self,
         browser: TokenHash,
         link: TokenHash,
-        session: TokenHash,
+        token: TokenHash,
         event: AuditEvent,
-    ) -> PortFuture<'_, bool> {
-        Box::pin(async move { port(self.use_attempt(browser, link, session, event).await) })
+    ) -> PortFuture<'_, Option<FirstFactor>> {
+        Box::pin(async move { port(self.use_attempt(browser, link, token, event).await) })
     }
 }
 

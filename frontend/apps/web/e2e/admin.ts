@@ -59,3 +59,11 @@ export const signIn = async (
   await page.getByLabel(/^密碼/).fill(typed);
   await page.getByRole("button", { name: "登入", exact: true }).click();
 };
+
+/** Waits for the sign-in page, because a navigation right after the click would cancel the request. */
+export const signOut = async (page: Page): Promise<void> => {
+  await page.getByRole("button", { name: "登出" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "登入" }),
+  ).toBeVisible();
+};

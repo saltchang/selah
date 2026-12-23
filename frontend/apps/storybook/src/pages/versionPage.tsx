@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
-import { fails, membership, succeeds } from "./page";
+import { fails, membership, succeeds, totp } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["version"]["get"]>>;
 type VersionOfWork = Extract<Read, { ok: true }>["value"];
@@ -79,6 +79,7 @@ export function VersionPage({ actions, isPanel, screen }: VersionPageProps) {
     clientRouter({
       library: { ...library, ...actions },
       membership,
+      totp,
       signOut: succeeds,
       SignInScreen: () => <></>,
       guest: false,

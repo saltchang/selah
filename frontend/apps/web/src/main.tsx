@@ -1,5 +1,6 @@
 import {
   authorizeApp,
+  finishSignIn,
   currentRole,
   listSignInProviders,
   requestSignInLink,
@@ -46,6 +47,7 @@ import {
   setupTokenOf,
   signInLinkTokenOf,
 } from "./infrastructure/setupLink";
+import { totpGateway } from "./infrastructure/totp";
 import { signInPageOf } from "./ui/signInPage";
 import { webApp } from "./ui/App";
 import "./styles.css";
@@ -98,6 +100,7 @@ const app = await webApp({
       },
     },
   },
+  totp: totpGateway(origin, apiFetch),
   membership: {
     members: memberGateway(origin, () => Promise.resolve(origin), apiFetch),
     copy: copyText,
@@ -106,6 +109,7 @@ const app = await webApp({
   identity: {
     setPassword: setPassword(gateway),
     signIn: signIn(gateway),
+    finishSignIn: finishSignIn(gateway),
     signOut: signOut(gateway, storage),
     listSignInProviders: listSignInProviders(gateway),
     signInMethods: signInMethods(gateway),

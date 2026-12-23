@@ -32,7 +32,13 @@
    cp .env.example .env
    ```
 
-3. 在 `.env` 設定這 4 個值：
+3. 驗證 image 來自本 repo 的 CI。這個指令需要 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 以上與登入 GitHub 的 [gh](https://cli.github.com/)，並印出簽章、build provenance 與 SBOM 各自的驗證結果。任何一項失敗時，指令以非 0 的 exit code 結束；這時不要執行這個 image。
+
+   ```sh
+   ./verify-release.sh X.Y.Z
+   ```
+
+4. 在 `.env` 設定這 5 個值：
 
    | 設定 | 值 |
    | --- | --- |
@@ -40,13 +46,14 @@
    | `POSTGRES_PASSWORD` | PostgreSQL 的 superuser 的密碼 |
    | `SELAH_MIGRATOR_PASSWORD` | Migration role 的密碼 |
    | `SELAH_APP_PASSWORD` | App role 的密碼 |
+   | `SELAH_TOTP_KEY` | [TOTP 金鑰](#totp-金鑰) |
 
    3 個密碼各用不同的值，只用英文字母與數字。`openssl rand -hex 32` 產生一個。
 
-4. 驗證 image 來自本 repo 的 CI。這個指令需要 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 以上與登入 GitHub 的 [gh](https://cli.github.com/)，並印出簽章、build provenance 與 SBOM 各自的驗證結果。任何一項失敗時，指令以非 0 的 exit code 結束；這時不要啟動這個 image。
+   以下列指令產生 TOTP 金鑰。把 `X.Y.Z` 換成第 1 步的版本號：
 
    ```sh
-   ./verify-release.sh X.Y.Z
+   docker run --rm ghcr.io/saltchang/selah:X.Y.Z generate-key
    ```
 
 5. 啟動 selah：
@@ -71,9 +78,20 @@
    docker compose run --rm --no-deps -T selah create-admin --email <管理者的 email>
    ```
 
-   這個指令印出一個設定連結，開頭是 `.env` 的 `SELAH_PUBLIC_URL`。設定連結只能用一次，30 分鐘後失效。管理者在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。管理者忘記密碼時，對同一個 email 再執行一次：selah 移除這位管理者的密碼與登入工作階段，再印出新的設定連結。
+   這個指令印出一個設定連結，開頭是 `.env` 的 `SELAH_PUBLIC_URL`。設定連結只能用一次，30 分鐘後失效。管理者在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。管理者忘記密碼時，對同一個 email 再執行一次：selah 移除這位管理者的密碼、TOTP、復原碼與登入工作階段，再印出新的設定連結。
 
 PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env` 的密碼不會改變 PostgreSQL 中的密碼：修改 `SELAH_MIGRATOR_PASSWORD` 使 migration 失敗，修改 `SELAH_APP_PASSWORD` 使 selah 無法連線。
+
+## TOTP 金鑰
+
+成員能在個人設定啟用 TOTP。selah 以 TOTP 金鑰加密每位成員的 TOTP secret。金鑰是 `.env` 的 `SELAH_TOTP_KEY`，參考部署把它傳給 selah 的 `auth.totp_key`。沒有金鑰或金鑰的格式錯誤時，selah 不啟動，並在 log 寫出 `auth.totp_key` 與 `selah generate-key`。
+
+把金鑰存在密碼管理工具，不要和備份放在一起。遺失金鑰或換成另一個金鑰時：
+
+- 已啟用 TOTP 的成員不能以 TOTP 碼登入。沒有任何方法能取回他們的 TOTP secret。
+- 成員能以復原碼登入，再於個人設定以另一個復原碼停用 TOTP，並重新啟用。
+- 沒有復原碼的管理者由維運者執行 `selah create-admin`。selah 移除這位管理者的 TOTP 與復原碼。
+- 沒有啟用 TOTP 的成員不受影響。
 
 ## Google 登入
 
@@ -141,41 +159,53 @@ Caddy 在 Docker 網路 `172.31.81.0/29` 上以固定位址 `172.31.81.2` 連到
    NEW=0.3.0
    ```
 
-2. 下載並解開新的發行版，再把設定複製到新的目錄：
+2. 下載並解開新的發行版：
 
    ```sh
    curl --fail --location --remote-name "https://github.com/saltchang/selah/releases/download/v$NEW/selah-deploy-$NEW.tar.gz"
    tar --extract --gzip --file "selah-deploy-$NEW.tar.gz"
+   ```
+
+3. 驗證新的 image，方法同[安裝](#安裝)的第 3 步：
+
+   ```sh
+   "selah-deploy-$NEW/verify-release.sh" "$NEW"
+   ```
+
+4. 舊的 `.env` 沒有 `SELAH_TOTP_KEY` 時，產生一個 [TOTP 金鑰](#totp-金鑰)並加進舊的 `.env`，讓[回退](#回退)後再次升級時沿用同一個金鑰：
+
+   ```sh
+   grep --quiet '^SELAH_TOTP_KEY=.' "selah-deploy-$OLD/.env" ||
+     printf '\nSELAH_TOTP_KEY=%s\n' "$(docker run --rm "ghcr.io/saltchang/selah:$NEW" generate-key)" >> "selah-deploy-$OLD/.env"
+   ```
+
+   把設定複製到新的目錄：
+
+   ```sh
    cp "selah-deploy-$OLD/.env" "selah-deploy-$NEW/"
    if [ -f "selah-deploy-$OLD/google.env" ]; then cp "selah-deploy-$OLD/google.env" "selah-deploy-$NEW/"; fi
    ```
 
-3. [備份](#備份)。指令最後印出 dump 的路徑；release notes 不允許以 image 回退時，回退要用這個 dump。
+5. [備份](#備份)。指令最後印出 dump 的路徑；release notes 不允許以 image 回退時，回退要用這個 dump。
 
    ```sh
    sudo "selah-deploy-$NEW/backup.sh" /var/backups/selah
    ```
 
-4. 驗證新的 image，方法同[安裝](#安裝)的第 4 步：
+6. 啟動新的發行版。Docker Compose 先執行新發行版的 migration，成功後才以新的 image 重新建立 selah 的 container。Migration 失敗時，指令以非 0 的 exit code 結束；這時照[回退](#回退)改回舊的發行版。
 
    ```sh
    cd "selah-deploy-$NEW"
-   ./verify-release.sh "$NEW"
-   ```
-
-5. 啟動新的發行版。Docker Compose 先執行新發行版的 migration，成功後才以新的 image 重新建立 selah 的 container。Migration 失敗時，指令以非 0 的 exit code 結束；這時照[回退](#回退)改回舊的發行版。
-
-   ```sh
    docker compose up --detach --wait
    ```
 
-6. 確認 selah 能服務。輸出 `200` 時，selah 以新的發行版服務：
+7. 確認 selah 能服務。輸出 `200` 時，selah 以新的發行版服務：
 
    ```sh
    curl --silent --output /dev/null --write-out '%{http_code}\n' http://127.0.0.1:8080/health/ready
    ```
 
-7. 讓每天的備份改用新目錄的 `backup.sh`：
+8. 讓每天的備份改用新目錄的 `backup.sh`：
 
    ```sh
    sudo crontab -l | sed "s|/selah-deploy-$OLD/backup.sh|/selah-deploy-$NEW/backup.sh|" | sudo crontab -
@@ -194,7 +224,9 @@ docker compose up --detach --wait --no-deps selah
 
 再次升級之前，在舊的目錄只以這個指令啟動 selah。
 
-Release notes 不允許以 image 回退到 `OLD` 時，舊的發行版不能在新的 schema 上執行。這時以舊的發行版還原升級前的備份。把 `<dump>` 換成升級第 3 步印出的路徑；舊的目錄沒有 `restore.sh` 時，先從新的目錄複製一份：
+舊的發行版不支援 [TOTP](../features/totp.md) 時，啟用 TOTP 的成員在回退後只以密碼、登入連結或 Google 就能登入。再次升級後，selah 恢復要求 TOTP 碼，但回退期間建立的登入工作階段仍然有效。
+
+Release notes 不允許以 image 回退到 `OLD` 時，舊的發行版不能在新的 schema 上執行。這時以舊的發行版還原升級前的備份。把 `<dump>` 換成升級第 5 步印出的路徑；舊的目錄沒有 `restore.sh` 時，先從新的目錄複製一份：
 
 ```sh
 cd "../selah-deploy-$OLD"

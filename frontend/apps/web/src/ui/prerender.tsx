@@ -30,6 +30,13 @@ export const renderSignInPage = async (
         scoreFiles: { versions: unused, upload: null, read: unused },
       },
     },
+    totp: {
+      status: unused,
+      enrol: unused,
+      activate: unused,
+      deactivate: unused,
+      regenerateRecoveryCodes: unused,
+    },
     membership: {
       members: {
         members: unused,
@@ -47,6 +54,7 @@ export const renderSignInPage = async (
     identity: {
       setPassword: unused,
       signIn: unused,
+      finishSignIn: unused,
       signOut: unused,
       listSignInProviders: unused,
       signInMethods: unused,

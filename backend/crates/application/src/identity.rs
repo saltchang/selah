@@ -16,10 +16,28 @@ pub mod membership;
 pub mod provider;
 mod sign_in_link;
 mod throttle;
+mod totp;
 
 use provider::SignInAttempt;
 pub use sign_in_link::{Mailer, SignInLinkStore, SignInLinks};
 pub use throttle::Throttle;
+pub use totp::{Enrolment, FinishedSignIn, NewSecret, Proof, Totp, TotpSecrets, TotpStatus, TotpStore};
+
+/// What the store did with a member who passed the first factor of a web sign-in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FirstFactor {
+    /// It started a session.
+    SignedIn,
+    /// The member enabled TOTP, so it stored a pending sign-in, which `Totp::finish_sign_in` turns into a session.
+    NeedsCode,
+}
+
+/// `token` belongs to a session or to a pending sign-in, as `next` tells.
+#[derive(Debug, PartialEq, Eq)]
+pub struct SignIn {
+    pub token: Token,
+    pub next: FirstFactor,
+}
 
 const SIGN_IN_FAILURE_LIMIT: usize = 5;
 const SIGN_IN_FAILURE_WINDOW: Duration = Duration::from_mins(15);
@@ -35,8 +53,8 @@ pub trait IdentityStore: Send + Sync {
     /// The administrator with this email. Creates the member when no member has the email, and fails with
     /// `AppError::Forbidden` when the member of the email has another role.
     fn administrator<'a>(&'a self, email: &'a Email) -> PortFuture<'a, MemberId>;
-    /// Removes the member's password, sessions, App authorization codes, linked provider accounts and earlier setup
-    /// links, then stores `link` as the member's setup link.
+    /// Removes the member's password, TOTP, recovery codes, sessions, pending sign-ins, App authorization codes, linked
+    /// provider accounts and earlier setup links, then stores `link` as the member's setup link.
     fn replace_credentials(
         &self,
         member: MemberId,
@@ -50,6 +68,9 @@ pub trait IdentityStore: Send + Sync {
     /// link is used or expired at the time of the event.
     fn set_password<'a>(&'a self, link: TokenHash, password_hash: &'a str, event: AuditEvent) -> PortFuture<'a, bool>;
     fn credential<'a>(&'a self, email: &'a Email) -> PortFuture<'a, Option<Credential>>;
+    /// Starts a web session with the token and writes the event when the member has not enabled TOTP. Otherwise stores
+    /// the token as a pending sign-in and writes no event.
+    fn sign_in(&self, member: MemberId, token: TokenHash, event: AuditEvent) -> PortFuture<'_, FirstFactor>;
     /// Stores a session of the client, created at the time of the event.
     fn start_session(
         &self,
@@ -182,13 +203,14 @@ impl Identity {
         was_set.then_some(()).ok_or(AppError::NotFound)
     }
 
-    /// Returns the token of a new session when the password matches the email's member.
+    /// Starts a session, or a pending sign-in for a member who enabled TOTP, when the password matches the email's
+    /// member.
     ///
     /// # Errors
     ///
     /// Returns `AppError::RateLimited` after 5 failures of the email in 15 minutes, `AppError::Unauthenticated` when
     /// the email and password do not match, or a port's error.
-    pub async fn sign_in(&self, email: &Email, password: &Password) -> Result<Token, AppError> {
+    pub async fn sign_in(&self, email: &Email, password: &Password) -> Result<SignIn, AppError> {
         let now = self.clock.now();
         self.throttle.admit(email, now).map_err(AppError::RateLimited)?;
         let credential = self.store.credential(email).await?;
@@ -201,9 +223,11 @@ impl Identity {
             self.audit.record(event(known, AuditAction::SignInFailed, now)).await?;
             return Err(AppError::Unauthenticated);
         };
-        let session = self.start_session(member, Client::Web, now).await?;
+        let token = self.tokens.generate();
+        let event = event(Some(member), AuditAction::SignInSucceeded, now);
+        let next = self.store.sign_in(member, self.tokens.hash(&token), event).await?;
         self.throttle.forgive(email, now);
-        Ok(session)
+        Ok(SignIn { token, next })
     }
 
     /// Returns a single-use App authorization code for the member of the web session. The code is valid for 5
@@ -236,14 +260,10 @@ impl Identity {
         let (member, _) = authorization
             .filter(|(_, challenge)| *challenge == expected)
             .ok_or(AppError::Unauthenticated)?;
-        self.start_session(member, Client::App, now).await
-    }
-
-    async fn start_session(&self, member: MemberId, client: Client, now: SystemTime) -> Result<Token, AppError> {
         let session = self.tokens.generate();
         let event = event(Some(member), AuditAction::SignInSucceeded, now);
         self.store
-            .start_session(member, self.tokens.hash(&session), client, event)
+            .start_session(member, self.tokens.hash(&session), Client::App, event)
             .await?;
         Ok(session)
     }

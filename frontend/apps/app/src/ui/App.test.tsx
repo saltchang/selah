@@ -1,3 +1,4 @@
+import type { TotpGateway } from "@selah/core/application/totp";
 import { activate } from "@selah/i18n";
 import {
   act,
@@ -54,6 +55,23 @@ const library = {
     }),
 } as unknown as LibraryActions;
 
+const unexpected = () =>
+  Promise.resolve({
+    ok: false as const,
+    error: { kind: "unexpected" as const },
+  });
+const totp: TotpGateway = {
+  status: () =>
+    Promise.resolve({
+      ok: true,
+      value: { enabled: true, recoveryCodesLeft: 8 },
+    }),
+  enrol: unexpected,
+  activate: unexpected,
+  deactivate: unexpected,
+  regenerateRecoveryCodes: unexpected,
+};
+
 const membership = {
   members: {
     heldInvitation: () =>
@@ -78,6 +96,7 @@ test("asks for the server URL on the first start", async () => {
   });
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -102,6 +121,7 @@ test("says how to type the server URL when the Rust process refuses it", async (
   });
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -125,6 +145,7 @@ test("opens the browser to sign in and shows the music works once the deep link 
   const { connection, emit } = connected({ signIn });
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -148,6 +169,7 @@ test("shows the music works at once when the member signed in before", async () 
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -164,6 +186,7 @@ test("asks the member to sign in again when the sign-in did not finish", async (
   const { connection, emit } = connected();
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -183,6 +206,7 @@ test("says when the App cannot open the browser", async () => {
   const { connection } = connected({ signIn: () => Promise.resolve(false) });
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -205,6 +229,7 @@ test("asks for an upgrade of the server when the server's release is too old for
   });
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -227,6 +252,7 @@ test("asks for an upgrade of the server when the server has no App sign-in at co
   };
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={{ ...outdated.connection, setServer }}
@@ -253,6 +279,7 @@ test("asks the member to sign in when the server ends the App session", async ()
   } as unknown as LibraryActions;
   render(
     <App
+      totp={totp}
       library={ended}
       membership={membership}
       connection={connection}
@@ -272,6 +299,7 @@ test("asks the member to sign in when the server revoked the session", async () 
   } as unknown as LibraryActions;
   render(
     <App
+      totp={totp}
       library={revoked}
       membership={membership}
       connection={connection}
@@ -286,6 +314,7 @@ test("stops listening to the Rust process when the App closes", async () => {
   const { connection, handlers } = connected();
   const { unmount } = render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -305,6 +334,7 @@ test("asks for an update of the App when the server's release is newer than the 
   });
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -324,6 +354,7 @@ test("signs the member out and shows the sign-in screen", async () => {
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -342,6 +373,7 @@ test("stays signed in and says why when the server cannot sign the member out", 
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -364,6 +396,7 @@ test("shows the page not found at the URL of a page that only the web client has
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}
@@ -375,11 +408,33 @@ test("shows the page not found at the URL of a page that only the web client has
   window.history.replaceState(null, "", "/");
 });
 
+test("opens the personal settings of a signed-in member", async () => {
+  window.history.replaceState(null, "", "/");
+  const { connection } = connected({ signedIn: () => Promise.resolve(true) });
+  render(
+    <App
+      totp={totp}
+      library={library}
+      membership={membership}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("link", { name: "Personal settings" }),
+  );
+
+  await heading("Personal settings");
+  expect(await screen.findByText("Recovery codes left: 8")).toBeDefined();
+});
+
 test("opens an invitation link without a sign-in, and offers no Google sign-in", async () => {
   window.history.replaceState(null, "", "/invitation");
   const { connection } = connected();
   render(
     <App
+      totp={totp}
       library={library}
       membership={membership}
       connection={connection}

@@ -22,6 +22,18 @@ paths:
     $ref: identity.yaml#/paths/password-setup
   /api/v1/session:
     $ref: identity.yaml#/paths/session
+  /api/v1/session/totp:
+    $ref: identity.yaml#/paths/session-totp
+  /api/v1/totp:
+    $ref: identity.yaml#/paths/totp
+  /api/v1/totp/enrolment:
+    $ref: identity.yaml#/paths/totp-enrolment
+  /api/v1/totp/activation:
+    $ref: identity.yaml#/paths/totp-activation
+  /api/v1/totp/deactivation:
+    $ref: identity.yaml#/paths/totp-deactivation
+  /api/v1/totp/recovery-codes:
+    $ref: identity.yaml#/paths/recovery-codes
   /api/v1/app-authorizations:
     $ref: identity.yaml#/paths/app-authorizations
   /api/v1/app-sessions:
@@ -74,7 +86,7 @@ components:
       type: apiKey
       in: cookie
       name: __Host-selah_session
-      description: The cookie of a web session, which `signIn` sets.
+      description: The cookie of a web session, which `signIn`, `signInWithLink`, `finishGoogleSignIn` and `finishSignIn` set.
     bearer:
       type: http
       scheme: bearer
