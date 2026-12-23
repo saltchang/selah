@@ -1,10 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { attach, choose } from "./fields";
+import { attach, choose, createListedWork, scorePdf } from "./fields";
 
 // One page drawn by e2e/scores/make-score-pdf.py: a JBIG2 staff on top and a JPEG 2000 color gradient below.
-
-const scorePdf = new URL("scores/jbig2-jpx.pdf", import.meta.url).pathname;
 
 interface Painted {
   readonly black: number;
@@ -43,17 +41,11 @@ const paintedShares = (page: Page): Promise<Painted> =>
   });
 
 const openScores = async (page: Page, title: string) => {
-  await page.goto("/");
-  await page
-    .getByRole("form", { name: "新增作品" })
-    .getByLabel("標題")
-    .fill(title);
-  await page.getByRole("button", { name: "新增", exact: true }).click();
-  const created = page.getByRole("region", { name: "在這個頁面新增的作品" });
-  await created.getByRole("button", { name: `「${title}」的樂譜` }).click();
+  const { list } = await createListedWork(page, title);
+  await list.getByRole("button", { name: `「${title}」的樂譜` }).click();
   return {
-    created,
-    form: created.getByRole("form", { name: "上傳 PDF 樂譜檔" }),
+    list,
+    form: list.getByRole("form", { name: "上傳 PDF 樂譜檔" }),
   };
 };
 
@@ -72,12 +64,12 @@ test("uploads a PDF score file and shows its JBIG2 and JPEG 2000 images under th
     const { pathname } = new URL(request.url());
     if (pathname.startsWith("/pdfjs/")) decoders.push(pathname);
   });
-  const { created, form } = await openScores(page, `E2E score ${Date.now()}`);
+  const { list, form } = await openScores(page, `E2E score ${Date.now()}`);
   await choose(page, form, "譜種", "五線譜");
   await attach(page, form, scorePdf);
   await form.getByRole("button", { name: "上傳" }).click();
   await expect(form.getByRole("status")).toHaveText("已上傳五線譜。");
-  await created.getByRole("button", { name: "閱讀五線譜" }).click();
+  await list.getByRole("button", { name: "閱讀五線譜" }).click();
 
   await expect(page.getByRole("img", { name: "第 1 頁" })).toBeVisible();
   const painted = await paintedShares(page);
@@ -103,7 +95,7 @@ test("rejects a score file that is not a PDF", async ({
 }: {
   readonly page: Page;
 }) => {
-  const { created, form } = await openScores(
+  const { list, form } = await openScores(
     page,
     `E2E not a score ${Date.now()}`,
   );
@@ -117,5 +109,5 @@ test("rejects a score file that is not a PDF", async ({
   await expect(form.getByRole("alert")).toHaveText(
     "請選擇不超過 50 MB 的 PDF 檔。",
   );
-  await expect(created.getByText("還沒有樂譜檔。")).toBeVisible();
+  await expect(list.getByText("還沒有樂譜檔。")).toBeVisible();
 });

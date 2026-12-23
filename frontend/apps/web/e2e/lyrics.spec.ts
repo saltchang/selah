@@ -33,9 +33,8 @@ const createLyrics = async (
   title: string,
   lyrics: readonly Section[],
 ) => {
-  await page.goto("/");
-  const created = await createWorkWithScore(page, title);
-  return describeVersion(page, created.getByRole("link", { name: title }), {
+  const list = await createWorkWithScore(page, title);
+  return describeVersion(page, list.getByRole("link", { name: title }), {
     language: "nan",
     lyrics,
   });

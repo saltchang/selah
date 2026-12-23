@@ -327,7 +327,7 @@ Spike 在規模上限的資料量下量到的最差 p95 見[決定總表](decisi
 ## 背景工作
 
 1. 背景工作存在 PostgreSQL 的 `job` 資料表，由 API server 內的 worker 執行。沒有另一個 worker container，也沒有訊息佇列。
-2. 工作種類：寄信，以及清理過期的資料（登入工作階段、邀請、使用事件、活動紀錄）。刪除沒有人使用的樂譜檔與清理上傳暫存檔不是 `job` 資料表的工作，而是每個 API server 內每小時執行一次的 task。兩個 API server 同時執行這個 task 時，資料列的鎖讓一個檔案只被刪除一次。
+2. 工作種類：寄信，以及清理過期的資料（登入工作階段、邀請、使用事件、活動紀錄）。刪除沒有人使用的樂譜檔、過期的 `Idempotency-Key` 與上傳暫存檔不是 `job` 資料表的工作，而是每個 API server 內每小時執行一次的 task。兩個 API server 同時執行這個 task 時，資料列的鎖讓一個檔案只被刪除一次。
 3. 每個工作都要能重複執行而結果不變。失敗時以 exponential backoff 重試；最後一次失敗後標為 `failed`，並計入 metrics。
 4. 多個 API server 同時執行時（如 rolling update），一個工作只由一個 worker 取得，一次定期工作只執行一次。
 
@@ -412,7 +412,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | 列表 | Cursor 分頁，`limit` 最多 50；server 不回傳總筆數。全部的主題，以及一件作品的主題、經文出處與相關的作品不分頁，因為 client 一次使用全部的項目 |
 | 部分更新 | `PATCH` 用 JSON Merge Patch（RFC 7396） |
 | 同時編輯 | Optimistic concurrency：每個曲庫 entity 與每份歌單有 `revision`，修改要帶 `If-Match`。沒帶時回 `428`，revision 過期時回 `412`，client 請成員重新載入。 |
-| Idempotency | 建立內容的 `POST` 接受 `Idempotency-Key` 標頭；server 保留 key 24 小時。加入作品的主題、經文出處與相關的作品時不用這個標頭，因為重送相同的內容不改變資料 |
+| Idempotency | 建立內容的 `POST` 接受 `Idempotency-Key` 標頭；server 保留 key 24 小時。建立作品與版本時，成員以同一個 key 送出不同的內容，server 回 `422`。加入作品的主題、經文出處與相關的作品時不用這個標頭，因為重送相同的內容不改變資料 |
 | Rate limit | 超過時回 `429` 與 `Retry-After` |
 
 ## 離線

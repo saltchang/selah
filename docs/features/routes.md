@@ -4,10 +4,11 @@
 
 ## Sub-features
 
-- `routes.urls`：`docs/architecture/design-system.md` 的 route 表中 Phase 0 的每個網址，以及 `/admin/members` 與 `/invitation`，顯示它的畫面。
+- `routes.urls`：`docs/architecture/design-system.md` 的 route 表中 Phase 0 的每個網址，以及 `/works/new`、`/admin/members` 與 `/invitation`，顯示它的畫面。
 - `routes.not-found`：不存在的網址顯示「找不到頁面」與回首頁的連結。Tauri App 在只有 web client 才有的網址也顯示它。
 - `routes.sign-in-return`：沒有登入的人開啟需要登入的網址時，client 在同一個網址顯示登入頁；登入後顯示原來的畫面。
 - `routes.admin`：管理者以外的成員開啟 `/admin/members` 時，client 前往 `/`。[membership.md](membership.md) 的 E2E 檢查它。
+- `routes.new-work`：管理者與編輯者以外的成員開啟 `/works/new` 時，畫面顯示「找不到頁面」。[create-and-delete.md](create-and-delete.md) 的 E2E 檢查它。
 - `routes.invitation`：Client 開啟 `/invitation#token=<token>` 後從網址移除 token。開啟沒有 token 的 `/invitation` 時，client 前往 `/`。
 - `routes.sign-in-failed`：第三方登入失敗時，client 在 `/` 顯示登入頁與失敗的訊息。
 - `routes.search-defaults`：網址的 search 參數不符合 schema 時，畫面以預設值顯示。

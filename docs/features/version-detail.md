@@ -16,7 +16,7 @@
 - `version-detail.audit`：每次修改在活動紀錄增加一筆 `version.updated`。這次修改改變編號時，這筆紀錄有舊的編號與新的編號。
 - `version-detail.states`：版本詳情有載入中、讀取失敗與找不到版本的畫面。讀取失敗的畫面有「再試一次」按鈕。沒有樂譜檔或版權聲明時，畫面寫出「還沒有樂譜檔。」或「還沒有版權聲明。」。
 - `version-detail.offline`：作品已存到裝置時，成員斷網後能開啟它的版本，看全部的欄位並打開已存的 PDF 樂譜檔。成員不能修改版本：「編輯」按鈕停用，或在斷網後才開啟 client 時不顯示。頁面寫出「目前離線。連線後才能修改作品與版本。」。
-- `version-detail.access`：`contributor` 與 `viewer` 看不到「編輯」按鈕。API 對他們的修改回 `403`。
+- `version-detail.access`：`contributor` 與 `viewer` 看不到「編輯」按鈕。API 對他們的修改回 `403`。只有管理者看到「刪除」，見[新增與刪除](create-and-delete.md)。
 
 ## How to get to it (user POV)
 

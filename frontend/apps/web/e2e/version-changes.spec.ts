@@ -72,10 +72,10 @@ test("closes the version and its work together, and returns the focus to the lis
   await page.keyboard.press("Escape");
 
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL(/\/search\?theme=/u);
   await expect(
     page
-      .getByRole("region", { name: "在這個頁面新增的作品" })
+      .getByRole("region", { name: "作品", exact: true })
       .getByRole("link", { name: title }),
   ).toBeFocused();
 });

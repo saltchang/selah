@@ -8,6 +8,12 @@ import {
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
+/** Opens the list of all the works, which also shows what the device keeps. */
+const openAllWorks = async (page: Page) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "載入更多" })).toBeVisible();
+};
+
 /** Creates a work with a PDF score file on the page, and resolves once the service worker keeps the app shell. */
 const createWorkWithScore = async (page: Page, title: string) => {
   await page.goto("/");
@@ -17,10 +23,12 @@ const createWorkWithScore = async (page: Page, title: string) => {
   return createScoredWork(page, title);
 };
 
+/** Saves a new work on the device, and opens the list of all the works. */
 const saveToDevice = async (page: Page, title: string) => {
   const created = await createWorkWithScore(page, title);
   await created.getByRole("button", { name: `把「${title}」存到裝置` }).click();
   await expect(created.getByText(`已把「${title}」存到裝置。`)).toBeVisible();
+  await openAllWorks(page);
 };
 
 // The number of works and score files in the device's offline storage.
@@ -91,10 +99,7 @@ test("opens the detail of a saved work offline, without its background and witho
 }) => {
   const title = `E2E offline detail ${Date.now()}`;
   await saveToDevice(page, title);
-  await page
-    .getByRole("region", { name: "在這個頁面新增的作品" })
-    .getByRole("link", { name: title })
-    .click();
+  await savedOnDevice(page).getByRole("link", { name: title }).click();
   const panel = page.getByRole("dialog", { name: title, exact: true });
   await expect(
     panel.getByRole("button", { name: "編輯", exact: true }),
@@ -207,6 +212,7 @@ test("says that a work is not available offline when the device cannot store it"
   await expect(created.getByRole("alert")).toHaveText(
     `「${title}」無法離線使用。`,
   );
+  await openAllWorks(page);
   await expect(
     savedOnDevice(page).getByText(title, { exact: true }),
   ).toHaveCount(0);
