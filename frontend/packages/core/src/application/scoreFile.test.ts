@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { maxScoreFileBytes } from "../domain/scoreFile";
+import { undescribedVersion } from "../domain/version";
 import type { ScoreFileReader, ScoreFileWriter, Sized } from "./scoreFile";
 import { listVersions, uploadScoreFile } from "./scoreFile";
 
@@ -7,7 +8,9 @@ const file = { id: "f1", scoreType: "staff", format: "pdf", size: 10 } as const;
 
 test("reads the versions of the work from the reader", async () => {
   const ids: string[] = [];
-  const versions = [{ id: "v1", catalogNumber: 7, scoreFiles: [file] }];
+  const versions = [
+    { ...undescribedVersion, id: "v1", catalogNumber: 7, scoreFiles: [file] },
+  ];
   const reader: ScoreFileReader = {
     versions: (id) => {
       ids.push(id);

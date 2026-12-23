@@ -1,6 +1,7 @@
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
+import { undescribedVersion } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
 import {
   act,
@@ -11,7 +12,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { IdentityActions } from "./routes";
 import type { AuthorizeAppAction } from "./AppSignIn";
@@ -64,6 +65,10 @@ const writes: Omit<LibraryActions, "list"> = {
   get: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
+  version: {
+    get: failing("unexpected"),
+    update: failing("unexpected"),
+  },
   role: () => Promise.resolve({ ok: true, value: "administrator" }),
   scoreFiles: {
     versions: failing("unexpected"),
@@ -157,6 +162,8 @@ const signInWithPassword = () => {
   fireEvent.click(screen.getByRole("button", { name: "登入" }));
 };
 
+// The first import of a lazy page can take longer than the 1 second that findBy waits.
+beforeAll(() => import("./MusicWorkList"));
 beforeEach(() => activate("zh-Hant-TW"));
 afterEach(cleanup);
 
@@ -758,6 +765,7 @@ test("sends the same idempotency key again after a failed create", async () => {
 });
 
 const savedVersion = {
+  ...undescribedVersion,
   id: "v1",
   catalogNumber: 7,
   scoreFiles: [{ id: "f1", scoreType: "staff", format: "pdf", size: 3 }],

@@ -23,6 +23,7 @@ const reads = [
     p99: 300,
   },
   { name: "get-music-work", p95: 100, p99: 250 },
+  { name: "get-version", p95: 100, p99: 250 },
   {
     name: "list-members",
     path: "/api/v1/members?limit=50",
@@ -43,6 +44,7 @@ const reads = [
   },
 ];
 const update = { name: "update-music-work", p95: 200, p99: 400 };
+const updateVersion = { name: "update-version", p95: 200, p99: 400 };
 const resend = { name: "resend-invitation", p95: 200, p99: 400 };
 const signIn = { name: "sign-in", p95: 500, p99: 1000 };
 
@@ -61,17 +63,20 @@ const atRate = (rate, run, timeUnit = "1s") => ({
 export const options = {
   scenarios: {
     reads: atRate(38, "read"),
-    updates: atRate(6, "updateOwnWork"),
-    resends: atRate(6, "resendOwnInvitation"),
+    updates: atRate(4, "updateOwnWork"),
+    versionUpdates: atRate(4, "updateOwnVersion"),
+    resends: atRate(4, "resendOwnInvitation"),
     signIns: atRate(15, "signInOnce", "1m"),
   },
   thresholds: Object.fromEntries([
     ["http_req_failed", ["rate==0"]],
     ["dropped_iterations", ["count==0"]],
-    ...[...reads, update, resend, signIn].map(({ name, p95, p99, metric }) => [
-      `${metric ?? "http_req_duration"}{operation:${name}}`,
-      [`p(95)<=${p95}`, `p(99)<=${p99}`],
-    ]),
+    ...[...reads, update, updateVersion, resend, signIn].map(
+      ({ name, p95, p99, metric }) => [
+        `${metric ?? "http_req_duration"}{operation:${name}}`,
+        [`p(95)<=${p95}`, `p(99)<=${p99}`],
+      ],
+    ),
   ]),
 };
 
@@ -110,6 +115,7 @@ const setupPaths = (cookie) => {
   if (uploaded.status !== 200) fail(`upload answered ${uploaded.status}`);
   return {
     "get-music-work": `/api/v1/music-works/${work.id}`,
+    "get-version": `/api/v1/versions/${version.id}`,
     "score-file-first-byte": `/api/v1/score-files/${uploaded.json("id")}/content`,
   };
 };
@@ -131,8 +137,9 @@ export function signInOnce() {
 
 const background = "A paragraph of the background.\n\n".repeat(30);
 
-// Each VU changes only the work it created, so no two requests race for one revision and none answers 412.
+// Each VU changes only the work or the version it created, so no two requests race for one revision and none answers 412.
 let ownWork = null;
+let ownVersion = null;
 
 const createOwnWork = (cookie) => {
   const created = http.post(
@@ -147,27 +154,54 @@ const createOwnWork = (cookie) => {
   return created.json();
 };
 
-export function updateOwnWork({ cookie }) {
-  ownWork ??= createOwnWork(cookie);
-  const changed = http.patch(
-    `${baseUrl}/api/v1/music-works/${ownWork.id}`,
-    JSON.stringify({
-      title: `perf ${exec.scenario.iterationInTest}`,
-      subtitle: "perf subtitle",
-      year: 1779,
-      background,
-      interpretation: background,
-    }),
+const createOwnVersion = (cookie) => {
+  const { id } = createOwnWork(cookie);
+  const listed = http.get(`${baseUrl}/api/v1/music-works/${id}/versions`, {
+    headers: { Cookie: cookie },
+    tags: { operation: "list-versions" },
+  });
+  if (listed.status !== 200) fail(`versions answered ${listed.status}`);
+  return listed.json("items")[0];
+};
+
+// Resolves to the record after the change, or to `own` when the server refused the change.
+const changed = (cookie, operation, path, own, change) => {
+  const response = http.patch(
+    `${baseUrl}${path}/${own.id}`,
+    JSON.stringify(change),
     {
       headers: {
         "Content-Type": "application/merge-patch+json",
-        "If-Match": `"${ownWork.revision}"`,
+        "If-Match": `"${own.revision}"`,
         Cookie: cookie,
       },
-      tags: { operation: update.name },
+      tags: { operation: operation.name },
     },
   );
-  if (changed.status === 200) ownWork = changed.json();
+  return response.status === 200 ? response.json() : own;
+};
+
+export function updateOwnWork({ cookie }) {
+  ownWork ??= createOwnWork(cookie);
+  ownWork = changed(cookie, update, "/api/v1/music-works", ownWork, {
+    title: `perf ${exec.scenario.iterationInTest}`,
+    subtitle: "perf subtitle",
+    year: 1779,
+    background,
+    interpretation: background,
+  });
+}
+
+export function updateOwnVersion({ cookie }) {
+  ownVersion ??= createOwnVersion(cookie);
+  ownVersion = changed(cookie, updateVersion, "/api/v1/versions", ownVersion, {
+    kind: "arrangement",
+    language: "zh-Hant",
+    key: "Eb",
+    time_signature: "3/4",
+    bpm: 60 + (exec.scenario.iterationInTest % 60),
+    copyright: background,
+  });
 }
 
 let ownInvitation = null;

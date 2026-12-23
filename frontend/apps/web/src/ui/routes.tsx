@@ -96,13 +96,16 @@ export interface Client {
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    /** True when the member opened the record from a list, which shows it in the side panel. */
-    readonly panel?: boolean;
+    /**
+     * How many records the member opened in the side panel, one from another, with this one. Closing the panel leaves
+     * them all. Absent on a page.
+     */
+    readonly panel?: number;
   }
 }
 
 interface LinkOptions {
-  readonly state?: { readonly panel: boolean };
+  readonly state?: { readonly panel: number };
   readonly resetScroll?: boolean;
 }
 
@@ -114,7 +117,7 @@ declare module "react-aria-components" {
 
 const offlineMessage: Message = /*i18n*/ {
   id: "offline.status",
-  message: "You are offline. Connect to change music works.",
+  message: "You are offline. Connect to change music works and versions.",
 };
 
 export const adminOfflineMessage: Message = /*i18n*/ {
@@ -170,9 +173,9 @@ function FocusOnNavigation() {
       const next = router.state.resolvedLocation;
       const opened = shown === undefined || next?.href === shown.href;
       // The side panel takes the focus when it opens, and gives it back to the link when it closes.
-      const panel = shown?.state.panel ?? next?.state.panel ?? false;
+      const panel = shown?.state.panel ?? next?.state.panel;
       shown = next;
-      if (opened || panel || focusHeading()) return;
+      if (opened || panel !== undefined || focusHeading()) return;
       waiting.observe(document.body, { childList: true, subtree: true });
     });
     return () => {
@@ -183,12 +186,54 @@ function FocusOnNavigation() {
   return null;
 }
 
+type PanelLocation = Readonly<{ state: Readonly<{ panel?: number }> }>;
+type PanelNavigation = Readonly<{
+  fromLocation?: PanelLocation;
+  toLocation: PanelLocation;
+}>;
+
+// The side panel of a record opened from another gives the focus back to a link of the closed record, so this gives it
+// to the link that opened the first one.
+function ReturnFocusOnClose() {
+  const router = useRouter();
+  useEffect(() => {
+    let opener: Element | null = null;
+    const isOpening = ({ fromLocation, toLocation }: PanelNavigation) =>
+      fromLocation?.state.panel === undefined &&
+      toLocation.state.panel !== undefined;
+    const giveBack = () => {
+      const link = opener;
+      opener = null;
+      if (document.activeElement !== document.body) return;
+      if (link instanceof HTMLElement) link.focus({ preventScroll: true });
+    };
+    const stopRemembering = router.subscribe(
+      "onBeforeNavigate",
+      (event: PanelNavigation) => {
+        if (isOpening(event)) opener = document.activeElement;
+      },
+    );
+    const stopReturning = router.subscribe(
+      "onResolved",
+      ({ toLocation }: PanelNavigation) => {
+        if (toLocation.state.panel === undefined)
+          requestAnimationFrame(giveBack);
+      },
+    );
+    return () => {
+      stopRemembering();
+      stopReturning();
+    };
+  }, [router]);
+  return null;
+}
+
 // The router restores the scroll position before a screen's data arrives when the client opens on a back navigation,
 // so this scrolls there once the page is tall enough, unless the member scrolls, presses or types first. It leaves the
 // page as it is under the side panel, which a scroll of the page closes.
 function RestoreScrollOnOpen() {
   const saved = useElementScrollRestoration({ getElement: () => window });
-  const isPanel = useOpenedWork() === "panel";
+  const isPanel = useOpenedRecord() === "panel";
   const [savedOnOpen] = useState(isPanel ? undefined : saved);
   useEffect(() => {
     if (savedOnOpen === undefined || savedOnOpen.scrollY === 0) return;
@@ -256,7 +301,7 @@ function Root() {
   const isMember =
     useMatch({ from: libraryRoute.id, shouldThrow: false }) !== undefined &&
     signIn === null;
-  const isRecordPage = useOpenedWork() === "page" && isMember;
+  const isRecordPage = useOpenedRecord() === "page" && isMember;
   const isManagePage = admin !== undefined && signIn === null;
   const pageOfflineMessage = isManagePage
     ? adminOfflineMessage
@@ -297,6 +342,7 @@ function Root() {
           <Outlet />
         </Shell>
         <FocusOnNavigation />
+        <ReturnFocusOnClose />
         <RestoreScrollOnOpen />
       </DesignSystemRouter>
     </SessionContext>
@@ -309,6 +355,7 @@ const MusicWorkList = lazy(() => import("./MusicWorkList"));
 const AdminMembers = lazy(() => import("./AdminMembers"));
 const AcceptInvitation = lazy(() => import("./AcceptInvitation"));
 const MusicWorkDetail = lazy(() => import("./MusicWorkDetail"));
+const VersionDetail = lazy(() => import("./VersionDetail"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
   component: Root,
@@ -332,19 +379,21 @@ const memberRoute = createRoute({
   },
 });
 
-/** How the URL shows a work: in the side panel over the list, as a full page, or not at all. */
-function useOpenedWork(): "panel" | "page" | null {
-  const work = useMatch({ from: workRoute.id, shouldThrow: false });
-  if (work === undefined) return null;
-  return work.context.isPanel ? "panel" : "page";
+/** How the URL shows a record: in the side panel over the list, as a full page, or not at all. */
+function useOpenedRecord(): "panel" | "page" | null {
+  const record = useMatch({ from: recordRoute.id, shouldThrow: false });
+  if (record === undefined) return null;
+  return record.context.panel > 0 ? "panel" : "page";
 }
 
-// The list and a work share this route, so the list stays as it is under the side panel.
+// The list and a record share this route, so the list stays as it is under the side panel.
 function Library(): ReactElement {
   const { library } = libraryRoute.useRouteContext();
   return (
     <>
-      {useOpenedWork() === "page" ? null : <MusicWorkList library={library} />}
+      {useOpenedRecord() === "page" ? null : (
+        <MusicWorkList library={library} />
+      )}
       <Outlet />
     </>
   );
@@ -361,9 +410,9 @@ const homeRoute = createRoute({
   path: "/",
 });
 
-const workRoute = createRoute({
+const recordRoute = createRoute({
   getParentRoute: () => libraryRoute,
-  path: "/works/$workId",
+  id: "record",
   // While the code of the detail loads, the list stays in view and keeps the focus, which returns to it on close.
   wrapInSuspense: true,
   // The router changes its location before its matches, so a screen that read the location would show the panel as a
@@ -371,25 +420,57 @@ const workRoute = createRoute({
   beforeLoad: ({
     location,
   }: {
-    readonly location: { readonly state: { readonly panel?: boolean } };
-  }) => ({ isPanel: location.state.panel === true }),
+    readonly location: { readonly state: { readonly panel?: number } };
+  }) => ({ panel: location.state.panel ?? 0 }),
+});
+
+/** Where the opened record shows, and how it closes: the panel to the list under it, and the page to `parent`. */
+const useRecordPlace = () => {
+  const router = useRouter();
+  const { panel } = recordRoute.useRouteContext();
+  return {
+    presentation: panel > 0 ? ("panel" as const) : ("page" as const),
+    // DetailLayout asks about unsaved changes before it closes the panel, so the blocker does not ask again.
+    close: (parent: string) =>
+      panel > 0
+        ? router.history.go(-panel, { ignoreBlocker: true })
+        : void router.navigate({ to: parent }),
+  };
+};
+
+const workRoute = createRoute({
+  getParentRoute: () => recordRoute,
+  path: "/works/$workId",
   component: function Work(): ReactElement {
     const { library } = workRoute.useRouteContext();
     const { workId } = workRoute.useParams();
-    const router = useRouter();
-    const isPanel = useOpenedWork() === "panel";
+    const { presentation, close } = useRecordPlace();
     return (
       <MusicWorkDetail
         key={workId}
         id={workId}
         library={library}
-        presentation={isPanel ? "panel" : "page"}
-        // DetailLayout asks about unsaved changes before it closes the panel, so the blocker does not ask again.
-        onClose={() =>
-          isPanel
-            ? router.history.back({ ignoreBlocker: true })
-            : void router.navigate({ to: "/" })
-        }
+        presentation={presentation}
+        onClose={() => close("/")}
+      />
+    );
+  },
+});
+
+const versionRoute = createRoute({
+  getParentRoute: () => recordRoute,
+  path: "/versions/$versionId",
+  component: function Version(): ReactElement {
+    const { library } = versionRoute.useRouteContext();
+    const { versionId } = versionRoute.useParams();
+    const { presentation, close } = useRecordPlace();
+    return (
+      <VersionDetail
+        key={versionId}
+        id={versionId}
+        library={library}
+        presentation={presentation}
+        onClose={(workId) => close(workId === null ? "/" : `/works/${workId}`)}
       />
     );
   },
@@ -612,7 +693,10 @@ const signInFailedRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   memberRoute.addChildren([
-    libraryRoute.addChildren([homeRoute, workRoute]),
+    libraryRoute.addChildren([
+      homeRoute,
+      recordRoute.addChildren([workRoute, versionRoute]),
+    ]),
     adminMembersRoute,
     appSignInRoute,
   ]),
@@ -632,8 +716,8 @@ export const clientRouter = (client: Client) =>
     scrollRestoration: ({
       location,
     }: {
-      readonly location: { readonly state: { readonly panel?: boolean } };
-    }) => location.state.panel !== true,
+      readonly location: { readonly state: { readonly panel?: number } };
+    }) => location.state.panel === undefined,
   });
 
 export type ClientRouter = ReturnType<typeof clientRouter>;

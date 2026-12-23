@@ -44,7 +44,9 @@ pub struct MusicWorkChange {
 }
 
 /// Reads a field that is present: `null` removes the value.
-fn field_change<'de, D: Deserializer<'de>, T: Deserialize<'de>>(deserializer: D) -> Result<FieldChange<T>, D::Error> {
+pub(crate) fn field_change<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<FieldChange<T>, D::Error> {
     Option::deserialize(deserializer).map(|value| value.map_or(FieldChange::Clear, FieldChange::Set))
 }
 
@@ -180,7 +182,7 @@ fn music_work_id(id: &str) -> Result<MusicWorkId, Problem> {
 }
 
 /// The text in Unicode NFC (docs/architecture/security.md#輸入驗證).
-fn nfc(text: &str) -> String {
+pub(crate) fn nfc(text: &str) -> String {
     text.nfc().collect()
 }
 
@@ -188,17 +190,9 @@ fn nfc(text: &str) -> String {
 fn work_change(body: MusicWorkChange) -> Result<WorkChange, Problem> {
     let mut errors = Vec::new();
     let title = parsed(body.title, "/title", &mut errors, |text| WorkTitle::parse(&nfc(&text)));
-    let title = match title {
-        FieldChange::Set(title) => Some(title),
-        FieldChange::Keep => None,
-        FieldChange::Clear => {
-            errors.push(FieldError::invalid("/title"));
-            None
-        }
-    };
     let prose = |text: String| Prose::parse(&nfc(&text));
     let change = WorkChange {
-        title,
+        title: required(title, "/title", &mut errors),
         subtitle: parsed(body.subtitle, "/subtitle", &mut errors, |text| {
             Subtitle::parse(&nfc(&text))
         }),
@@ -214,7 +208,7 @@ fn work_change(body: MusicWorkChange) -> Result<WorkChange, Problem> {
 }
 
 /// The field with its value parsed. An invalid value adds an error at `pointer` and changes nothing.
-fn parsed<T, U>(
+pub(crate) fn parsed<T, U>(
     field: FieldChange<T>,
     pointer: &str,
     errors: &mut Vec<FieldError>,
@@ -234,14 +228,26 @@ fn parsed<T, U>(
     )
 }
 
+/// The new value of a field that is never empty. Removing the value adds an error at `pointer`.
+pub(crate) fn required<T>(field: FieldChange<T>, pointer: &str, errors: &mut Vec<FieldError>) -> Option<T> {
+    match field {
+        FieldChange::Set(value) => Some(value),
+        FieldChange::Keep => None,
+        FieldChange::Clear => {
+            errors.push(FieldError::invalid(pointer));
+            None
+        }
+    }
+}
+
 /// The body with the revision as the `ETag` that a change sends back in `If-Match`.
-fn with_etag(revision: Revision, body: impl Serialize) -> impl IntoResponse {
+pub(crate) fn with_etag(revision: Revision, body: impl Serialize) -> impl IntoResponse {
     let etag = format!("\"{}\"", revision.0);
     ([(ETAG, etag)], Json(body))
 }
 
 /// The revision of a strong `If-Match` value such as `"3"`. Any other value matches no revision.
-fn if_match(headers: &HeaderMap) -> Result<Revision, Problem> {
+pub(crate) fn if_match(headers: &HeaderMap) -> Result<Revision, Problem> {
     let value = headers.get(IF_MATCH).ok_or_else(Problem::precondition_required)?;
     value
         .to_str()

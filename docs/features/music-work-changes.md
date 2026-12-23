@@ -6,7 +6,7 @@
 
 - `music-work-changes.create`：作品列表頁的「新增作品」表單建立一件作品。頁面寫出「已新增「<標題>」。」，並把作品列在「在這個頁面新增的作品」。
 - `music-work-changes.edit`：成員在作品詳情改標題並按「儲存」後，作品列表與「在這個頁面新增的作品」顯示新的標題。
-- `music-work-changes.first-version`：`POST /api/v1/music-works` 回 `201`、`ETag` 與 `Location`，並建立作品的第一個版本。版本的編號是建立前最大的編號加 1。
+- `music-work-changes.first-version`：`POST /api/v1/music-works` 回 `201`、`ETag` 與 `Location`，並建立作品的第一個版本。版本的編號是建立前最大的編號加 1。編號 2,147,483,647 已被使用時，版本的編號是較小的未使用編號。
 - `music-work-changes.read`：`GET /api/v1/music-works/<id>` 回 `200`、`ETag` 與這件作品。沒有作品有這個 ID 時回 `404`。`Location` 指向這個網址。
 - `music-work-changes.concurrency`：`PATCH /api/v1/music-works/<id>` 沒有 `If-Match` 時回 `428`；`If-Match` 不是目前的 revision 時回 `412`。Web client 收到 `412` 時請成員重新載入。重新載入後，作品詳情與「在這個頁面新增的作品」顯示其他人的修改，成員可以再修改並儲存。
 - `music-work-changes.idempotency`：同一位成員在 24 小時內以同一個 `Idempotency-Key` 重送建立的請求時，server 回同一件作品，不建立第二件。
@@ -32,6 +32,7 @@ Preconditions:
 
 - **在 web 表單建立與修改**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e`。`creates a music work and changes its details in the side panel` 通過：頁面寫出「已新增「E2E work <時間>」。」；在 side panel 改名、儲存並關閉後，「在這個頁面新增的作品」顯示 `E2E work <時間> renamed · 1 個版本`；`GET /api/v1/music-works` 的所有頁有新標題，沒有舊標題；axe 沒有回報違規。`reads back a created work that someone else changed first (#15)` 通過：以 API 改名後，在 side panel 儲存的修改顯示「這件作品已被修改」與「重新載入」；按「重新載入」後標題是 `E2E stale work <時間> theirs`；再修改、儲存並關閉後，列表顯示 `E2E stale work <時間> mine · 1 個版本`。
 - **第一個版本的編號**：先執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --tuples-only --command "SELECT max(catalog_number) FROM version"`。再執行 `curl -sS -D - -H 'Content-Type: application/json' -d '{"title":"Scenario work"}' http://127.0.0.1:18080/api/v1/music-works`。回應是 `201`，有 `etag: "1"` 與 `location: /api/v1/music-works/<id>`，body 的 `version_count` 是 `1`。以 `--command "SELECT catalog_number FROM version WHERE music_work_id = '<id>'"` 查到的編號是先前的最大值加 1。執行 `curl -sS -D - http://127.0.0.1:18080<location>`，回應是 `200`、`etag: "1"` 與同一件作品。把 `<id>` 的最後一個字元換掉再送一次，回應是 `404`。
+- **最大的編號已被使用**：以 `PATCH /api/v1/versions/<id>` 把一個版本的 `catalog_number` 改為 `2147483647`，回應是 `200`。再以上一個 scenario 的 `POST` 新增作品。回應是 `201`，以同一個查詢讀到的編號小於 `2147483647`，而且沒有其他版本使用它。執行後把該版本的編號改回原來的值。
 - **同時編輯**：對上一個 scenario 的作品執行 `curl -sS -D - -X PATCH -H 'Content-Type: application/merge-patch+json' -d '{"title":"Renamed"}' http://127.0.0.1:18080/api/v1/music-works/<id>`，回應是 `428`。加上 `-H 'If-Match: "1"'` 再送一次，回應是 `200` 與 `etag: "2"`。以 `If-Match: "1"` 再送一次，回應是 `412`，body 的 `type` 是 `/problems/precondition-failed`。
 - **重送建立的請求**：執行兩次 `curl -sS -H 'Content-Type: application/json' -H 'Idempotency-Key: scenario-key-<時間>' -d '{"title":"Idempotent work"}' http://127.0.0.1:18080/api/v1/music-works`。兩個回應的 `id` 相同。`SELECT count(*) FROM music_work WHERE title = 'Idempotent work'` 是 `1`。
 - **契約外的欄位與無法解析的 JSON**：執行 `curl -sS -D - -H 'Content-Type: application/json' -d '{"title":"x","lyrics":"y"}' http://127.0.0.1:18080/api/v1/music-works`，回應是 `422`，body 的 `type` 是 `/problems/validation`。以 `-d '{"title":'` 再送一次，回應是 `400`，body 的 `type` 是 `/problems/bad-request`。兩個回應的 `content-type` 都是 `application/problem+json`。執行後 `SELECT count(*) FROM music_work WHERE title = 'x'` 是 `0`。

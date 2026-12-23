@@ -248,6 +248,10 @@ msgid "error.alreadyExists"
 msgstr "selah already has this."
 
 #. js-lingui-explicit-id
+msgid "error.catalogNumberTaken"
+msgstr "Another version already has this number."
+
+#. js-lingui-explicit-id
 msgid "error.conflict"
 msgstr "Someone else changed this in the meantime. The page now shows their change. Try again."
 
@@ -488,6 +492,14 @@ msgid "library.createMusicWork.title"
 msgstr "New music work"
 
 #. js-lingui-explicit-id
+msgid "library.language.hak"
+msgstr "Hakka Chinese"
+
+#. js-lingui-explicit-id
+msgid "library.language.nan"
+msgstr "Min Nan Chinese"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.background"
 msgstr "Background"
 
@@ -700,6 +712,118 @@ msgid "library.updateMusicWork.unsaved"
 msgstr "Changes not saved"
 
 #. js-lingui-explicit-id
+msgid "library.version.bpm"
+msgstr "BPM"
+
+#. js-lingui-explicit-id
+msgid "library.version.catalogNumber"
+msgstr "Catalog number"
+
+#. js-lingui-explicit-id
+msgid "library.version.copyright"
+msgstr "Copyright notice"
+
+#. js-lingui-explicit-id
+msgid "library.version.invalidBpm"
+msgstr "Enter a whole number from 20 to 400."
+
+#. js-lingui-explicit-id
+msgid "library.version.invalidCatalogNumber"
+msgstr "Enter a whole number from 1 to 2,147,483,647."
+
+#. js-lingui-explicit-id
+msgid "library.version.invalidKey"
+msgstr "Enter a key, such as C, Eb or F#m."
+
+#. js-lingui-explicit-id
+msgid "library.version.invalidTimeSignature"
+msgstr "Enter a time signature, such as 4/4 or 6/8."
+
+#. js-lingui-explicit-id
+msgid "library.version.key"
+msgstr "Key"
+
+#. js-lingui-explicit-id
+msgid "library.version.kind"
+msgstr "Version type"
+
+#. js-lingui-explicit-id
+msgid "library.version.language"
+msgstr "Language"
+
+#. js-lingui-explicit-id
+msgid "library.version.loading"
+msgstr "Loading the version…"
+
+#. js-lingui-explicit-id
+msgid "library.version.name"
+msgstr "Version"
+
+#. js-lingui-explicit-id
+msgid "library.version.notFilledIn"
+msgstr "Not filled in"
+
+#. js-lingui-explicit-id
+msgid "library.version.notFound"
+msgstr "selah cannot find this version."
+
+#. js-lingui-explicit-id
+msgid "library.version.openScore"
+msgstr "Open score"
+
+#. js-lingui-explicit-id
+msgid "library.version.openScoreOfType"
+msgstr "Open score: {type}"
+
+#. js-lingui-explicit-id
+msgid "library.version.scores"
+msgstr "Scores"
+
+#. js-lingui-explicit-id
+msgid "library.version.stale"
+msgstr "Someone changed this version, and your changes are not saved. Reload shows the latest content and discards your changes."
+
+#. js-lingui-explicit-id
+msgid "library.version.timeSignature"
+msgstr "Time signature"
+
+#. js-lingui-explicit-id
+msgid "library.version.title"
+msgstr "{title}, catalog number {number}"
+
+#. js-lingui-explicit-id
+msgid "library.versionGroup.arrangement"
+msgstr "Arrangements"
+
+#. js-lingui-explicit-id
+msgid "library.versionGroup.language"
+msgstr "Language versions"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.arrangement"
+msgstr "Arrangement"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.arrangementMark"
+msgstr "A"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.recording"
+msgstr "Recording"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.recordingMark"
+msgstr "R"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.translation"
+msgstr "Translation"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.translationMark"
+msgstr "T"
+
+#. js-lingui-explicit-id
 msgid "offline.notSaved"
 msgstr "“{title}” is not available offline."
 
@@ -717,7 +841,7 @@ msgstr "Saved scores of “{title}”"
 
 #. js-lingui-explicit-id
 msgid "offline.status"
-msgstr "You are offline. Connect to change music works."
+msgstr "You are offline. Connect to change music works and versions."
 
 #. js-lingui-explicit-id
 msgid "offline.title"

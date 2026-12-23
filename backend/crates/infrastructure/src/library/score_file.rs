@@ -3,8 +3,8 @@ use std::time::SystemTime;
 use application::error::{AppError, PortFuture};
 use application::library::score_file::{ScoreFileRepository, ScoreFileStore, Upload};
 use domain::audit::AuditEvent;
-use domain::library::{ContentHash, ScoreFile, ScoreFormat, ScoreType, VersionSummary};
-use domain::shared::{MusicWorkId, ScoreFileId, VersionId};
+use domain::library::{ContentHash, ScoreFile, ScoreFormat, ScoreType};
+use domain::shared::{ScoreFileId, VersionId};
 use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -20,23 +20,13 @@ pub struct PgScoreFileRepository {
     pool: PgPool,
 }
 
-struct Row {
-    id: Uuid,
-    version_id: Uuid,
-    score_type: String,
-    format: String,
-    sha256: Vec<u8>,
-    size: i64,
-}
-
-struct VersionRow {
-    id: Uuid,
-    catalog_number: i32,
-    file_id: Option<Uuid>,
-    score_type: Option<String>,
-    format: Option<String>,
-    sha256: Option<Vec<u8>>,
-    size: Option<i64>,
+pub(super) struct Row {
+    pub(super) id: Uuid,
+    pub(super) version_id: Uuid,
+    pub(super) score_type: String,
+    pub(super) format: String,
+    pub(super) sha256: Vec<u8>,
+    pub(super) size: i64,
 }
 
 impl PgScoreFileRepository {
@@ -103,37 +93,6 @@ impl PgScoreFileRepository {
         .await
         .map_err(|error| to_app_error(&error))?;
         score_file(&row.ok_or(AppError::NotFound)?)
-    }
-
-    async fn of_work(&self, work: MusicWorkId) -> Result<Vec<VersionSummary>, AppError> {
-        let rows = sqlx::query_as!(
-            VersionRow,
-            r#"SELECT v.id, v.catalog_number, f.id AS "file_id?", f.score_type AS "score_type?",
-                   f.format AS "format?", f.sha256 AS "sha256?", s.size AS "size?"
-               FROM version v
-               LEFT JOIN score_file f ON f.version_id = v.id
-               LEFT JOIN stored_file s ON s.sha256 = f.sha256
-               WHERE v.music_work_id = $1
-               ORDER BY v.catalog_number, f.score_type, f.format"#,
-            work.as_uuid(),
-        )
-        .fetch_all(&self.pool)
-        .await
-        .map_err(|error| to_app_error(&error))?;
-        if rows.is_empty() && !self.work_exists(work).await? {
-            return Err(AppError::NotFound);
-        }
-        rows.iter().try_fold(Vec::new(), add_version_row)
-    }
-
-    async fn work_exists(&self, work: MusicWorkId) -> Result<bool, AppError> {
-        sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM music_work WHERE id = $1) AS "exists!""#,
-            work.as_uuid()
-        )
-        .fetch_one(&self.pool)
-        .await
-        .map_err(|error| to_app_error(&error))
     }
 
     async fn delete_unused(
@@ -209,7 +168,7 @@ fn content_hash(bytes: &[u8]) -> Result<ContentHash, AppError> {
         .map_err(|_| AppError::Unexpected("a stored file has a hash that is not 32 bytes".to_owned()))
 }
 
-fn score_file(row: &Row) -> Result<ScoreFile, AppError> {
+pub(super) fn score_file(row: &Row) -> Result<ScoreFile, AppError> {
     let invalid = |what: &str| AppError::Unexpected(format!("score file {} has an invalid {what}", row.id));
     Ok(ScoreFile {
         id: ScoreFileId::new(row.id),
@@ -219,34 +178,6 @@ fn score_file(row: &Row) -> Result<ScoreFile, AppError> {
         hash: content_hash(&row.sha256)?,
         size: u64::try_from(row.size).map_err(|_| invalid("size"))?,
     })
-}
-
-/// Adds the row's version, or its score file to the version before, which the rows' order puts last.
-fn add_version_row(mut versions: Vec<VersionSummary>, row: &VersionRow) -> Result<Vec<VersionSummary>, AppError> {
-    let file = match (&row.file_id, &row.score_type, &row.format, &row.sha256, row.size) {
-        (Some(id), Some(score_type), Some(format), Some(sha256), Some(size)) => Some(score_file(&Row {
-            id: *id,
-            version_id: row.id,
-            score_type: score_type.clone(),
-            format: format.clone(),
-            sha256: sha256.clone(),
-            size,
-        })?),
-        _ => None,
-    };
-    if versions.last().is_none_or(|last| last.id.as_uuid() != row.id) {
-        let catalog_number = u32::try_from(row.catalog_number)
-            .map_err(|_| AppError::Unexpected(format!("version {} has an invalid catalog number", row.id)))?;
-        versions.push(VersionSummary {
-            id: VersionId::new(row.id),
-            catalog_number,
-            score_files: Vec::new(),
-        });
-    }
-    if let (Some(file), Some(version)) = (file, versions.last_mut()) {
-        version.score_files.push(file);
-    }
-    Ok(versions)
 }
 
 impl ScoreFileRepository for PgScoreFileRepository {
@@ -261,10 +192,6 @@ impl ScoreFileRepository for PgScoreFileRepository {
 
     fn find(&self, id: ScoreFileId) -> PortFuture<'_, ScoreFile> {
         Box::pin(self.one(id))
-    }
-
-    fn versions(&self, work: MusicWorkId) -> PortFuture<'_, Vec<VersionSummary>> {
-        Box::pin(self.of_work(work))
     }
 
     fn sweep<'a>(

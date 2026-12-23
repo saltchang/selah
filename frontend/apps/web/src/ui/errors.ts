@@ -20,6 +20,10 @@ export const errors: Record<AppErrorKind, Message> = {
     id: "error.alreadyExists",
     message: "selah already has this.",
   },
+  catalogNumberTaken: /*i18n*/ {
+    id: "error.catalogNumberTaken",
+    message: "Another version already has this number.",
+  },
   conflict: /*i18n*/ {
     id: "error.conflict",
     message:

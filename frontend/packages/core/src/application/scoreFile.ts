@@ -2,8 +2,8 @@ import {
   maxScoreFileBytes,
   type ScoreFile,
   type ScoreType,
-  type Version,
 } from "../domain/scoreFile";
+import type { Version } from "../domain/version";
 import type { Result } from "./result";
 
 export interface Sized {

@@ -7,6 +7,7 @@ export const routeStories: Readonly<Record<RoutePath, string>> = {
   "/": "pages-musicworklist--default",
   "/admin/members": "pages-adminmembers--default",
   "/works/$workId": "pages-musicworkdetail--default",
+  "/versions/$versionId": "pages-versiondetail--default",
   "/app-sign-in": "pages-appsignin--default",
   "/invitation": "pages-acceptinvitation--default",
   "/setup-password": "pages-setpassword--default",
