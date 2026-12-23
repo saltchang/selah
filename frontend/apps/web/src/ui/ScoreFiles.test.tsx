@@ -8,7 +8,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { ScoreFileActions } from "./ScoreFiles";
 import { refusedMembership } from "./testMembership";
@@ -119,6 +119,8 @@ const upload = async (name: string, bytes = "%PDF-1.7", type = "lead") => {
   fireEvent.submit(form);
 };
 
+// The first import of a lazy page can take longer than the 1 second that findBy waits.
+beforeAll(() => import("./MusicWorkList"));
 beforeEach(() => activate("zh-Hant-TW"));
 afterEach(cleanup);
 

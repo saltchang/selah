@@ -12,7 +12,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { IdentityActions } from "./routes";
 import type { AuthorizeAppAction } from "./AppSignIn";
@@ -162,6 +162,8 @@ const signInWithPassword = () => {
   fireEvent.click(screen.getByRole("button", { name: "登入" }));
 };
 
+// The first import of a lazy page can take longer than the 1 second that findBy waits.
+beforeAll(() => import("./MusicWorkList"));
 beforeEach(() => activate("zh-Hant-TW"));
 afterEach(cleanup);
 

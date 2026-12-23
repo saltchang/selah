@@ -12,7 +12,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { refusedMembership } from "./testMembership";
@@ -125,6 +125,10 @@ class NoIntersections {
   readonly disconnect = () => undefined;
 }
 
+// The first import of a lazy page can take longer than the 1 second that findBy waits.
+beforeAll(() =>
+  Promise.all([import("./MusicWorkList"), import("./MusicWorkDetail")]),
+);
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", NoIntersections);
   return activate("zh-Hant-TW");
