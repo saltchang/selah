@@ -11,12 +11,6 @@ const createWork = async (page: Page, title: string) => {
     data: { title },
   });
   expect(created.status()).toBe(201);
-  const { id } = (await created.json()) as { readonly id: string };
-  const listed = await page.request.get(`/api/v1/music-works/${id}/versions`);
-  const { items } = (await listed.json()) as {
-    readonly items: readonly { readonly catalog_number: number }[];
-  };
-  return { id, number: items[0]?.catalog_number ?? 0 };
 };
 
 const searchFor = async (page: Page, text: string) => {

@@ -40,9 +40,10 @@ CREATE TABLE search_document (
 
 -- Triggers write the documents, because the server of the previous release also writes works and versions on this schema,
 -- during the upgrade and after a return to its image. They exist before the documents of the existing data are written,
--- and they lock the tables, so no write falls between the two.
+-- and they lock the tables, so no write falls between the two. The function has the rights of its owner, because the
+-- writes that waited for this migration run before `selah migrate` grants the app role its rights on the new table.
 CREATE FUNCTION write_search_document() RETURNS trigger
-LANGUAGE plpgsql
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 AS $$
 BEGIN
     INSERT INTO search_document (target_id, music_work_id, version_id, content)

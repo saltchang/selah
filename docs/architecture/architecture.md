@@ -105,7 +105,7 @@ flowchart TB
 
 每個 crate 在 `src/` 正下方為每個 [bounded context](README.md#bounded-context) 建一個模組：`library`、`planning`、`feedback`、`identity`、`search`、`audit`、`analytics`，另有只放 ID 型別的 `shared`。
 
-1. 一個 context 模組只匯入 `shared` 的 ID 型別，以及 `search` 與 `audit` 的 port。
+1. 一個 context 模組只匯入 `shared` 的 ID 型別，以及 `audit` 的 port。
 2. use case 需要其他 context 的資料時呼叫自己 context 定義的 port；adapter 以唯讀查詢實作它。例：`planning` 透過一個 port 確認版本存在。
 3. CI 以架構測試檢查規則 1。
 
@@ -271,7 +271,7 @@ selah/
 | 用途 | 寫法 | 例子 |
 | --- | --- | --- |
 | domain 的值與規則 | 不可變的值與純函式。value object 只能由回傳 `Result` 的解析函式建立，所以不合法的值不存在。 | `WorkTitle::parse` |
-| 狀態改變 | 方法取得 entity 的所有權，回傳新的 entity 與 domain event。use case 儲存 entity，並把 domain event 交給活動紀錄與搜尋的 port。 | `playlist.add_item(...) -> (Playlist, PlaylistItemAdded)` |
+| 狀態改變 | 方法取得 entity 的所有權，回傳新的 entity 與 domain event。use case 儲存 entity，並把 domain event 交給活動紀錄的 port。 | `playlist.add_item(...) -> (Playlist, PlaylistItemAdded)` |
 | 對外的邊界 | port 用 trait，每種技術一個 adapter；用組合，不用繼承。 | `MusicWorkRepository`、`ScoreFileStore`、`Mailer`、`Clock` |
 | 集合處理 | iterator 與 `Option`、`Result` 的 combinator | 搜尋結果依語言分組版本 |
 
