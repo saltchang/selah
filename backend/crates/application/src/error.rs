@@ -13,6 +13,8 @@ pub enum AppError {
     SessionRevoked,
     /// The actor may read the resource but not change it.
     Forbidden,
+    /// The change breaks a rule about other resources, such as one member per email.
+    Conflict,
     /// The change names a revision that is no longer the resource's current one.
     PreconditionFailed,
     /// Another version has the catalog number.

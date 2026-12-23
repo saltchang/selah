@@ -131,6 +131,14 @@ impl Problem {
         )
     }
 
+    pub const fn conflict() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "/problems/conflict",
+            "The change conflicts with another resource.",
+        )
+    }
+
     pub const fn precondition_failed() -> Self {
         Self::new(
             StatusCode::PRECONDITION_FAILED,
@@ -192,6 +200,7 @@ impl From<AppError> for Problem {
             AppError::Unauthenticated => Self::unauthenticated(),
             AppError::SessionRevoked => Self::session_revoked(),
             AppError::Forbidden => Self::forbidden(),
+            AppError::Conflict => Self::conflict(),
             AppError::PreconditionFailed => Self::precondition_failed(),
             AppError::RateLimited(retry_after) => Self::rate_limited(retry_after),
             AppError::TooLarge => Self::too_large(),

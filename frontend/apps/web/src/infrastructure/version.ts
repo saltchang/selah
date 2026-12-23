@@ -11,7 +11,7 @@ import {
   type VersionOfWork,
 } from "@selah/core/domain/version";
 import { toSummary } from "./library";
-import { resultOf } from "./problem";
+import { answered } from "./problem";
 
 export const toScoreFile = ({
   id,
@@ -72,7 +72,7 @@ export const versionReader = (
   const client = createApiClient(baseUrl, fetch);
   return {
     get: (id) =>
-      resultOf(
+      answered(
         client.GET("/api/v1/versions/{id}", { params: { path: { id } } }),
         toVersionOfWork,
       ),
@@ -86,7 +86,7 @@ export const versionWriter = (
   const client = createApiClient(baseUrl, fetch);
   return {
     update: ({ id, revision }, change) =>
-      resultOf(
+      answered(
         client.PATCH("/api/v1/versions/{id}", {
           params: { path: { id }, header: { "If-Match": `"${revision}"` } },
           headers: { "Content-Type": "application/merge-patch+json" },

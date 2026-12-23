@@ -5,6 +5,7 @@ const kinds: Partial<Record<number, AppErrorKind>> = {
   401: "unauthenticated",
   403: "forbidden",
   404: "notFound",
+  409: "alreadyExists",
   412: "conflict",
   413: "invalid",
   422: "invalid",
@@ -56,22 +57,35 @@ export const unreachable: Result<never> = {
   error: { kind: "unavailable" },
 };
 
-/** The value of a response, or the error that its problem stands for. */
-export const resultOf = async <Body, Value>(
-  request: Readonly<
-    Promise<{
-      data?: Body;
-      error?: ProblemBody;
-      response: Response;
-    }>
-  >,
-  toValue: (body: Body) => Value,
+export type Answer = Readonly<{
+  error?: ProblemBody;
+  response: Response;
+}>;
+
+/** The result of a request whose response has no body. */
+export const done = async (
+  request: Readonly<Promise<Answer>>,
+): Promise<Result<null>> => {
+  try {
+    const { error, response } = await request;
+    return response.ok
+      ? { ok: true, value: null }
+      : failure(response.status, error);
+  } catch {
+    return unreachable;
+  }
+};
+
+/** The result of a request whose response has a body, which `toValue` maps to the domain. */
+export const answered = async <Data, Value>(
+  request: Readonly<Promise<Answer & Readonly<{ data?: Data }>>>,
+  toValue: (data: Data) => Value | Promise<Value>,
 ): Promise<Result<Value>> => {
   try {
     const { data, error, response } = await request;
-    return data
-      ? { ok: true, value: toValue(data) }
-      : failure(response.status, error);
+    return data === undefined
+      ? failure(response.status, error)
+      : { ok: true, value: await toValue(data) };
   } catch {
     return unreachable;
   }

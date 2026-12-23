@@ -89,30 +89,17 @@ fn the_worker_waits_only_when_no_job_was_due() {
 }
 
 #[test]
-fn offers_sign_in_links_only_with_an_smtp_configuration() {
+fn mails_only_with_an_smtp_configuration() {
     figment::Jail::expect_with(|jail| {
         let url = "postgres://127.0.0.1:1/selah";
         jail.set_env("SELAH_DATABASE__URL", url);
-        let runtime = tokio::runtime::Runtime::new().unwrap();
-        let _entered = runtime.enter();
-        let pool = lazy_pool(url, 1).unwrap();
-        assert!(
-            sign_in_links(&config::load(None).unwrap(), &pool)
-                .ok()
-                .unwrap()
-                .is_none()
-        );
+        assert!(mailer(&config::load(None).unwrap()).ok().unwrap().is_none());
         jail.set_env("SELAH_HTTP__PUBLIC_URL", "https://selah.example.org");
         jail.set_env("SELAH_SMTP__HOST", "127.0.0.1");
         jail.set_env("SELAH_SMTP__PORT", "1");
         jail.set_env("SELAH_SMTP__TLS", "none");
         jail.set_env("SELAH_SMTP__FROM", "selah <selah@example.org>");
-        assert!(
-            sign_in_links(&config::load(None).unwrap(), &pool)
-                .ok()
-                .unwrap()
-                .is_some()
-        );
+        assert!(mailer(&config::load(None).unwrap()).ok().unwrap().is_some());
         Ok(())
     });
 }

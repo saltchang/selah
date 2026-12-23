@@ -47,6 +47,7 @@ struct Claims {
     email: Option<String>,
     #[serde(default)]
     email_verified: bool,
+    name: Option<String>,
     hd: Option<String>,
     nonce: Option<String>,
 }
@@ -95,7 +96,7 @@ impl OpenIdClient {
             .append_pair("response_type", "code")
             .append_pair("client_id", &self.settings.client_id)
             .append_pair("redirect_uri", &self.settings.redirect_uri)
-            .append_pair("scope", "openid email")
+            .append_pair("scope", "openid email profile")
             .append_pair("state", state)
             .append_pair("nonce", nonce)
             .append_pair("code_challenge", &challenge(verifier))
@@ -159,6 +160,7 @@ fn verify(id_token: &str, keys: &JwkSet, issuer: &str, audience: &str) -> Option
         subject: claims.sub,
         email: claims.email,
         email_verified: claims.email_verified,
+        name: claims.name,
         hosted_domain: claims.hd,
         nonce: claims.nonce,
     })

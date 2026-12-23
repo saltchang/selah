@@ -4,7 +4,7 @@ import type {
 } from "@selah/core/application/library";
 import type { MusicWork } from "@selah/core/domain/library";
 import { createApiClient, type Fetch, type Schemas } from "@selah/api-client";
-import { failure, resultOf, unreachable } from "./problem";
+import { failure, answered, unreachable } from "./problem";
 
 type Item = Readonly<Schemas["MusicWorkItem"]>;
 
@@ -52,7 +52,7 @@ export const musicWorkReader = (
       }
     },
     get: (id) =>
-      resultOf(
+      answered(
         client.GET("/api/v1/music-works/{id}", { params: { path: { id } } }),
         toWork,
       ),
@@ -66,7 +66,7 @@ export const musicWorkWriter = (
   const client = createApiClient(baseUrl, fetch);
   return {
     create: (title, idempotencyKey) =>
-      resultOf(
+      answered(
         client.POST("/api/v1/music-works", {
           params: { header: { "Idempotency-Key": idempotencyKey } },
           body: { title },
@@ -74,7 +74,7 @@ export const musicWorkWriter = (
         toSummary,
       ),
     update: ({ id, revision }, change) =>
-      resultOf(
+      answered(
         client.PATCH("/api/v1/music-works/{id}", {
           params: { path: { id }, header: { "If-Match": `"${revision}"` } },
           headers: { "Content-Type": "application/merge-patch+json" },

@@ -118,7 +118,7 @@ function useOffersSignInLink(
 }
 
 // Without the list, the page offers only the password and the sign-in link, so a provider failure never blocks it.
-function useProviders(
+export function useProviders(
   listProviders: ListSignInProviders,
   offer: SignInOffer | null,
 ): readonly SignInProvider[] {
@@ -150,13 +150,15 @@ interface Actions {
   readonly appSignIn: AppSignInRequest | "unread" | null;
 }
 
+export const googleSignIn = "/api/v1/sign-in/google";
+
 const googleUrl = (
   app: AppSignInRequest | "unread" | null,
 ): string | undefined => {
   if (app === "unread") return undefined;
   return app === null
-    ? "/api/v1/sign-in/google"
-    : `/api/v1/sign-in/google?${new URLSearchParams({ code_challenge: app.codeChallenge, state: app.state }).toString()}`;
+    ? googleSignIn
+    : `${googleSignIn}?${new URLSearchParams({ code_challenge: app.codeChallenge, state: app.state }).toString()}`;
 };
 
 const attemptWith =

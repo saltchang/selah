@@ -15,6 +15,7 @@ import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { copyText } from "web/infrastructure/clipboard";
 import { musicWorkReader, musicWorkWriter } from "web/infrastructure/library";
 import {
   scoreFileContent,
@@ -22,9 +23,11 @@ import {
   scoreFileWriter,
 } from "web/infrastructure/scoreFile";
 import { identityGateway } from "web/infrastructure/identity";
+import { memberGateway } from "web/infrastructure/member";
 import { forgettingRevokedSession } from "web/infrastructure/problem";
 import { versionReader, versionWriter } from "web/infrastructure/version";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
+import { invitationTokenOf } from "web/infrastructure/setupLink";
 import { appConnection, appFetch, appSignOut } from "./infrastructure/tauri";
 import { App } from "./ui/App";
 import "./styles.css";
@@ -40,6 +43,11 @@ const reader = musicWorkReader(origin, fetch);
 const writer = musicWorkWriter(origin, fetch);
 const versionsReader = scoreFileReader(origin, fetch);
 const content = scoreFileContent(origin, fetch);
+const connection = appConnection();
+const serverUrl = async () => (await connection.server()) ?? origin;
+const invitationToken = invitationTokenOf(window.location);
+if (invitationToken !== null)
+  window.history.replaceState(null, "", window.location.pathname);
 const root = document.getElementById("root");
 if (root) {
   createRoot(root).render(
@@ -70,7 +78,12 @@ if (root) {
             },
           },
         }}
-        connection={appConnection()}
+        membership={{
+          members: memberGateway(origin, serverUrl, fetch),
+          copy: copyText,
+          invitationToken,
+        }}
+        connection={connection}
         signOut={signOut(appSignOut(gateway), storage)}
       />
     </StrictMode>,

@@ -22,11 +22,13 @@ const found = async (page: Page, to: string): Promise<Found> =>
 export const mailCount = async (page: Page, to: string): Promise<number> =>
   (await found(page, to)).messages.length;
 
-/** The sign-in link in the latest mail to this address, once the mail arrives. */
-export const signInLinkMailedTo = async (
-  page: Page,
-  to: string,
-): Promise<string> => {
+interface Mail {
+  readonly Subject: string;
+  readonly Text: string;
+}
+
+/** The latest mail to this address, once it arrives. */
+export const latestMailTo = async (page: Page, to: string): Promise<Mail> => {
   let latest = "";
   await expect
     .poll(async () => {
@@ -34,8 +36,25 @@ export const signInLinkMailedTo = async (
       return latest;
     })
     .not.toBe("");
-  const message = (await (
+  return (await (
     await page.request.get(`${mailpit}/api/v1/message/${latest}`)
-  ).json()) as Readonly<{ Text: string }>;
-  return /\S+\/sign-in-link#token=[0-9a-f]{64}/u.exec(message.Text)?.[0] ?? "";
+  ).json()) as Mail;
+};
+
+/** The sign-in link in the latest mail to this address, once the mail arrives. */
+export const signInLinkMailedTo = async (
+  page: Page,
+  to: string,
+): Promise<string> => {
+  const { Text } = await latestMailTo(page, to);
+  return /\S+\/sign-in-link#token=[0-9a-f]{64}/u.exec(Text)?.[0] ?? "";
+};
+
+/** The invitation link in the latest mail to this address, once the mail arrives. */
+export const invitationLinkMailedTo = async (
+  page: Page,
+  to: string,
+): Promise<string> => {
+  const { Text } = await latestMailTo(page, to);
+  return /\S+\/invitation#token=[0-9a-f]{64}/u.exec(Text)?.[0] ?? "";
 };

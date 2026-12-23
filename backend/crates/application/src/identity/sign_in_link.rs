@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime};
 
 use domain::audit::{AuditAction, AuditEvent};
 use domain::identity::{Email, SIGN_IN_ATTEMPT_LIFETIME, Token, TokenHash};
-use domain::shared::{MemberId, SignInAttemptId};
+use domain::shared::{Locale, MemberId, SignInAttemptId};
 
 use super::throttle::Throttle;
 use super::{TokenSource, event};
@@ -38,6 +38,7 @@ pub trait SignInLinkStore: Send + Sync {
 
 pub trait Mailer: Send + Sync {
     fn send_sign_in_link<'a>(&'a self, to: &'a Email, link: &'a Token) -> PortFuture<'a, ()>;
+    fn send_invitation<'a>(&'a self, to: &'a Email, link: &'a Token, locale: Locale) -> PortFuture<'a, ()>;
 }
 
 /// The use cases of signing in with a link sent by email. They exist only when the operator configures SMTP.

@@ -66,12 +66,13 @@ export const savedMusicWorksQuery = (
     queryFn: () => loaded(works()),
   });
 
+/** The role of the signed-in member. */
+export const useRole = (role: CurrentRole) =>
+  useQuery({ queryKey: ["role"], queryFn: () => loaded(role()) });
+
 /** Whether the member may create and change works. False until the server answers. */
 export const useCanChangeMusicWorks = (role: CurrentRole): boolean => {
-  const { data, error } = useQuery({
-    queryKey: ["role"],
-    queryFn: () => loaded(role()),
-  });
+  const { data, error } = useRole(role);
   // A server that is older than the App has no operation for the role, and refuses a change that the role forbids.
   if (isKind(error, "notFound")) return true;
   return data !== undefined && canChangeMusicWorks(data);

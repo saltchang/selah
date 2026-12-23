@@ -10,14 +10,15 @@
 - [selah-serve.md](selah-serve.md)：`selah serve` 的設定、啟動時的 migration 檢查、log 與 graceful shutdown。
 - [selah-migrate.md](selah-migrate.md)：`selah migrate` 套用 migration，以及 app role 的權限。
 - [identity.md](identity.md)：`selah create-admin` 的設定連結、設定密碼、密碼登入、登出，以及活動紀錄。
-- [google-sign-in.md](google-sign-in.md)：以 Google 帳號登入、登入身分的連結，以及沒有設定 Google 的部署。
+- [google-sign-in.md](google-sign-in.md)：以 Google 帳號登入、登入身分的連結、以 Google 帳號接受邀請，以及沒有設定 Google 的部署。
 - [sign-in-link.md](sign-in-link.md)：要求登入連結、以登入連結登入、寄信重試，以及沒有 SMTP 設定的部署。
+- [membership.md](membership.md)：後台的成員頁、以 email 邀請、接受邀請、撤銷與重新寄出、信沒有寄出時的連結、權限角色與活動紀錄。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 - [music-work-detail.md](music-work-detail.md)：作品詳情的 side panel 與全頁、依版本類型分組的版本、修改五個欄位、欄位的錯誤、同時編輯的訊息、離線的畫面，以及權限角色看得到的操作。
 - [version-detail.md](version-detail.md)：版本詳情的 side panel 與全頁、打開樂譜、修改七個欄位、重複的編號、同時編輯的訊息、離線的畫面，以及權限角色看得到的操作。
 - [music-work-changes.md](music-work-changes.md)：建立作品的表單、建立與修改作品的 API、讀取一件作品的 API、同時編輯、重送的請求、跨站的請求、權限角色與活動紀錄。
 - [score-files.md](score-files.md)：上傳 PDF 樂譜檔、慢速上傳的逾時、以樂譜閱讀器閱讀、下載與 `Range`、取代與清理，以及 `selah check-storage`。
-- [tauri-app.md](tauri-app.md)：Linux 桌面與 Android 的 Tauri App 以系統瀏覽器登入（包括 App 的程序結束後）、看作品列表、登出、bearer token，以及 server 或 App 需要更新的訊息，包括實機檢查表。
+- [tauri-app.md](tauri-app.md)：Linux 桌面與 Android 的 Tauri App 以系統瀏覽器登入（包括 App 的程序結束後）、看作品列表、開啟成員頁與接受邀請頁、登出、bearer token，以及 server 或 App 需要更新的訊息，包括實機檢查表。
 - [offline.md](offline.md)：把作品與 PDF 樂譜檔存到裝置、斷網時開啟、儲存失敗的訊息、登出與撤銷時刪除離線儲存，包括 Android 的實機檢查表。
 - [releases.md](releases.md)：發行版的 image tag、平台、簽章與 attestation 的驗證、附上的 Compose 檔、release notes 的升級限制，以及 beta 與 stable 兩個 channel。它的 scenario 需要一個公開的發行版，不用 verify-selah 的 Launch。
 - [reference-deployment.md](reference-deployment.md)：以 `deploy/` 的 Docker Compose 檔啟動 selah 與 Caddy、migration 失敗時不啟動 selah，以及升級、備份與還原。它的 scenario 需要 Docker，不用 verify-selah 的 Launch。

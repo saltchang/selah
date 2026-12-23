@@ -6,15 +6,18 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use api::{AppState, SecurityHeaders};
+use application::identity::membership::Membership;
 use application::identity::provider::ProviderSignIn;
-use application::identity::{Identity, SignInLinks};
+use application::identity::{Identity, Mailer, SignInLinks};
 use application::job::{Outcome, Worker};
 use application::library::score_file::sweep_unused_files;
 use axum::Router;
 use domain::identity::Provider;
 use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
-use infrastructure::identity::{Argon2Hasher, OpenIdClient, OpenIdSettings, PgIdentityStore, RandomTokens};
+use infrastructure::identity::{
+    Argon2Hasher, OpenIdClient, OpenIdSettings, PgIdentityStore, PgMemberStore, RandomTokens,
+};
 use infrastructure::job::PgJobQueue;
 use infrastructure::library::PgMusicWorkRepository;
 use infrastructure::library::file_store::FsScoreFileStore;
@@ -83,14 +86,23 @@ pub(crate) async fn check_migrations(pool: &PgPool) -> Result<(), Failure> {
 ///
 /// Returns an error when Argon2id cannot hash.
 pub fn identity(pool: PgPool) -> Result<Identity, Failure> {
+    Ok(identity_with(pool, hasher()?))
+}
+
+/// The use cases share one hasher, because it limits how many passwords the server hashes at the same time.
+fn hasher() -> Result<Arc<Argon2Hasher>, Failure> {
     let hasher = Argon2Hasher::new().map_err(|error| Failure::Startup(format!("{error:?}")))?;
-    Ok(Identity::new(
+    Ok(Arc::new(hasher))
+}
+
+fn identity_with(pool: PgPool, hasher: Arc<Argon2Hasher>) -> Identity {
+    Identity::new(
         Arc::new(PgIdentityStore::new(pool.clone())),
         Arc::new(PgAuditLog::new(pool)),
         Arc::new(RandomTokens),
-        Arc::new(hasher),
+        hasher,
         Arc::new(SystemClock),
-    ))
+    )
 }
 
 /// Signing in with Google, when `auth.google` is set. Google sends the browser back to the callback under
@@ -114,6 +126,7 @@ fn google(config: &Config, pool: &PgPool) -> Result<Option<Arc<ProviderSignIn>>,
         Provider::Google,
         Arc::new(client),
         Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgMemberStore::new(pool.clone())),
         Arc::new(PgAuditLog::new(pool.clone())),
         Arc::new(RandomTokens),
         Arc::new(SystemClock),
@@ -125,7 +138,7 @@ pub(crate) fn store(config: &Config) -> Arc<FsScoreFileStore> {
 }
 
 /// Runs the sweep once an hour, starting now. A failed sweep only logs, and the next one retries.
-// shortcut: a task in each server, not a job in the `job` table: the worker runs only the sign-in link job and starts
+// shortcut: a task in each server, not a job in the `job` table: the worker runs only the mail jobs and starts
 // only with SMTP configured, and the table has no recurring job. Move the sweep there once the worker runs recurring
 // jobs without SMTP. The sweep's row locks keep two servers from deleting one file twice.
 async fn sweep_every_hour(pool: PgPool, store: Arc<FsScoreFileStore>) {
@@ -140,30 +153,47 @@ async fn sweep_every_hour(pool: PgPool, store: Arc<FsScoreFileStore>) {
     }
 }
 
-/// The sign-in link use cases when the operator configured SMTP. Starts the worker that mails the links.
-fn sign_in_links(config: &Config, pool: &PgPool) -> Result<Option<Arc<SignInLinks>>, Failure> {
+/// The mailer, when the operator configured SMTP.
+fn mailer(config: &Config) -> Result<Option<Arc<SmtpMailer>>, Failure> {
     let Some(smtp) = &config.smtp else {
-        tracing::info!("no SMTP configuration; members have no sign-in link");
+        tracing::info!("no SMTP configuration; members have no sign-in link, and no invitation is mailed");
         return Ok(None);
     };
     let public_url = config
         .http
-        .public_url("the sign-in link mail")
+        .public_url("the sign-in link and invitation mails")
         .map_err(Failure::invalid("http.public_url"))?;
     let mailer = SmtpMailer::new(smtp_settings(smtp, public_url)?).map_err(Failure::invalid("smtp"))?;
+    Ok(Some(Arc::new(mailer)))
+}
+
+/// The use cases of the member list and of invitations on PostgreSQL.
+fn membership(pool: &PgPool, mailer: Option<Arc<SmtpMailer>>, hasher: Arc<Argon2Hasher>) -> Arc<Membership> {
+    Arc::new(Membership::new(
+        Arc::new(PgMemberStore::new(pool.clone())),
+        mailer.map(|mailer| mailer as Arc<dyn Mailer>),
+        Arc::new(RandomTokens),
+        hasher,
+        Arc::new(SystemClock),
+    ))
+}
+
+/// The sign-in link use cases. Starts the worker that mails the links and the invitations.
+fn sign_in_links(pool: &PgPool, mailer: Arc<SmtpMailer>, membership: Arc<Membership>) -> Arc<SignInLinks> {
     let links = Arc::new(SignInLinks::new(
         Arc::new(PgIdentityStore::new(pool.clone())),
-        Arc::new(mailer),
+        mailer,
         Arc::new(RandomTokens),
         Arc::new(SystemClock),
     ));
     let worker = Worker::new(
         Arc::new(PgJobQueue::new(pool.clone())),
         links.clone(),
+        membership,
         Arc::new(SystemClock),
     );
     tokio::spawn(run_worker(worker));
-    Ok(Some(links))
+    links
 }
 
 fn smtp_settings<'a>(smtp: &'a Smtp, public_url: &'a str) -> Result<SmtpSettings<'a>, Failure> {
@@ -221,6 +251,9 @@ fn report(outcome: Outcome) -> bool {
 }
 
 fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
+    let hasher = hasher()?;
+    let mailer = mailer(config)?;
+    let membership = membership(&pool, mailer.clone(), hasher.clone());
     let state = AppState {
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
@@ -228,8 +261,9 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
         versions: Arc::new(PgVersionRepository::new(pool.clone())),
         score_files: Arc::new(PgScoreFileRepository::new(pool.clone())),
         score_store: store(config),
-        sign_in_links: sign_in_links(config, &pool)?,
-        identity: Arc::new(identity(pool)?),
+        sign_in_links: mailer.map(|mailer| sign_in_links(&pool, mailer, membership.clone())),
+        membership,
+        identity: Arc::new(identity_with(pool, hasher)),
         clock: Arc::new(SystemClock),
         trusted_proxies: config.http.trusted_proxies.clone().into(),
     };

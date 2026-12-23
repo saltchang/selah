@@ -5,6 +5,7 @@ import type { SignInPage } from "./signInPage";
 import { hydrate } from "./hydrate";
 import { renderSignInPage } from "./prerender";
 import { webApp } from "./App";
+import { refusedMembership } from "./testMembership";
 
 const failing = () =>
   Promise.resolve({
@@ -28,6 +29,7 @@ const client = (offer: SignInPage) =>
         scoreFiles: { versions: failing, upload: null, read: failing },
       },
     },
+    membership: refusedMembership,
     identity: {
       setPassword: failing,
       signIn: failing,

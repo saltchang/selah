@@ -25,6 +25,18 @@ const reads = [
   { name: "get-music-work", p95: 100, p99: 250 },
   { name: "get-version", p95: 100, p99: 250 },
   {
+    name: "list-members",
+    path: "/api/v1/members?limit=50",
+    p95: 150,
+    p99: 300,
+  },
+  {
+    name: "list-invitations",
+    path: "/api/v1/invitations?limit=50",
+    p95: 150,
+    p99: 300,
+  },
+  {
     name: "score-file-first-byte",
     p95: 200,
     p99: 400,
@@ -33,6 +45,7 @@ const reads = [
 ];
 const update = { name: "update-music-work", p95: 200, p99: 400 };
 const updateVersion = { name: "update-version", p95: 200, p99: 400 };
+const resend = { name: "resend-invitation", p95: 200, p99: 400 };
 const signIn = { name: "sign-in", p95: 500, p99: 1000 };
 
 // The scenarios add up to the peak request rate of 50 requests per second. The server admits 20 sign-ins per minute from
@@ -50,14 +63,15 @@ const atRate = (rate, run, timeUnit = "1s") => ({
 export const options = {
   scenarios: {
     reads: atRate(38, "read"),
-    updates: atRate(6, "updateOwnWork"),
-    versionUpdates: atRate(6, "updateOwnVersion"),
+    updates: atRate(4, "updateOwnWork"),
+    versionUpdates: atRate(4, "updateOwnVersion"),
+    resends: atRate(4, "resendOwnInvitation"),
     signIns: atRate(15, "signInOnce", "1m"),
   },
   thresholds: Object.fromEntries([
     ["http_req_failed", ["rate==0"]],
     ["dropped_iterations", ["count==0"]],
-    ...[...reads, update, updateVersion, signIn].map(
+    ...[...reads, update, updateVersion, resend, signIn].map(
       ({ name, p95, p99, metric }) => [
         `${metric ?? "http_req_duration"}{operation:${name}}`,
         [`p(95)<=${p95}`, `p(99)<=${p99}`],
@@ -187,5 +201,29 @@ export function updateOwnVersion({ cookie }) {
     time_signature: "3/4",
     bpm: 60 + (exec.scenario.iterationInTest % 60),
     copyright: background,
+  });
+}
+
+let ownInvitation = null;
+
+const createOwnInvitation = (cookie) => {
+  const email = `perf-${exec.vu.idInTest}@selah.test`;
+  const created = http.post(
+    `${baseUrl}/api/v1/invitations`,
+    JSON.stringify({ email, role: "viewer" }),
+    {
+      headers: { ...json.headers, Cookie: cookie },
+      tags: { operation: "create-invitation" },
+    },
+  );
+  if (created.status !== 201) fail(`invite answered ${created.status}`);
+  return created.json();
+};
+
+export function resendOwnInvitation({ cookie }) {
+  ownInvitation ??= createOwnInvitation(cookie);
+  http.post(`${baseUrl}/api/v1/invitations/${ownInvitation.id}/mail`, null, {
+    headers: { Cookie: cookie },
+    tags: { operation: resend.name },
   });
 }

@@ -11,6 +11,7 @@
   font-size: var(--text-fs-3xs);
   font-weight: 500;
   line-height: 1;
+  white-space: nowrap;
 
   &[data-tone="outline"] {
     padding: var(--spacing) calc(var(--spacing) * 2.5);

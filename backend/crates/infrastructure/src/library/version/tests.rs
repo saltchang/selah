@@ -13,7 +13,7 @@ struct Library {
     versions: [VersionId; 2],
 }
 
-/// One work whose versions have only the columns that they had before migration 0011.
+/// One work whose versions have only the columns that they had before migration 0012.
 async fn library(pool: &PgPool) -> Library {
     let member =
         sqlx::query_scalar("INSERT INTO member (email, role) VALUES ('editor@example.com', 'editor') RETURNING id")

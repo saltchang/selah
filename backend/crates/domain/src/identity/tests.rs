@@ -95,3 +95,41 @@ fn a_code_verifier_is_not_printed() {
     assert_eq!(format!("{verifier:?}"), "CodeVerifier(…)");
     assert_eq!(verifier.expose(), "a".repeat(43));
 }
+
+#[test]
+fn a_display_name_is_trimmed_and_holds_1_to_100_characters() {
+    assert_eq!(DisplayName::parse(" 王小明 ").unwrap().as_str(), "王小明");
+    assert!(DisplayName::parse(&"王".repeat(100)).is_ok());
+    for invalid in ["", "  ", "a\nb", &"王".repeat(101)] {
+        assert_eq!(DisplayName::parse(invalid), Err(IdentityError::InvalidDisplayName));
+    }
+}
+
+#[test]
+fn only_a_pending_invitation_expires() {
+    let expires_at = SystemTime::UNIX_EPOCH + INVITATION_LIFETIME;
+    let before = expires_at - Duration::from_secs(1);
+    assert_eq!(
+        InvitationStatus::Pending.at(before, expires_at),
+        InvitationStatus::Pending
+    );
+    assert_eq!(
+        InvitationStatus::Pending.at(expires_at, expires_at),
+        InvitationStatus::Expired
+    );
+    for closed in [InvitationStatus::Accepted, InvitationStatus::Revoked] {
+        assert_eq!(closed.at(expires_at, expires_at), closed);
+    }
+}
+
+#[test]
+fn each_invitation_and_mail_status_parses_from_its_name() {
+    for status in InvitationStatus::ALL {
+        assert_eq!(InvitationStatus::parse(status.as_str()), Some(status));
+    }
+    for status in MailStatus::ALL {
+        assert_eq!(MailStatus::parse(status.as_str()), Some(status));
+    }
+    assert_eq!(InvitationStatus::parse("sent"), None);
+    assert_eq!(MailStatus::parse("pending"), None);
+}
