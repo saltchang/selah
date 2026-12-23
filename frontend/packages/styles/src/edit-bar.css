@@ -19,9 +19,12 @@
   }
 }
 
-/* The browser scrolls a focused field above the bar, which covers the bottom of the screen or the panel. */
-:is(html, .selah-sheet-content):has(.selah-edit-bar[data-variant="sticky"]) {
-  scroll-padding-bottom: calc(var(--spacing) * 16);
+/* The browser scrolls a focused field above the bar. A scroll padding would also hold the buttons of the bar, so a scroll
+   to them would never end. */
+:has(> .selah-edit-bar[data-variant="sticky"])
+  .selah-form
+  :is(input, textarea, button):not(.selah-grid-list *) {
+  scroll-margin-bottom: calc(var(--spacing) * 16);
 }
 
 /* Decoration: the text beside it says the state. */
