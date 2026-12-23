@@ -75,6 +75,7 @@ const found: VersionOfWork = { work, version };
 const readable: LibraryActions = {
   list: () => ok({ items: [work], nextCursor: null }),
   get: () => ok(details),
+  search: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
   version: { get: () => ok(found), update: failing("unexpected") },

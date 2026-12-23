@@ -36,6 +36,19 @@ const reads = [
     p95: 150,
     p99: 300,
   },
+  // Both texts match all 5,000 works, which is the most that a search has to put in order.
+  {
+    name: "search-english",
+    path: "/api/v1/search?q=music",
+    p95: 300,
+    p99: 600,
+  },
+  {
+    name: "search-chinese",
+    path: `/api/v1/search?q=${encodeURIComponent("詩歌")}`,
+    p95: 300,
+    p99: 600,
+  },
   {
     name: "score-file-first-byte",
     p95: 200,

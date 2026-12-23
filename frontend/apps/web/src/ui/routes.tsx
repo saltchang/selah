@@ -101,11 +101,13 @@ declare module "@tanstack/react-router" {
      * them all. Absent on a page.
      */
     readonly panel?: number;
+    /** The text of the search whose results are under the side panel. Absent over the list. */
+    readonly searched?: string;
   }
 }
 
 interface LinkOptions {
-  readonly state?: { readonly panel: number };
+  readonly state?: { readonly panel: number; readonly searched?: string };
   readonly resetScroll?: boolean;
 }
 
@@ -352,6 +354,7 @@ function Root() {
 // A visitor's first page is the sign-in screen, so the pages it does not show load on their own.
 const NotFound = lazy(() => import("./NotFound"));
 const MusicWorkList = lazy(() => import("./MusicWorkList"));
+const SearchResults = lazy(() => import("./SearchResults"));
 const AdminMembers = lazy(() => import("./AdminMembers"));
 const AcceptInvitation = lazy(() => import("./AcceptInvitation"));
 const MusicWorkDetail = lazy(() => import("./MusicWorkDetail"));
@@ -386,14 +389,32 @@ function useOpenedRecord(): "panel" | "page" | null {
   return record.context.panel > 0 ? "panel" : "page";
 }
 
-// The list and a record share this route, so the list stays as it is under the side panel.
-function Library(): ReactElement {
+/** The text of the search whose results the URL shows, also under the side panel. Undefined for the list. */
+function useSearched(): string | undefined {
+  const search = useMatch({ from: searchRoute.id, shouldThrow: false });
+  const record = useMatch({ from: recordRoute.id, shouldThrow: false });
+  return search?.search.q ?? record?.context.searched;
+}
+
+/** The list, or the results of a search. */
+function Records(): ReactElement {
   const { library } = libraryRoute.useRouteContext();
+  const navigate = useNavigate();
+  const searched = useSearched();
+  const search = (q: string) => void navigate({ to: "/search", search: { q } });
+  return searched === undefined ? (
+    <MusicWorkList library={library} onSearch={search} />
+  ) : (
+    <SearchResults text={searched} search={library.search} onSearch={search} />
+  );
+}
+
+// The list, the search and a record share this route, so what the member opened a record from stays as it is under the
+// side panel.
+function Library(): ReactElement {
   return (
     <>
-      {useOpenedRecord() === "page" ? null : (
-        <MusicWorkList library={library} />
-      )}
+      {useOpenedRecord() === "page" ? null : <Records />}
       <Outlet />
     </>
   );
@@ -410,6 +431,16 @@ const homeRoute = createRoute({
   path: "/",
 });
 
+const searchParams = v.object({
+  q: v.optional(v.fallback(v.pipe(v.string(), v.trim()), ""), ""),
+});
+
+const searchRoute = createRoute({
+  getParentRoute: () => libraryRoute,
+  path: "/search",
+  validateSearch: searchParams,
+});
+
 const recordRoute = createRoute({
   getParentRoute: () => libraryRoute,
   id: "record",
@@ -420,8 +451,13 @@ const recordRoute = createRoute({
   beforeLoad: ({
     location,
   }: {
-    readonly location: { readonly state: { readonly panel?: number } };
-  }) => ({ panel: location.state.panel ?? 0 }),
+    readonly location: {
+      readonly state: { readonly panel?: number; readonly searched?: string };
+    };
+  }) => ({
+    panel: location.state.panel ?? 0,
+    searched: location.state.searched,
+  }),
 });
 
 /** Where the opened record shows, and how it closes: the panel to the list under it, and the page to `parent`. */
@@ -695,6 +731,7 @@ const routeTree = rootRoute.addChildren([
   memberRoute.addChildren([
     libraryRoute.addChildren([
       homeRoute,
+      searchRoute,
       recordRoute.addChildren([workRoute, versionRoute]),
     ]),
     adminMembersRoute,
@@ -711,6 +748,12 @@ export const clientRouter = (client: Client) =>
   createRouter({
     routeTree,
     context: client,
+    // The router's own format reads `?q=216` as a number and writes the text `216` in quotes.
+    parseSearch: (search) => Object.fromEntries(new URLSearchParams(search)),
+    stringifySearch: (search: Readonly<Record<string, string>>) => {
+      const params = new URLSearchParams(search).toString();
+      return params === "" ? "" : `?${params}`;
+    },
     // The side panel opens by scrolling itself into view and takes the focus once that scroll ends. Restoring its scroll
     // position would skip the scroll, and the panel would never take the focus.
     scrollRestoration: ({

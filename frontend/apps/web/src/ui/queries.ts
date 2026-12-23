@@ -6,6 +6,7 @@ import type {
 import type { SavedMusicWork } from "@selah/core/application/offline";
 import type { Result } from "@selah/core/application/result";
 import type { listVersions } from "@selah/core/application/scoreFile";
+import type { searchLibrary } from "@selah/core/application/search";
 import type { getVersion } from "@selah/core/application/version";
 import { canChangeMusicWorks } from "@selah/core/domain/role";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
 export type GetMusicWork = ReturnType<typeof getMusicWork>;
 export type GetVersion = ReturnType<typeof getVersion>;
 export type CurrentRole = ReturnType<typeof currentRole>;
+export type SearchLibrary = ReturnType<typeof searchLibrary>;
 export type ListVersions = ReturnType<typeof listVersions>;
 
 /** The value of a result. It throws a `LoadError`, which a query keeps as its error. */
@@ -27,6 +29,8 @@ export const loaded = async <T>(
 };
 
 export const musicWorksKey = ["music-works"];
+
+export const searchKey = ["search"];
 
 export const musicWorkKey = (id: string) => ["music-work", id];
 

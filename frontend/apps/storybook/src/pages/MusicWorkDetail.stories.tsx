@@ -46,6 +46,7 @@ const versions = (
 const library: LibraryActions = {
   list: () => ok({ items: [summary], nextCursor: null }),
   get: () => ok(work),
+  search: fails,
   create: fails,
   update: fails,
   version: { get: fails, update: fails },
