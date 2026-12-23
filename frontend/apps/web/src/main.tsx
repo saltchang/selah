@@ -20,6 +20,7 @@ import {
   listVersions,
   uploadScoreFile,
 } from "@selah/core/application/scoreFile";
+import { searchLibrary } from "@selah/core/application/search";
 import { getVersion, updateVersion } from "@selah/core/application/version";
 import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
@@ -37,6 +38,7 @@ import {
   scoreFileWriter,
 } from "./infrastructure/scoreFile";
 import { forgettingRevokedSession } from "./infrastructure/problem";
+import { searchReader } from "./infrastructure/search";
 import { versionReader, versionWriter } from "./infrastructure/version";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
 import {
@@ -72,6 +74,7 @@ if (import.meta.env.PROD) void navigator.serviceWorker?.register("/sw.js");
 const app = await webApp({
   library: {
     list: listMusicWorks(reader),
+    search: searchLibrary(searchReader(origin, apiFetch)),
     get: getMusicWork(reader),
     create: createMusicWork(writer),
     update: updateMusicWork(writer),

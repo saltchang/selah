@@ -3,6 +3,7 @@ import type { AppErrorKind, Result } from "@selah/core/application/result";
 import { changedFields } from "@selah/core/domain/fields";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useTransition } from "react";
+import { searchKey } from "./queries";
 import {
   draftOf,
   failed,
@@ -79,8 +80,10 @@ const useSavedReads = <Kept, Fields extends object>({
   listsKey,
 }: Pick<EditableRecord<Kept, Fields>, "queryKey" | "listsKey">) => {
   const queryClient = useQueryClient();
-  const refreshLists = () =>
+  const refreshLists = () => {
     void queryClient.invalidateQueries({ queryKey: listsKey });
+    void queryClient.invalidateQueries({ queryKey: searchKey });
+  };
   return {
     replace: async (saved: Kept) => {
       await queryClient.cancelQueries({ queryKey: queryKey(saved) });

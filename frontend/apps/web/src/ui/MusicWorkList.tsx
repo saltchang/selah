@@ -23,19 +23,23 @@ import {
   loaded,
   musicWorkQuery,
   musicWorksKey,
+  searchKey,
   useCanChangeMusicWorks,
   useRetry,
   type CurrentRole,
   type GetMusicWork,
   type GetVersion,
   type ListMusicWorks,
+  type SearchLibrary,
 } from "./queries";
 import type { ScoreFileActions } from "./ScoreFiles";
+import { SearchForm } from "./SearchForm";
 
 type UpdateVersion = ReturnType<typeof updateVersion>;
 
 export interface LibraryActions {
   readonly list: ListMusicWorks;
+  readonly search: SearchLibrary;
   readonly get: GetMusicWork;
   readonly create: CreateMusicWork;
   readonly update: UpdateMusicWork;
@@ -118,8 +122,10 @@ function LoadMore({
 
 export default function MusicWorkList({
   library,
+  onSearch,
 }: {
   readonly library: LibraryActions;
+  readonly onSearch: (text: string) => void;
 }) {
   const { _ } = useLingui();
   const queryClient = useQueryClient();
@@ -155,6 +161,7 @@ export default function MusicWorkList({
 
   return (
     <>
+      <SearchForm onSearch={onSearch} />
       <PageTitle>{_(messages.title)}</PageTitle>
       <SavedMusicWorks offline={library.offline} />
       {canChange && (
@@ -163,6 +170,7 @@ export default function MusicWorkList({
           onCreated={(work) => {
             setCreated((works) => [work, ...works]);
             void queryClient.invalidateQueries({ queryKey: musicWorksKey });
+            void queryClient.invalidateQueries({ queryKey: searchKey });
           }}
         />
       )}

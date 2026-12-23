@@ -163,6 +163,7 @@ fn app(
         versions: scores.clone(),
         score_files: scores.clone(),
         score_store: scores.clone(),
+        search: Arc::new(common::Found),
         identity: identity.clone(),
         membership: common::membership(members),
         google,
@@ -1051,6 +1052,42 @@ async fn downloads_a_score_file(checker: &mut Checker, content: &str) {
     checker.scores.store_down.store(false, Ordering::Relaxed);
 }
 
+/// Calls `search` with each status it returns.
+async fn searches(checker: &mut Checker) {
+    let search = "/api/v1/search";
+    let (status, first) = checker.get(Works::Count(0), search, "/api/v1/search?q=7").await;
+    assert_eq!((status, first["items"].as_array().unwrap().len()), (200, 50));
+    assert_eq!(first["items"][0]["versions"][0]["catalog_number"], 7);
+    let cursor = first["next_cursor"].as_str().unwrap();
+    let next = format!("/api/v1/search?q=7&cursor={cursor}");
+    let (status, last) = checker.get(Works::Count(0), search, &next).await;
+    assert_eq!((status, last["items"].as_array().unwrap().len()), (200, 1));
+    assert_eq!(last["next_cursor"], Value::Null);
+
+    for (query, code) in [
+        ("", "invalid"),
+        ("?q=%20", "invalid"),
+        ("?q=a%00b", "invalid"),
+        (&format!("?q={}", "a".repeat(201)), "invalid"),
+        ("?q=a&q=b", "duplicate"),
+    ] {
+        let (status, refused) = checker
+            .get(Works::Count(0), search, &format!("/api/v1/search{query}"))
+            .await;
+        assert_eq!(status, 422, "{query}");
+        assert_eq!(refused["errors"], json!([{ "pointer": "/q", "code": code }]), "{query}");
+    }
+    for cursor in ["x", "1.x", "x.00000000-0000-0000-0000-000000000001"] {
+        let path = format!("/api/v1/search?q=a&cursor={cursor}");
+        let (status, refused) = checker.get(Works::Count(0), search, &path).await;
+        assert_eq!((status, &refused["errors"][0]["pointer"]), (422, &json!("/cursor")));
+    }
+    for (text, status) in [("%25_%22%5C", 200), ("down", 503), ("broken", 500)] {
+        let path = format!("/api/v1/search?q={text}");
+        assert_eq!(checker.get(Works::Count(0), search, &path).await.0, status, "{text}");
+    }
+}
+
 #[tokio::test]
 async fn every_operation_conforms_to_the_contract() {
     let members = Arc::default();
@@ -1095,6 +1132,7 @@ async fn every_operation_conforms_to_the_contract() {
     reads_and_changes_a_version(&mut checker).await;
     let content = uploads_a_score_file(&mut checker).await;
     downloads_a_score_file(&mut checker, &content).await;
+    searches(&mut checker).await;
 
     let (status, first) = checker.get(Works::Count(51), list, list).await;
     assert_eq!((status, first["items"].as_array().unwrap().len()), (200, 50));

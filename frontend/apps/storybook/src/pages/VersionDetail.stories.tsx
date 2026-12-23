@@ -34,6 +34,7 @@ const version: VersionOfWork["version"] = {
 const library: LibraryActions = {
   list: () => ok({ items: [work], nextCursor: null }),
   get: fails,
+  search: fails,
   create: fails,
   update: fails,
   version: { get: () => ok({ work, version }), update: fails },

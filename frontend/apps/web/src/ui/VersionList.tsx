@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react";
+import type { VersionHit } from "@selah/core/domain/search";
 import {
   groupedVersions,
   type Version,
@@ -13,7 +14,7 @@ import { Thumbnail } from "@selah/ui/Thumbnail";
 import { useQuery } from "@tanstack/react-query";
 import { reasonOf, type Message } from "./errors";
 import { versionsQuery, type ListVersions } from "./queries";
-import { useRecordLink } from "./recordLink";
+import { useRecordLink, type RecordLink } from "./recordLink";
 import { versionName } from "./ScoreFiles";
 import { keyName, kindNames, languageName } from "./versionLabels";
 
@@ -59,11 +60,12 @@ const kindMarks: Record<VersionKind, Message> = {
   },
 };
 
-function VersionRow({
+/** A version in a list, with a link that opens it. */
+export function VersionRow({
   version: { id, catalogNumber, kind, language, key },
-}: Readonly<{ version: Version }>) {
+  link,
+}: Readonly<{ version: VersionHit; link: RecordLink | undefined }>) {
   const { _, i18n } = useLingui();
-  const link = useRecordLink();
   const about = [
     _(kindNames[kind]),
     language && languageName(language, i18n),
@@ -89,6 +91,7 @@ export function VersionList({
   versions,
 }: Readonly<{ versions: readonly Version[] }>) {
   const { _ } = useLingui();
+  const link = useRecordLink();
   if (versions.length === 0)
     return <StateView state="empty" variant="row" title={_(messages.none)} />;
   return (
@@ -107,7 +110,7 @@ export function VersionList({
           </div>
           <ul className="flex flex-col divide-y divide-line border-y border-line">
             {grouped.map((version) => (
-              <VersionRow key={version.id} version={version} />
+              <VersionRow key={version.id} version={version} link={link} />
             ))}
           </ul>
         </section>

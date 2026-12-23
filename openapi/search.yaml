@@ -1,0 +1,109 @@
+paths:
+  search:
+    get:
+      operationId: search
+      tags: [search]
+      summary: Search the library
+      description: >-
+        Returns one page of the music works that `q` matches. `q` matches a title, a subtitle or a catalog number when
+        the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a
+        number. When `q` is a catalog number, the music work of that version comes first, with that version first. The
+        music works whose title or subtitle matches come next. To read the next page, send the same `q` and the page's
+        `next_cursor` as `cursor`.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: The text to search for. The server ignores the spaces around it.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - name: limit
+          in: query
+          description: The most music works the page holds.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 50
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the page before. Clients treat it as an opaque string.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of search results.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchPage"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+components:
+  schemas:
+    SearchPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchHit"
+        next_cursor:
+          description: The cursor of the next page, or `null` on the last page.
+          type: [string, "null"]
+    SearchHit:
+      type: object
+      additionalProperties: false
+      required: [music_work, versions]
+      properties:
+        music_work:
+          $ref: "#/components/schemas/MusicWorkHit"
+        versions:
+          description: >-
+            Every version of the music work when its title or subtitle matches. Otherwise, the versions whose catalog
+            number matches.
+          type: array
+          items:
+            $ref: "#/components/schemas/VersionHit"
+    MusicWorkHit:
+      type: object
+      additionalProperties: false
+      required: [id, title, subtitle]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          $ref: library.yaml#/components/schemas/Title
+        subtitle:
+          $ref: library.yaml#/components/schemas/Subtitle
+    VersionHit:
+      type: object
+      additionalProperties: false
+      required: [id, catalog_number, kind, language, key]
+      properties:
+        id:
+          type: string
+          format: uuid
+        catalog_number:
+          $ref: library.yaml#/components/schemas/CatalogNumber
+        kind:
+          $ref: library.yaml#/components/schemas/VersionKind
+        language:
+          $ref: library.yaml#/components/schemas/Language
+        key:
+          $ref: library.yaml#/components/schemas/Key

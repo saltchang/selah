@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 import MusicWorkList from "web/ui/MusicWorkList";
-import { fails, page, succeeds, withMemberShell } from "./page";
+import { fails, nothing, page, succeeds, withMemberShell } from "./page";
 
 const savedWork = {
   id: "w1",
@@ -28,6 +28,7 @@ const meta = {
   component: MusicWorkList,
   decorators: [withMemberShell],
   args: {
+    onSearch: nothing,
     library: {
       list: () =>
         Promise.resolve({
@@ -35,6 +36,7 @@ const meta = {
           value: { items: works, nextCursor: "w3" },
         }),
       get: fails,
+      search: fails,
       create: fails,
       update: fails,
       version: { get: fails, update: fails },

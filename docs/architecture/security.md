@@ -197,7 +197,7 @@ Deep link 只用自訂 scheme `selah://`。自架時每間教會的網域不同�
 | Migration role | `selah migrate` | 擁有 `selah` 資料庫的 schema，能建立與修改資料表 |
 | App role | `selah serve` | 只能讀寫資料列，不能改 schema；對活動紀錄只能新增與讀取 |
 
-兩個 role 都不是 superuser，也不能存取其他資料庫。Superuser 與這兩個 role 各有自己的密碼，API server 只取得 app role 的密碼。過期的活動紀錄由 migration role 擁有的資料庫函式刪除，它只刪除超過[保留期限](#個人資料)的列。
+兩個 role 都不是 superuser，也不能存取其他資料庫。Superuser 與這兩個 role 各有自己的密碼，API server 只取得 app role 的密碼。過期的活動紀錄由 migration role 擁有的資料庫函式刪除，它只刪除超過[保留期限](#個人資料)的列。更新搜尋文件的 trigger 也以 migration role 的權限執行，因為等待 migration 的寫入在 `selah migrate` 授權之前就執行 trigger。
 
 ## 輸入驗證
 

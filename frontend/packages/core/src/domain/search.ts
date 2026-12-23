@@ -1,0 +1,30 @@
+import type { MusicWork } from "./library";
+import type { Version } from "./version";
+
+export type VersionHit = Readonly<
+  Pick<Version, "id" | "catalogNumber" | "kind" | "language" | "key">
+>;
+
+/** A music work that a search found, with the versions to show under it. */
+export interface SearchHit {
+  readonly work: Readonly<Pick<MusicWork, "id" | "title" | "subtitle">>;
+  readonly versions: readonly VersionHit[];
+}
+
+const searchTextMaxCharacters = 200;
+
+/** Whether the server accepts the length of a text to search for. */
+export const isSearchable = (text: string): boolean =>
+  Array.from(text.trim()).length <= searchTextMaxCharacters;
+
+/** The versions of a hit by their language, in the order in which each language first appears. */
+export const versionsByLanguage = (
+  versions: readonly VersionHit[],
+): readonly {
+  readonly language: string | null;
+  readonly versions: readonly VersionHit[];
+}[] =>
+  [...new Set(versions.map(({ language }) => language))].map((language) => ({
+    language,
+    versions: versions.filter((version) => version.language === language),
+  }));

@@ -25,6 +25,7 @@ use infrastructure::library::score_file::PgScoreFileRepository;
 use infrastructure::library::version::PgVersionRepository;
 use infrastructure::mail::{SmtpMailer, SmtpSettings, SmtpTls};
 use infrastructure::postgres::{PgPool, PostgresProbe, lazy_pool, pending_migrations};
+use infrastructure::search::PgSearchRepository;
 use secrecy::ExposeSecret;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
@@ -261,6 +262,7 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
         versions: Arc::new(PgVersionRepository::new(pool.clone())),
         score_files: Arc::new(PgScoreFileRepository::new(pool.clone())),
         score_store: store(config),
+        search: Arc::new(PgSearchRepository::new(pool.clone())),
         sign_in_links: mailer.map(|mailer| sign_in_links(&pool, mailer, membership.clone())),
         membership,
         identity: Arc::new(identity_with(pool, hasher)),

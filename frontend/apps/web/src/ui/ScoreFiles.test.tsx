@@ -55,6 +55,7 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
             },
           }),
         get: failing("unexpected"),
+        search: failing("unexpected"),
         create: failing("unexpected"),
         update: failing("unexpected"),
         version: {

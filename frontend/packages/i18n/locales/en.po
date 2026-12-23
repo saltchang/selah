@@ -860,5 +860,53 @@ msgid "route.notFound.title"
 msgstr "Page not found"
 
 #. js-lingui-explicit-id
+msgid "search.empty"
+msgstr "Nothing found for “{text}”"
+
+#. js-lingui-explicit-id
+msgid "search.emptyHint"
+msgstr "Try other words of the title, or a number."
+
+#. js-lingui-explicit-id
+msgid "search.label"
+msgstr "Search the library"
+
+#. js-lingui-explicit-id
+msgid "search.loading"
+msgstr "Searching…"
+
+#. js-lingui-explicit-id
+msgid "search.loadingMore"
+msgstr "Loading more results…"
+
+#. js-lingui-explicit-id
+msgid "search.noLanguage"
+msgstr "Language not filled in"
+
+#. js-lingui-explicit-id
+msgid "search.offline"
+msgstr "Searching needs a connection."
+
+#. js-lingui-explicit-id
+msgid "search.placeholder"
+msgstr "Title, subtitle or number"
+
+#. js-lingui-explicit-id
+msgid "search.results"
+msgstr "Search results for “{text}”"
+
+#. js-lingui-explicit-id
+msgid "search.submit"
+msgstr "Search"
+
+#. js-lingui-explicit-id
+msgid "search.title"
+msgstr "Search"
+
+#. js-lingui-explicit-id
+msgid "search.tooLong"
+msgstr "Search for at most 200 characters."
+
+#. js-lingui-explicit-id
 msgid "settings.locale"
 msgstr "Language"

@@ -118,9 +118,11 @@ const lastOpened = (): string =>
     ? (readFileSync(opened, "utf8").trim().split("\n").at(-1) ?? "")
     : "";
 
+type App = Readonly<Awaited<ReturnType<typeof startApp>>>;
+
 // The sign-in screen: one button, and no server URL or sign-out. Clicking the button would start another sign-in, so
 // the test only waits for the screen. A WebDriver session runs one command at a time, so the finds run in turn.
-const atSignIn = async (app: Readonly<Awaited<ReturnType<typeof startApp>>>) =>
+const atSignIn = async (app: App) =>
   expect
     .poll(
       async () => [
@@ -131,6 +133,23 @@ const atSignIn = async (app: Readonly<Awaited<ReturnType<typeof startApp>>>) =>
       { timeout: 30_000 },
     )
     .toEqual([1, 0, 0]);
+
+const showsMembers = async (app: App) => {
+  await app.click('header a[href="/admin/members"]');
+  // The members and the invitations each have a table with at least one row.
+  await expect
+    .poll(async () => (await app.find("table:has(tbody tr)")).length, {
+      timeout: 30_000,
+    })
+    .toBe(2);
+};
+
+const showsSearch = async (app: App) => {
+  await app.open("/search?q=0001");
+  await expect
+    .poll(async () => (await app.find("main li h2")).length)
+    .toBeGreaterThan(0);
+};
 
 const allowApp = async (page: Page) =>
   page.getByRole("button", { name: "允許 App 登入" }).click();
@@ -206,13 +225,8 @@ test("signs in to the Tauri App in the system browser after the App's process en
     await expect
       .poll(async () => (await app.find("[role=dialog]")).length)
       .toBe(0);
-    await app.click('header a[href="/admin/members"]');
-    // The members and the invitations each have a table with at least one row.
-    await expect
-      .poll(async () => (await app.find("table:has(tbody tr)")).length, {
-        timeout: 30_000,
-      })
-      .toBe(2);
+    await showsMembers(app);
+    await showsSearch(app);
     await app.open(invitation);
     expect(await app.valueOf("input[name=email]")).toBe(invited);
     await app.open("/");

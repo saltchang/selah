@@ -10,6 +10,8 @@ servers:
 tags:
   - name: library
     description: Music works and their versions.
+  - name: search
+    description: Finding music works and versions.
   - name: identity
     description: Members and how they sign in.
 security:
@@ -64,6 +66,8 @@ paths:
     $ref: library.yaml#/paths/score-file-upload
   /api/v1/score-files/{id}/content:
     $ref: library.yaml#/paths/score-file-content
+  /api/v1/search:
+    $ref: search.yaml#/paths/search
 components:
   securitySchemes:
     session:

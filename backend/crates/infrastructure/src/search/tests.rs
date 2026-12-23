@@ -1,0 +1,190 @@
+use sqlx::Executor;
+
+use super::*;
+
+/// Adds a work with these catalog numbers.
+async fn insert(pool: &PgPool, title: &str, subtitle: Option<&str>, catalog_numbers: &[i32]) -> MusicWorkId {
+    let work: Uuid = sqlx::query_scalar("INSERT INTO music_work (title, subtitle) VALUES ($1, $2) RETURNING id")
+        .bind(title)
+        .bind(subtitle)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO version (music_work_id, catalog_number, language)
+         SELECT $1, number, 'en' FROM unnest($2::integer[]) AS number",
+    )
+    .bind(work)
+    .bind(catalog_numbers)
+    .execute(pool)
+    .await
+    .unwrap();
+    MusicWorkId::new(work)
+}
+
+async fn hits(pool: &PgPool, text: &str) -> Vec<SearchHit> {
+    let text = SearchText::parse(text).unwrap();
+    PgSearchRepository::new(pool.clone())
+        .search(&text, None, 51)
+        .await
+        .unwrap()
+}
+
+/// The title and the catalog numbers of each hit.
+async fn found(pool: &PgPool, text: &str) -> Vec<(String, Vec<u32>)> {
+    let numbers = |hit: &SearchHit| hit.versions.iter().map(|version| version.catalog_number).collect();
+    hits(pool, text)
+        .await
+        .iter()
+        .map(|hit| (hit.title.clone(), numbers(hit)))
+        .collect()
+}
+
+async fn titles(pool: &PgPool, text: &str) -> Vec<String> {
+    found(pool, text).await.into_iter().map(|(title, _)| title).collect()
+}
+
+#[sqlx::test]
+async fn finds_a_work_by_adjacent_characters_of_its_title_or_subtitle(pool: PgPool) {
+    insert(&pool, "奇異恩典", Some("何等甘甜"), &[1, 2]).await;
+    insert(&pool, "恩典奇妙", None, &[3]).await;
+    insert(&pool, "異國的奇事", None, &[4]).await;
+    assert_eq!(found(&pool, "奇異").await, [("奇異恩典".to_owned(), vec![1, 2])]);
+    assert_eq!(titles(&pool, "甘甜").await, ["奇異恩典"]);
+    assert_eq!(titles(&pool, "恩典").await, ["奇異恩典", "恩典奇妙"]);
+    assert_eq!(titles(&pool, "典何").await, Vec::<String>::new());
+}
+
+#[sqlx::test]
+async fn finds_a_latin_word_in_any_letter_case(pool: PgPool) {
+    insert(&pool, "Amazing Grace", None, &[1]).await;
+    insert(&pool, "Größer 聖哉", None, &[2]).await;
+    for text in ["grace", "GRACE", "gra", "amazing g"] {
+        assert_eq!(titles(&pool, text).await, ["Amazing Grace"], "{text}");
+    }
+    assert_eq!(titles(&pool, "GRÖß").await, ["Größer 聖哉"]);
+    assert_eq!(titles(&pool, "race").await, Vec::<String>::new());
+}
+
+#[sqlx::test]
+async fn the_exact_catalog_number_comes_first(pool: PgPool) {
+    insert(&pool, "Longer number", None, &[120, 121]).await;
+    insert(&pool, "Psalm 12", None, &[7]).await;
+    insert(&pool, "Exact number", None, &[5, 12, 122]).await;
+    let expected = [
+        ("Exact number".to_owned(), vec![12, 122]),
+        ("Psalm 12".to_owned(), vec![7]),
+        ("Longer number".to_owned(), vec![120, 121]),
+    ];
+    assert_eq!(found(&pool, "12").await, expected);
+}
+
+#[sqlx::test]
+async fn the_exact_catalog_number_is_the_first_version_of_a_matching_title(pool: PgPool) {
+    insert(&pool, "Psalm 12", None, &[5, 12]).await;
+    assert_eq!(found(&pool, "12").await, [("Psalm 12".to_owned(), vec![12, 5])]);
+}
+
+#[sqlx::test]
+async fn symbols_match_only_themselves(pool: PgPool) {
+    insert(&pool, r#"100% a_b "q" it's \x"#, None, &[1]).await;
+    insert(&pool, "100 aXb q its x", None, &[2]).await;
+    for text in [
+        "%",
+        "_",
+        "\"",
+        "'",
+        "\\",
+        "100%",
+        "a_b",
+        "\"q\"",
+        "it's",
+        "\\x",
+        "% a_b \"q\"",
+    ] {
+        assert_eq!(titles(&pool, text).await, [r#"100% a_b "q" it's \x"#], "{text}");
+    }
+    for text in ["&", "!", ":*", "' | '", "-", "!'-'"] {
+        assert_eq!(titles(&pool, text).await, Vec::<String>::new(), "{text}");
+    }
+}
+
+#[sqlx::test]
+async fn a_work_without_versions_is_a_hit_without_versions(pool: PgPool) {
+    let work = insert(&pool, "聖哉", None, &[]).await;
+    let expected = SearchHit {
+        key: SearchKey { rank: 1, work },
+        title: "聖哉".to_owned(),
+        subtitle: None,
+        versions: vec![],
+    };
+    assert_eq!(hits(&pool, "聖").await, [expected]);
+}
+
+#[sqlx::test]
+async fn the_next_page_starts_after_the_last_hit(pool: PgPool) {
+    insert(&pool, "Number", None, &[3]).await;
+    insert(&pool, "Title 3", None, &[4]).await;
+    insert(&pool, "Longer", None, &[30]).await;
+    let repository = PgSearchRepository::new(pool);
+    let text = SearchText::parse("3").unwrap();
+    let mut after = None;
+    for expected in ["Number", "Title 3", "Longer"] {
+        let page = repository.search(&text, after, 1).await.unwrap();
+        assert_eq!(
+            page.iter().map(|hit| hit.title.as_str()).collect::<Vec<_>>(),
+            [expected]
+        );
+        after = page.last().map(|hit| hit.key);
+    }
+    assert_eq!(repository.search(&text, after, 1).await, Ok(vec![]));
+}
+
+/// The server of the previous release writes the tables without knowing of the documents.
+#[sqlx::test]
+async fn a_search_finds_a_changed_work_and_version_by_their_current_content_only(pool: PgPool) {
+    insert(&pool, "奇異恩典", Some("何等甘甜"), &[1]).await;
+    pool.execute("UPDATE music_work SET title = 'Amazing Grace', subtitle = '副標題'")
+        .await
+        .unwrap();
+    pool.execute("UPDATE version SET catalog_number = 23").await.unwrap();
+    for text in ["奇異", "甘甜", "1"] {
+        assert_eq!(titles(&pool, text).await, Vec::<String>::new(), "{text}");
+    }
+    for text in ["grace", "副標題", "23"] {
+        assert_eq!(
+            found(&pool, text).await,
+            [("Amazing Grace".to_owned(), vec![23])],
+            "{text}"
+        );
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_upgrade_writes_the_document_of_each_existing_work_and_version(pool: PgPool) {
+    let migrations = sqlx::migrate!();
+    let (before, search): (Vec<_>, Vec<_>) = migrations.iter().partition(|migration| migration.version < 13);
+    for migration in before {
+        pool.execute(migration.sql.clone()).await.unwrap();
+    }
+    pool.execute(
+        "WITH work AS (INSERT INTO music_work (title, subtitle) VALUES ('奇異恩典', '何等甘甜') RETURNING id)
+         INSERT INTO version (music_work_id, catalog_number) SELECT id, 5 FROM work",
+    )
+    .await
+    .unwrap();
+    for migration in search {
+        pool.execute(migration.sql.clone()).await.unwrap();
+    }
+    for text in ["奇異", "甘甜", "5"] {
+        assert_eq!(found(&pool, text).await, [("奇異恩典".to_owned(), vec![5])], "{text}");
+    }
+}
+
+#[sqlx::test]
+async fn a_closed_pool_is_unavailable(pool: PgPool) {
+    pool.close().await;
+    let text = SearchText::parse("a").unwrap();
+    let error = PgSearchRepository::new(pool).search(&text, None, 1).await.unwrap_err();
+    assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
+}

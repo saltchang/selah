@@ -42,5 +42,5 @@ Scenario：
 
 - 同一個 server 上重跑全部的 E2E 時，`sign-in-link.spec.ts` 的 rate limit 測試回 `429`。它與 route 無關；重新 Launch 後再跑。
 - 捲動的 scenario 需要作品列表比視窗高。資料庫沒有載入 `deploy/seed.sql` 時，頁面無法捲動到 600 px，scenario 失敗。
-- Phase 0 的畫面沒有 search 參數，所以 `routes.search-defaults` 只驗證不認得的參數。有 search 參數的 route（如 `/search`）加入後，這個 scenario 才檢查 schema 的預設值。
+- `routes.search-defaults` 在 `/` 驗證不認得的參數。`/search` 沒有 `q` 時的預設值由 `frontend/apps/web/src/ui/Search.test.tsx` 檢查：畫面只顯示[搜尋](search.md)的欄位。
 - `routes.reduced-motion` 在任何設定下都成立，因為 client 還沒有轉場動畫。加入 view transition 後，這個 scenario 才區分減少動態效果的設定。
