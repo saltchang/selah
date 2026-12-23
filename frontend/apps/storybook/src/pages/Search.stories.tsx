@@ -4,6 +4,7 @@ import { useState } from "react";
 import { screen, spyOn } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
+import { noLinks } from "web/ui/testLinks";
 import { fails, membership, page, succeeds } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["search"]>>;
@@ -75,6 +76,7 @@ const library: Omit<LibraryActions, "search"> = {
   create: fails,
   update: fails,
   version: { get: fails, update: fails },
+  links: noLinks,
   role: () => Promise.resolve({ ok: true, value: "editor" }),
   scoreFiles: { versions: fails, upload: null, read: fails },
   offline: {

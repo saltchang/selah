@@ -31,6 +31,7 @@ import { appLinkFor } from "./infrastructure/appSignIn";
 import { copyText } from "./infrastructure/clipboard";
 import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
+import { workLinkReader, workLinkWriter } from "./infrastructure/link";
 import { memberGateway } from "./infrastructure/member";
 import {
   scoreFileContent,
@@ -81,6 +82,10 @@ const app = await webApp({
     version: {
       get: getVersion(versionReader(origin, apiFetch)),
       update: updateVersion(versionWriter(origin, apiFetch)),
+    },
+    links: {
+      ...workLinkReader(origin, apiFetch),
+      ...workLinkWriter(origin, apiFetch),
     },
     role: currentRole(gateway),
     scoreFiles: {

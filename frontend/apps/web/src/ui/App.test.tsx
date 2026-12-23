@@ -19,6 +19,7 @@ import type { AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions } from "./MusicWorkList";
 import type { ListMusicWorks } from "./queries";
 import { refusedMembership } from "./testMembership";
+import { noLinks } from "./testLinks";
 
 const work = (n: number): MusicWorkSummary => ({
   id: `w${n}`,
@@ -70,6 +71,7 @@ const writes: Omit<LibraryActions, "list"> = {
     get: failing("unexpected"),
     update: failing("unexpected"),
   },
+  links: noLinks,
   role: () => Promise.resolve({ ok: true, value: "administrator" }),
   scoreFiles: {
     versions: failing("unexpected"),

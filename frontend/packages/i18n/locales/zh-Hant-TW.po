@@ -500,6 +500,46 @@ msgid "library.language.nan"
 msgstr "閩南語"
 
 #. js-lingui-explicit-id
+msgid "library.links.added"
+msgstr "已新增「{name}」。"
+
+#. js-lingui-explicit-id
+msgid "library.links.done"
+msgstr "完成"
+
+#. js-lingui-explicit-id
+msgid "library.links.edit"
+msgstr "編輯{section}"
+
+#. js-lingui-explicit-id
+msgid "library.links.loading"
+msgstr "正在載入{section}…"
+
+#. js-lingui-explicit-id
+msgid "library.links.references"
+msgstr "經文出處"
+
+#. js-lingui-explicit-id
+msgid "library.links.related"
+msgstr "相關的作品"
+
+#. js-lingui-explicit-id
+msgid "library.links.remove"
+msgstr "移除"
+
+#. js-lingui-explicit-id
+msgid "library.links.removed"
+msgstr "已移除「{name}」。"
+
+#. js-lingui-explicit-id
+msgid "library.links.removeNamed"
+msgstr "移除「{name}」"
+
+#. js-lingui-explicit-id
+msgid "library.links.themes"
+msgstr "主題"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.background"
 msgstr "背景說明"
 
@@ -592,6 +632,62 @@ msgid "library.musicWorks.versions"
 msgstr "{count} 個版本"
 
 #. js-lingui-explicit-id
+msgid "library.references.add"
+msgstr "新增經文出處"
+
+#. js-lingui-explicit-id
+msgid "library.references.beforeStart"
+msgstr "結束不能在開始之前。"
+
+#. js-lingui-explicit-id
+msgid "library.references.book"
+msgstr "書卷"
+
+#. js-lingui-explicit-id
+msgid "library.references.endChapter"
+msgstr "結束的章（可不填）"
+
+#. js-lingui-explicit-id
+msgid "library.references.endVerse"
+msgstr "結束的節（可不填）"
+
+#. js-lingui-explicit-id
+msgid "library.references.missing"
+msgstr "請輸入開始與結束的節，或兩者都不填。"
+
+#. js-lingui-explicit-id
+msgid "library.references.noBook"
+msgstr "請選一卷書。"
+
+#. js-lingui-explicit-id
+msgid "library.references.startChapter"
+msgstr "開始的章"
+
+#. js-lingui-explicit-id
+msgid "library.references.startVerse"
+msgstr "開始的節（可不填）"
+
+#. js-lingui-explicit-id
+msgid "library.references.unknownChapter"
+msgstr "請輸入這卷書有的章。"
+
+#. js-lingui-explicit-id
+msgid "library.references.unknownVerse"
+msgstr "請輸入 1 到 176 的節。"
+
+#. js-lingui-explicit-id
+msgid "library.related.choose"
+msgstr "從曲庫選擇作品"
+
+#. js-lingui-explicit-id
+msgid "library.related.hint"
+msgstr "搜尋要加入的作品。"
+
+#. js-lingui-explicit-id
+msgid "library.related.title"
+msgstr "選擇相關的作品"
+
+#. js-lingui-explicit-id
 msgid "library.scoreFiles.choose"
 msgstr "選擇 PDF 檔"
 
@@ -662,6 +758,30 @@ msgstr "簡譜"
 #. js-lingui-explicit-id
 msgid "library.scoreType.staff"
 msgstr "五線譜"
+
+#. js-lingui-explicit-id
+msgid "library.themes.add"
+msgstr "新增"
+
+#. js-lingui-explicit-id
+msgid "library.themes.field"
+msgstr "新增主題"
+
+#. js-lingui-explicit-id
+msgid "library.themes.hint"
+msgstr "選既有的主題，或輸入新的主題。"
+
+#. js-lingui-explicit-id
+msgid "library.themes.invalid"
+msgstr "請輸入 1 到 50 個字元的主題。"
+
+#. js-lingui-explicit-id
+msgid "library.themeWorks.empty"
+msgstr "沒有作品有這個主題。"
+
+#. js-lingui-explicit-id
+msgid "library.themeWorks.title"
+msgstr "主題「{name}」的作品"
 
 #. js-lingui-explicit-id
 msgid "library.title"
@@ -860,12 +980,276 @@ msgid "route.notFound.title"
 msgstr "找不到頁面"
 
 #. js-lingui-explicit-id
+msgid "scripture.book.1CH"
+msgstr "歷代志上"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1CO"
+msgstr "哥林多前書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1JN"
+msgstr "約翰一書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1KI"
+msgstr "列王紀上"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1PE"
+msgstr "彼得前書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1SA"
+msgstr "撒母耳記上"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1TH"
+msgstr "帖撒羅尼迦前書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1TI"
+msgstr "提摩太前書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2CH"
+msgstr "歷代志下"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2CO"
+msgstr "哥林多後書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2JN"
+msgstr "約翰二書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2KI"
+msgstr "列王紀下"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2PE"
+msgstr "彼得後書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2SA"
+msgstr "撒母耳記下"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2TH"
+msgstr "帖撒羅尼迦後書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2TI"
+msgstr "提摩太後書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.3JN"
+msgstr "約翰三書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ACT"
+msgstr "使徒行傳"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.AMO"
+msgstr "阿摩司書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.COL"
+msgstr "歌羅西書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.DAN"
+msgstr "但以理書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.DEU"
+msgstr "申命記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ECC"
+msgstr "傳道書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.EPH"
+msgstr "以弗所書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.EST"
+msgstr "以斯帖記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.EXO"
+msgstr "出埃及記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.EZK"
+msgstr "以西結書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.EZR"
+msgstr "以斯拉記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.GAL"
+msgstr "加拉太書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.GEN"
+msgstr "創世記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.HAB"
+msgstr "哈巴谷書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.HAG"
+msgstr "哈該書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.HEB"
+msgstr "希伯來書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.HOS"
+msgstr "何西阿書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ISA"
+msgstr "以賽亞書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JAS"
+msgstr "雅各書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JDG"
+msgstr "士師記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JER"
+msgstr "耶利米書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JHN"
+msgstr "約翰福音"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JOB"
+msgstr "約伯記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JOL"
+msgstr "約珥書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JON"
+msgstr "約拿書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JOS"
+msgstr "約書亞記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JUD"
+msgstr "猶大書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.LAM"
+msgstr "耶利米哀歌"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.LEV"
+msgstr "利未記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.LUK"
+msgstr "路加福音"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.MAL"
+msgstr "瑪拉基書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.MAT"
+msgstr "馬太福音"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.MIC"
+msgstr "彌迦書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.MRK"
+msgstr "馬可福音"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.NAM"
+msgstr "那鴻書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.NEH"
+msgstr "尼希米記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.NUM"
+msgstr "民數記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.OBA"
+msgstr "俄巴底亞書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.PHM"
+msgstr "腓利門書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.PHP"
+msgstr "腓立比書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.PRO"
+msgstr "箴言"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.PSA"
+msgstr "詩篇"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.REV"
+msgstr "啟示錄"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ROM"
+msgstr "羅馬書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.RUT"
+msgstr "路得記"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.SNG"
+msgstr "雅歌"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.TIT"
+msgstr "提多書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ZEC"
+msgstr "撒迦利亞書"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ZEP"
+msgstr "西番雅書"
+
+#. js-lingui-explicit-id
 msgid "search.empty"
 msgstr "找不到「{text}」"
 
 #. js-lingui-explicit-id
 msgid "search.emptyHint"
-msgstr "試試標題中的其他文字，或輸入編號。"
+msgstr "試試標題的其他字、編號、主題或書卷。"
 
 #. js-lingui-explicit-id
 msgid "search.label"
@@ -889,7 +1273,7 @@ msgstr "搜尋需要連線。"
 
 #. js-lingui-explicit-id
 msgid "search.placeholder"
-msgstr "標題、副標題或編號"
+msgstr "標題、編號、主題或書卷"
 
 #. js-lingui-explicit-id
 msgid "search.results"

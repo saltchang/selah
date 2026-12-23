@@ -16,6 +16,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { CurrentRole } from "./queries";
 import type { IdentityActions, Membership } from "./routes";
+import { noLinks } from "./testLinks";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const done = () => ok(null);
@@ -87,6 +88,7 @@ const open = async (
         create: refused,
         update: refused,
         version: { get: refused, update: refused },
+        links: noLinks,
         role,
         scoreFiles: { versions: refused, upload: refused, read: refused },
         offline: {

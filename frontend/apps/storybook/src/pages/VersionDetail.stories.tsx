@@ -4,6 +4,7 @@ import { useState } from "react";
 import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
+import { noLinks } from "web/ui/testLinks";
 import { fails, membership, page, succeeds } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["version"]["get"]>>;
@@ -38,6 +39,7 @@ const library: LibraryActions = {
   create: fails,
   update: fails,
   version: { get: () => ok({ work, version }), update: fails },
+  links: noLinks,
   role: () => ok("editor" as const),
   scoreFiles: { versions: fails, upload: null, read: fails },
   offline: {

@@ -500,6 +500,46 @@ msgid "library.language.nan"
 msgstr "Min Nan Chinese"
 
 #. js-lingui-explicit-id
+msgid "library.links.added"
+msgstr "Added “{name}”."
+
+#. js-lingui-explicit-id
+msgid "library.links.done"
+msgstr "Done"
+
+#. js-lingui-explicit-id
+msgid "library.links.edit"
+msgstr "Edit {section}"
+
+#. js-lingui-explicit-id
+msgid "library.links.loading"
+msgstr "Loading {section}…"
+
+#. js-lingui-explicit-id
+msgid "library.links.references"
+msgstr "Scripture references"
+
+#. js-lingui-explicit-id
+msgid "library.links.related"
+msgstr "Related works"
+
+#. js-lingui-explicit-id
+msgid "library.links.remove"
+msgstr "Remove"
+
+#. js-lingui-explicit-id
+msgid "library.links.removed"
+msgstr "Removed “{name}”."
+
+#. js-lingui-explicit-id
+msgid "library.links.removeNamed"
+msgstr "Remove “{name}”"
+
+#. js-lingui-explicit-id
+msgid "library.links.themes"
+msgstr "Themes"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.background"
 msgstr "Background"
 
@@ -592,6 +632,62 @@ msgid "library.musicWorks.versions"
 msgstr "{count, plural, one {# version} other {# versions}}"
 
 #. js-lingui-explicit-id
+msgid "library.references.add"
+msgstr "Add the reference"
+
+#. js-lingui-explicit-id
+msgid "library.references.beforeStart"
+msgstr "The end cannot be before the start."
+
+#. js-lingui-explicit-id
+msgid "library.references.book"
+msgstr "Book"
+
+#. js-lingui-explicit-id
+msgid "library.references.endChapter"
+msgstr "To chapter (optional)"
+
+#. js-lingui-explicit-id
+msgid "library.references.endVerse"
+msgstr "To verse (optional)"
+
+#. js-lingui-explicit-id
+msgid "library.references.missing"
+msgstr "Enter a verse for both the start and the end, or for neither."
+
+#. js-lingui-explicit-id
+msgid "library.references.noBook"
+msgstr "Choose a book."
+
+#. js-lingui-explicit-id
+msgid "library.references.startChapter"
+msgstr "From chapter"
+
+#. js-lingui-explicit-id
+msgid "library.references.startVerse"
+msgstr "From verse (optional)"
+
+#. js-lingui-explicit-id
+msgid "library.references.unknownChapter"
+msgstr "Enter a chapter of this book."
+
+#. js-lingui-explicit-id
+msgid "library.references.unknownVerse"
+msgstr "Enter a verse from 1 to 176."
+
+#. js-lingui-explicit-id
+msgid "library.related.choose"
+msgstr "Choose from the library"
+
+#. js-lingui-explicit-id
+msgid "library.related.hint"
+msgstr "Search for the work to add."
+
+#. js-lingui-explicit-id
+msgid "library.related.title"
+msgstr "Choose related works"
+
+#. js-lingui-explicit-id
 msgid "library.scoreFiles.choose"
 msgstr "Choose a PDF file"
 
@@ -662,6 +758,30 @@ msgstr "numbered notation"
 #. js-lingui-explicit-id
 msgid "library.scoreType.staff"
 msgstr "staff notation"
+
+#. js-lingui-explicit-id
+msgid "library.themes.add"
+msgstr "Add"
+
+#. js-lingui-explicit-id
+msgid "library.themes.field"
+msgstr "Add a theme"
+
+#. js-lingui-explicit-id
+msgid "library.themes.hint"
+msgstr "Choose a theme, or type a new one."
+
+#. js-lingui-explicit-id
+msgid "library.themes.invalid"
+msgstr "Enter a theme of 1 to 50 characters."
+
+#. js-lingui-explicit-id
+msgid "library.themeWorks.empty"
+msgstr "No work has this theme."
+
+#. js-lingui-explicit-id
+msgid "library.themeWorks.title"
+msgstr "Works with the theme “{name}”"
 
 #. js-lingui-explicit-id
 msgid "library.title"
@@ -858,6 +978,270 @@ msgstr "Go to the home page"
 #. js-lingui-explicit-id
 msgid "route.notFound.title"
 msgstr "Page not found"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1CH"
+msgstr "1 Chronicles"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1CO"
+msgstr "1 Corinthians"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1JN"
+msgstr "1 John"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1KI"
+msgstr "1 Kings"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1PE"
+msgstr "1 Peter"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1SA"
+msgstr "1 Samuel"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1TH"
+msgstr "1 Thessalonians"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.1TI"
+msgstr "1 Timothy"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2CH"
+msgstr "2 Chronicles"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2CO"
+msgstr "2 Corinthians"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2JN"
+msgstr "2 John"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2KI"
+msgstr "2 Kings"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2PE"
+msgstr "2 Peter"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2SA"
+msgstr "2 Samuel"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2TH"
+msgstr "2 Thessalonians"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.2TI"
+msgstr "2 Timothy"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.3JN"
+msgstr "3 John"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ACT"
+msgstr "Acts"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.AMO"
+msgstr "Amos"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.COL"
+msgstr "Colossians"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.DAN"
+msgstr "Daniel"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.DEU"
+msgstr "Deuteronomy"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ECC"
+msgstr "Ecclesiastes"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.EPH"
+msgstr "Ephesians"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.EST"
+msgstr "Esther"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.EXO"
+msgstr "Exodus"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.EZK"
+msgstr "Ezekiel"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.EZR"
+msgstr "Ezra"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.GAL"
+msgstr "Galatians"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.GEN"
+msgstr "Genesis"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.HAB"
+msgstr "Habakkuk"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.HAG"
+msgstr "Haggai"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.HEB"
+msgstr "Hebrews"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.HOS"
+msgstr "Hosea"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ISA"
+msgstr "Isaiah"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JAS"
+msgstr "James"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JDG"
+msgstr "Judges"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JER"
+msgstr "Jeremiah"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JHN"
+msgstr "John"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JOB"
+msgstr "Job"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JOL"
+msgstr "Joel"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JON"
+msgstr "Jonah"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JOS"
+msgstr "Joshua"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.JUD"
+msgstr "Jude"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.LAM"
+msgstr "Lamentations"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.LEV"
+msgstr "Leviticus"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.LUK"
+msgstr "Luke"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.MAL"
+msgstr "Malachi"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.MAT"
+msgstr "Matthew"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.MIC"
+msgstr "Micah"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.MRK"
+msgstr "Mark"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.NAM"
+msgstr "Nahum"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.NEH"
+msgstr "Nehemiah"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.NUM"
+msgstr "Numbers"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.OBA"
+msgstr "Obadiah"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.PHM"
+msgstr "Philemon"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.PHP"
+msgstr "Philippians"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.PRO"
+msgstr "Proverbs"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.PSA"
+msgstr "Psalms"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.REV"
+msgstr "Revelation"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ROM"
+msgstr "Romans"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.RUT"
+msgstr "Ruth"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.SNG"
+msgstr "Song of Songs"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.TIT"
+msgstr "Titus"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ZEC"
+msgstr "Zechariah"
+
+#. js-lingui-explicit-id
+msgid "scripture.book.ZEP"
+msgstr "Zephaniah"
 
 #. js-lingui-explicit-id
 msgid "search.empty"

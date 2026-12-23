@@ -4,6 +4,7 @@ import { useState } from "react";
 import { expect, screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
+import { noLinks } from "web/ui/testLinks";
 import { fails, membership, page, succeeds } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["get"]>>;
@@ -50,6 +51,27 @@ const library: LibraryActions = {
   create: fails,
   update: fails,
   version: { get: fails, update: fails },
+  links: {
+    ...noLinks,
+    themesOf: () =>
+      ok([
+        { id: "t1", name: "恩典" },
+        { id: "t2", name: "救恩" },
+      ]),
+    referencesOf: () =>
+      ok([
+        {
+          id: "r1",
+          book: "EPH",
+          startChapter: 2,
+          startVerse: 8,
+          endChapter: 2,
+          endVerse: 9,
+        },
+      ]),
+    relatedTo: () =>
+      ok([{ id: "w2", title: "示範詩歌二", subtitle: "Another Sample Hymn" }]),
+  },
   role: () => ok("editor" as const),
   scoreFiles: { versions: () => ok(versions), upload: null, read: fails },
   offline: {

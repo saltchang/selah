@@ -6,6 +6,7 @@ import { hydrate } from "./hydrate";
 import { renderSignInPage } from "./prerender";
 import { webApp } from "./App";
 import { refusedMembership } from "./testMembership";
+import { noLinks } from "./testLinks";
 
 const failing = () =>
   Promise.resolve({
@@ -22,6 +23,7 @@ const client = (offer: SignInPage) =>
       create: failing,
       update: failing,
       version: { get: failing, update: failing },
+      links: noLinks,
       role: failing,
       scoreFiles: { versions: failing, upload: failing, read: failing },
       offline: {

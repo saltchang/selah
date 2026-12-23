@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react";
+import type { Theme } from "@selah/core/domain/link";
 import {
   versionsByLanguage,
   type SearchHit,
@@ -13,14 +14,17 @@ import {
 } from "@selah/ui/Disclosure";
 import { Highlight } from "@selah/ui/Highlight";
 import { Link } from "@selah/ui/Link";
+import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { reasonOf } from "./errors";
+import { linkLabels } from "./linkLabels";
 import { PageTitle } from "./PageTitle";
 import { loaded, searchKey, type SearchLibrary } from "./queries";
 import { inPanel } from "./recordLink";
 import { SearchForm } from "./SearchForm";
+import { ThemeLink } from "./Themes";
 import { VersionRow } from "./VersionList";
 import { languageName } from "./versionLabels";
 
@@ -38,7 +42,8 @@ const messages = {
   empty: /*i18n*/ { id: "search.empty", message: "Nothing found for “{text}”" },
   emptyHint: /*i18n*/ {
     id: "search.emptyHint",
-    message: "Try other words of the title, or a number.",
+    message:
+      "Try other words of the title, a number, a theme or a book of the Bible.",
   },
   noLanguage: /*i18n*/ {
     id: "search.noLanguage",
@@ -71,7 +76,7 @@ function LanguageGroup({
               key={version.id}
               // The header above names the language.
               version={{ ...version, language: null }}
-              link={inPanel(1, text)}
+              link={inPanel(1, { q: text })}
             />
           ))}
         </ul>
@@ -88,7 +93,10 @@ function Hit({
     <Card padding="none">
       <div className="flex flex-col gap-1 p-5">
         <h2 className="text-fs-xl wrap-anywhere text-ink">
-          <Link href={`/works/${work.id}`} routerOptions={inPanel(1, text)}>
+          <Link
+            href={`/works/${work.id}`}
+            routerOptions={inPanel(1, { q: text })}
+          >
             <Highlight text={work.title} match={text} />
           </Link>
         </h2>
@@ -124,6 +132,22 @@ function ScrollEnd({ onReach }: Readonly<{ onReach: () => unknown }>) {
   return <div ref={end} />;
 }
 
+function ThemeHits({ themes }: Readonly<{ themes: readonly Theme[] }>) {
+  const { _ } = useLingui();
+  return (
+    <section aria-label={_(linkLabels.themes)} className="flex flex-col gap-3">
+      <SectionHeading title={_(linkLabels.themes)} size="label" />
+      <ul className="flex flex-wrap gap-3">
+        {themes.map(({ id, name }) => (
+          <li key={id}>
+            <ThemeLink name={name} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function HitList({
   hits,
   text,
@@ -144,6 +168,27 @@ function HitList({
         </li>
       ))}
     </ul>
+  );
+}
+
+type Page = Readonly<{
+  items: readonly SearchHit[];
+  themes: readonly Theme[];
+}>;
+
+/** The themes, which only the first page has, and the works of every page. */
+function Found({
+  pages,
+  text,
+}: Readonly<{ pages: readonly Page[]; text: string }>) {
+  const hits = pages.flatMap(({ items }) => items);
+  const themes = pages.flatMap((page) => page.themes);
+  if (themes.length === 0) return <HitList hits={hits} text={text} />;
+  return (
+    <>
+      <ThemeHits themes={themes} />
+      {hits.length > 0 && <HitList hits={hits} text={text} />}
+    </>
   );
 }
 
@@ -168,12 +213,7 @@ function Hits({
       {query.isLoading && (
         <StateView state="loading" title={_(messages.loading)} />
       )}
-      {query.data && (
-        <HitList
-          hits={query.data.pages.flatMap((page) => page.items)}
-          text={text}
-        />
-      )}
+      {query.data && <Found pages={query.data.pages} text={text} />}
       {query.isFetchingNextPage && (
         <StateView
           state="loading"

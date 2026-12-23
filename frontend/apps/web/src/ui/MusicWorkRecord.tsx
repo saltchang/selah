@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react";
 import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import type { ReactElement } from "react";
+import { linkLabels } from "./linkLabels";
 import { fieldLabels } from "./musicWorkLabels";
 import { noText, Prose, RecordTitle, Section } from "./RecordParts";
 
@@ -41,12 +42,15 @@ export function MusicWorkRecord({
   work,
   details,
   versions,
+  links,
   takesFocus,
 }: Readonly<{
   work: MusicWorkSummary;
   /** Null when only the copy on the device is at hand, which has no details. */
   details: MusicWork | null;
   versions: Readonly<ReactElement>;
+  /** The sections of the themes, scripture references and related works, which the copy on the device lacks. */
+  links: Readonly<ReactElement>;
   /** True after an edit, whose form had the focus. */
   takesFocus: boolean;
 }>) {
@@ -56,6 +60,11 @@ export function MusicWorkRecord({
     <article className="flex flex-col gap-8 p-6">
       <Header work={work} details={details} takesFocus={takesFocus} />
       <Section title={_(messages.versions)}>{versions}</Section>
+      {details === null
+        ? Object.values(linkLabels).map((label) => (
+            <Prose key={label.id} label={label} text={null} empty={empty} />
+          ))
+        : links}
       <Prose
         label={fieldLabels.background}
         text={details?.background ?? null}

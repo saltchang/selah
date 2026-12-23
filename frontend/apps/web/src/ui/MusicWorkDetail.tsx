@@ -6,9 +6,12 @@ import { MusicWorkFields, musicWorkEdit } from "./MusicWorkFields";
 import type { LibraryActions } from "./MusicWorkList";
 import { MusicWorkRecord } from "./MusicWorkRecord";
 import { musicWorkQuery, useCanChangeMusicWorks } from "./queries";
+import { RelatedWorks } from "./RelatedWorks";
 import { RecordDetail, type RecordPlace } from "./RecordDetail";
 import { useRecord } from "./useRecord";
 import { useRecordEdit } from "./useRecordEdit";
+import { ScriptureReferences } from "./ScriptureReferences";
+import { Themes } from "./Themes";
 import { ServerVersions, VersionList } from "./VersionList";
 
 const messages = {
@@ -61,6 +64,11 @@ export default function MusicWorkDetail({
   const { details, saved } = found;
   const work = details ?? saved?.work;
   const title = work?.title ?? _(messages.work);
+  const linksOfWork = {
+    workId: id,
+    links: library.links,
+    canChange: canChange && !found.isOffline,
+  };
 
   return (
     <RecordDetail
@@ -89,6 +97,13 @@ export default function MusicWorkDetail({
                 library={library}
                 saved={details === null ? saved : null}
               />
+            }
+            links={
+              <>
+                <Themes {...linksOfWork} />
+                <ScriptureReferences {...linksOfWork} />
+                <RelatedWorks {...linksOfWork} search={library.search} />
+              </>
             }
           />
         )
