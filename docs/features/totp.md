@@ -10,6 +10,7 @@
 - `totp.recovery-code`：成員能以一個復原碼代替 TOTP 碼。用過的復原碼不能再使用。登入後，頁面顯示剩下的復原碼數量。成員在「TOTP 碼」欄位輸入復原碼時也一樣。
 - `totp.rate-limit`：一位成員在 15 分鐘內輸入 5 次錯誤的碼後，下一次輸入回 `429` 與 `Retry-After`，即使碼正確也一樣。登入與個人設定的次數合併計算。輸入正確的碼不清除先前的錯誤次數。
 - `totp.manage`：成員停用 TOTP 或重新產生復原碼時，先輸入目前的 TOTP 碼或一個復原碼。重新產生後，舊的復原碼全部失效。TOTP 已在另一個分頁改變時，頁面顯示新的狀態。工作階段已結束時，頁面顯示登入頁。
+- `totp.last-mfa`：停用 TOTP 使管理者或編輯者沒有 MFA 時，見 [`mfa.last`](mfa.md)。
 - `totp.create-admin`：`selah create-admin` 移除這位管理者的 TOTP 與復原碼。
 - `totp.audit`：啟用 TOTP、停用 TOTP、重新產生復原碼與以復原碼登入，各在活動紀錄寫一筆。
 - `totp.key`：`selah generate-key` 印出 256-bit 金鑰。沒有 `auth.totp_key` 時，`selah serve` 結束，log 寫出這個 key 與產生它的指令。資料庫只存加密的 TOTP secret 與復原碼的 hash。

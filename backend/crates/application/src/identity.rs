@@ -43,6 +43,14 @@ pub struct SignIn {
 const SIGN_IN_FAILURE_LIMIT: usize = 5;
 const SIGN_IN_FAILURE_WINDOW: Duration = Duration::from_mins(15);
 
+/// The member of a valid session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Session {
+    pub actor: Actor,
+    /// The member must have MFA and has none.
+    pub needs_mfa: bool,
+}
+
 /// What a password sign-in checks for one email.
 pub struct Credential {
     pub member: MemberId,
@@ -70,7 +78,8 @@ pub trait IdentityStore: Send + Sync {
     fn set_password<'a>(&'a self, link: TokenHash, password_hash: &'a str, event: AuditEvent) -> PortFuture<'a, bool>;
     fn credential<'a>(&'a self, email: &'a Email) -> PortFuture<'a, Option<Credential>>;
     /// Starts a web session with the token and writes the event when the member has not enabled TOTP. Otherwise stores
-    /// the token as a pending sign-in and writes no event.
+    /// the token as a pending sign-in and writes no event. Fails with `AppError::PasskeyRequired`, and writes a failed
+    /// sign-in, when the member must have MFA and only a passkey is one.
     fn sign_in(&self, member: MemberId, token: TokenHash, event: AuditEvent) -> PortFuture<'_, FirstFactor>;
     /// Stores a session of the client, created at the time of the event.
     fn start_session(
@@ -89,7 +98,7 @@ pub trait IdentityStore: Send + Sync {
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
-    ) -> PortFuture<'_, Option<Actor>>;
+    ) -> PortFuture<'_, Option<Session>>;
     /// Whether the session is revoked, so the device deletes its offline storage.
     fn session_revoked(&self, session: TokenHash) -> PortFuture<'_, bool>;
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
@@ -210,7 +219,8 @@ impl Identity {
     /// # Errors
     ///
     /// Returns `AppError::RateLimited` after 5 failures of the email in 15 minutes, `AppError::Unauthenticated` when
-    /// the email and password do not match, or a port's error.
+    /// the email and password do not match, `AppError::PasskeyRequired` when the member must sign in with a passkey, or
+    /// a port's error.
     pub async fn sign_in(&self, email: &Email, password: &Password) -> Result<SignIn, AppError> {
         let now = self.clock.now();
         self.throttle.admit(email, now).map_err(AppError::RateLimited)?;
@@ -236,7 +246,7 @@ impl Identity {
     ///
     /// # Errors
     ///
-    /// Returns `AppError::Unauthenticated` when the token is not a valid web session, or the store's error.
+    /// Returns the errors of `authenticate` for the web session.
     pub async fn authorize_app(&self, session: &Token, challenge: CodeChallenge) -> Result<Token, AppError> {
         let member = self.authenticate(session, Client::Web).await?.member;
         let code = self.tokens.generate();
@@ -274,12 +284,30 @@ impl Identity {
     ///
     /// # Errors
     ///
+    /// Returns `AppError::MfaRequired` when the member must set up MFA first, or the errors of
+    /// `authenticate_without_mfa`.
+    pub async fn authenticate(&self, session: &Token, client: Client) -> Result<Actor, AppError> {
+        let session = self.session(session, client).await?;
+        (!session.needs_mfa)
+            .then_some(session.actor)
+            .ok_or(AppError::MfaRequired)
+    }
+
+    /// As `authenticate`, but also for a member who must set up MFA first. Only the operations that set it up, and the
+    /// sign-out, use it.
+    ///
+    /// # Errors
+    ///
     /// Returns `AppError::SessionRevoked` when the session with the token is revoked, `AppError::Unauthenticated` when
     /// no such session has the token, or the store's error.
-    pub async fn authenticate(&self, session: &Token, client: Client) -> Result<Actor, AppError> {
+    pub async fn authenticate_without_mfa(&self, session: &Token, client: Client) -> Result<Actor, AppError> {
+        Ok(self.session(session, client).await?.actor)
+    }
+
+    async fn session(&self, session: &Token, client: Client) -> Result<Session, AppError> {
         let now = self.clock.now();
         let hash = self.tokens.hash(session);
-        let actor = self
+        let found = self
             .store
             .touch_session(
                 hash,
@@ -289,8 +317,8 @@ impl Identity {
                 now - SESSION_IDLE_TIMEOUT,
             )
             .await?;
-        match actor {
-            Some(actor) => Ok(actor),
+        match found {
+            Some(session) => Ok(session),
             None if self.store.session_revoked(hash).await? => Err(AppError::SessionRevoked),
             None => Err(AppError::Unauthenticated),
         }
@@ -302,7 +330,7 @@ impl Identity {
     ///
     /// Returns `AppError::Unauthenticated` when no valid web session has the token, or the store's error.
     pub async fn sign_out(&self, session: &Token, client: Client) -> Result<(), AppError> {
-        let member = self.authenticate(session, client).await?.member;
+        let member = self.authenticate_without_mfa(session, client).await?.member;
         let event = event(Some(member), AuditAction::SignedOut, self.clock.now());
         self.store.end_session(self.tokens.hash(session), event).await
     }

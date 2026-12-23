@@ -93,13 +93,27 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 - 沒有復原碼的管理者由維運者執行 `selah create-admin`。selah 移除這位管理者的 TOTP 與復原碼。
 - 沒有啟用 TOTP 的成員不受影響。
 
+## MFA
+
+管理者與編輯者必須用 MFA：以 passkey 登入，或以其他登入方法加 TOTP 碼登入。還沒有 MFA 的管理者或編輯者登入後，只能設定 passkey 或 TOTP。設定完成後，他才能使用 selah。這項要求也適用於升級前就有的管理者與編輯者：升級後，他們的下一個請求只能設定 MFA。
+
+這項要求的設定是 selah 的 `auth.require_mfa`，參考部署以 `.env` 的 `SELAH_REQUIRE_MFA` 傳給它。預設值是 `true`，正式的部署不要關閉它。
+
+開發或測試用的部署能在 `.env` 設定 `SELAH_REQUIRE_MFA=false`。這時：
+
+- 沒有 MFA 的管理者與編輯者只用密碼就能登入。
+- 已啟用 TOTP 的成員登入時仍要輸入 TOTP 碼。
+- selah 每次啟動時在 log 寫一筆 `warn`，後台的成員頁也顯示這個部署沒有要求 MFA。
+
+管理者遺失唯一的 MFA 時，維運者對這位管理者執行 `selah create-admin`。
+
 ## Passkey
 
 成員能在個人設定登錄 passkey，之後以 passkey 登入。Passkey 屬於 `.env` 的 `SELAH_PUBLIC_URL` 的網域，如 `selah.example.org`。`SELAH_PUBLIC_URL` 的 host 是 IP 位址時，selah 不提供 passkey，登入頁也不顯示「以 passkey 登入」。
 
 換網域後，舊網域的 passkey 不能登入 selah。沒有任何方法能把 passkey 移到新的網域。換網域之前與之後依下列步驟進行：
 
-1. 換網域之前，請每位成員確認能以 passkey 以外的方法登入，如密碼或登入連結。
+1. 換網域之前，請每位成員確認能以 passkey 以外的方法登入，如密碼或登入連結。請管理者與編輯者也啟用 TOTP：只有 passkey 的管理者與編輯者換網域後不能登入。
 2. 換網域之後，請成員以這個方法登入，在個人設定移除舊的 passkey，再登錄新的 passkey。
 3. 管理者沒有其他登入方法時，維運者對這位管理者執行 `selah create-admin`。
 

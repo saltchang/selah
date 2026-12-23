@@ -18,6 +18,7 @@ use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use domain::audit::AuditEvent;
+use domain::identity::MfaPolicy;
 use domain::library::{MusicWork, MusicWorkSummary, NewMusicWork, Revision, WorkDetails, WorkTitle};
 use domain::shared::MusicWorkId;
 use futures_util::StreamExt;
@@ -158,6 +159,7 @@ async fn signed_in_as(
         google: None,
         sign_in_links: None,
         passkeys: None,
+        mfa: MfaPolicy::Required,
         clock: members.clone(),
         trusted_proxies: Arc::new([]),
     };
@@ -533,6 +535,7 @@ async fn score_store_down() -> (axum::Router, String) {
         google: None,
         sign_in_links: None,
         passkeys: None,
+        mfa: MfaPolicy::Required,
         clock: members,
         trusted_proxies: Arc::new([]),
     };

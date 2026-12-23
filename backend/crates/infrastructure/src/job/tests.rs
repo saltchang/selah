@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use application::identity::{IdentityStore, SignInLinkStore};
-use domain::identity::{Email, TokenHash};
+use domain::identity::{Email, MfaPolicy, TokenHash};
 
 use super::*;
 use crate::identity::PgIdentityStore;
@@ -10,7 +10,7 @@ const NOW: SystemTime = SystemTime::UNIX_EPOCH;
 const MINUTE: Duration = Duration::from_mins(1);
 
 async fn with_job(pool: &PgPool) -> (PgJobQueue, SignInAttemptId) {
-    let store = PgIdentityStore::new(pool.clone());
+    let store = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
     let email = Email::parse("member@example.org").unwrap();
     store.administrator(&email).await.unwrap();
     store.start_attempt(TokenHash([1; 32]), &email, NOW).await.unwrap();

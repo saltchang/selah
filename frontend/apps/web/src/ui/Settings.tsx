@@ -299,7 +299,13 @@ type Shown =
   | { readonly step: "enrol"; readonly enrolment: TotpEnrolment }
   | { readonly step: "codes"; readonly codes: readonly string[] };
 
-function Totp({ totp }: { readonly totp: TotpGateway }) {
+function Totp({
+  totp,
+  onCodesSaved,
+}: {
+  readonly totp: TotpGateway;
+  readonly onCodesSaved?: () => void;
+}) {
   const { _ } = useLingui();
   const queryClient = useQueryClient();
   const [shown, setShown] = useState<Shown>({ step: "status" });
@@ -326,7 +332,9 @@ function Totp({ totp }: { readonly totp: TotpGateway }) {
   };
 
   if (shown.step === "codes")
-    return <RecoveryCodes codes={shown.codes} onSaved={showStatus} />;
+    return (
+      <RecoveryCodes codes={shown.codes} onSaved={onCodesSaved ?? showStatus} />
+    );
   if (shown.step === "enrol")
     return (
       <Enrol
@@ -370,6 +378,28 @@ function Totp({ totp }: { readonly totp: TotpGateway }) {
   return <StateView state="loading" title={_(messages.loading)} />;
 }
 
+/** The member's TOTP, with its heading and what it does. */
+export function TotpSection({
+  totp,
+  onCodesSaved,
+}: {
+  readonly totp: TotpGateway;
+  /** Replaces the return to the status after the member saved the recovery codes. */
+  readonly onCodesSaved?: () => void;
+}) {
+  const { _ } = useLingui();
+  return (
+    <section
+      aria-label={_(messages.totp)}
+      className="flex flex-col gap-4 font-sans text-ink"
+    >
+      <SectionHeading title={_(messages.totp)} />
+      <p className="text-fs-sm text-ink-soft">{_(messages.about)}</p>
+      <Totp totp={totp} onCodesSaved={onCodesSaved} />
+    </section>
+  );
+}
+
 export default function Settings({
   totp,
   passkeys,
@@ -381,14 +411,7 @@ export default function Settings({
   return (
     <>
       <PageTitle>{_(messages.title)}</PageTitle>
-      <section
-        aria-label={_(messages.totp)}
-        className="flex flex-col gap-4 font-sans text-ink"
-      >
-        <SectionHeading title={_(messages.totp)} />
-        <p className="text-fs-sm text-ink-soft">{_(messages.about)}</p>
-        <Totp totp={totp} />
-      </section>
+      <TotpSection totp={totp} />
       <Passkeys passkeys={passkeys} />
     </>
   );

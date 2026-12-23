@@ -31,10 +31,13 @@ pub(super) fn event(member: MemberId, action: AuditAction, occurred_at: SystemTi
     }
 }
 
-const fn administrator(member: MemberId) -> Actor {
-    Actor {
-        member,
-        role: Role::Administrator,
+const fn administrator(member: MemberId) -> Session {
+    Session {
+        actor: Actor {
+            member,
+            role: Role::Administrator,
+        },
+        needs_mfa: false,
     }
 }
 
@@ -47,7 +50,7 @@ pub(super) async fn actions(pool: &PgPool) -> Vec<String> {
 
 /// A member with the setup link `link(1)`, which expires a minute after `NOW`.
 pub(super) async fn with_link(pool: &PgPool) -> (PgIdentityStore, MemberId) {
-    let store = PgIdentityStore::new(pool.clone());
+    let store = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
     let member = store.administrator(&email()).await.unwrap();
     let created = event(member, AuditAction::SetupLinkCreated, NOW);
     store
@@ -72,14 +75,14 @@ async fn with_session(pool: &PgPool) -> (PgIdentityStore, MemberId) {
 
 #[sqlx::test]
 async fn administrator_creates_the_member_once(pool: PgPool) {
-    let store = PgIdentityStore::new(pool);
+    let store = PgIdentityStore::new(pool, MfaPolicy::Optional);
     let first = store.administrator(&email()).await.unwrap();
     assert_eq!(store.administrator(&email()).await.unwrap(), first);
 }
 
 #[sqlx::test]
 async fn administrator_refuses_the_email_of_a_member_with_another_role(pool: PgPool) {
-    let store = PgIdentityStore::new(pool.clone());
+    let store = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
     let member = store.administrator(&email()).await.unwrap();
     sqlx::query!("UPDATE member SET role = 'viewer' WHERE id = $1", member.as_uuid())
         .execute(&pool)
@@ -95,11 +98,11 @@ async fn a_session_tells_the_role_of_its_member(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    let actor = store
+    let session = store
         .touch_session(link(2), Client::Web, NOW, NOW - MINUTE, NOW - MINUTE)
         .await
         .unwrap();
-    assert_eq!(actor.map(|actor| actor.role), Some(Role::Editor));
+    assert_eq!(session.map(|session| session.actor.role), Some(Role::Editor));
 }
 
 #[sqlx::test]
@@ -132,7 +135,7 @@ async fn an_expired_setup_link_sets_no_password(pool: PgPool) {
 
 #[sqlx::test]
 async fn an_unknown_setup_link_and_email_are_absent(pool: PgPool) {
-    let store = PgIdentityStore::new(pool);
+    let store = PgIdentityStore::new(pool, MfaPolicy::Optional);
     assert_eq!(store.setup_link_member(link(9), NOW).await.unwrap(), None);
     assert!(store.credential(&email()).await.unwrap().is_none());
 }
@@ -367,7 +370,7 @@ fn attempt(state: &str, expires_at: SystemTime) -> SignInAttempt {
 
 #[sqlx::test]
 async fn an_attempt_is_taken_once_before_it_expires(pool: PgPool) {
-    let store = PgIdentityStore::new(pool);
+    let store = PgIdentityStore::new(pool, MfaPolicy::Optional);
     let first = attempt("first", NOW + 10 * MINUTE);
     store.start_provider_attempt(link(1), first.clone(), NOW).await.unwrap();
     store
@@ -385,7 +388,7 @@ async fn an_attempt_is_taken_once_before_it_expires(pool: PgPool) {
 
 #[sqlx::test]
 async fn a_new_attempt_deletes_the_expired_ones(pool: PgPool) {
-    let store = PgIdentityStore::new(pool.clone());
+    let store = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
     store
         .start_provider_attempt(link(1), attempt("old", NOW + MINUTE), NOW)
         .await
@@ -450,7 +453,10 @@ async fn a_change_without_its_activity_record_is_rolled_back(pool: PgPool) {
 #[sqlx::test]
 async fn a_closed_pool_is_unavailable(pool: PgPool) {
     pool.close().await;
-    let error = PgIdentityStore::new(pool).administrator(&email()).await.unwrap_err();
+    let error = PgIdentityStore::new(pool, MfaPolicy::Optional)
+        .administrator(&email())
+        .await
+        .unwrap_err();
     assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
 }
 
@@ -530,7 +536,7 @@ fn google_sign_in(pool: &PgPool) -> (ProviderSignIn, Arc<FakeGoogle>) {
     let sign_in = ProviderSignIn::new(
         Provider::Google,
         google.clone(),
-        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgIdentityStore::new(pool.clone(), MfaPolicy::Optional)),
         Arc::new(PgMemberStore::new(pool.clone())),
         Arc::new(PgAuditLog::new(pool.clone())),
         Arc::new(RandomTokens),

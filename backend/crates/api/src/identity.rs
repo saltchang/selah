@@ -13,7 +13,7 @@ use axum::{Extension, Json};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use domain::identity::{
-    Client, CodeChallenge, CodeVerifier, Email, IdentityError, PENDING_SIGN_IN_LIFETIME, Password,
+    Client, CodeChallenge, CodeVerifier, Email, IdentityError, MfaPolicy, PENDING_SIGN_IN_LIFETIME, Password,
     SESSION_ABSOLUTE_TIMEOUT, SIGN_IN_ATTEMPT_LIFETIME, Token,
 };
 use domain::shared::Actor;
@@ -31,6 +31,7 @@ const APP_SIGN_IN_COOKIE: &str = "__Host-selah_app_sign_in";
 const PENDING_SIGN_IN_COOKIE: &str = "__Host-selah_pending_sign_in";
 const SIGNED_IN: &str = "/";
 const SIGN_IN_FAILED: &str = "/sign-in-failed";
+const SIGN_IN_WITH_PASSKEY: &str = "/sign-in-failed#passkey-required";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -252,7 +253,7 @@ fn redirect<const N: usize>(location: &str, cookies: [String; N]) -> Response {
 
 /// Logs a failure that is not the member's doing, such as an unreachable provider.
 fn log_provider_failure(error: &AppError) {
-    if *error != AppError::Unauthenticated {
+    if !matches!(error, AppError::Unauthenticated | AppError::PasskeyRequired) {
         tracing::warn!(?error, "signing in with Google failed");
     }
 }
@@ -388,7 +389,11 @@ pub async fn finish_google(
         }
         Err(error) => {
             log_provider_failure(&error);
-            redirect(SIGN_IN_FAILED, clear)
+            let page = match error {
+                AppError::PasskeyRequired => SIGN_IN_WITH_PASSKEY,
+                _ => SIGN_IN_FAILED,
+            };
+            redirect(page, clear)
         }
     }
 }
@@ -453,27 +458,48 @@ pub async fn sign_in_with_link(
 #[derive(Serialize)]
 pub struct CurrentMember {
     role: &'static str,
+    mfa_required: bool,
 }
 
-pub async fn current_member(Extension(actor): Extension<Actor>) -> Json<CurrentMember> {
+pub async fn current_member(
+    State(state): State<Arc<AppState>>,
+    Extension(actor): Extension<Actor>,
+) -> Json<CurrentMember> {
     Json(CurrentMember {
         role: actor.role.as_str(),
+        mfa_required: state.mfa == MfaPolicy::Required,
     })
 }
 
-/// Lets the request through when it holds a valid session, with the session's `Actor` as an extension, and adds the
-/// server's release as `Selah-Version` to the response (docs/architecture/architecture.md#版本策略 rule 6).
+/// Lets the request through when it holds a valid session of a member who needs to set up no MFA.
 pub async fn require_session(
     State(state): State<Arc<AppState>>,
-    mut request: Request,
+    request: Request,
     next: Next,
 ) -> Result<Response, Problem> {
     let (session, client) = credentials(request.headers()).ok_or_else(Problem::unauthenticated)?;
     let actor = state.identity.authenticate(&session, client).await?;
+    Ok(run_as(actor, request, next).await)
+}
+
+/// As `require_session`, but also for a member who must set up MFA first.
+pub async fn require_session_without_mfa(
+    State(state): State<Arc<AppState>>,
+    request: Request,
+    next: Next,
+) -> Result<Response, Problem> {
+    let (session, client) = credentials(request.headers()).ok_or_else(Problem::unauthenticated)?;
+    let actor = state.identity.authenticate_without_mfa(&session, client).await?;
+    Ok(run_as(actor, request, next).await)
+}
+
+/// Runs the request with the `Actor` as an extension, and adds the server's release as `Selah-Version` to the response
+/// (docs/architecture/architecture.md#版本策略 rule 6).
+async fn run_as(actor: Actor, mut request: Request, next: Next) -> Response {
     request.extensions_mut().insert(actor);
     let mut response = next.run(request).await;
     response
         .headers_mut()
         .insert(SELAH_VERSION, HeaderValue::from_static(env!("CARGO_PKG_VERSION")));
-    Ok(response)
+    response
 }

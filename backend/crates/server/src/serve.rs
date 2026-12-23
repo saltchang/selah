@@ -13,7 +13,7 @@ use application::identity::{Identity, Mailer, SignInLinks, Totp};
 use application::job::{Outcome, Worker};
 use application::library::score_file::sweep_unused_files;
 use axum::Router;
-use domain::identity::Provider;
+use domain::identity::{MfaPolicy, Provider};
 use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
 use infrastructure::idempotency::delete_expired_keys;
@@ -59,6 +59,7 @@ async fn start(config_file: Option<&Path>) -> Result<(), Failure> {
     let pool = lazy_pool(config.database.url.expose_secret(), config.database.max_connections)
         .map_err(Failure::invalid("database.url"))?;
     check_migrations(&pool).await?;
+    warn_without_mfa(&config);
     let app = build(&config, pool.clone())?;
     tokio::spawn(sweep_every_hour(pool, store(&config)));
     crate::metrics::install(config.metrics.addr).map_err(|error| Failure::Startup(error.to_string()))?;
@@ -93,7 +94,7 @@ pub(crate) async fn check_migrations(pool: &PgPool) -> Result<(), Failure> {
 ///
 /// Returns an error when Argon2id cannot hash.
 pub fn identity(pool: PgPool) -> Result<Identity, Failure> {
-    Ok(identity_with(pool, hasher()?))
+    Ok(identity_with(pool, hasher()?, MfaPolicy::Required))
 }
 
 /// The use cases share one hasher, because it limits how many passwords the server hashes at the same time.
@@ -102,14 +103,28 @@ fn hasher() -> Result<Arc<Argon2Hasher>, Failure> {
     Ok(Arc::new(hasher))
 }
 
-fn identity_with(pool: PgPool, hasher: Arc<Argon2Hasher>) -> Identity {
+fn identity_with(pool: PgPool, hasher: Arc<Argon2Hasher>, mfa: MfaPolicy) -> Identity {
     Identity::new(
-        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgIdentityStore::new(pool.clone(), mfa)),
         Arc::new(PgAuditLog::new(pool)),
         Arc::new(RandomTokens),
         hasher,
         Arc::new(SystemClock),
     )
+}
+
+fn warn_without_mfa(config: &Config) {
+    if !config.auth.require_mfa {
+        tracing::warn!("auth.require_mfa is false; administrators and editors can sign in without MFA");
+    }
+}
+
+const fn mfa(config: &Config) -> MfaPolicy {
+    if config.auth.require_mfa {
+        MfaPolicy::Required
+    } else {
+        MfaPolicy::Optional
+    }
 }
 
 fn totp(config: &Config, pool: &PgPool) -> Result<Arc<Totp>, Failure> {
@@ -124,7 +139,7 @@ fn totp(config: &Config, pool: &PgPool) -> Result<Arc<Totp>, Failure> {
             )
         })?;
     Ok(Arc::new(Totp::new(
-        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgIdentityStore::new(pool.clone(), mfa(config))),
         Arc::new(SealedTotpSecrets::new(&key)),
         Arc::new(PgAuditLog::new(pool.clone())),
         Arc::new(RandomTokens),
@@ -152,7 +167,7 @@ fn google(config: &Config, pool: &PgPool) -> Result<Option<Arc<ProviderSignIn>>,
     Ok(Some(Arc::new(ProviderSignIn::new(
         Provider::Google,
         Arc::new(client),
-        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgIdentityStore::new(pool.clone(), mfa(config))),
         Arc::new(PgMemberStore::new(pool.clone())),
         Arc::new(PgAuditLog::new(pool.clone())),
         Arc::new(RandomTokens),
@@ -174,7 +189,7 @@ fn passkeys(config: &Config, pool: &PgPool) -> Result<Option<Arc<Passkeys>>, Fai
         tracing::info!("the host of http.public_url is not a domain; members have no passkeys");
         return Ok(None);
     };
-    let store = Arc::new(PgIdentityStore::new(pool.clone()));
+    let store = Arc::new(PgIdentityStore::new(pool.clone(), mfa(config)));
     let others = OtherSignIns {
         sign_in_link: config.smtp.is_some(),
         google: config.auth.google.is_some(),
@@ -246,9 +261,14 @@ fn membership(pool: &PgPool, mailer: Option<Arc<SmtpMailer>>, hasher: Arc<Argon2
 }
 
 /// The sign-in link use cases. Starts the worker that mails the links and the invitations.
-fn sign_in_links(pool: &PgPool, mailer: Arc<SmtpMailer>, membership: Arc<Membership>) -> Arc<SignInLinks> {
+fn sign_in_links(
+    config: &Config,
+    pool: &PgPool,
+    mailer: Arc<SmtpMailer>,
+    membership: Arc<Membership>,
+) -> Arc<SignInLinks> {
     let links = Arc::new(SignInLinks::new(
-        Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgIdentityStore::new(pool.clone(), mfa(config))),
         mailer,
         Arc::new(RandomTokens),
         Arc::new(SystemClock),
@@ -334,9 +354,10 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
         people: Arc::new(PgPersonRepository::new(pool.clone())),
         search: Arc::new(PgSearchRepository::new(pool.clone())),
         links: Arc::new(PgWorkLinkRepository::new(pool.clone())),
-        sign_in_links: mailer.map(|mailer| sign_in_links(&pool, mailer, membership.clone())),
+        sign_in_links: mailer.map(|mailer| sign_in_links(config, &pool, mailer, membership.clone())),
         membership,
-        identity: Arc::new(identity_with(pool, hasher)),
+        identity: Arc::new(identity_with(pool, hasher, mfa(config))),
+        mfa: mfa(config),
         clock: Arc::new(SystemClock),
         trusted_proxies: config.http.trusted_proxies.clone().into(),
     };

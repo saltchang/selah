@@ -26,6 +26,8 @@ paths:
                 $ref: "#/components/schemas/PersonList"
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -110,6 +112,8 @@ paths:
                 $ref: "#/components/schemas/Person"
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
         "404":
           $ref: "#/components/responses/PersonNotFound"
         "408":
@@ -206,6 +210,8 @@ paths:
                 $ref: "#/components/schemas/PersonCreditPage"
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
         "404":
           $ref: "#/components/responses/PersonNotFound"
         "408":
@@ -236,6 +242,8 @@ paths:
                 $ref: "#/components/schemas/CreditList"
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
         "404":
           $ref: library.yaml#/components/responses/NotFound
         "408":
@@ -325,6 +333,8 @@ paths:
                 $ref: "#/components/schemas/CreditList"
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
         "404":
           $ref: library.yaml#/components/responses/VersionNotFound
         "408":

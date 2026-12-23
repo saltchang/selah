@@ -32,6 +32,9 @@ export const Default: Story = {};
 
 export const ProviderFailed: Story = { args: { notice: "providerFailed" } };
 
+/** An administrator or editor whose only MFA is a passkey used another sign-in method. */
+export const PasskeyRequired: Story = { args: { notice: "passkeyRequired" } };
+
 /** The server offers no sign-in method besides the password. */
 export const OnlyPassword: Story = {
   args: { offer: { signInLink: false, passkey: false, providers: [] } },

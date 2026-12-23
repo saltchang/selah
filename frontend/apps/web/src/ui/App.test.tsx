@@ -623,6 +623,60 @@ test("says that a sign-in with Google failed at the home URL, and keeps the pass
   ).toBeDefined();
 });
 
+test("shows only the screen to set up MFA until the member has it", async () => {
+  let needsMfa = true;
+  await show((cursor) =>
+    needsMfa ? failing("mfaRequired")() : listing(pages)(cursor),
+  );
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "設定 MFA" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("link", { name: "個人設定" })).toBeNull();
+  expect(screen.getByRole("button", { name: "登出" })).toBeDefined();
+
+  needsMfa = false;
+  fireEvent.click(
+    screen.getByRole("button", { name: "我已在另一個視窗設定 MFA" }),
+  );
+  expect(await screen.findByText(workText("Work 1 · 1 個版本"))).toBeDefined();
+});
+
+test("asks for MFA before the member can allow the App", async () => {
+  await show(failing("mfaRequired"), {}, { appSignIn: appRequest });
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "設定 MFA" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("button", { name: "允許 App 登入" })).toBeNull();
+});
+
+test("signs out of the screen to set up MFA", async () => {
+  await show(failing("mfaRequired"));
+  fireEvent.click(await screen.findByRole("button", { name: "登出" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "登入" }),
+  ).toBeDefined();
+});
+
+test.each<[string, Partial<IdentityActions>, Arrival]>([
+  ["Google", {}, { path: "/sign-in-failed#passkey-required" }],
+  [
+    "a sign-in link",
+    { signInWithLink: failing("passkeyRequired") },
+    { signInLink: "t1" },
+  ],
+])(
+  "asks a member whose only MFA is a passkey to sign in with it after %s",
+  async (_method, identity, arrival) => {
+    await show(unauthenticated, identity, arrival);
+    if (arrival.signInLink !== undefined)
+      fireEvent.click(await screen.findByRole("button", { name: "登入" }));
+    expect(
+      await screen.findByText(/而你的 MFA 是 passkey。請以 passkey 登入。/u),
+    ).toBeDefined();
+    expect(window.location.pathname).toBe("/");
+  },
+);
+
 test("offers no sign-in link when the deployment has no SMTP", async () => {
   await show(unauthenticated);
   await screen.findByRole("heading", { level: 1, name: "登入" });

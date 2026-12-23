@@ -453,6 +453,8 @@ jobs:
             --expression "s/^SELAH_MIGRATOR_PASSWORD=.*/SELAH_MIGRATOR_PASSWORD=$(openssl rand -hex 32)/" \
             --expression "s/^SELAH_APP_PASSWORD=.*/SELAH_APP_PASSWORD=$(openssl rand -hex 32)/" \
             --expression "s/^SELAH_TOTP_KEY=.*/SELAH_TOTP_KEY=$(docker run --rm selah:dev generate-key)/" deploy/.env
+          # The E2E tests sign in as administrators with a password only, except e2e/mfa.spec.ts, which a later step runs.
+          echo SELAH_REQUIRE_MFA=false >> deploy/.env
           # e2e/oidc-mock.ts stands in for Google: selah reaches it as oidc, and the browser as localhost.
           printf '%s\n' SELAH_AUTH__GOOGLE__CLIENT_ID=selah-e2e SELAH_AUTH__GOOGLE__CLIENT_SECRET=selah-e2e-secret \
             SELAH_AUTH__GOOGLE__ISSUER=http://oidc:18090 > deploy/google.env
@@ -543,6 +545,13 @@ jobs:
         with:
           name: lighthouse
           path: frontend/apps/web/.lighthouseci/reports
+      - name: Run the E2E tests of required MFA on the reference deployment with its default settings
+        env:
+          SELAH_URL: https://localhost
+        run: |
+          sed --in-place '/^SELAH_REQUIRE_MFA=/d' deploy/.env
+          docker compose --file deploy/compose.yaml --file deploy/compose.mailpit.yaml up --detach --wait
+          SELAH_REQUIRE_MFA=true pnpm e2e
       - name: Check that the reference deployment runs without Caddy
         run: |
           docker compose --file deploy/compose.yaml rm --stop --force caddy
