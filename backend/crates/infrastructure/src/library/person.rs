@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use super::IDEMPOTENCY_KEY_LIFETIME;
 use crate::audit;
-use crate::postgres::{port, to_app_error};
+use crate::postgres::{limit, port, to_app_error};
 
 pub struct PgPersonRepository {
     pool: PgPool,
@@ -272,10 +272,6 @@ impl PgPersonRepository {
         port(audit::insert(&mut *transaction, event, Some(target.as_uuid())).await)?;
         port(transaction.commit().await)
     }
-}
-
-fn limit(count: usize) -> Result<i64, AppError> {
-    i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))
 }
 
 /// The names of the roles in the order of the lists.

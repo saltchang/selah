@@ -5,7 +5,7 @@ use domain::shared::{MusicWorkId, PersonId, VersionId};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::postgres::port;
+use crate::postgres::{limit, port};
 
 pub struct PgSearchRepository {
     pool: PgPool,
@@ -38,7 +38,6 @@ impl PgSearchRepository {
         after: Option<SearchKey>,
         count: usize,
     ) -> Result<Vec<SearchHit>, AppError> {
-        let count = i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))?;
         let rows = sqlx::query_as!(
             Row,
             r#"
@@ -74,7 +73,7 @@ impl PgSearchRepository {
             text.as_str(),
             after.map(|key| i32::from(key.rank)),
             after.map(|key| key.work.as_uuid()),
-            count,
+            limit(count)?,
         )
         .fetch_all(&self.pool)
         .await;
@@ -85,14 +84,13 @@ impl PgSearchRepository {
     }
 
     async fn find_people(&self, text: &SearchText, count: usize) -> Result<Vec<PersonHit>, AppError> {
-        let count = i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))?;
         let rows = sqlx::query!(
             "SELECT id, name FROM person
              WHERE search_tokens(name) @@ search_query($1) AND strpos(lower(name), lower($1)) > 0
              ORDER BY lower(name) <> lower($1), name, id
              LIMIT $2",
             text.as_str(),
-            count,
+            limit(count)?,
         )
         .fetch_all(&self.pool)
         .await;

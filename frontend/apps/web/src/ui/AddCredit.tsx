@@ -17,6 +17,7 @@ import { useState } from "react";
 import { creditRoleNames } from "./creditLabels";
 import { reasonOf } from "./errors";
 import { peopleQuery } from "./queries";
+import { useOnline } from "./useOnline";
 
 const messages = {
   form: /*i18n*/ { id: "library.credits.form", message: "Add a credit" },
@@ -47,12 +48,10 @@ export type CreditedPerson = PersonSummary | NewPerson;
 const newId = "new";
 const hintId = "hint";
 
-type Choice = PersonSummary;
-
 const choicesOf = (
   found: readonly PersonSummary[] | undefined,
   name: string | null,
-): readonly Choice[] => {
+): readonly PersonSummary[] => {
   // React Aria opens the list on typing only when it already has an option.
   if (name === null || found === undefined)
     return [{ id: hintId, name: name ?? "" }];
@@ -112,7 +111,8 @@ type PersonField = Readonly<ReturnType<typeof usePersonField>>;
 
 function PersonComboBox({ field }: Readonly<{ field: PersonField }>) {
   const { _ } = useLingui();
-  const labelOf = ({ id, name }: Readonly<Choice>) => {
+  const online = useOnline();
+  const labelOf = ({ id, name }: Readonly<PersonSummary>) => {
     if (id === hintId) return _(name === "" ? messages.hint : messages.finding);
     return id === newId ? _({ ...messages.create, values: { name } }) : name;
   };
@@ -120,6 +120,7 @@ function PersonComboBox({ field }: Readonly<{ field: PersonField }>) {
     <ComboBox
       label={_(messages.person)}
       isRequired
+      isDisabled={!online}
       validate={() => (field.chosen === null ? _(messages.choose) : null)}
       items={field.choices}
       inputValue={field.text}
@@ -131,7 +132,7 @@ function PersonComboBox({ field }: Readonly<{ field: PersonField }>) {
         else field.choose(String(key));
       }}
     >
-      {(choice: Readonly<Choice>) => (
+      {(choice: Readonly<PersonSummary>) => (
         <Option
           id={choice.id}
           textValue={choice.name}
@@ -156,6 +157,7 @@ export function AddCredit({
   onAdd: (role: CreditRole, person: CreditedPerson) => Promise<boolean>;
 }>) {
   const { _ } = useLingui();
+  const online = useOnline();
   const [role, setRole] = useState(roles[0]);
   const field = usePersonField(find);
   const add = async () => {
@@ -190,7 +192,9 @@ export function AddCredit({
           {/* A new field has its list closed. The old one would open the list when its text is cleared. */}
           <PersonComboBox key={field.round} field={field} />
         </div>
-        <Button type="submit">{_(messages.add)}</Button>
+        <Button type="submit" isDisabled={!online}>
+          {_(messages.add)}
+        </Button>
       </div>
     </Form>
   );

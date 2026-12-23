@@ -1,6 +1,8 @@
 import { useLingui } from "@lingui/react";
+import type { SearchPage } from "@selah/core/application/search";
 import type { PersonSummary } from "@selah/core/domain/person";
 import {
+  countNamed,
   versionsByLanguage,
   type SearchHit,
   type VersionHit,
@@ -176,15 +178,12 @@ function HitList({
 }
 
 function Found({
-  people,
-  hits,
+  pages,
   text,
-}: Readonly<{
-  people: readonly PersonSummary[];
-  hits: readonly SearchHit[];
-  text: string;
-}>) {
+}: Readonly<{ pages: readonly SearchPage[]; text: string }>) {
   const { _ } = useLingui();
+  const people = pages.flatMap((page) => page.people);
+  const hits = pages.flatMap((page) => page.items);
   if (people.length === 0 && hits.length === 0)
     return (
       <StateView
@@ -194,17 +193,13 @@ function Found({
         description={_(messages.emptyHint)}
       />
     );
-  // The server lists the version with exactly the searched number first.
-  const exact = hits[0]?.versions.some(
-    ({ catalogNumber }) => String(catalogNumber) === text.trim(),
-  )
-    ? 1
-    : 0;
+  // Only the first page sets the place of the people, so they do not move when the next page loads.
+  const named = countNamed(pages[0]?.items ?? [], text);
   return (
     <>
-      <HitList hits={hits.slice(0, exact)} text={text} />
+      <HitList hits={hits.slice(0, named)} text={text} />
       {people.length === 0 ? null : <FoundPeople people={people} text={text} />}
-      <HitList hits={hits.slice(exact)} text={text} />
+      <HitList hits={hits.slice(named)} text={text} />
     </>
   );
 }
@@ -230,13 +225,7 @@ function Hits({
       {query.isLoading && (
         <StateView state="loading" title={_(messages.loading)} />
       )}
-      {query.data && (
-        <Found
-          people={query.data.pages.flatMap((page) => page.people)}
-          hits={query.data.pages.flatMap((page) => page.items)}
-          text={text}
-        />
-      )}
+      {query.data && <Found pages={query.data.pages} text={text} />}
       {query.isFetchingNextPage && (
         <StateView
           state="loading"

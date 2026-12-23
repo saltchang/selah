@@ -178,28 +178,44 @@ test("searches from the list, groups the versions by language and marks the text
   expect(within(unnamed).getByRole("link", { name: "編號 101" })).toBeDefined();
 });
 
-test("shows the version with exactly the searched number before the people", async () => {
-  const numbered = { id: "p2", name: "Choir 12" };
-  const found = { people: [numbered], items: [hit(12), hit(1)] };
-  await show(
-    { search: () => ok({ ...found, nextCursor: null }) },
-    "/search?q=12",
-  );
-
-  await screen.findByRole("region", { name: "人物" });
-  const order = within(screen.getByRole("main"))
-    .getAllByRole("link")
-    .map((link: Readonly<Pick<Element, "getAttribute">>) =>
-      link.getAttribute("href"),
+test("shows the people after the works whose title, subtitle or number matches, and before the works they are credited on", async () => {
+  const person = { id: "p1", name: "Choir 12" };
+  const titled = hit(1, "Psalm 12");
+  const subtitled = {
+    ...hit(2),
+    work: { id: "w2", title: "Work 2", subtitle: "CHOIR 12" },
+  };
+  const orderOf = async (text: string, items: readonly SearchHit[]) => {
+    await show(
+      { search: () => ok({ people: [person], items, nextCursor: null }) },
+      `/search?q=${text}`,
     );
-  const exact = order.indexOf("/works/w12");
-  const person = order.indexOf("/people/p2");
-  expect(exact).toBeGreaterThanOrEqual(0);
-  expect(exact).toBeLessThan(person);
-  expect(person).toBeLessThan(order.indexOf("/works/w1"));
+    await screen.findByRole("region", { name: "人物" });
+    const order = within(screen.getByRole("main"))
+      .getAllByRole("link")
+      .map((link: Readonly<Pick<Element, "getAttribute">>) =>
+        link.getAttribute("href"),
+      )
+      .filter((href) => !href?.startsWith("/versions/"));
+    cleanup();
+    return order;
+  };
+
+  expect(await orderOf("12", [hit(12), titled, hit(3)])).toEqual([
+    "/works/w12",
+    "/works/w1",
+    "/people/p1",
+    "/works/w3",
+  ]);
+  expect(await orderOf("choir", [subtitled, hit(3)])).toEqual([
+    "/works/w2",
+    "/people/p1",
+    "/works/w3",
+  ]);
+  expect(await orderOf("12", [titled])).toEqual(["/works/w1", "/people/p1"]);
 });
 
-test("shows the people before the works, and only a person without works", async () => {
+test("shows a person before the works found by the name, and only a person without works", async () => {
   const john = { id: "p1", name: "John Newton" };
   const found = { people: [john], items: [hit(1)], nextCursor: null };
   await show({ search: () => ok(found) }, "/search?q=John");

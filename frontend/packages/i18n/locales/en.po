@@ -985,7 +985,7 @@ msgstr "Nothing found for “{text}”"
 
 #. js-lingui-explicit-id
 msgid "search.emptyHint"
-msgstr "Try other words of the title, or a number."
+msgstr "Try other words of the title, a name, or a number."
 
 #. js-lingui-explicit-id
 msgid "search.label"
@@ -1013,7 +1013,7 @@ msgstr "People"
 
 #. js-lingui-explicit-id
 msgid "search.placeholder"
-msgstr "Title, subtitle or number"
+msgstr "Title, subtitle, name or number"
 
 #. js-lingui-explicit-id
 msgid "search.results"

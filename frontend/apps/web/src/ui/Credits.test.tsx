@@ -319,6 +319,25 @@ test("shows no credits from a server that has none", async () => {
   expect(screen.queryByText("署名")).toBeNull();
 });
 
+test("turns the changes of the credits off while the device is offline", async () => {
+  await show(peopleWith([{ role: "lyricist", person: john }]));
+  await press("編輯署名");
+  const isDisabled = (name: string) =>
+    screen.getByRole<HTMLButtonElement>("button", { name }).disabled;
+  const network = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  act(() => void dispatchEvent(new Event("offline")));
+
+  expect(isDisabled("加入")).toBe(true);
+  expect(isDisabled("移除作詞：John Newton")).toBe(true);
+  expect((await personField()).hasAttribute("disabled")).toBe(true);
+  await press("完成");
+  expect(isDisabled("編輯署名")).toBe(true);
+
+  network.mockRestore();
+  act(() => void dispatchEvent(new Event("online")));
+  expect(isDisabled("編輯署名")).toBe(false);
+});
+
 test("says that the credits of a saved work need a connection", async () => {
   await show(peopleWith(), "/works/w1", {
     get: failing("unavailable"),

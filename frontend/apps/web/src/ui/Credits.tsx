@@ -22,6 +22,7 @@ import { creditRoleNames, creditsTitle } from "./creditLabels";
 import { errors, isKind, reasonOf, type Message } from "./errors";
 import { creditsKey, creditsQuery, peopleKey, searchKey } from "./queries";
 import { useRecordLink } from "./recordLink";
+import { useOnline } from "./useOnline";
 
 const messages = {
   edit: /*i18n*/ { id: "library.credits.edit", message: "Edit credits" },
@@ -100,6 +101,7 @@ function CreditList({
 }>) {
   const { _ } = useLingui();
   const textOf = useCreditText();
+  const online = useOnline();
   const link = useRecordLink();
   if (credits.length === 0)
     return <StateView state="empty" variant="row" title={_(messages.none)} />;
@@ -123,6 +125,7 @@ function CreditList({
               {onRemove && (
                 <Button
                   variant="danger-text"
+                  isDisabled={!online}
                   aria-label={textOf(messages.removeCredit, credit)}
                   onPress={() => onRemove(credit)}
                 >
@@ -151,6 +154,7 @@ function CreditEditor({
 }: CreditsProps & Readonly<{ credits: readonly Credit[] }>) {
   const { _ } = useLingui();
   const textOf = useCreditText();
+  const online = useOnline();
   const [isEditing, setIsEditing] = useState(false);
   const { notice, save, clear } = useCreditChange();
   const section = useRef<HTMLElement>(null);
@@ -182,6 +186,7 @@ function CreditEditor({
         {canChange && (
           <Button
             variant="ghost"
+            isDisabled={!online && !isEditing}
             onPress={() => {
               setIsEditing(!isEditing);
               clear();

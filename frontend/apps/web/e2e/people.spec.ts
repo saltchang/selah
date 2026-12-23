@@ -142,19 +142,35 @@ test("credits a new and an existing person, renames the person everywhere, and r
   await expect(page.getByRole("region", { name: "作詞" })).toHaveCount(0);
 });
 
-test("lists a person found by name before a work found by its lyrics or title", async ({
+test("lists a person found by name after a work with the name in its title, and before a work credited to the person", async ({
   page,
 }: WithPage) => {
   const name = `Finder${Date.now()}`;
-  const own = await createWork(page, `Work of ${name}`);
+  const titled = await createWork(page, `Work of ${name}`);
+  const own = await createWork(page, `E2E credited ${Date.now()}`);
   await page.goto(`/works/${own.id}`);
   await addCredit(page, "作曲", name, `建立「${name}」`);
 
   await page.goto(`/search?q=${name}`);
 
   const links = page.getByRole("main").getByRole("link");
-  await expect(links.first()).toHaveAttribute("href", /^\/people\//u);
-  await expect(links.nth(1)).toHaveAttribute("href", `/works/${own.id}`);
+  const order = async () =>
+    (
+      await links.evaluateAll(
+        (all: readonly Readonly<Pick<Element, "getAttribute">>[]) =>
+          all.map(
+            (link: Readonly<Pick<Element, "getAttribute">>) =>
+              link.getAttribute("href") ?? "",
+          ),
+      )
+    ).filter((href) => !href.startsWith("/versions/"));
+  await expect
+    .poll(order)
+    .toEqual([
+      `/works/${titled.id}`,
+      expect.stringMatching(/^\/people\//u),
+      `/works/${own.id}`,
+    ]);
 });
 
 test("shows the person page and the credit editor without horizontal overflow", async ({
