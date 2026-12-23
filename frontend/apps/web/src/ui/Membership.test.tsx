@@ -85,6 +85,7 @@ const open = async (
         get: refused,
         create: refused,
         update: refused,
+        version: { get: refused, update: refused },
         role,
         scoreFiles: { versions: refused, upload: refused, read: refused },
         offline: {

@@ -9,6 +9,7 @@ mod problem;
 mod request;
 mod score_file;
 mod security_headers;
+mod version;
 mod web_client;
 
 use std::net::IpAddr;
@@ -22,6 +23,7 @@ use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks};
 use application::library::MusicWorkRepository;
 use application::library::score_file::{ScoreFileRepository, ScoreFileStore};
+use application::library::version::VersionRepository;
 use application::readiness::DependencyProbe;
 use axum::Router;
 use axum::http::StatusCode;
@@ -48,6 +50,7 @@ const CLIENT_LIMIT: usize = 20;
 pub struct AppState {
     pub probes: Vec<Arc<dyn DependencyProbe>>,
     pub music_works: Arc<dyn MusicWorkRepository>,
+    pub versions: Arc<dyn VersionRepository>,
     pub score_files: Arc<dyn ScoreFileRepository>,
     pub score_store: Arc<dyn ScoreFileStore>,
     pub identity: Arc<Identity>,
@@ -109,26 +112,7 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
             "/api/v1/invitation-acceptances",
             post(membership::accept).route_layer(per_client(Duration::from_mins(1))),
         )
-        .route(
-            "/api/v1/music-works",
-            get(library::list)
-                .post(library::create)
-                .route_layer(require_session.clone()),
-        )
-        .route(
-            "/api/v1/music-works/{id}",
-            get(library::get)
-                .patch(library::update)
-                .route_layer(require_session.clone()),
-        )
-        .route(
-            "/api/v1/music-works/{id}/versions",
-            get(score_file::versions).route_layer(require_session.clone()),
-        )
-        .route(
-            "/api/v1/score-files/{id}/content",
-            get(score_file::download).route_layer(require_session.clone()),
-        )
+        .merge(music_library().route_layer(require_session.clone()))
         .route("/api", any(problem::not_found))
         .route("/api/", any(problem::not_found))
         .route("/api/{*path}", any(problem::not_found))
@@ -174,6 +158,15 @@ fn member_administration() -> Router<Arc<AppState>> {
         .route("/api/v1/invitations/{id}/revocation", post(membership::revoke))
         .route("/api/v1/invitations/{id}/mail", post(membership::resend))
         .route("/api/v1/invitations/{id}/link", post(membership::create_link))
+}
+
+fn music_library() -> Router<Arc<AppState>> {
+    Router::new()
+        .route("/api/v1/music-works", get(library::list).post(library::create))
+        .route("/api/v1/music-works/{id}", get(library::get).patch(library::update))
+        .route("/api/v1/music-works/{id}/versions", get(version::list))
+        .route("/api/v1/versions/{id}", get(version::get).patch(version::update))
+        .route("/api/v1/score-files/{id}/content", get(score_file::download))
 }
 
 fn timeout(limit: Duration) -> TimeoutLayer {

@@ -185,7 +185,10 @@ test.describe("with animations", () => {
     const { id, created } = await createWork(page, title);
     await created.getByRole("link", { name: title }).click();
     const panel = page.getByRole("dialog", { name: title });
-    await panel.getByRole("button", { name: "編輯" }).click();
+    const edit = panel.getByRole("button", { name: "編輯" });
+    // A click scrolls to a button outside the screen, and a scroll while the panel slides in closes the panel.
+    await expect(edit).toBeInViewport({ ratio: 1 });
+    await edit.click();
     await panel.getByLabel("年份").fill("1779");
     const { promise: left, resolve: leave } = Promise.withResolvers<null>();
     await page.route(

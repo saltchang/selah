@@ -1144,7 +1144,7 @@
           "library"
         ],
         "summary": "Create a music work",
-        "description": "Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.",
+        "description": "Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. When 2147483647 is taken, the catalog number is a lower free number. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1393,6 +1393,141 @@
           },
           "413": {
             "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/versions/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getVersion",
+        "tags": [
+          "library"
+        ],
+        "summary": "Get a version",
+        "description": "Returns one version with its music work and its score files. A client that receives `412` from `updateVersion` reads the version again for its current fields and `ETag`.",
+        "responses": {
+          "200": {
+            "description": "The version.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/VersionNotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateVersion",
+        "tags": [
+          "library"
+        ],
+        "summary": "Change a version",
+        "description": "Changes the version by a JSON Merge Patch (RFC 7396): an absent field keeps its value and `null` removes it. `catalog_number` and `kind` cannot be removed. Only an administrator or an editor changes a version. `If-Match` holds the `ETag` that the client read last. The code `taken` at `/catalog_number` in a `422` says that another version has the catalog number.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "The `ETag` of the version, such as `\"3\"`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The version after the change.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/VersionNotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -2297,6 +2432,63 @@
           }
         }
       },
+      "CatalogNumber": {
+        "description": "The number of the version, which no other version of the church has.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2147483647
+      },
+      "VersionKind": {
+        "description": "Whether the version is a translation, an arrangement or a recording of the music work.",
+        "type": "string",
+        "enum": [
+          "translation",
+          "arrangement",
+          "recording"
+        ]
+      },
+      "Language": {
+        "description": "The language of the lyrics as a BCP 47 tag of a language, an optional script and an optional region, such as `zh-Hant`, or `null` when it is not known.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$"
+      },
+      "Key": {
+        "description": "The key as a note from `A` to `G`, an optional `#` or `b`, and `m` for a minor key, such as `Bb` or `F#m`, or `null` when it is not known.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[A-G][#b]?m?$"
+      },
+      "TimeSignature": {
+        "description": "The time signature, whose beats are from 1 to 32 and whose unit is 1, 2, 4, 8, 16 or 32, such as `6/8`, or `null` when it is not known.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^([1-9]|[12][0-9]|3[0-2])/(1|2|4|8|16|32)$"
+      },
+      "Bpm": {
+        "description": "The beats per minute, or `null` when they are not known.",
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 20,
+        "maximum": 400
+      },
+      "Copyright": {
+        "description": "The copyright notice, as plain text with the rules of `background`, or `null` without one.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "maxLength": 10000
+      },
       "ScoreType": {
         "description": "The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).",
         "type": "string",
@@ -2345,6 +2537,13 @@
         "required": [
           "id",
           "catalog_number",
+          "kind",
+          "language",
+          "key",
+          "time_signature",
+          "bpm",
+          "copyright",
+          "revision",
           "score_files"
         ],
         "properties": {
@@ -2353,6 +2552,28 @@
             "format": "uuid"
           },
           "catalog_number": {
+            "$ref": "#/components/schemas/CatalogNumber"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VersionKind"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "time_signature": {
+            "$ref": "#/components/schemas/TimeSignature"
+          },
+          "bpm": {
+            "$ref": "#/components/schemas/Bpm"
+          },
+          "copyright": {
+            "$ref": "#/components/schemas/Copyright"
+          },
+          "revision": {
+            "description": "The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`.",
             "type": "integer",
             "minimum": 1
           },
@@ -2376,6 +2597,91 @@
             "items": {
               "$ref": "#/components/schemas/Version"
             }
+          }
+        }
+      },
+      "VersionRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "catalog_number",
+          "kind",
+          "language",
+          "key",
+          "time_signature",
+          "bpm",
+          "copyright",
+          "revision",
+          "music_work",
+          "score_files"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalog_number": {
+            "$ref": "#/components/schemas/CatalogNumber"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VersionKind"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "time_signature": {
+            "$ref": "#/components/schemas/TimeSignature"
+          },
+          "bpm": {
+            "$ref": "#/components/schemas/Bpm"
+          },
+          "copyright": {
+            "$ref": "#/components/schemas/Copyright"
+          },
+          "revision": {
+            "description": "The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "music_work": {
+            "$ref": "#/components/schemas/MusicWorkItem"
+          },
+          "score_files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreFileItem"
+            }
+          }
+        }
+      },
+      "VersionChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "catalog_number": {
+            "$ref": "#/components/schemas/CatalogNumber"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VersionKind"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "time_signature": {
+            "$ref": "#/components/schemas/TimeSignature"
+          },
+          "bpm": {
+            "$ref": "#/components/schemas/Bpm"
+          },
+          "copyright": {
+            "$ref": "#/components/schemas/Copyright"
           }
         }
       }
@@ -2610,7 +2916,7 @@
     },
     "headers": {
       "ETag": {
-        "description": "The revision of the music work, such as `\"3\"`. Each change adds 1.",
+        "description": "The revision of the music work or the version, such as `\"3\"`. Each change adds 1.",
         "schema": {
           "type": "string"
         }

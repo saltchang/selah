@@ -1,5 +1,6 @@
 import type { MusicWorkSummary } from "../domain/library";
-import { isReadable, type Version } from "../domain/scoreFile";
+import { isReadable } from "../domain/scoreFile";
+import type { Version } from "../domain/version";
 import type { Result } from "./result";
 import type { ScoreFileReader } from "./scoreFile";
 

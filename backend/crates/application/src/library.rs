@@ -14,8 +14,9 @@ pub trait MusicWorkRepository: Send + Sync {
     fn list(&self, after: Option<MusicWorkId>, count: usize) -> PortFuture<'_, Vec<MusicWorkSummary>>;
     /// The work with the ID. Fails with `AppError::NotFound` when no work has the ID.
     fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWork>;
-    /// Stores a work with the title and its first version, whose catalog number is the largest one plus 1. When the
-    /// event's member created a work with `key` in the last 24 hours, stores nothing and resolves to that work.
+    /// Stores a work with the title and its first version, whose catalog number is the largest one plus 1, or a lower
+    /// free one when the largest possible number is taken. When the event's member created a work with `key` in the
+    /// last 24 hours, stores nothing and resolves to that work.
     fn create<'a>(
         &'a self,
         title: &'a WorkTitle,
@@ -37,6 +38,7 @@ pub trait MusicWorkRepository: Send + Sync {
 }
 
 pub mod score_file;
+pub mod version;
 
 /// Whether the actor may add and change music works and versions (docs/architecture/security.md#角色與權限).
 pub(crate) const fn may_edit_library(actor: &Actor) -> bool {

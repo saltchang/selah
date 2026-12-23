@@ -17,13 +17,13 @@ enum Change {
     Update(MusicWorkId, Revision, WorkTitle, WorkDetails, AuditEvent),
 }
 
-struct InMemory {
+pub(super) struct InMemory {
     works: Vec<MusicWorkSummary>,
     asked: Mutex<Vec<(Option<MusicWorkId>, usize)>>,
     changes: Mutex<Vec<Change>>,
 }
 
-struct Fixed;
+pub(super) struct Fixed;
 
 impl Clock for Fixed {
     fn now(&self) -> SystemTime {
@@ -115,7 +115,7 @@ impl MusicWorkRepository for Down {
     }
 }
 
-fn work(n: u128) -> MusicWorkSummary {
+pub(super) fn work(n: u128) -> MusicWorkSummary {
     MusicWorkSummary {
         id: MusicWorkId::new(Uuid::from_u128(n)),
         title: WorkTitle::parse(&format!("Work {n}")).unwrap(),
@@ -143,7 +143,7 @@ fn retitled() -> WorkChange {
     }
 }
 
-fn library(count: u128) -> InMemory {
+pub(super) fn library(count: u128) -> InMemory {
     InMemory {
         works: (1..=count).map(work).collect(),
         asked: Mutex::new(Vec::new()),
@@ -151,7 +151,7 @@ fn library(count: u128) -> InMemory {
     }
 }
 
-fn actor(role: Role) -> Actor {
+pub(super) fn actor(role: Role) -> Actor {
     Actor {
         member: MemberId::new(Uuid::from_u128(7)),
         role,
@@ -162,7 +162,7 @@ fn title() -> WorkTitle {
     WorkTitle::parse("奇異恩典").unwrap()
 }
 
-fn event(action: AuditAction) -> AuditEvent {
+pub(super) fn event(action: AuditAction) -> AuditEvent {
     AuditEvent {
         member: Some(actor(Role::Editor).member),
         action,

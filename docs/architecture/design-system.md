@@ -409,7 +409,7 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 
 1. 成員開啟沒有權限的畫面時，client 顯示找不到頁面，與 API 對不能讀的資源回 `404` 一致。
 2. 沒有登入的人開啟需要登入的網址時，client 顯示登入頁，登入後回到原來的網址。
-3. 640 px 以上的寬度從列表開啟作品或版本時，DetailLayout 在 side panel 顯示它，網址改成該作品或版本的網址。直接開啟同一個網址時，DetailLayout 以全頁顯示它。
+3. 640 px 以上的寬度從列表開啟作品或版本時，DetailLayout 在 side panel 顯示它，網址改成該作品或版本的網址。直接開啟同一個網址時，DetailLayout 以全頁顯示它。從 side panel 中的作品開啟版本時，版本在同一個 side panel 顯示；關閉 side panel 時，client 回到列表。
 4. 搜尋的輸入框（640 px 以下的全螢幕輸入）、sheet、dialog 與編輯態沒有自己的網址。
 5. 服事模式的位置與樂譜的譜種寫在 search 參數，所以重新開啟連結時回到同一個位置。
 6. MFA 的驗證與重新驗證是登入頁與 dialog 的步驟，沒有自己的網址。

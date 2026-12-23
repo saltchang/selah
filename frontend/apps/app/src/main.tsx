@@ -10,6 +10,7 @@ import {
   listVersions,
   uploadScoreFile,
 } from "@selah/core/application/scoreFile";
+import { getVersion, updateVersion } from "@selah/core/application/version";
 import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
@@ -24,6 +25,7 @@ import {
 import { identityGateway } from "web/infrastructure/identity";
 import { memberGateway } from "web/infrastructure/member";
 import { forgettingRevokedSession } from "web/infrastructure/problem";
+import { versionReader, versionWriter } from "web/infrastructure/version";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
 import { invitationTokenOf } from "web/infrastructure/setupLink";
 import { appConnection, appFetch, appSignOut } from "./infrastructure/tauri";
@@ -39,7 +41,7 @@ const fetch = forgettingRevokedSession(appFetch(), storage.clear);
 const gateway = identityGateway(origin, fetch);
 const reader = musicWorkReader(origin, fetch);
 const writer = musicWorkWriter(origin, fetch);
-const versionReader = scoreFileReader(origin, fetch);
+const versionsReader = scoreFileReader(origin, fetch);
 const content = scoreFileContent(origin, fetch);
 const connection = appConnection();
 const serverUrl = async () => (await connection.server()) ?? origin;
@@ -56,14 +58,18 @@ if (root) {
           get: getMusicWork(reader),
           create: createMusicWork(writer),
           update: updateMusicWork(writer),
+          version: {
+            get: getVersion(versionReader(origin, fetch)),
+            update: updateVersion(versionWriter(origin, fetch)),
+          },
           role: currentRole(gateway),
           scoreFiles: {
-            versions: listVersions(versionReader),
+            versions: listVersions(versionsReader),
             upload: uploadScoreFile(scoreFileWriter(origin, fetch)),
             read: pdfScoreReader(content),
           },
           offline: {
-            save: saveMusicWork(versionReader, content, storage),
+            save: saveMusicWork(versionsReader, content, storage),
             works: storage.works,
             scoreFiles: {
               versions: savedVersions(storage),

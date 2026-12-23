@@ -7,6 +7,7 @@ import {
   Link,
   type BreadcrumbProps as AriaBreadcrumbProps,
   type BreadcrumbsProps as AriaBreadcrumbsProps,
+  type LinkProps,
 } from "react-aria-components";
 import type { Content } from "./content";
 
@@ -45,18 +46,25 @@ export type BreadcrumbProps = Omit<
     children: string;
     /** The URL of the page. The last breadcrumb is the current page and needs none. */
     href?: string;
+    /** What the RouterProvider of the screen gets with the URL. */
+    routerOptions?: LinkProps["routerOptions"];
   }>;
 
 export function Breadcrumb({
   children,
   href,
+  routerOptions,
   ...props
 }: Readonly<BreadcrumbProps>) {
   return (
     <AriaBreadcrumb {...props} className="selah-breadcrumb">
       {({ isCurrent }: Readonly<{ isCurrent: boolean }>) => (
         <>
-          <Link href={href} className="selah-breadcrumb-link">
+          <Link
+            href={href}
+            routerOptions={routerOptions}
+            className="selah-breadcrumb-link"
+          >
             {children}
           </Link>
           {isCurrent ? null : (

@@ -20,6 +20,7 @@ import {
   listVersions,
   uploadScoreFile,
 } from "@selah/core/application/scoreFile";
+import { getVersion, updateVersion } from "@selah/core/application/version";
 import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
@@ -36,6 +37,7 @@ import {
   scoreFileWriter,
 } from "./infrastructure/scoreFile";
 import { forgettingRevokedSession } from "./infrastructure/problem";
+import { versionReader, versionWriter } from "./infrastructure/version";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
 import {
   invitationTokenOf,
@@ -63,7 +65,7 @@ const apiFetch = forgettingRevokedSession(fetch, storage.clear);
 const gateway = identityGateway(origin, apiFetch);
 const reader = musicWorkReader(origin, apiFetch);
 const writer = musicWorkWriter(origin, apiFetch);
-const versionReader = scoreFileReader(origin, apiFetch);
+const versionsReader = scoreFileReader(origin, apiFetch);
 const content = scoreFileContent(origin, apiFetch);
 // The service worker keeps the app shell, so the web client opens without a connection (docs/architecture/architecture.md#離線).
 if (import.meta.env.PROD) void navigator.serviceWorker?.register("/sw.js");
@@ -73,14 +75,18 @@ const app = await webApp({
     get: getMusicWork(reader),
     create: createMusicWork(writer),
     update: updateMusicWork(writer),
+    version: {
+      get: getVersion(versionReader(origin, apiFetch)),
+      update: updateVersion(versionWriter(origin, apiFetch)),
+    },
     role: currentRole(gateway),
     scoreFiles: {
-      versions: listVersions(versionReader),
+      versions: listVersions(versionsReader),
       upload: uploadScoreFile(scoreFileWriter(origin, apiFetch)),
       read: pdfScoreReader(content),
     },
     offline: {
-      save: saveMusicWork(versionReader, content, storage),
+      save: saveMusicWork(versionsReader, content, storage),
       works: storage.works,
       scoreFiles: {
         versions: savedVersions(storage),

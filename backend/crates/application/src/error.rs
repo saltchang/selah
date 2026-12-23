@@ -17,6 +17,8 @@ pub enum AppError {
     Conflict,
     /// The change names a revision that is no longer the resource's current one.
     PreconditionFailed,
+    /// Another version has the catalog number.
+    CatalogNumberTaken,
     /// The request body is larger than the operation allows.
     TooLarge,
     /// The uploaded file is in no format that the operation accepts.

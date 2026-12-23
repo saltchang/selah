@@ -20,6 +20,7 @@ const client = (offer: SignInPage) =>
       get: failing,
       create: failing,
       update: failing,
+      version: { get: failing, update: failing },
       role: failing,
       scoreFiles: { versions: failing, upload: failing, read: failing },
       offline: {

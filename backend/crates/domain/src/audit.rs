@@ -18,6 +18,10 @@ pub enum AuditAction {
     MusicWorkCreated,
     MusicWorkUpdated,
     ScoreFileUploaded,
+    /// `renumbered` holds the old and the new catalog number when the change gave the version another one.
+    VersionUpdated {
+        renumbered: Option<(u32, u32)>,
+    },
 }
 
 impl AuditAction {
@@ -39,13 +43,13 @@ impl AuditAction {
             Self::MusicWorkCreated => "music_work.created",
             Self::MusicWorkUpdated => "music_work.updated",
             Self::ScoreFileUploaded => "score_file.uploaded",
+            Self::VersionUpdated { .. } => "version.updated",
         }
     }
 }
 
 /// One record of the activity log. `member` is absent when a sign-in fails for an email that no member has. The store
 /// that writes the record with a change records the changed resource as its target.
-// shortcut: no detail, such as the old and the new catalog number; add it with the first action that needs one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AuditEvent {
     pub member: Option<MemberId>,

@@ -1,6 +1,7 @@
 import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import type { Role } from "@selah/core/domain/role";
+import { undescribedVersion } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
 import {
   act,
@@ -11,7 +12,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { refusedMembership } from "./testMembership";
@@ -38,8 +39,8 @@ const summary: MusicWorkSummary = {
   revision: hymn.revision,
 };
 const versions = [
-  { id: "v1", catalogNumber: 101, scoreFiles: [] },
-  { id: "v2", catalogNumber: 215, scoreFiles: [] },
+  { ...undescribedVersion, id: "v1", catalogNumber: 101, scoreFiles: [] },
+  { ...undescribedVersion, id: "v2", catalogNumber: 215, scoreFiles: [] },
 ];
 
 const readable: LibraryActions = {
@@ -47,6 +48,10 @@ const readable: LibraryActions = {
   get: () => ok(hymn),
   create: failing("unexpected"),
   update: failing("unexpected"),
+  version: {
+    get: failing("unexpected"),
+    update: failing("unexpected"),
+  },
   role: () => ok<Role>("editor"),
   scoreFiles: {
     versions: () => ok(versions),
@@ -120,6 +125,10 @@ class NoIntersections {
   readonly disconnect = () => undefined;
 }
 
+// The first import of a lazy page can take longer than the 1 second that findBy waits.
+beforeAll(() =>
+  Promise.all([import("./MusicWorkList"), import("./MusicWorkDetail")]),
+);
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", NoIntersections);
   return activate("zh-Hant-TW");
@@ -638,7 +647,9 @@ test("shows a saved work offline without its prose, and turns editing off", asyn
   expect(screen.getByText("背景說明需要連線。")).toBeDefined();
   expect(screen.getByText("詮釋說明需要連線。")).toBeDefined();
   expect(screen.getByText("編號 101")).toBeDefined();
-  expect(screen.getByText("目前離線。連線後才能修改作品。")).toBeDefined();
+  expect(
+    screen.getByText("目前離線。連線後才能修改作品與版本。"),
+  ).toBeDefined();
   expect((await button("編輯")).hasAttribute("disabled")).toBe(true);
 });
 

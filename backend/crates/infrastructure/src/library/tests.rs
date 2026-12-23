@@ -152,6 +152,25 @@ async fn create_adds_the_first_version_after_the_largest_catalog_number_and_a_re
 }
 
 #[sqlx::test]
+async fn create_uses_a_free_catalog_number_when_the_largest_one_is_taken(pool: PgPool) {
+    insert(&pool, "Amazing Grace", &[7, i32::MAX - 1, i32::MAX]).await;
+    let member = member(&pool).await;
+    let created = event(member, domain::audit::AuditAction::MusicWorkCreated, NOW);
+    let work = PgMusicWorkRepository::new(pool.clone())
+        .create(&title("奇異恩典"), None, created)
+        .await
+        .unwrap();
+    let number = sqlx::query_scalar!(
+        "SELECT catalog_number FROM version WHERE music_work_id = $1",
+        work.id.as_uuid()
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(number, 8);
+}
+
+#[sqlx::test]
 async fn the_same_idempotency_key_creates_one_work_for_a_day(pool: PgPool) {
     let member = member(&pool).await;
     let repository = PgMusicWorkRepository::new(pool.clone());

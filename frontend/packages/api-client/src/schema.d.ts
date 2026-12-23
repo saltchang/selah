@@ -396,7 +396,7 @@ export interface paths {
         put?: never;
         /**
          * Create a music work
-         * @description Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.
+         * @description Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. When 2147483647 is taken, the catalog number is a lower free number. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.
          */
         post: operations["createMusicWork"];
         delete?: never;
@@ -452,6 +452,32 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a version
+         * @description Returns one version with its music work and its score files. A client that receives `412` from `updateVersion` reads the version again for its current fields and `ETag`.
+         */
+        get: operations["getVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a version
+         * @description Changes the version by a JSON Merge Patch (RFC 7396): an absent field keeps its value and `null` removes it. `catalog_number` and `kind` cannot be removed. Only an administrator or an editor changes a version. `If-Match` holds the `ETag` that the client read last. The code `taken` at `/catalog_number` in a `422` says that another version has the catalog number.
+         */
+        patch: operations["updateVersion"];
         trace?: never;
     };
     "/api/v1/versions/{id}/score-files/{score_type}": {
@@ -680,6 +706,23 @@ export interface components {
             background?: components["schemas"]["Background"];
             interpretation?: components["schemas"]["Interpretation"];
         };
+        /** @description The number of the version, which no other version of the church has. */
+        CatalogNumber: number;
+        /**
+         * @description Whether the version is a translation, an arrangement or a recording of the music work.
+         * @enum {string}
+         */
+        VersionKind: "translation" | "arrangement" | "recording";
+        /** @description The language of the lyrics as a BCP 47 tag of a language, an optional script and an optional region, such as `zh-Hant`, or `null` when it is not known. */
+        Language: string | null;
+        /** @description The key as a note from `A` to `G`, an optional `#` or `b`, and `m` for a minor key, such as `Bb` or `F#m`, or `null` when it is not known. */
+        Key: string | null;
+        /** @description The time signature, whose beats are from 1 to 32 and whose unit is 1, 2, 4, 8, 16 or 32, such as `6/8`, or `null` when it is not known. */
+        TimeSignature: string | null;
+        /** @description The beats per minute, or `null` when they are not known. */
+        Bpm: number | null;
+        /** @description The copyright notice, as plain text with the rules of `background`, or `null` without one. */
+        Copyright: string | null;
         /**
          * @description The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).
          * @enum {string}
@@ -700,11 +743,43 @@ export interface components {
         Version: {
             /** Format: uuid */
             id: string;
-            catalog_number: number;
+            catalog_number: components["schemas"]["CatalogNumber"];
+            kind: components["schemas"]["VersionKind"];
+            language: components["schemas"]["Language"];
+            key: components["schemas"]["Key"];
+            time_signature: components["schemas"]["TimeSignature"];
+            bpm: components["schemas"]["Bpm"];
+            copyright: components["schemas"]["Copyright"];
+            /** @description The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`. */
+            revision: number;
             score_files: components["schemas"]["ScoreFileItem"][];
         };
         VersionList: {
             items: components["schemas"]["Version"][];
+        };
+        VersionRecord: {
+            /** Format: uuid */
+            id: string;
+            catalog_number: components["schemas"]["CatalogNumber"];
+            kind: components["schemas"]["VersionKind"];
+            language: components["schemas"]["Language"];
+            key: components["schemas"]["Key"];
+            time_signature: components["schemas"]["TimeSignature"];
+            bpm: components["schemas"]["Bpm"];
+            copyright: components["schemas"]["Copyright"];
+            /** @description The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`. */
+            revision: number;
+            music_work: components["schemas"]["MusicWorkItem"];
+            score_files: components["schemas"]["ScoreFileItem"][];
+        };
+        VersionChange: {
+            catalog_number?: components["schemas"]["CatalogNumber"];
+            kind?: components["schemas"]["VersionKind"];
+            language?: components["schemas"]["Language"];
+            key?: components["schemas"]["Key"];
+            time_signature?: components["schemas"]["TimeSignature"];
+            bpm?: components["schemas"]["Bpm"];
+            copyright?: components["schemas"]["Copyright"];
         };
     };
     responses: {
@@ -884,7 +959,7 @@ export interface components {
     };
     requestBodies: never;
     headers: {
-        /** @description The revision of the music work, such as `"3"`. Each change adds 1. */
+        /** @description The revision of the music work or the version, such as `"3"`. Each change adds 1. */
         ETag: string;
         /** @description The SHA-256 of the file's content in hex, in quotes. */
         ScoreFileETag: string;
@@ -1690,6 +1765,76 @@ export interface operations {
             404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRecord"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["VersionNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `ETag` of the version, such as `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["VersionChange"];
+            };
+        };
+        responses: {
+            /** @description The version after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRecord"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["VersionNotFound"];
+            408: components["responses"]["Timeout"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            428: components["responses"]["PreconditionRequired"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };

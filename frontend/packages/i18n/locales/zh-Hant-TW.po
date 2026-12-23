@@ -248,6 +248,10 @@ msgid "error.alreadyExists"
 msgstr "selah 已有這筆資料。"
 
 #. js-lingui-explicit-id
+msgid "error.catalogNumberTaken"
+msgstr "另一個版本已使用這個編號。"
+
+#. js-lingui-explicit-id
 msgid "error.conflict"
 msgstr "其他人在這段時間修改了它。頁面已顯示他們的修改，請再試一次。"
 
@@ -488,6 +492,14 @@ msgid "library.createMusicWork.title"
 msgstr "新增作品"
 
 #. js-lingui-explicit-id
+msgid "library.language.hak"
+msgstr "客家話"
+
+#. js-lingui-explicit-id
+msgid "library.language.nan"
+msgstr "閩南語"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.background"
 msgstr "背景說明"
 
@@ -700,6 +712,118 @@ msgid "library.updateMusicWork.unsaved"
 msgstr "有尚未儲存的修改"
 
 #. js-lingui-explicit-id
+msgid "library.version.bpm"
+msgstr "BPM"
+
+#. js-lingui-explicit-id
+msgid "library.version.catalogNumber"
+msgstr "編號"
+
+#. js-lingui-explicit-id
+msgid "library.version.copyright"
+msgstr "版權聲明"
+
+#. js-lingui-explicit-id
+msgid "library.version.invalidBpm"
+msgstr "請輸入 20 到 400 的整數。"
+
+#. js-lingui-explicit-id
+msgid "library.version.invalidCatalogNumber"
+msgstr "請輸入 1 到 2,147,483,647 的整數。"
+
+#. js-lingui-explicit-id
+msgid "library.version.invalidKey"
+msgstr "請輸入調，例如 C、Eb 或 F#m。"
+
+#. js-lingui-explicit-id
+msgid "library.version.invalidTimeSignature"
+msgstr "請輸入拍號，例如 4/4 或 6/8。"
+
+#. js-lingui-explicit-id
+msgid "library.version.key"
+msgstr "調"
+
+#. js-lingui-explicit-id
+msgid "library.version.kind"
+msgstr "版本類型"
+
+#. js-lingui-explicit-id
+msgid "library.version.language"
+msgstr "語言"
+
+#. js-lingui-explicit-id
+msgid "library.version.loading"
+msgstr "正在載入版本…"
+
+#. js-lingui-explicit-id
+msgid "library.version.name"
+msgstr "版本"
+
+#. js-lingui-explicit-id
+msgid "library.version.notFilledIn"
+msgstr "未填寫"
+
+#. js-lingui-explicit-id
+msgid "library.version.notFound"
+msgstr "找不到這個版本。"
+
+#. js-lingui-explicit-id
+msgid "library.version.openScore"
+msgstr "打開樂譜"
+
+#. js-lingui-explicit-id
+msgid "library.version.openScoreOfType"
+msgstr "打開樂譜：{type}"
+
+#. js-lingui-explicit-id
+msgid "library.version.scores"
+msgstr "樂譜"
+
+#. js-lingui-explicit-id
+msgid "library.version.stale"
+msgstr "這個版本已被修改，你的修改沒有儲存。重新載入會顯示最新的內容，並捨棄你的修改。"
+
+#. js-lingui-explicit-id
+msgid "library.version.timeSignature"
+msgstr "拍號"
+
+#. js-lingui-explicit-id
+msgid "library.version.title"
+msgstr "{title}，編號 {number}"
+
+#. js-lingui-explicit-id
+msgid "library.versionGroup.arrangement"
+msgstr "編曲版本"
+
+#. js-lingui-explicit-id
+msgid "library.versionGroup.language"
+msgstr "語言版本"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.arrangement"
+msgstr "編曲版本"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.arrangementMark"
+msgstr "編"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.recording"
+msgstr "錄音版本"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.recordingMark"
+msgstr "錄"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.translation"
+msgstr "翻譯版本"
+
+#. js-lingui-explicit-id
+msgid "library.versionKind.translationMark"
+msgstr "譯"
+
+#. js-lingui-explicit-id
 msgid "offline.notSaved"
 msgstr "「{title}」無法離線使用。"
 
@@ -717,7 +841,7 @@ msgstr "「{title}」已存的樂譜"
 
 #. js-lingui-explicit-id
 msgid "offline.status"
-msgstr "目前離線。連線後才能修改作品。"
+msgstr "目前離線。連線後才能修改作品與版本。"
 
 #. js-lingui-explicit-id
 msgid "offline.title"

@@ -119,6 +119,34 @@ const screens: readonly Screen[] = [
     },
   },
   {
+    name: "version",
+    visitor: false,
+    open: async (page) => {
+      await (await firstWorkLink(page)).click();
+      const link = page
+        .getByRole("dialog", { name: "Music work 0001" })
+        .getByRole("link", { name: "編號 1", exact: true });
+      await page.goto((await link.getAttribute("href")) ?? "");
+      await heading(page, "Music work 0001");
+    },
+  },
+  {
+    name: "version-edit",
+    visitor: false,
+    open: async (page) => {
+      await (await firstWorkLink(page)).click();
+      await page
+        .getByRole("dialog", { name: "Music work 0001" })
+        .getByRole("link", { name: "編號 1", exact: true })
+        .click();
+      const panel = page.getByRole("dialog", {
+        name: "Music work 0001，編號 1",
+      });
+      await panel.getByRole("button", { name: "編輯" }).click();
+      await expect(panel.getByLabel("版權聲明")).toBeVisible();
+    },
+  },
+  {
     name: "scores",
     visitor: false,
     open: async (page) => {

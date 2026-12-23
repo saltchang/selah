@@ -24,13 +24,30 @@ const isRevoked = (problem: unknown): boolean =>
   "type" in problem &&
   problem.type === sessionRevoked;
 
+type ProblemBody = Readonly<{
+  type?: string;
+  request_id?: string;
+  errors?: readonly Readonly<{ code: string }>[];
+}>;
+
+const kindOfProblem = (
+  status: number,
+  problem: ProblemBody | undefined,
+): AppErrorKind => {
+  if (isRevoked(problem)) return "sessionRevoked";
+  // Only the catalog number of a version has the code `taken`.
+  return problem?.errors?.some(({ code }) => code === "taken") === true
+    ? "catalogNumberTaken"
+    : kindOf(status);
+};
+
 export const failure = (
   status: number,
-  problem: Readonly<{ type?: string; request_id?: string }> | undefined,
+  problem: ProblemBody | undefined,
 ): Result<never> => ({
   ok: false,
   error: {
-    kind: isRevoked(problem) ? "sessionRevoked" : kindOf(status),
+    kind: kindOfProblem(status, problem),
     requestId: problem?.request_id,
   },
 });
@@ -41,7 +58,7 @@ export const unreachable: Result<never> = {
 };
 
 export type Answer = Readonly<{
-  error?: Readonly<{ request_id?: string }>;
+  error?: ProblemBody;
   response: Response;
 }>;
 
