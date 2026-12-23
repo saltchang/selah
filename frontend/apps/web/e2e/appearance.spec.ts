@@ -114,7 +114,7 @@ const screens: readonly Screen[] = [
     open: async (page) => {
       await (await firstWorkLink(page)).click();
       const panel = page.getByRole("dialog", { name: "Music work 0001" });
-      await panel.getByRole("button", { name: "編輯" }).click();
+      await panel.getByRole("button", { name: "編輯", exact: true }).click();
       await expect(panel.getByLabel("詮釋說明")).toBeVisible();
     },
   },
@@ -142,7 +142,7 @@ const screens: readonly Screen[] = [
       const panel = page.getByRole("dialog", {
         name: "Music work 0001，編號 1",
       });
-      await panel.getByRole("button", { name: "編輯" }).click();
+      await panel.getByRole("button", { name: "編輯", exact: true }).click();
       await expect(panel.getByLabel("版權聲明")).toBeVisible();
     },
   },
