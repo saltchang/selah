@@ -1,4 +1,4 @@
-use crate::shared::{MusicWorkId, VersionId, is_printable, text};
+use crate::shared::{MusicWorkId, PersonId, VersionId, is_printable, text};
 
 const SEARCH_TEXT_MAX_CHARS: usize = 200;
 
@@ -51,6 +51,13 @@ pub struct VersionHit {
     pub kind: String,
     pub language: Option<String>,
     pub key: Option<String>,
+}
+
+/// A person whose name the text matches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PersonHit {
+    pub id: PersonId,
+    pub name: String,
 }
 
 #[cfg(test)]
