@@ -132,6 +132,10 @@ msgid "admin.members.loading"
 msgstr "Loading members…"
 
 #. js-lingui-explicit-id
+msgid "admin.members.noMfa"
+msgstr "This deployment does not require MFA, so administrators and editors can sign in with only a password. The operator turns it on again with auth.require_mfa."
+
+#. js-lingui-explicit-id
 msgid "admin.members.noName"
 msgstr "No name yet"
 
@@ -268,8 +272,20 @@ msgid "error.invalid"
 msgstr "The request was not valid."
 
 #. js-lingui-explicit-id
+msgid "error.lastMfa"
+msgstr "Administrators and editors need MFA, so selah keeps the last one you have. Set up another one first."
+
+#. js-lingui-explicit-id
+msgid "error.mfaRequired"
+msgstr "Set up MFA to continue."
+
+#. js-lingui-explicit-id
 msgid "error.notFound"
 msgstr "selah cannot find this."
+
+#. js-lingui-explicit-id
+msgid "error.passkeyRequired"
+msgstr "Administrators and editors need MFA, and yours is a passkey. Sign in with your passkey."
 
 #. js-lingui-explicit-id
 msgid "error.rateLimited"
@@ -434,6 +450,18 @@ msgstr "Set password"
 #. js-lingui-explicit-id
 msgid "identity.setPassword.title"
 msgstr "Set your password"
+
+#. js-lingui-explicit-id
+msgid "identity.setUpMfa.about"
+msgstr "Administrators and editors need MFA: they sign in with a passkey, or enter a TOTP code after another sign-in method. Set up one of the two to use selah."
+
+#. js-lingui-explicit-id
+msgid "identity.setUpMfa.elsewhere"
+msgstr "I set up MFA in another window"
+
+#. js-lingui-explicit-id
+msgid "identity.setUpMfa.title"
+msgstr "Set up MFA"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.codeExpired"

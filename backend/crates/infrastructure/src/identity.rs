@@ -12,9 +12,9 @@ use std::time::SystemTime;
 
 use application::error::{AppError, PortFuture};
 use application::identity::provider::SignInAttempt;
-use application::identity::{Credential, FirstFactor, IdentityStore};
-use domain::audit::AuditEvent;
-use domain::identity::{Client, CodeChallenge, Email, PENDING_SIGN_IN_LIFETIME, Provider, TokenHash};
+use application::identity::{Credential, FirstFactor, IdentityStore, Session};
+use domain::audit::{AuditAction, AuditEvent};
+use domain::identity::{Client, CodeChallenge, Email, MfaPolicy, PENDING_SIGN_IN_LIFETIME, Provider, TokenHash};
 use domain::shared::{Actor, MemberId, Role};
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -31,12 +31,14 @@ use crate::postgres::port;
 
 pub struct PgIdentityStore {
     pool: PgPool,
+    mfa_roles: Vec<String>,
 }
 
 impl PgIdentityStore {
     #[must_use]
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    pub fn new(pool: PgPool, mfa: MfaPolicy) -> Self {
+        let mfa_roles = mfa.roles().iter().map(|role| role.as_str().to_owned()).collect();
+        Self { pool, mfa_roles }
     }
 
     async fn find_or_create(&self, email: &Email) -> Result<Option<MemberId>, sqlx::Error> {
@@ -56,9 +58,9 @@ impl PgIdentityStore {
         member: MemberId,
         token: TokenHash,
         event: AuditEvent,
-    ) -> Result<FirstFactor, sqlx::Error> {
+    ) -> Result<Option<FirstFactor>, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
-        let next = insert_sign_in(&mut transaction, member, token, event).await?;
+        let next = self.insert_sign_in(&mut transaction, member, token, event).await?;
         transaction.commit().await?;
         Ok(next)
     }
@@ -173,19 +175,23 @@ impl PgIdentityStore {
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
-    ) -> Result<Option<Actor>, AppError> {
+    ) -> Result<Option<Session>, AppError> {
         let row = port(
             sqlx::query!(
-                "UPDATE session SET last_used_at = $2
+                r#"UPDATE session SET last_used_at = $2
              FROM member
              WHERE session.token_hash = $1 AND session.created_at > $3 AND session.last_used_at > $4
                AND session.client = $5 AND session.revoked_at IS NULL AND member.id = session.member_id
-             RETURNING member.id, member.role",
+             RETURNING member.id, member.role,
+                 (member.role = ANY($6)
+                  AND NOT EXISTS (SELECT FROM totp WHERE totp.member_id = member.id AND totp.enabled_at IS NOT NULL)
+                  AND NOT EXISTS (SELECT FROM passkey WHERE passkey.member_id = member.id)) AS "needs_mfa!""#,
                 session.0.as_slice(),
                 OffsetDateTime::from(now),
                 OffsetDateTime::from(created_after),
                 OffsetDateTime::from(used_after),
                 client.as_str(),
+                &self.mfa_roles,
             )
             .fetch_optional(&self.pool)
             .await,
@@ -193,9 +199,12 @@ impl PgIdentityStore {
         row.map(|row| {
             let role = Role::parse(&row.role)
                 .ok_or_else(|| AppError::Unexpected(format!("member {} has the unknown role {}", row.id, row.role)))?;
-            Ok(Actor {
-                member: MemberId::new(row.id),
-                role,
+            Ok(Session {
+                actor: Actor {
+                    member: MemberId::new(row.id),
+                    role,
+                },
+                needs_mfa: row.needs_mfa,
             })
         })
         .transpose()
@@ -350,34 +359,88 @@ impl PgIdentityStore {
             ))
         }))
     }
+
+    /// Starts a web session, or stores a pending sign-in when the member enabled TOTP. When the member must have MFA and
+    /// only a passkey is one, writes a failed sign-in and returns nothing.
+    async fn insert_sign_in(
+        &self,
+        transaction: &mut sqlx::PgTransaction<'_>,
+        member: MemberId,
+        token: TokenHash,
+        event: AuditEvent,
+    ) -> Result<Option<FirstFactor>, sqlx::Error> {
+        let needs = sqlx::query!(
+            r#"SELECT EXISTS (SELECT FROM totp WHERE member_id = $1 AND enabled_at IS NOT NULL) AS "code!",
+                   (role = ANY($2) AND EXISTS (SELECT FROM passkey WHERE member_id = $1)) AS "passkey!"
+               FROM member WHERE id = $1"#,
+            member.as_uuid(),
+            &self.mfa_roles,
+        )
+        .fetch_one(&mut **transaction)
+        .await?;
+        if needs.code {
+            insert_pending_sign_in(transaction, member, token, event.occurred_at).await?;
+            return Ok(Some(FirstFactor::NeedsCode));
+        }
+        if needs.passkey {
+            let failed = AuditEvent {
+                action: AuditAction::SignInFailed,
+                ..event
+            };
+            audit::insert(&mut **transaction, failed, None).await?;
+            return Ok(None);
+        }
+        insert_session(transaction, member, token, Client::Web, event).await?;
+        Ok(Some(FirstFactor::SignedIn))
+    }
+
+    /// Whether the member must have MFA and the transaction leaves them without it. The caller holds the lock of the
+    /// member, so two removals at the same time cannot each count what the other one removes.
+    async fn lacks_mfa(
+        &self,
+        transaction: &mut sqlx::PgTransaction<'_>,
+        member: MemberId,
+    ) -> Result<bool, sqlx::Error> {
+        sqlx::query_scalar!(
+            r#"SELECT (role = ANY($2)
+                   AND NOT EXISTS (SELECT FROM totp WHERE member_id = $1 AND enabled_at IS NOT NULL)
+                   AND NOT EXISTS (SELECT FROM passkey WHERE member_id = $1)) AS "lacks_mfa!"
+               FROM member WHERE id = $1"#,
+            member.as_uuid(),
+            &self.mfa_roles,
+        )
+        .fetch_one(&mut **transaction)
+        .await
+    }
 }
 
 fn provider_of(name: &str) -> Option<Provider> {
     (name == Provider::Google.as_str()).then_some(Provider::Google)
 }
 
-/// Starts a web session, or stores a pending sign-in when the member enabled TOTP.
-async fn insert_sign_in(
+/// Locks the member until the end of the transaction. This lock mode lets a sign-in, whose session refers to the member,
+/// go on.
+async fn lock_member(transaction: &mut sqlx::PgTransaction<'_>, member: MemberId) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "SELECT id FROM member WHERE id = $1 FOR NO KEY UPDATE",
+        member.as_uuid()
+    )
+    .fetch_optional(&mut **transaction)
+    .await?;
+    Ok(())
+}
+
+async fn insert_pending_sign_in(
     transaction: &mut sqlx::PgTransaction<'_>,
     member: MemberId,
     token: TokenHash,
-    event: AuditEvent,
-) -> Result<FirstFactor, sqlx::Error> {
-    let needs_code = sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT FROM totp WHERE member_id = $1 AND enabled_at IS NOT NULL) AS "needs_code!""#,
-        member.as_uuid(),
-    )
-    .fetch_one(&mut **transaction)
-    .await?;
-    if !needs_code {
-        insert_session(transaction, member, token, Client::Web, event).await?;
-        return Ok(FirstFactor::SignedIn);
-    }
+    now: SystemTime,
+) -> Result<(), sqlx::Error> {
     // Waiting for a row that another request deletes can deadlock, so this skips it.
     sqlx::query!(
         "DELETE FROM pending_sign_in WHERE token_hash IN
          (SELECT token_hash FROM pending_sign_in WHERE created_at <= $1 FOR UPDATE SKIP LOCKED)",
-        OffsetDateTime::from(event.occurred_at - PENDING_SIGN_IN_LIFETIME),
+        OffsetDateTime::from(now - PENDING_SIGN_IN_LIFETIME),
     )
     .execute(&mut **transaction)
     .await?;
@@ -385,11 +448,11 @@ async fn insert_sign_in(
         "INSERT INTO pending_sign_in (token_hash, member_id, created_at) VALUES ($1, $2, $3)",
         token.0.as_slice(),
         member.as_uuid(),
-        OffsetDateTime::from(event.occurred_at),
+        OffsetDateTime::from(now),
     )
     .execute(&mut **transaction)
     .await?;
-    Ok(FirstFactor::NeedsCode)
+    Ok(())
 }
 
 /// Stores a session of the client created at the time of the event, and writes the event.
@@ -440,7 +503,9 @@ impl IdentityStore for PgIdentityStore {
     }
 
     fn sign_in(&self, member: MemberId, token: TokenHash, event: AuditEvent) -> PortFuture<'_, FirstFactor> {
-        Box::pin(async move { port(self.pass_first_factor(member, token, event).await) })
+        Box::pin(
+            async move { port(self.pass_first_factor(member, token, event).await)?.ok_or(AppError::PasskeyRequired) },
+        )
     }
 
     fn start_session(
@@ -460,7 +525,7 @@ impl IdentityStore for PgIdentityStore {
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
-    ) -> PortFuture<'_, Option<Actor>> {
+    ) -> PortFuture<'_, Option<Session>> {
         Box::pin(self.touch(session, client, now, created_after, used_after))
     }
 
@@ -518,5 +583,7 @@ impl IdentityStore for PgIdentityStore {
     }
 }
 
+#[cfg(test)]
+mod mfa_tests;
 #[cfg(test)]
 mod tests;

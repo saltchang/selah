@@ -254,7 +254,7 @@ export interface paths {
         };
         /**
          * Finish signing in with Google
-         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same email when Google is authoritative for the email: a Gmail address, or a verified email with the Google Workspace claim `hd`. When no member has such an email and a pending invitation does, it accepts the invitation, which creates the member. On success it sets the session cookie and sends the browser to `/`, or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie `__Host-selah_app_sign_in` holds an App sign-in request; otherwise it sends the browser to `/sign-in-failed`. Either way it removes that cookie. For a member who enabled TOTP it sets the cookie `__Host-selah_pending_sign_in` instead of the session cookie, and sends the browser to `/#totp` or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>&totp`; `finishSignIn` starts the session.
+         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same email when Google is authoritative for the email: a Gmail address, or a verified email with the Google Workspace claim `hd`. When no member has such an email and a pending invitation does, it accepts the invitation, which creates the member. On success it sets the session cookie and sends the browser to `/`, or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie `__Host-selah_app_sign_in` holds an App sign-in request; otherwise it sends the browser to `/sign-in-failed`, or to `/sign-in-failed#passkey-required` when the member must sign in with their passkey. Either way it removes that cookie. For a member who enabled TOTP it sets the cookie `__Host-selah_pending_sign_in` instead of the session cookie, and sends the browser to `/#totp` or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>&totp`; `finishSignIn` starts the session.
          */
         get: operations["finishGoogleSignIn"];
         put?: never;
@@ -440,7 +440,7 @@ export interface paths {
         };
         /**
          * Read the signed-in member
-         * @description Returns the role of the member. A client hides the operations that the role does not allow; the server checks the role of each request again.
+         * @description Returns the role of the member and whether this deployment requires MFA. A client hides the operations that the role does not allow; the server checks the role of each request again.
          */
         get: operations["getCurrentMember"];
         put?: never;
@@ -1281,6 +1281,8 @@ export interface components {
         Role: "administrator" | "editor" | "contributor" | "viewer";
         CurrentMember: {
             role: components["schemas"]["Role"];
+            /** @description Whether administrators and editors must have MFA, as the operator set in `auth.require_mfa`. */
+            mfa_required: boolean;
         };
         MemberItem: {
             /** Format: uuid */
@@ -1659,7 +1661,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The member's role may not do this, or another site sent the request. */
+        /** @description The member's role may not do this, or another site sent the request. The type is `/problems/mfa-required` when the member must have MFA and has none: they can then only set it up, read `getTotpStatus` and `listPasskeys`, and sign out. */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -1706,6 +1708,15 @@ export interface components {
         };
         /** @description A service the server needs, such as the database, is unavailable. */
         Unavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Another site sent the request, or the member must have MFA and has only a passkey for it. The type is `/problems/passkey-required` in the second case, and `signInWithPasskey` signs the member in. */
+        PasskeyRequired: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1974,7 +1985,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            403: components["responses"]["Forbidden"];
+            403: components["responses"]["PasskeyRequired"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
@@ -2187,6 +2198,15 @@ export interface operations {
                 };
             };
             408: components["responses"]["Timeout"];
+            /** @description The member must have MFA and has no passkey. The type is `/problems/last-mfa`, and TOTP stays enabled. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
             429: components["responses"]["RateLimited"];
@@ -2260,6 +2280,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
@@ -2478,6 +2499,7 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            403: components["responses"]["PasskeyRequired"];
             /** @description The link is unknown, used or older than 10 minutes, the request has no attempt cookie of the attempt, or the deployment offers no sign-in link. */
             404: {
                 headers: {
@@ -2697,7 +2719,7 @@ export interface operations {
                 };
             };
             408: components["responses"]["Timeout"];
-            /** @description The member has no other way to sign in. */
+            /** @description The member has no other way to sign in, or must have MFA and has no other one. The type is `/problems/last-mfa` in the second case. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2730,6 +2752,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
@@ -2760,6 +2783,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
@@ -2791,6 +2815,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["InvitationNotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -3014,6 +3039,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
@@ -3081,6 +3107,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -3151,6 +3178,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -3177,6 +3205,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
@@ -3205,6 +3234,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -3300,6 +3330,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -3395,6 +3426,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -3490,6 +3522,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -3583,6 +3616,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["VersionNotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -3653,6 +3687,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["VersionNotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -3819,6 +3854,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             /** @description No score file has the ID. */
             404: {
                 headers: {
@@ -3867,6 +3903,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
@@ -3935,6 +3972,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["PersonNotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -4011,6 +4049,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["PersonNotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
@@ -4061,6 +4100,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];

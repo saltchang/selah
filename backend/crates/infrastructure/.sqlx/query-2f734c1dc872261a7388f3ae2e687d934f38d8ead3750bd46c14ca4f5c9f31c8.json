@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (role = ANY($2)\n                   AND NOT EXISTS (SELECT FROM totp WHERE member_id = $1 AND enabled_at IS NOT NULL)\n                   AND NOT EXISTS (SELECT FROM passkey WHERE member_id = $1)) AS \"lacks_mfa!\"\n               FROM member WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "lacks_mfa!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2f734c1dc872261a7388f3ae2e687d934f38d8ead3750bd46c14ca4f5c9f31c8"
+}

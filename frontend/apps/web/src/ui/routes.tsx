@@ -61,7 +61,7 @@ import {
   type SignInWithPasskeyAction,
 } from "./SignIn";
 import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
-import type { SignOutAction } from "./SignOut";
+import { SignOut, type SignOutAction } from "./SignOut";
 import type { FinishSignInAction } from "./TotpStep";
 import { useOnline } from "./useOnline";
 
@@ -137,9 +137,13 @@ export const adminOfflineMessage: Message = /*i18n*/ {
 };
 
 interface Session {
-  /** Null while the client shows a member's screens. */
-  readonly signIn: { readonly notice: SignInNotice } | null;
+  /** The screen that a member's URL shows in place of its own. Null while the client shows a member's screens. */
+  readonly gate:
+    | { readonly screen: "signIn"; readonly notice: SignInNotice }
+    | { readonly screen: "setUpMfa" }
+    | null;
   readonly showSignIn: (notice: SignInNotice) => void;
+  readonly showMfaSetup: () => void;
   readonly signedIn: () => void;
 }
 
@@ -151,7 +155,7 @@ const useSession = (): Session => {
   return session;
 };
 
-/** Starts the session of the member who signed in, without what the client loaded for the member before. */
+/** Starts the session of the member who signed in or set up MFA, without what the client loaded for the member before. */
 const useStartSession = () => {
   const { signedIn } = useSession();
   const queryClient = useQueryClient();
@@ -313,26 +317,48 @@ const usePageOfflineMessage = (isMember: boolean, isManagePage: boolean) => {
   return isMember ? offlineMessage : undefined;
 };
 
+function HeaderActions() {
+  const { signOut, library } = rootRoute.useRouteContext();
+  const { gate, showSignIn } = useSession();
+  const member = useMatch({ from: memberRoute.id, shouldThrow: false });
+  const works = useMatch({ from: libraryRoute.id, shouldThrow: false });
+  const settings = useMatch({ from: settingsRoute.id, shouldThrow: false });
+  const onSignedOut = () => showSignIn(null);
+
+  if (gate?.screen === "setUpMfa" && member !== undefined)
+    return <SignOut signOut={signOut} onSignedOut={onSignedOut} />;
+  if (gate !== null || (works ?? settings) === undefined) return null;
+  return (
+    <>
+      {works !== undefined && <AdminEntry role={library.role} />}
+      <MemberActions
+        linkTo={works === undefined ? "/" : "/settings"}
+        signOut={signOut}
+        onSignedOut={onSignedOut}
+      />
+    </>
+  );
+}
+
 function Root() {
-  const { signOut, guest, library } = rootRoute.useRouteContext();
+  const { guest } = rootRoute.useRouteContext();
   const router = useRouter();
-  const [signIn, setSignIn] = useState<Session["signIn"]>(
-    guest ? { notice: null } : null,
+  const [gate, setGate] = useState<Session["gate"]>(
+    guest ? { screen: "signIn", notice: null } : null,
   );
   const [change] = useState(() => ({
-    showSignIn: (notice: SignInNotice) => setSignIn({ notice }),
-    signedIn: () => setSignIn(null),
+    showSignIn: (notice: SignInNotice) => setGate({ screen: "signIn", notice }),
+    showMfaSetup: () => setGate({ screen: "setUpMfa" }),
+    signedIn: () => setGate(null),
   }));
-  const session: Session = { signIn, ...change };
+  const session: Session = { gate, ...change };
   const admin = useMatch({ from: adminMembersRoute.id, shouldThrow: false });
   const isMember =
     useMatch({ from: libraryRoute.id, shouldThrow: false }) !== undefined &&
-    signIn === null;
+    gate === null;
   const isRecordPage = useOpenedRecord() === "page" && isMember;
-  const isManagePage = admin !== undefined && signIn === null;
+  const isManagePage = admin !== undefined && gate === null;
   const pageOfflineMessage = usePageOfflineMessage(isMember, isManagePage);
-  const settings = useMatch({ from: settingsRoute.id, shouldThrow: false });
-  const isSettings = settings !== undefined && signIn === null;
 
   return (
     <SessionContext value={session}>
@@ -345,20 +371,10 @@ function Root() {
       >
         <Shell
           onUnauthenticated={() => session.showSignIn(null)}
+          onMfaRequired={session.showMfaSetup}
           offlineMessage={pageOfflineMessage}
           isRecordPage={isRecordPage}
-          actions={
-            isMember || isSettings ? (
-              <>
-                {isMember && <AdminEntry role={library.role} />}
-                <MemberActions
-                  linkTo={isMember ? "/settings" : "/"}
-                  signOut={signOut}
-                  onSignedOut={() => session.showSignIn(null)}
-                />
-              </>
-            ) : null
-          }
+          actions={<HeaderActions />}
           isManagePage={isManagePage}
         >
           <Outlet />
@@ -376,6 +392,7 @@ const NotFound = lazy(() => import("./NotFound"));
 const MusicWorkList = lazy(() => import("./MusicWorkList"));
 const SearchResults = lazy(() => import("./SearchResults"));
 const Settings = lazy(() => import("./Settings"));
+const SetUpMfa = lazy(() => import("./SetUpMfa"));
 const TotpStep = lazy(() => import("./TotpStep"));
 const AdminMembers = lazy(() => import("./AdminMembers"));
 const AcceptInvitation = lazy(() => import("./AcceptInvitation"));
@@ -390,18 +407,19 @@ const rootRoute = createRootRouteWithContext<Client>()({
 });
 
 // The routes under it need a signed-in member. Without one, it shows the sign-in screen at the same URL,
-// so the screen of the URL comes back after the sign-in.
+// so the screen of the URL comes back after the sign-in. The screen to set up MFA works the same way.
 const memberRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "member",
   component: function Member() {
-    const { SignInScreen } = memberRoute.useRouteContext();
-    const { signIn } = useSession();
+    const { SignInScreen, totp, passkeys } = memberRoute.useRouteContext();
+    const { gate } = useSession();
     const startSession = useStartSession();
-    return signIn === null ? (
-      <Outlet />
+    if (gate === null) return <Outlet />;
+    return gate.screen === "signIn" ? (
+      <SignInScreen notice={gate.notice} onSignedIn={startSession} />
     ) : (
-      <SignInScreen notice={signIn.notice} onSignedIn={startSession} />
+      <SetUpMfa totp={totp} passkeys={passkeys} onDone={startSession} />
     );
   },
 });
@@ -793,8 +811,8 @@ const signInLinkRoute = createRoute({
             replace: true,
           });
         }}
-        onUnusable={() => {
-          showSignIn("linkUnusable");
+        onRefused={(notice) => {
+          showSignIn(notice);
           void navigate({ to: "/", replace: true });
         }}
       />
@@ -839,11 +857,16 @@ const signInFailedRoute = createRoute({
   path: "/sign-in-failed",
   component: webOnly(function SignInFailed() {
     const { showSignIn } = useSession();
+    const { hash } = useLocation();
+    // The navigation below clears the hash before this route unmounts.
+    const [notice] = useState<SignInNotice>(
+      hash === "passkey-required" ? "passkeyRequired" : "providerFailed",
+    );
     const navigate = useNavigate();
     useEffect(() => {
-      showSignIn("providerFailed");
+      showSignIn(notice);
       void navigate({ to: "/", replace: true });
-    }, [showSignIn, navigate]);
+    }, [showSignIn, notice, navigate]);
     return null;
   }),
 });

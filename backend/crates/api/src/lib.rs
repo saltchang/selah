@@ -40,6 +40,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{any, delete, get, post, put};
 use client_limit::ClientLimit;
+use domain::identity::MfaPolicy;
 use identity::membership;
 use tower::{Layer, ServiceBuilder};
 use tower_http::catch_panic::CatchPanicLayer;
@@ -75,6 +76,7 @@ pub struct AppState {
     pub sign_in_links: Option<Arc<SignInLinks>>,
     /// `None` when the server has no domain that a passkey can belong to.
     pub passkeys: Option<Arc<Passkeys>>,
+    pub mfa: MfaPolicy,
     pub clock: Arc<dyn Clock>,
     /// The reverse proxies whose `X-Forwarded-For` names the client.
     pub trusted_proxies: Arc<[IpAddr]>,
@@ -85,6 +87,7 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
     let first_page = Arc::new(web_client::FirstPage::new(web_dir, &state));
     let state = Arc::new(state);
     let require_session = axum::middleware::from_fn_with_state(state.clone(), identity::require_session);
+    let for_mfa_setup = axum::middleware::from_fn_with_state(state.clone(), identity::require_session_without_mfa);
     let per_client = |window| {
         let limit = ClientLimit::new(CLIENT_LIMIT, window, state.trusted_proxies.clone(), state.clock.clone());
         axum::middleware::from_fn_with_state(Arc::new(limit), client_limit::apply)
@@ -107,8 +110,7 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
             "/api/v1/sign-in/passkey",
             post(passkey::start_sign_in).route_layer(per_client(Duration::from_mins(1))),
         )
-        .merge(totp_settings().route_layer(require_session.clone()))
-        .merge(passkey_settings().route_layer(require_session.clone()))
+        .merge(totp_settings().merge(passkey_settings()).route_layer(for_mfa_setup))
         .route("/api/v1/app-authorizations", post(identity::authorize_app))
         .route("/api/v1/app-sessions", post(identity::create_app_session))
         .route(

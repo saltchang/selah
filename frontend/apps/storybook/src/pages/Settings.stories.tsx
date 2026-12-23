@@ -245,3 +245,26 @@ export const LastPasskey: Story = {
     await screen.findByRole("alert");
   },
 };
+
+/** An administrator or editor has no other MFA. */
+export const LastMfaPasskey: Story = {
+  args: {
+    passkeys: {
+      ...passkeys,
+      list: lists([macBook]),
+      remove: failsWith("lastMfa"),
+    },
+  },
+  play: LastPasskey.play,
+};
+
+/** An administrator or editor has no other MFA. */
+export const LastMfaTotp: Story = {
+  args: { totp: { ...totp, deactivate: failsWith("lastMfa") } },
+  play: async () => {
+    await press(/停用 TOTP|Disable TOTP/u);
+    await userEvent.type(await screen.findByRole("textbox"), "123456");
+    await pressIn("dialog", /停用 TOTP|Disable TOTP/u);
+    await screen.findByRole("alert");
+  },
+};

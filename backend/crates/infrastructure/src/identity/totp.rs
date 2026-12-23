@@ -1,6 +1,6 @@
 use std::time::SystemTime;
 
-use application::error::PortFuture;
+use application::error::{AppError, PortFuture};
 use application::identity::{Proof, TotpStatus, TotpStore};
 use domain::audit::AuditEvent;
 use domain::identity::{Client, Email, TokenHash};
@@ -8,9 +8,16 @@ use domain::shared::MemberId;
 use sqlx::PgTransaction;
 use time::OffsetDateTime;
 
-use super::{PgIdentityStore, insert_session};
+use super::{PgIdentityStore, insert_session, lock_member};
 use crate::audit;
 use crate::postgres::port;
+
+enum Disabling {
+    Disabled,
+    /// The proof is wrong or used.
+    Refused,
+    LastMfa,
+}
 
 impl PgIdentityStore {
     async fn totp_status(&self, member: MemberId) -> Result<TotpStatus, sqlx::Error> {
@@ -81,15 +88,19 @@ impl PgIdentityStore {
         Ok(true)
     }
 
-    async fn delete_totp(&self, member: MemberId, proof: Proof, event: AuditEvent) -> Result<bool, sqlx::Error> {
+    async fn delete_totp(&self, member: MemberId, proof: Proof, event: AuditEvent) -> Result<Disabling, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
         if !use_proof(&mut transaction, member, proof).await? {
-            return Ok(false);
+            return Ok(Disabling::Refused);
         }
+        lock_member(&mut transaction, member).await?;
         remove_totp(&mut transaction, member).await?;
+        if self.lacks_mfa(&mut transaction, member).await? {
+            return Ok(Disabling::LastMfa);
+        }
         audit::insert(&mut *transaction, event, None).await?;
         transaction.commit().await?;
-        Ok(true)
+        Ok(Disabling::Disabled)
     }
 
     async fn update_recovery_codes(
@@ -169,8 +180,8 @@ impl PgIdentityStore {
 }
 
 /// Uses the proof up. The lock of the `totp` row makes a second request of the member wait, and then find nothing when it
-/// has the same proof. Each transaction locks `totp`, then `recovery_code`, then `pending_sign_in`; another order can
-/// deadlock.
+/// has the same proof. Each transaction locks `totp`, then `recovery_code`, then `member`, then `passkey` or
+/// `pending_sign_in`; another order can deadlock.
 async fn use_proof(transaction: &mut PgTransaction<'_>, member: MemberId, proof: Proof) -> Result<bool, sqlx::Error> {
     sqlx::query!(
         "SELECT member_id FROM totp WHERE member_id = $1 FOR UPDATE",
@@ -263,7 +274,13 @@ impl TotpStore for PgIdentityStore {
     }
 
     fn disable(&self, member: MemberId, proof: Proof, event: AuditEvent) -> PortFuture<'_, bool> {
-        Box::pin(async move { port(self.delete_totp(member, proof, event).await) })
+        Box::pin(async move {
+            match port(self.delete_totp(member, proof, event).await)? {
+                Disabling::Disabled => Ok(true),
+                Disabling::Refused => Ok(false),
+                Disabling::LastMfa => Err(AppError::LastMfa),
+            }
+        })
     }
 
     fn replace_recovery_codes(

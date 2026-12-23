@@ -58,6 +58,8 @@ pub enum Removal {
     Unknown,
     /// The member has no other way to sign in, so the store kept the passkey.
     LastSignIn,
+    /// The member must have MFA and has no other, so the store kept the passkey.
+    LastMfa,
 }
 
 /// Each method that takes an event writes it to the activity log in the same transaction as its change.
@@ -271,13 +273,14 @@ impl Passkeys {
     /// # Errors
     ///
     /// Returns `AppError::NotFound` when the member has no such passkey, `AppError::Conflict` when the member has no
-    /// other way to sign in, or the store's error.
+    /// other way to sign in, `AppError::LastMfa` when the member must have MFA and has no other, or the store's error.
     pub async fn remove(&self, member: MemberId, passkey: PasskeyId) -> Result<(), AppError> {
         let event = event(Some(member), AuditAction::PasskeyRemoved, self.clock.now());
         match self.store.remove(member, passkey, self.others, event).await? {
             Removal::Removed => Ok(()),
             Removal::Unknown => Err(AppError::NotFound),
             Removal::LastSignIn => Err(AppError::Conflict),
+            Removal::LastMfa => Err(AppError::LastMfa),
         }
     }
 

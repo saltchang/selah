@@ -19,8 +19,8 @@ use application::identity::passkey::{
 };
 use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
 use application::identity::{
-    Credential, FirstFactor, Identity, IdentityStore, Mailer, NewSecret, PasswordHasher, Proof, SignInLinkStore,
-    SignInLinks, TokenSource, Totp, TotpSecrets, TotpStatus, TotpStore,
+    Credential, FirstFactor, Identity, IdentityStore, Mailer, NewSecret, PasswordHasher, Proof, Session,
+    SignInLinkStore, SignInLinks, TokenSource, Totp, TotpSecrets, TotpStatus, TotpStore,
 };
 use application::library::link::WorkLinkRepository;
 use application::library::person::PersonRepository;
@@ -110,6 +110,10 @@ pub struct Members {
     pub down: Mutex<Option<fn() -> AppError>>,
     pub viewer: AtomicBool,
     pub revoked: AtomicBool,
+    /// The member must set up MFA.
+    pub needs_mfa: AtomicBool,
+    /// The member must have MFA, and each removal takes the last one.
+    pub keeps_mfa: AtomicBool,
 }
 
 const MEMBER: MemberId = MemberId::new(Uuid::from_u128(1));
@@ -214,6 +218,9 @@ impl TotpStore for Members {
     }
 
     fn disable(&self, _: MemberId, proof: Proof, _: AuditEvent) -> PortFuture<'_, bool> {
+        if self.keeps_mfa.load(Ordering::Relaxed) {
+            return Box::pin(async { Err(AppError::LastMfa) });
+        }
         self.respond(move |state| {
             let accepted = state.use_proof(proof).is_some();
             state.totp.take_if(|_| accepted);
@@ -332,20 +339,23 @@ impl IdentityStore for Members {
 
     fn touch_session(
         &self,
-        session: TokenHash,
+        token: TokenHash,
         client: Client,
         _: SystemTime,
         _: SystemTime,
         _: SystemTime,
-    ) -> PortFuture<'_, Option<Actor>> {
+    ) -> PortFuture<'_, Option<Session>> {
         let role = if self.viewer.load(Ordering::Relaxed) {
             Role::Viewer
         } else {
             Role::Administrator
         };
-        let actor = Actor { member: MEMBER, role };
+        let session = Session {
+            actor: Actor { member: MEMBER, role },
+            needs_mfa: self.needs_mfa.load(Ordering::Relaxed),
+        };
         let revoked = self.revoked.load(Ordering::Relaxed);
-        self.respond(move |state| (!revoked && state.sessions.contains(&(session, client))).then_some(actor))
+        self.respond(move |state| (!revoked && state.sessions.contains(&(token, client))).then_some(session))
     }
 
     fn session_revoked(&self, _: TokenHash) -> PortFuture<'_, bool> {
@@ -490,6 +500,9 @@ impl PasskeyStore for Members {
     }
 
     fn remove(&self, _: MemberId, id: PasskeyId, _: OtherSignIns, _: AuditEvent) -> PortFuture<'_, Removal> {
+        if self.keeps_mfa.load(Ordering::Relaxed) {
+            return self.respond(|_| Removal::LastMfa);
+        }
         self.respond(
             move |state| match state.passkeys.iter().position(|passkey| passkey.id == id) {
                 None => Removal::Unknown,

@@ -14,6 +14,8 @@ export interface InvitationAnswer {
 }
 
 export interface MemberGateway {
+  /** Whether the server lets administrators and editors in only with MFA. */
+  readonly requiresMfa: () => Promise<Result<boolean>>;
   readonly members: (cursor: string | null) => Promise<Result<Page<Member>>>;
   readonly invitations: (
     cursor: string | null,
