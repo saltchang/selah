@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react";
+import type { PersonSummary } from "@selah/core/domain/person";
 import {
   versionsByLanguage,
   type SearchHit,
@@ -13,7 +14,9 @@ import {
 } from "@selah/ui/Disclosure";
 import { Highlight } from "@selah/ui/Highlight";
 import { Link } from "@selah/ui/Link";
+import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
+import { Thumbnail } from "@selah/ui/Thumbnail";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { reasonOf } from "./errors";
@@ -38,8 +41,9 @@ const messages = {
   empty: /*i18n*/ { id: "search.empty", message: "Nothing found for “{text}”" },
   emptyHint: /*i18n*/ {
     id: "search.emptyHint",
-    message: "Try other words of the title, or a number.",
+    message: "Try other words of the title, a name, or a number.",
   },
+  people: /*i18n*/ { id: "search.people", message: "People" },
   noLanguage: /*i18n*/ {
     id: "search.noLanguage",
     message: "Language not filled in",
@@ -107,6 +111,37 @@ function Hit({
   );
 }
 
+function FoundPeople({
+  people,
+  text,
+}: Readonly<{ people: readonly PersonSummary[]; text: string }>) {
+  const { _ } = useLingui();
+  return (
+    <section aria-label={_(messages.people)} className="flex flex-col gap-3">
+      <SectionHeading title={_(messages.people)} />
+      <ul className="grid gap-x-6 md:grid-cols-2 xl:grid-cols-3">
+        {people.map(({ id, name }) => (
+          <li
+            key={id}
+            className="flex items-center gap-3 border-b border-line py-3"
+          >
+            <Thumbnail
+              text={Array.from(name)[0] ?? ""}
+              shape="circle"
+              tone="neutral"
+            />
+            <span className="min-w-0 flex-1 wrap-anywhere">
+              <Link href={`/people/${id}`} routerOptions={inPanel(1, text)}>
+                <Highlight text={name} match={text} />
+              </Link>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Calls `onReach` when the member scrolls to less than one screen above it. */
 function ScrollEnd({ onReach }: Readonly<{ onReach: () => unknown }>) {
   const end = useRef<HTMLDivElement>(null);
@@ -124,26 +159,38 @@ function ScrollEnd({ onReach }: Readonly<{ onReach: () => unknown }>) {
   return <div ref={end} />;
 }
 
-function HitList({
+function Found({
+  people,
   hits,
   text,
-}: Readonly<{ hits: readonly SearchHit[]; text: string }>) {
+}: Readonly<{
+  people: readonly PersonSummary[];
+  hits: readonly SearchHit[];
+  text: string;
+}>) {
   const { _ } = useLingui();
-  return hits.length === 0 ? (
-    <StateView
-      state="empty"
-      variant="page"
-      title={_({ ...messages.empty, values: { text } })}
-      description={_(messages.emptyHint)}
-    />
-  ) : (
-    <ul className="flex flex-col gap-4">
-      {hits.map((hit) => (
-        <li key={hit.work.id}>
-          <Hit hit={hit} text={text} />
-        </li>
-      ))}
-    </ul>
+  if (people.length === 0 && hits.length === 0)
+    return (
+      <StateView
+        state="empty"
+        variant="page"
+        title={_({ ...messages.empty, values: { text } })}
+        description={_(messages.emptyHint)}
+      />
+    );
+  return (
+    <>
+      {people.length === 0 ? null : <FoundPeople people={people} text={text} />}
+      {hits.length === 0 ? null : (
+        <ul className="flex flex-col gap-4">
+          {hits.map((hit) => (
+            <li key={hit.work.id}>
+              <Hit hit={hit} text={text} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -169,7 +216,8 @@ function Hits({
         <StateView state="loading" title={_(messages.loading)} />
       )}
       {query.data && (
-        <HitList
+        <Found
+          people={query.data.pages.flatMap((page) => page.people)}
           hits={query.data.pages.flatMap((page) => page.items)}
           text={text}
         />

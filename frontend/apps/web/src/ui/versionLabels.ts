@@ -1,4 +1,8 @@
-import type { VersionField, VersionKind } from "@selah/core/domain/version";
+import type {
+  Version,
+  VersionField,
+  VersionKind,
+} from "@selah/core/domain/version";
 import type { i18n as clientI18n } from "@selah/i18n";
 import type { Message } from "./errors";
 
@@ -64,3 +68,12 @@ export const languageName = (
     new Intl.DisplayNames([i18n.locale], { type: "language" }).of(tag) ?? tag
   );
 };
+
+/** The type and the language of a version in one line, such as `Translation · English`. */
+export const aboutVersion = (
+  { kind, language }: Readonly<Pick<Version, "kind" | "language">>,
+  i18n: Readonly<Pick<typeof clientI18n, "_" | "locale">>,
+): string =>
+  [i18n._(kindNames[kind]), language && languageName(language, i18n)]
+    .filter(Boolean)
+    .join(" · ");

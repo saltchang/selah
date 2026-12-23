@@ -676,6 +676,38 @@ msgid "library.musicWorks.versions"
 msgstr "{count} 個版本"
 
 #. js-lingui-explicit-id
+msgid "library.person.credits"
+msgstr "署名的作品"
+
+#. js-lingui-explicit-id
+msgid "library.person.invalidName"
+msgstr "請輸入 1 到 200 個字元的名稱。"
+
+#. js-lingui-explicit-id
+msgid "library.person.loading"
+msgstr "載入人物…"
+
+#. js-lingui-explicit-id
+msgid "library.person.loadingCredits"
+msgstr "載入署名的作品…"
+
+#. js-lingui-explicit-id
+msgid "library.person.name"
+msgstr "人物"
+
+#. js-lingui-explicit-id
+msgid "library.person.nameField"
+msgstr "名稱"
+
+#. js-lingui-explicit-id
+msgid "library.person.noCredits"
+msgstr "還沒有署名的作品。"
+
+#. js-lingui-explicit-id
+msgid "library.person.notFound"
+msgstr "selah 找不到這位人物。"
+
+#. js-lingui-explicit-id
 msgid "library.scoreFiles.choose"
 msgstr "選擇 PDF 檔"
 
@@ -794,6 +826,10 @@ msgstr "還沒有修改"
 #. js-lingui-explicit-id
 msgid "library.updateMusicWork.unsaved"
 msgstr "有尚未儲存的修改"
+
+#. js-lingui-explicit-id
+msgid "library.updatePerson.stale"
+msgstr "這位人物已被修改，你的修改還沒有儲存。重新載入會顯示最新的名稱，並捨棄你的修改。"
 
 #. js-lingui-explicit-id
 msgid "library.version.bpm"
@@ -949,7 +985,7 @@ msgstr "找不到「{text}」"
 
 #. js-lingui-explicit-id
 msgid "search.emptyHint"
-msgstr "試試標題中的其他文字，或輸入編號。"
+msgstr "試試標題中的其他文字、人物名稱，或輸入編號。"
 
 #. js-lingui-explicit-id
 msgid "search.label"
@@ -972,8 +1008,12 @@ msgid "search.offline"
 msgstr "搜尋需要連線。"
 
 #. js-lingui-explicit-id
+msgid "search.people"
+msgstr "人物"
+
+#. js-lingui-explicit-id
 msgid "search.placeholder"
-msgstr "標題、副標題或編號"
+msgstr "標題、副標題、人物名稱或編號"
 
 #. js-lingui-explicit-id
 msgid "search.results"

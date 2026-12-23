@@ -76,6 +76,16 @@ export const peopleQuery = (find: PersonGateway["find"], text: string | null) =>
     queryFn: text === null ? skipToken : () => loaded(find(text)),
   });
 
+export const personKey = (id: string) => ["person", id];
+
+export const personQuery = (get: PersonGateway["get"], id: string) =>
+  queryOptions({
+    queryKey: personKey(id),
+    queryFn: () => loaded(get(id)),
+  });
+
+export const personCreditsKey = (id: string) => ["person-credits", id];
+
 export const creditsKey = ["credits"];
 
 export const creditsQuery = (

@@ -59,12 +59,25 @@ const hits: readonly SearchHit[] = [
   },
 ];
 
+type Person = Readonly<{ id: string; name: string }>;
+const people: readonly Person[] = [
+  { id: "p1", name: "示範作者一" },
+  { id: "p2", name: "Sample Author 示範" },
+  {
+    id: "p3",
+    name: "名稱很長的示範人物，用來確認窄的畫面會換行而不會超出畫面的寬度",
+  },
+];
+
 const finds =
-  (items: readonly SearchHit[]): LibraryActions["search"] =>
+  (
+    items: readonly SearchHit[],
+    found: readonly Person[] = [],
+  ): LibraryActions["search"] =>
   () =>
     Promise.resolve({
       ok: true,
-      value: { people: [], items, nextCursor: null },
+      value: { people: found, items, nextCursor: null },
     });
 const unreachable: LibraryActions["search"] = () =>
   Promise.resolve({ ok: false, error: { kind: "unavailable" } });
@@ -126,6 +139,7 @@ const showsRetry: Story["play"] = async () => {
 };
 
 export const Default: Story = {};
+export const People: Story = { args: { search: finds(hits, people) } };
 export const Loading: Story = {
   args: { search: () => new Promise(() => {}) },
   play: async () => {

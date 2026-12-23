@@ -178,6 +178,26 @@ test("searches from the list, groups the versions by language and marks the text
   expect(within(unnamed).getByRole("link", { name: "編號 101" })).toBeDefined();
 });
 
+test("shows the people before the works, and only a person without works", async () => {
+  const john = { id: "p1", name: "John Newton" };
+  const found = { people: [john], items: [hit(1)], nextCursor: null };
+  await show({ search: () => ok(found) }, "/search?q=John");
+
+  const people = await screen.findByRole("region", { name: "人物" });
+  const person = within(people).getByRole("link", { name: "John Newton" });
+  expect(person.getAttribute("href")).toBe("/people/p1");
+  expect(within(person).getByText("John").className).toBe("selah-highlight");
+  const work = screen.getByRole("link", { name: "Work 1" });
+  expect(person.compareDocumentPosition(work)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  cleanup();
+
+  await show({ search: () => ok({ ...found, items: [] }) }, "/search?q=John");
+  await screen.findByRole("link", { name: "John Newton" });
+  expect(screen.queryByText("找不到「John」")).toBeNull();
+});
+
 test("opens a search at its URL and reads a number as text", async () => {
   const search = vi.fn(finds(hit(216)));
   await show({ search }, "/search?q=216");
