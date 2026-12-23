@@ -64,7 +64,7 @@
 1. 測試不連外部網路服務。第三方 provider 與 SMTP 服務由假 server 代替。
 2. 不穩定的測試視為失敗。發現時立即修正它。
 3. Rust 的 unit 測試寫在模組旁的 `tests.rs`，例如 `readiness/tests.rs`。Coverage 以檔名排除測試程式碼。
-4. 只用來測試行為的 story 加上 tag `!dev`，名稱描述操作。
+4. 只用來測試行為的 story 加上 tag `!dev`，名稱描述它測試的操作或項目。
 
 ### Mutation testing
 

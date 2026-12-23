@@ -6,7 +6,7 @@
 
 - `ds.tokens`：`pnpm --filter @selah/tokens build` 從 `frontend/packages/tokens/tokens/*.json` 的 DTCG JSON 產生 CSS 變數、Tailwind 的 `@theme` 與自架字型的 CSS。
 - `ds.contrast`：`pnpm --filter @selah/tokens check` 在淺色與深色主題檢查每一組 token 的對比，也檢查疊加 `pressed` 等狀態的 token 後的對比，失敗時寫出組、主題與狀態。
-- `ds.storybook`：`pnpm build` 建置 Storybook，它顯示元件與 design token 的頁面，工具列切換淺色與深色主題，以及 `zh-Hant-TW` 與 `en` 的語系。只用來測試的 story 不在側欄與 Board 上，`pnpm stories:all` 執行它們。
+- `ds.storybook`：`pnpm build` 建置 Storybook，它顯示元件與 design token 的頁面，工具列切換淺色與深色主題，以及 `zh-Hant-TW` 與 `en` 的語系。只用來測試的 story 不在側欄，`pnpm stories:all` 執行它們。
 - `ds.forms`：`@selah/ui` 的「動作與表單」元件（Link、ToggleButton、TextField、SearchField、NumberField、Select、ComboBox、CheckboxGroup、RadioGroup、Slider、TagField、DropZone、Form 與 EditBar）只用鍵盤就能操作，有看得見的 focus 外框與至少 44 × 44 CSS pixel 的觸控目標。
 - `ds.overlays`：Dialog、AlertDialog、Sheet、Popover、Menu、Toast、Banner 與 StateView 顯示 dialog、sheet、選單、提示與狀態。浮層以 Esc 關閉，關閉後 focus 回到開啟它的元件；Toast 出現時螢幕報讀讀出它，focus 不移動。
 - `ds.locale`：`@selah/ui` 的 `I18nProvider` 依語系顯示 React Aria Components 內建的文字，包括螢幕報讀的文字；`zh-Hant-TW` 顯示正體中文。

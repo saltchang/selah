@@ -58,8 +58,7 @@ export const Bridge: Story = {
 };
 export const BridgeDark: Story = { ...Bridge, ...dark };
 
-// Regression for issue #159: the label lost its size and color, and the chords lost their gold.
-// Regression for issue #159: the chords were as far from their own line as from the line above.
+// Regression for issue #159: the label lost its size and color, and the chords lost their gold. The chords were as far from their own line as from the line above.
 export const Chords: Story = {
   args: chords,
   play: async () => {
@@ -80,8 +79,7 @@ export const Chords: Story = {
 };
 export const ChordsDark: Story = { ...Chords, ...dark };
 
-// Regression for issue #159: in service mode the label of a verse was in ink, not gold.
-// Regression for issue #159: the lyrics of service mode had one size, 40 to 44 px, in the regular weight.
+// Regression for issue #159: in service mode the label of a verse was in ink, not gold. The lyrics had one size, 40 to 44 px, in the regular weight.
 export const Service: Story = {
   args: { ...chords, size: "service" },
   play: async () => {

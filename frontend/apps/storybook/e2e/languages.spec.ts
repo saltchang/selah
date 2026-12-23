@@ -110,6 +110,17 @@ test("the toolbar switches the sample text of a story and keeps the theme", asyn
   await expect(preview.getByText("發布這個版本？")).toBeVisible(LOADED);
 });
 
+test("a URL with a locale that the toolbar does not offer shows the story in Chinese", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  await page.goto(
+    "/iframe.html?id=alertdialog--default&viewMode=story&globals=locale:fr",
+  );
+  await expect(page.getByText("發布這個版本？")).toBeVisible(LOADED);
+});
+
 test("the Board opens its component stories in the language of the toolbar", async ({
   page,
 }: {

@@ -48,7 +48,8 @@ type Loaded = Context &
 const loadInLocale = async ({ globals, storyGlobals, tags }: Loaded) => {
   const locale = String(globals["locale"]);
   const fixed = "locale" in storyGlobals || !tags.includes("test");
-  if (fixed || locale === textLocale) return {};
+  // storyText reads every locale other than "en" as Chinese.
+  if (fixed || (locale === "en") === (textLocale === "en")) return {};
   const url = new URL(window.location.href);
   const kept = (url.searchParams.get("globals") ?? "")
     .split(";")

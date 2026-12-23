@@ -264,6 +264,9 @@ describe("storyNameProblems", () => {
     ['export const A: Story = { name: "Issue 159 large" };', "Issue 159 large"],
     ["const meta = { title: 'Button #159' };", "Button #159"],
     ["const meta = { title: 'Bug#159' };", "Bug#159"],
+    ['const meta = { id: "button-issue-159" };', "button-issue-159"],
+    ['Large.storyName = "Issue 159";', "Issue 159"],
+    ["export { Large as Issue159Large };", "Issue159Large"],
   ])("rejects %s", (line, name) => {
     expect(lintStories(`\n${line}`)).toEqual([
       `Button.stories.tsx:2: ${name} has an issue number; name the look of the story, and write the issue number in a comment`,
