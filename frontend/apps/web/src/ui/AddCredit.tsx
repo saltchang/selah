@@ -59,6 +59,9 @@ const choicesOf = (
   return hasPersonNamed(found, name) ? found : [...found, { id: newId, name }];
 };
 
+const keyOf = (chosen: CreditedPerson | null) =>
+  chosen && ("id" in chosen ? chosen.id : newId);
+
 /** The person field: what the editor typed, the people it finds, and the chosen person. */
 const usePersonField = (find: PersonGateway["find"]) => {
   const [text, setText] = useState("");
@@ -72,7 +75,7 @@ const usePersonField = (find: PersonGateway["find"]) => {
   const choose = (id: string) => {
     const choice = choices.find((candidate) => candidate.id === id);
     // React Aria gives the chosen key again when the field loses the focus.
-    if (choice === undefined || choice.name === chosen?.name) return;
+    if (choice === undefined || id === keyOf(chosen)) return;
     setText(choice.name);
     setChosen(
       id === newId
@@ -106,9 +109,6 @@ const usePersonField = (find: PersonGateway["find"]) => {
 };
 
 type PersonField = Readonly<ReturnType<typeof usePersonField>>;
-
-const keyOf = (chosen: CreditedPerson | null) =>
-  chosen && ("id" in chosen ? chosen.id : newId);
 
 function PersonComboBox({ field }: Readonly<{ field: PersonField }>) {
   const { _ } = useLingui();

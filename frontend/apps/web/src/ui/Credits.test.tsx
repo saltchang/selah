@@ -169,6 +169,35 @@ test("credits a person that selah has on a work", async () => {
   );
 });
 
+test("credits the person that the editor chose last among two with the same name", async () => {
+  const people = {
+    ...peopleWith(),
+    find: () => ok([john, { id: "p9", name: john.name }]),
+  };
+  await show(people);
+
+  await press("編輯署名");
+  await typeName("John");
+  const chooseAt = async (index: number) => {
+    const options = await screen.findAllByRole("option", { name: john.name });
+    fireEvent.click(options[index]!);
+  };
+  await chooseAt(0);
+  const field = await personField();
+  act(() => field.focus());
+  fireEvent.keyDown(field, { key: "ArrowDown" });
+  await chooseAt(1);
+  await press("加入");
+
+  await waitFor(() =>
+    expect(people.addCredit).toHaveBeenCalledWith(
+      { kind: "musicWork", id: "w1" },
+      "lyricist",
+      "p9",
+    ),
+  );
+});
+
 test("credits a translator on a version", async () => {
   const people = peopleWith();
   await show(people, "/versions/v1");
