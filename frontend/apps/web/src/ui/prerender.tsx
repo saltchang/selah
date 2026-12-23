@@ -20,6 +20,7 @@ export const renderSignInPage = async (
       get: unused,
       create: unused,
       update: unused,
+      version: { get: unused, update: unused },
       role: unused,
       scoreFiles: { versions: unused, upload: unused, read: unused },
       offline: {

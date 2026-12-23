@@ -64,6 +64,10 @@ const writes: Omit<LibraryActions, "list"> = {
   get: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
+  version: {
+    get: failing("unexpected"),
+    update: failing("unexpected"),
+  },
   role: () => Promise.resolve({ ok: true, value: "administrator" }),
   scoreFiles: {
     versions: failing("unexpected"),

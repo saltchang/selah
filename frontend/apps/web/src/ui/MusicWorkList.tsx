@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react";
+import type { updateVersion } from "@selah/core/application/version";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { Button } from "@selah/ui/Button";
 import { SectionHeading } from "@selah/ui/SectionHeading";
@@ -26,15 +27,22 @@ import {
   useRetry,
   type CurrentRole,
   type GetMusicWork,
+  type GetVersion,
   type ListMusicWorks,
 } from "./queries";
 import type { ScoreFileActions } from "./ScoreFiles";
+
+type UpdateVersion = ReturnType<typeof updateVersion>;
 
 export interface LibraryActions {
   readonly list: ListMusicWorks;
   readonly get: GetMusicWork;
   readonly create: CreateMusicWork;
   readonly update: UpdateMusicWork;
+  readonly version: {
+    readonly get: GetVersion;
+    readonly update: UpdateVersion;
+  };
   /** The role of the signed-in member. */
   readonly role: CurrentRole;
   readonly scoreFiles: ScoreFileActions;

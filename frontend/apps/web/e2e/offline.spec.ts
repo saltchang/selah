@@ -89,7 +89,7 @@ test("opens the detail of a saved work offline, without its background and witho
     .getByRole("region", { name: "在這個頁面新增的作品" })
     .getByRole("link", { name: title })
     .click();
-  const panel = page.getByRole("dialog", { name: title });
+  const panel = page.getByRole("dialog", { name: title, exact: true });
   await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
 
   await page.context().setOffline(true);
@@ -98,10 +98,24 @@ test("opens the detail of a saved work offline, without its background and witho
 
   await expect(panel.getByText("背景說明需要連線。")).toBeVisible();
   await expect(panel.getByText("詮釋說明需要連線。")).toBeVisible();
-  await expect(panel.getByText(/^編號 \d+$/u)).toBeVisible();
   await expect(
     panel.getByRole("button", { name: "編輯", disabled: false }),
   ).toHaveCount(0);
+
+  await panel.getByRole("link", { name: /^編號 \d+$/u }).click();
+  const version = page.getByRole("dialog", { name: `${title}，編號` });
+  await expect(version.getByText("翻譯版本", { exact: true })).toBeVisible();
+  await expect(
+    version.getByRole("button", { name: "打開樂譜：五線譜" }),
+  ).toBeVisible();
+  await expect(
+    version.getByRole("button", { name: "編輯", disabled: false }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("目前離線。連線後才能修改作品與版本。"),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(panel.getByText("背景說明需要連線。")).toBeVisible();
   await page.context().setOffline(false);
 
   await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();

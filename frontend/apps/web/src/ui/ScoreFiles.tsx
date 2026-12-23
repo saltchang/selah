@@ -87,7 +87,7 @@ const messages = {
   },
 };
 
-const scoreTypeNames: Record<ScoreType, Message> = {
+export const scoreTypeNames: Record<ScoreType, Message> = {
   staff: /*i18n*/ { id: "library.scoreType.staff", message: "staff notation" },
   numbered: /*i18n*/ {
     id: "library.scoreType.numbered",
@@ -102,7 +102,7 @@ const uploadFailures: Record<AppErrorKind, Message> = {
   invalid: messages.invalidFile,
 };
 
-function ScoreReader({
+export function ScoreReader({
   file,
   read,
 }: {

@@ -1,6 +1,6 @@
 # Tauri App
 
-成員在 Linux 桌面、Android 手機或 Android 平板的 selah App 輸入教會的 server 網址，在系統瀏覽器登入，再回到 App 看作品列表與[作品詳情](music-work-detail.md)。App 以 bearer token 呼叫 API，token 存在作業系統的安全儲存。成員能在 App 登出。Server 的發行版太舊時，App 請成員聯絡維運者升級；server 的主版本比 App 支援的新時，App 請成員更新 App。
+成員在 Linux 桌面、Android 手機或 Android 平板的 selah App 輸入教會的 server 網址，在系統瀏覽器登入，再回到 App 看作品列表、[作品詳情](music-work-detail.md)與[版本詳情](version-detail.md)。App 以 bearer token 呼叫 API，token 存在作業系統的安全儲存。成員能在 App 登出。Server 的發行版太舊時，App 請成員聯絡維運者升級；server 的主版本比 App 支援的新時，App 請成員更新 App。
 
 ## Sub-features
 
@@ -29,7 +29,7 @@ Preconditions:
 Scenario：
 
 - **Web client 交出 App 授權碼，App 登出後舊的 token 失效，web 的 token 不能當 bearer token**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e -- e2e/app-sign-in.spec.ts`。5 個測試都通過：沒有登入的瀏覽器開啟 `/app-sign-in` 時先看到登入頁，以密碼登入後只按一次「允許 App 登入」就得到連結；登入工作階段已被撤銷、仍有 session cookie 的瀏覽器也一樣；「允許 App 登入」後的「開啟 selah App」連結以 `selah:` 開頭並帶回 `state`；以 code 與 verifier 呼叫 `POST /api/v1/app-sessions` 回 `201`；以它的 token 讀 `GET /api/v1/music-works` 回 `200` 與 `Selah-Version`；以這個 token 呼叫 `DELETE /api/v1/session` 回 `204`，之後以它讀 `GET /api/v1/music-works` 回 `401`，同一個瀏覽器的 web 登入工作階段仍回 `200`；以 web 登入工作階段的 token 當 bearer token 回 `401`。
-- **在 Linux 桌面，App 的程序結束後完成登入，再登出**：執行下列指令。`tauri-app.spec.ts` 的測試通過：App 開啟登入頁後，測試結束 App 的程序；成員登入並允許後，deep link 交給重新啟動的 App，App 的列表有 50 筆；開啟第一件作品後，side panel 列出它的 4 個版本；成員關閉 side panel 並按下「登出」後，App 顯示登入畫面；再重新啟動 App，App 仍顯示登入畫面。
+- **在 Linux 桌面，App 的程序結束後完成登入，再登出**：執行下列指令。`tauri-app.spec.ts` 的測試通過：App 開啟登入頁後，測試結束 App 的程序；成員登入並允許後，deep link 交給重新啟動的 App，App 的列表有 50 筆；開啟第一件作品後，side panel 列出它的 4 個版本；開啟第一個版本後，side panel 顯示它的編號與版本類型；成員關閉 side panel 並按下「登出」後，App 顯示登入畫面；再重新啟動 App，App 仍顯示登入畫面。
 
   ```sh
   export SELAH_URL=http://127.0.0.1:18080 SELAH_APP_SERVER=http://127.0.0.1:18080 \

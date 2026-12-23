@@ -163,6 +163,12 @@ test("signs in to the Tauri App in the system browser after the App's process en
     await expect
       .poll(async () => (await app.find("[role=dialog] article li")).length)
       .toBe(4);
+
+    await app.click("[role=dialog] article li a");
+    // The first list has the key, the time signature and the BPM, and the second one the other three fields.
+    await expect
+      .poll(async () => (await app.find("[role=dialog] article dd")).length)
+      .toBe(6);
     await app.click("[role=dialog] .selah-page-bar-actions button:last-child");
     await expect
       .poll(async () => (await app.find("[role=dialog]")).length)

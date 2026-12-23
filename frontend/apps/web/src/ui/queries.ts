@@ -6,12 +6,14 @@ import type {
 import type { SavedMusicWork } from "@selah/core/application/offline";
 import type { Result } from "@selah/core/application/result";
 import type { listVersions } from "@selah/core/application/scoreFile";
+import type { getVersion } from "@selah/core/application/version";
 import { canChangeMusicWorks } from "@selah/core/domain/role";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isKind, LoadError } from "./errors";
 
 export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
 export type GetMusicWork = ReturnType<typeof getMusicWork>;
+export type GetVersion = ReturnType<typeof getVersion>;
 export type CurrentRole = ReturnType<typeof currentRole>;
 export type ListVersions = ReturnType<typeof listVersions>;
 
@@ -34,13 +36,23 @@ export const musicWorkQuery = (get: GetMusicWork, id: string) =>
     queryFn: () => loaded(get(id)),
   });
 
+export const versionKey = (id: string) => ["version", id];
+
+export const versionQuery = (get: GetVersion, id: string) =>
+  queryOptions({
+    queryKey: versionKey(id),
+    queryFn: () => loaded(get(id)),
+  });
+
+export const versionsKey = ["versions"];
+
 export const versionsQuery = (
   versions: ListVersions,
   musicWorkId: string,
   source: "server" | "device" = "server",
 ) =>
   queryOptions({
-    queryKey: ["versions", source, musicWorkId],
+    queryKey: [...versionsKey, source, musicWorkId],
     queryFn: () => loaded(versions(musicWorkId)),
   });
 

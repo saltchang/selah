@@ -47,6 +47,10 @@ const readable: LibraryActions = {
   get: () => ok(hymn),
   create: failing("unexpected"),
   update: failing("unexpected"),
+  version: {
+    get: failing("unexpected"),
+    update: failing("unexpected"),
+  },
   role: () => ok<Role>("editor"),
   scoreFiles: {
     versions: () => ok(versions),
@@ -637,7 +641,9 @@ test("shows a saved work offline without its prose, and turns editing off", asyn
   expect(screen.getByText("背景說明需要連線。")).toBeDefined();
   expect(screen.getByText("詮釋說明需要連線。")).toBeDefined();
   expect(screen.getByText("編號 101")).toBeDefined();
-  expect(screen.getByText("目前離線。連線後才能修改作品。")).toBeDefined();
+  expect(
+    screen.getByText("目前離線。連線後才能修改作品與版本。"),
+  ).toBeDefined();
   expect((await button("編輯")).hasAttribute("disabled")).toBe(true);
 });
 

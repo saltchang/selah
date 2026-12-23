@@ -14,7 +14,7 @@ const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failsAs = (kind: AppErrorKind) => () =>
   Promise.resolve({ ok: false as const, error: { kind } });
 
-const summary = { id: "w1", title: "示範詩歌一", versionCount: 3, revision: 1 };
+const summary = { id: "w1", title: "示範詩歌一", versionCount: 4, revision: 1 };
 const work: MusicWork = {
   ...summary,
   subtitle: "A Sample Hymn",
@@ -23,16 +23,23 @@ const work: MusicWork = {
     "這是示範的背景說明，第一段寫作品的由來。\n\n第二段寫作者的生平。<b>標籤</b>顯示為文字。",
   interpretation: "這是示範的詮釋說明，寫這件作品要表達的內容。",
 };
-const versions = [101, 102, 215].map((catalogNumber) => ({
-  kind: "translation" as const,
-  language: null,
-  key: null,
+const versions = (
+  [
+    [101, "translation", "zh-Hant", "Eb"],
+    [102, "translation", "nan", "D"],
+    [215, "arrangement", "en", "F#m"],
+    [216, "recording", null, null],
+  ] as const
+).map(([catalogNumber, kind, language, key]) => ({
+  id: `v${catalogNumber}`,
+  catalogNumber,
+  kind,
+  language,
+  key,
   timeSignature: null,
   bpm: null,
   copyright: null,
   revision: 1,
-  id: `v${catalogNumber}`,
-  catalogNumber,
   scoreFiles: [],
 }));
 
@@ -41,6 +48,7 @@ const library: LibraryActions = {
   get: () => ok(work),
   create: fails,
   update: fails,
+  version: { get: fails, update: fails },
   role: () => ok("editor" as const),
   scoreFiles: { versions: () => ok(versions), upload: null, read: fails },
   offline: {
@@ -70,7 +78,7 @@ function WorkPage({ actions, isPanel }: WorkPageProps) {
   );
   const [history] = useState(() => {
     const memory = createMemoryHistory({ initialEntries: ["/"] });
-    memory.push(`/works/${work.id}`, { panel: isPanel });
+    memory.push(`/works/${work.id}`, isPanel ? { panel: 1 } : {});
     return memory;
   });
   return <RouterProvider router={router} history={history} />;
