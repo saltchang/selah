@@ -35,7 +35,7 @@ impl PgSearchRepository {
         Self { pool }
     }
 
-    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number, and
+    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number,
     /// rank 3 the name of a person whom the work or a version credits, and rank 4 a theme or a book, which an empty line
     /// separates from the title in the document.
     async fn find(

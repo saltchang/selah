@@ -11,7 +11,7 @@ use uuid::Uuid;
 use super::version::work_exists;
 use super::{Row, summary};
 use crate::audit;
-use crate::postgres::port;
+use crate::postgres::{limit, port};
 
 pub struct PgWorkLinkRepository {
     pool: PgPool,
@@ -63,7 +63,7 @@ impl PgWorkLinkRepository {
         after: Option<MusicWorkId>,
         count: usize,
     ) -> Result<Vec<MusicWorkSummary>, AppError> {
-        let count = i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))?;
+        let count = limit(count)?;
         let rows = sqlx::query_as!(
             Row,
             r#"
