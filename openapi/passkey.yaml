@@ -1,0 +1,329 @@
+paths:
+  passkeys:
+    get:
+      operationId: listPasskeys
+      tags: [identity]
+      summary: List the passkeys of the member
+      description: >-
+        Lists the passkeys of the signed-in member, the oldest first. When `passkey` of `getSignInMethods` is false, every
+        operation of passkeys is `404`.
+      responses:
+        "200":
+          description: The member's passkeys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyList"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "404":
+          description: The deployment has no domain that a passkey can belong to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+    post:
+      operationId: finishPasskeyRegistration
+      tags: [identity]
+      summary: Register the passkey that the authenticator created
+      description: >-
+        Checks the credential against the registration in the cookie `__Host-selah_passkey` and stores its public key. The
+        server ends the registration at the first answer. When this member has no registration in this browser, it is older
+        than 5 minutes, or the credential fails a check, such as a missing user verification, the response is `422` with
+        the pointer `/credential`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyAnswer"
+      responses:
+        "204":
+          description: The passkey is registered.
+          headers:
+            Set-Cookie:
+              description: >-
+                The removal of `__Host-selah_passkey`.
+              schema:
+                type: string
+        "400":
+          $ref: problem.yaml#/components/responses/BadRequest
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          description: The deployment has no domain that a passkey can belong to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "409":
+          description: The passkey is already registered.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  passkey-registration:
+    post:
+      operationId: startPasskeyRegistration
+      tags: [identity]
+      summary: Start the registration of a passkey
+      description: >-
+        Starts a registration that expires in 5 minutes, and binds it to the browser with the cookie `__Host-selah_passkey`.
+        The browser creates the passkey with `options`, and `finishPasskeyRegistration` stores it under the name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewPasskey"
+      responses:
+        "200":
+          description: The registration started.
+          headers:
+            Set-Cookie:
+              description: >-
+                The cookie `__Host-selah_passkey` of the registration.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+        "400":
+          $ref: problem.yaml#/components/responses/BadRequest
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          description: The deployment has no domain that a passkey can belong to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  passkey:
+    parameters:
+      - $ref: "#/components/parameters/PasskeyId"
+    delete:
+      operationId: removePasskey
+      tags: [identity]
+      summary: Remove a passkey
+      description: >-
+        Removes the passkey, which can then no longer sign in.
+      responses:
+        "204":
+          description: The passkey is removed.
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          description: The member has no such passkey, or the deployment has no domain that a passkey can belong to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "409":
+          description: The member has no other way to sign in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  passkey-sign-in:
+    post:
+      operationId: startPasskeySignIn
+      tags: [identity]
+      summary: Start a sign-in with a passkey
+      description: >-
+        Starts a sign-in that expires in 5 minutes, and binds it to the browser with the cookie `__Host-selah_passkey`. It
+        needs no email, because the authenticator tells which member signs in. After 20 requests from one client address in
+        a minute, the response is `429` until a minute after the oldest one.
+      security: []
+      responses:
+        "200":
+          description: The sign-in started.
+          headers:
+            Set-Cookie:
+              description: >-
+                The cookie `__Host-selah_passkey` of the sign-in.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          description: The deployment has no domain that a passkey can belong to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "429":
+          $ref: problem.yaml#/components/responses/RateLimited
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  passkey-session:
+    post:
+      operationId: signInWithPasskey
+      tags: [identity]
+      summary: Sign in with a passkey
+      description: >-
+        Starts a session and sets its cookie when the credential answers the sign-in in the cookie `__Host-selah_passkey`.
+        It asks for no TOTP code, because the authenticator verified the member. The server ends the sign-in at the first
+        answer, so no answer works twice.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyAnswer"
+      responses:
+        "204":
+          description: The member is signed in.
+          headers:
+            Set-Cookie:
+              description: >-
+                The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of `__Host-selah_passkey`.
+              schema:
+                type: string
+        "400":
+          $ref: problem.yaml#/components/responses/BadRequest
+        "401":
+          description: This browser started no sign-in in the last 5 minutes, the passkey is unknown, or the credential fails a check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          description: The deployment has no domain that a passkey can belong to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+components:
+  parameters:
+    PasskeyId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    PasskeyList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Passkey"
+    Passkey:
+      type: object
+      additionalProperties: false
+      required: [id, name, created_at, last_used_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          $ref: "#/components/schemas/PasskeyName"
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          description: Null before the first sign-in with the passkey.
+          type: [string, "null"]
+          format: date-time
+    PasskeyName:
+      description: The name that the member gives the passkey.
+      type: string
+      minLength: 1
+      maxLength: 100
+    NewPasskey:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          $ref: "#/components/schemas/PasskeyName"
+    PasskeyOptions:
+      type: object
+      additionalProperties: false
+      required: [options]
+      properties:
+        options:
+          description: >-
+            The JSON of WebAuthn that `PublicKeyCredential.parseCreationOptionsFromJSON` reads for a registration, and
+            `PublicKeyCredential.parseRequestOptionsFromJSON` for a sign-in.
+          type: object
+          additionalProperties: true
+    PasskeyAnswer:
+      type: object
+      additionalProperties: false
+      required: [credential]
+      properties:
+        credential:
+          description: The JSON that `PublicKeyCredential.toJSON` returns for the answer of the authenticator.
+          type: object
+          additionalProperties: true

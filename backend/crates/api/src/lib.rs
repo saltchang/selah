@@ -5,6 +5,7 @@ mod health;
 mod identity;
 mod json;
 mod library;
+mod passkey;
 mod problem;
 mod request;
 mod score_file;
@@ -21,6 +22,7 @@ use std::time::Duration;
 
 use application::clock::Clock;
 use application::identity::membership::Membership;
+use application::identity::passkey::Passkeys;
 use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks, Totp};
 use application::library::MusicWorkRepository;
@@ -31,7 +33,7 @@ use application::search::SearchRepository;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::routing::{any, get, post, put};
+use axum::routing::{any, delete, get, post, put};
 use client_limit::ClientLimit;
 use identity::membership;
 use tower::{Layer, ServiceBuilder};
@@ -64,6 +66,8 @@ pub struct AppState {
     pub google: Option<Arc<ProviderSignIn>>,
     /// `None` when the deployment has no SMTP configuration, so it offers no sign-in link.
     pub sign_in_links: Option<Arc<SignInLinks>>,
+    /// `None` when the server has no domain that a passkey can belong to.
+    pub passkeys: Option<Arc<Passkeys>>,
     pub clock: Arc<dyn Clock>,
     /// The reverse proxies whose `X-Forwarded-For` names the client.
     pub trusted_proxies: Arc<[IpAddr]>,
@@ -91,7 +95,13 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
                 .delete(identity::sign_out),
         )
         .route("/api/v1/session/totp", post(totp::finish_sign_in))
+        .route("/api/v1/session/passkey", post(passkey::finish_sign_in))
+        .route(
+            "/api/v1/sign-in/passkey",
+            post(passkey::start_sign_in).route_layer(per_client(Duration::from_mins(1))),
+        )
         .merge(totp_settings().route_layer(require_session.clone()))
+        .merge(passkey_settings().route_layer(require_session.clone()))
         .route("/api/v1/app-authorizations", post(identity::authorize_app))
         .route("/api/v1/app-sessions", post(identity::create_app_session))
         .route(
@@ -163,6 +173,17 @@ fn totp_settings() -> Router<Arc<AppState>> {
         .route("/api/v1/totp/activation", post(totp::activate))
         .route("/api/v1/totp/deactivation", post(totp::deactivate))
         .route("/api/v1/totp/recovery-codes", post(totp::regenerate_recovery_codes))
+}
+
+/// The passkeys of a signed-in member.
+fn passkey_settings() -> Router<Arc<AppState>> {
+    Router::new()
+        .route(
+            "/api/v1/passkeys",
+            get(passkey::list).post(passkey::finish_registration),
+        )
+        .route("/api/v1/passkeys/registration", post(passkey::start_registration))
+        .route("/api/v1/passkeys/{id}", delete(passkey::remove))
 }
 
 fn member_administration() -> Router<Arc<AppState>> {

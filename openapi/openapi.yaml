@@ -50,6 +50,16 @@ paths:
     $ref: identity.yaml#/paths/sign-in-links
   /api/v1/sign-in-links/session:
     $ref: identity.yaml#/paths/sign-in-link-session
+  /api/v1/sign-in/passkey:
+    $ref: passkey.yaml#/paths/passkey-sign-in
+  /api/v1/session/passkey:
+    $ref: passkey.yaml#/paths/passkey-session
+  /api/v1/passkeys:
+    $ref: passkey.yaml#/paths/passkeys
+  /api/v1/passkeys/registration:
+    $ref: passkey.yaml#/paths/passkey-registration
+  /api/v1/passkeys/{id}:
+    $ref: passkey.yaml#/paths/passkey
   /api/v1/me:
     $ref: identity.yaml#/paths/me
   /api/v1/members:
@@ -86,7 +96,9 @@ components:
       type: apiKey
       in: cookie
       name: __Host-selah_session
-      description: The cookie of a web session, which `signIn`, `signInWithLink`, `finishGoogleSignIn` and `finishSignIn` set.
+      description: >-
+        The cookie of a web session, which `signIn`, `signInWithLink`, `finishGoogleSignIn`, `finishSignIn` and
+        `signInWithPasskey` set.
     bearer:
       type: http
       scheme: bearer

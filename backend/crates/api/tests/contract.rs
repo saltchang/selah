@@ -12,6 +12,7 @@ use std::sync::atomic::Ordering;
 use api::{AppState, SecurityHeaders, router};
 use application::error::{AppError, PortFuture};
 use application::idempotency::IdempotencyKey;
+use application::identity::passkey::Passkeys;
 use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks, Totp};
 use application::library::MusicWorkRepository;
@@ -147,35 +148,6 @@ fn contract() -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-fn app(
-    works: Works,
-    identity: &Arc<Identity>,
-    totp: &Arc<Totp>,
-    members: &Arc<common::Members>,
-    scores: &Arc<common::Scores>,
-    google: Option<Arc<ProviderSignIn>>,
-    sign_in_links: Option<Arc<SignInLinks>>,
-) -> Router {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("contract-web");
-    std::fs::create_dir_all(&dir).unwrap();
-    let state = AppState {
-        probes: Vec::new(),
-        music_works: Arc::new(works),
-        versions: scores.clone(),
-        score_files: scores.clone(),
-        score_store: scores.clone(),
-        search: Arc::new(common::Found),
-        identity: identity.clone(),
-        totp: totp.clone(),
-        membership: common::membership(members),
-        google,
-        sign_in_links,
-        clock: members.clone(),
-        trusted_proxies: Arc::new([]),
-    };
-    router(state, &dir, &SecurityHeaders::default())
-}
-
 /// Follows a `$ref` to `#/components/...`, which the bundled contract uses for shared responses.
 fn resolve<'a>(contract: &'a Value, value: &'a Value) -> &'a Value {
     value["$ref"]
@@ -191,12 +163,35 @@ struct Checker {
     totp: Arc<Totp>,
     google: Option<Arc<ProviderSignIn>>,
     sign_in_links: Option<Arc<SignInLinks>>,
+    passkeys: Option<Arc<Passkeys>>,
     members: Arc<common::Members>,
     scores: Arc<common::Scores>,
     cookie: String,
 }
 
 impl Checker {
+    fn router(&self, works: Works) -> Router {
+        let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("contract-web");
+        std::fs::create_dir_all(&dir).unwrap();
+        let state = AppState {
+            probes: Vec::new(),
+            music_works: Arc::new(works),
+            versions: self.scores.clone(),
+            score_files: self.scores.clone(),
+            score_store: self.scores.clone(),
+            search: Arc::new(common::Found),
+            identity: self.identity.clone(),
+            totp: self.totp.clone(),
+            membership: common::membership(&self.members),
+            google: self.google.clone(),
+            sign_in_links: self.sign_in_links.clone(),
+            passkeys: self.passkeys.clone(),
+            clock: self.members.clone(),
+            trusted_proxies: Arc::new([]),
+        };
+        router(state, &dir, &SecurityHeaders::default())
+    }
+
     /// Sends `GET path` with the session cookie and checks the response against the operation of `template`.
     async fn get(&mut self, works: Works, template: &str, path: &str) -> (u16, Value) {
         let request = Request::get(path).header(header::COOKIE, &self.cookie);
@@ -248,18 +243,7 @@ impl Checker {
         self.called
             .insert(operation["operationId"].as_str().unwrap().to_owned());
 
-        let response = app(
-            works,
-            &self.identity,
-            &self.totp,
-            &self.members,
-            &self.scores,
-            self.google.clone(),
-            self.sign_in_links.clone(),
-        )
-        .oneshot(request)
-        .await
-        .unwrap();
+        let response = self.router(works).oneshot(request).await.unwrap();
         let status = response.status().as_u16();
         let headers = response.headers().clone();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
@@ -526,7 +510,7 @@ async fn offers_no_sign_in_link_without_smtp(checker: &mut Checker) {
     let links = checker.sign_in_links.take();
     let request = Request::get(METHODS_PATH).body(Body::empty()).unwrap();
     let (status, off, _) = checker.call(Works::Count(0), METHODS_PATH, request).await;
-    assert_eq!((status, off), (200, json!({ "sign_in_link": false })));
+    assert_eq!((status, off), (200, json!({ "sign_in_link": false, "passkey": false })));
     let email = json!({ "email": common::EMAIL });
     assert_eq!(checker.post(LINKS_PATH, &email).await.0, 404);
     let token = json!({ "token": "0".repeat(64) });
@@ -542,7 +526,7 @@ async fn signs_in_with_a_link(checker: &mut Checker) {
     let links = checker.sign_in_links.clone().unwrap();
     let request = Request::get(METHODS_PATH).body(Body::empty()).unwrap();
     let (status, on, _) = checker.call(Works::Count(0), METHODS_PATH, request).await;
-    assert_eq!((status, on), (200, json!({ "sign_in_link": true })));
+    assert_eq!((status, on), (200, json!({ "sign_in_link": true, "passkey": false })));
     let request = json!({ "email": common::EMAIL });
     let (status, ..) = checker.post(links_path, &json!({ "email": "x" })).await;
     assert_eq!(status, 422);
@@ -796,6 +780,140 @@ async fn refuses_the_sixth_wrong_code(checker: &mut Checker) {
     }
     assert_eq!(statuses, [422, 422, 422, 422, 422, 429]);
     assert_eq!(retry_after.unwrap(), "900");
+}
+
+const PASSKEYS: &str = "/api/v1/passkeys";
+const REGISTRATION: &str = "/api/v1/passkeys/registration";
+const PASSKEY: &str = "/api/v1/passkeys/{id}";
+const PASSKEY_SIGN_IN: &str = "/api/v1/sign-in/passkey";
+const PASSKEY_SESSION: &str = "/api/v1/session/passkey";
+const NO_PASSKEY_ATTEMPT: &str = "__Host-selah_passkey=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax";
+
+impl Checker {
+    /// Sends `DELETE` for the passkey with the credential ID `credential`.
+    async fn remove_passkey(&mut self, credential: u128) -> u16 {
+        let path = format!("{PASSKEYS}/{}", Uuid::from_u128(credential));
+        self.write(Works::Count(0), ("DELETE", PASSKEY, &path), &[], "").await.0
+    }
+
+    /// Starts an attempt at `path`, and then sends `answer` to `finish` with the cookie of the attempt.
+    async fn answer_passkey(
+        &mut self,
+        path: &str,
+        body: &Value,
+        finish: &str,
+        answer: &Value,
+    ) -> (u16, Value, HeaderMap) {
+        let (status, started, headers) = self.post(path, body).await;
+        assert_eq!(status, 200);
+        assert!(started["options"].is_object());
+        let [cookie] = set_cookies(&headers).try_into().unwrap();
+        let (pair, attributes) = cookie.split_once("; ").unwrap();
+        assert!(pair.starts_with("__Host-selah_passkey="), "{cookie}");
+        assert_eq!(attributes, "Path=/; Max-Age=300; Secure; HttpOnly; SameSite=Lax");
+        let with_attempt = format!("{}; {pair}", self.cookie);
+        let session = std::mem::replace(&mut self.cookie, with_attempt);
+        let response = self.post(finish, answer).await;
+        let (repeated, ..) = self.post(finish, answer).await;
+        assert!([401, 422].contains(&repeated), "an answer works once");
+        self.cookie = session;
+        response
+    }
+}
+
+async fn uses_passkeys(checker: &mut Checker) {
+    offers_no_passkey_without_a_domain(checker).await;
+    checker.passkeys = Some(common::passkeys(&checker.members));
+    registers_a_passkey(checker).await;
+    signs_in_with_a_passkey(checker).await;
+    removes_a_passkey(checker).await;
+}
+
+async fn offers_no_passkey_without_a_domain(checker: &mut Checker) {
+    let answer = common::passkey_answer("registration", 7);
+    assert_eq!(checker.get(Works::Count(0), PASSKEYS, PASSKEYS).await.0, 404);
+    assert_eq!(checker.post(REGISTRATION, &json!({ "name": "Tablet" })).await.0, 404);
+    assert_eq!(checker.post(PASSKEYS, &answer).await.0, 404);
+    assert_eq!(checker.remove_passkey(7).await, 404);
+    assert_eq!(checker.post(PASSKEY_SIGN_IN, &Value::Null).await.0, 404);
+    assert_eq!(checker.post(PASSKEY_SESSION, &answer).await.0, 404);
+}
+
+async fn registers_a_passkey(checker: &mut Checker) {
+    let request = Request::get(METHODS_PATH).body(Body::empty()).unwrap();
+    let (_, methods, _) = checker.call(Works::Count(0), METHODS_PATH, request).await;
+    assert_eq!(methods["passkey"], json!(true));
+    assert_eq!(
+        checker.get(Works::Count(0), PASSKEYS, PASSKEYS).await,
+        (200, json!({ "items": [] }))
+    );
+    let (status, invalid, _) = checker.post(REGISTRATION, &json!({ "name": " " })).await;
+    assert_eq!(
+        (status, &invalid["errors"]),
+        (422, &json!([{ "pointer": "/name", "code": "invalid" }]))
+    );
+
+    let name = json!({ "name": "Tablet" });
+    let answer = common::passkey_answer("registration", 7);
+    let refused = json!([{ "pointer": "/credential", "code": "invalid" }]);
+    let (status, no_attempt, _) = checker.post(PASSKEYS, &answer).await;
+    assert_eq!((status, &no_attempt["errors"]), (422, &refused));
+    let wrong = common::passkey_answer("sign-in", 7);
+    let (status, failed, _) = checker.answer_passkey(REGISTRATION, &name, PASSKEYS, &wrong).await;
+    assert_eq!((status, &failed["errors"]), (422, &refused));
+    let (status, _, headers) = checker.answer_passkey(REGISTRATION, &name, PASSKEYS, &answer).await;
+    assert_eq!(
+        (status, set_cookies(&headers)),
+        (204, vec![NO_PASSKEY_ATTEMPT.to_owned()])
+    );
+    let (status, ..) = checker.answer_passkey(REGISTRATION, &name, PASSKEYS, &answer).await;
+    assert_eq!(status, 409);
+
+    let (_, listed) = checker.get(Works::Count(0), PASSKEYS, PASSKEYS).await;
+    let passkey = json!({
+        "id": Uuid::from_u128(7), "name": "Tablet", "created_at": "1971-01-01T00:00:00Z", "last_used_at": null,
+    });
+    assert_eq!(listed, json!({ "items": [passkey] }));
+}
+
+async fn signs_in_with_a_passkey(checker: &mut Checker) {
+    let member = std::mem::take(&mut checker.cookie);
+    let answer = common::passkey_answer("sign-in", 7);
+    assert_eq!(checker.post(PASSKEY_SESSION, &answer).await.0, 401);
+    let unknown = common::passkey_answer("sign-in", 8);
+    let (status, ..) = checker
+        .answer_passkey(PASSKEY_SIGN_IN, &Value::Null, PASSKEY_SESSION, &unknown)
+        .await;
+    assert_eq!(status, 401);
+    let (status, _, headers) = checker
+        .answer_passkey(PASSKEY_SIGN_IN, &Value::Null, PASSKEY_SESSION, &answer)
+        .await;
+    assert_eq!(status, 204);
+    let [session, no_attempt] = set_cookies(&headers).try_into().unwrap();
+    assert!(session.starts_with("__Host-selah_session="), "{session}");
+    assert_eq!(no_attempt, NO_PASSKEY_ATTEMPT);
+
+    session.split_once("; ").unwrap().0.clone_into(&mut checker.cookie);
+    let (status, listed) = checker.get(Works::Count(0), PASSKEYS, PASSKEYS).await;
+    assert_eq!(
+        (status, &listed["items"][0]["last_used_at"]),
+        (200, &json!("1971-01-01T00:00:00Z"))
+    );
+    checker.cookie = member;
+}
+
+async fn removes_a_passkey(checker: &mut Checker) {
+    assert_eq!(checker.remove_passkey(7).await, 409, "the last way to sign in");
+    let name = json!({ "name": "Phone" });
+    let answer = common::passkey_answer("registration", 8);
+    checker.answer_passkey(REGISTRATION, &name, PASSKEYS, &answer).await;
+    assert_eq!(checker.remove_passkey(7).await, 204);
+    assert_eq!(checker.remove_passkey(7).await, 404);
+    let not_an_id = format!("{PASSKEYS}/x");
+    let (status, ..) = checker
+        .write(Works::Count(0), ("DELETE", PASSKEY, &not_an_id), &[], "")
+        .await;
+    assert_eq!(status, 404);
 }
 
 /// Calls `createMusicWork`, `updateMusicWork` and `getMusicWork` with the statuses that only they return.
@@ -1282,6 +1400,7 @@ async fn every_operation_conforms_to_the_contract() {
         totp: common::totp(&members),
         google: None,
         sign_in_links: Some(common::sign_in_links(&members)),
+        passkeys: None,
         members,
         scores: Arc::default(),
         cookie: String::new(),
@@ -1306,6 +1425,7 @@ async fn every_operation_conforms_to_the_contract() {
     signs_in_to_the_app_with_a_link(&mut checker).await;
     signs_in_with_a_link(&mut checker).await;
     enables_and_uses_totp(&mut checker, google_with_totp).await;
+    uses_passkeys(&mut checker).await;
     creates_and_updates_a_music_work(&mut checker).await;
     invites_a_member(&mut checker).await;
     accepts_an_invitation(&mut checker).await;
