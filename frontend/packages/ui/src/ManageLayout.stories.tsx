@@ -11,25 +11,36 @@ import {
   expectMeasures,
   type Find,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: ManageLayout,
   args: {
-    navigationLabel: "Admin",
-    menuLabel: "Menu",
+    navigationLabel: text("管理", "Admin"),
+    menuLabel: text("選單", "Menu"),
     currentId: "members",
     items: [
       {
         id: "dashboard",
-        label: "Dashboard",
+        label: text("總覽", "Dashboard"),
         href: "#dashboard",
         icon: LayoutDashboard,
       },
-      { id: "members", label: "Members", href: "#members", icon: Users },
-      { id: "library", label: "Library", href: "#library", icon: Library },
+      {
+        id: "members",
+        label: text("成員", "Members"),
+        href: "#members",
+        icon: Users,
+      },
+      {
+        id: "library",
+        label: text("曲庫", "Library"),
+        href: "#library",
+        icon: Library,
+      },
       {
         id: "reports",
-        label: "Reports",
+        label: text("回報", "Reports"),
         href: "#reports",
         icon: Inbox,
         count: 7,
@@ -38,16 +49,18 @@ const meta = {
     header: [
       <Breadcrumbs key="crumbs">
         <Breadcrumb id="admin" href="#admin">
-          Admin
+          {text("管理", "Admin")}
         </Breadcrumb>
-        <Breadcrumb id="members">Members</Breadcrumb>
+        <Breadcrumb id="members">{text("成員", "Members")}</Breadcrumb>
       </Breadcrumbs>,
       <span key="role" className="font-mono text-fs-3xs text-ink-mute">
-        Admin · Grace
+        {text("管理 · Grace", "Admin · Grace")}
       </span>,
     ],
     children: (
-      <p className="text-fs-sm text-ink-soft">The members of the church.</p>
+      <p className="text-fs-sm text-ink-soft">
+        {text("教會的成員。", "The members of the church.")}
+      </p>
     ),
   },
 } satisfies Meta<typeof ManageLayout>;
@@ -56,19 +69,28 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const link = (name: string) =>
-  within(screen.getByRole("navigation", { name: "Admin" })).getByRole("link", {
+  within(
+    screen.getByRole("navigation", { name: text("管理", "Admin") }),
+  ).getByRole("link", {
     name: (accessibleName: string) => accessibleName.startsWith(name),
   });
 
 // At the xl breakpoint and wider, the navigation is a rail at the side.
+// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
 export const Wide: Story = {
   ...viewport(1200),
   play: async () => {
     await expect(
-      screen.getByRole("navigation", { name: "Admin" }),
+      screen.getByRole("navigation", { name: text("管理", "Admin") }),
     ).toBeVisible();
-    await expect(link("Members")).toHaveAttribute("aria-current", "page");
-    await expect(screen.queryByRole("button", { name: "Menu" })).toBeNull();
+    await expect(link(text("成員", "Members"))).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(
+      screen.queryByRole("button", { name: text("選單", "Menu") }),
+    ).toBeNull();
+    await expectMeasures(() => link(text("成員", "Members")), { fontSize: 14 });
   },
 };
 export const WideDark: Story = {
@@ -81,9 +103,11 @@ export const Narrow: Story = {
   ...viewport(1199),
   play: async () => {
     await expect(
-      screen.queryByRole("navigation", { name: "Admin" }),
+      screen.queryByRole("navigation", { name: text("管理", "Admin") }),
     ).toBeNull();
-    await expect(screen.getByRole("button", { name: "Menu" })).toBeVisible();
+    await expect(
+      screen.getByRole("button", { name: text("選單", "Menu") }),
+    ).toBeVisible();
   },
 };
 export const NarrowDark: Story = {
@@ -94,14 +118,17 @@ export const NarrowDark: Story = {
 export const Hovered: Story = {
   ...viewport(1200),
   play: async () => {
-    await userEvent.hover(link("Library"));
+    await userEvent.hover(link(text("曲庫", "Library")));
   },
 };
 
 export const Pressed: Story = {
   ...viewport(1200),
   play: async () => {
-    await userEvent.pointer({ keys: "[MouseLeft>]", target: link("Library") });
+    await userEvent.pointer({
+      keys: "[MouseLeft>]",
+      target: link(text("曲庫", "Library")),
+    });
   },
 };
 
@@ -116,60 +143,58 @@ export const Disabled: Story = {
 };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   ...viewport(1200),
   play: async () => {
     await userEvent.tab();
-    await expect(link("Dashboard")).toHaveFocus();
+    await expect(link(text("總覽", "Dashboard"))).toHaveFocus();
     await expectFocusTarget();
     await userEvent.tab();
-    await expect(link("Members")).toHaveFocus();
+    await expect(link(text("成員", "Members"))).toHaveFocus();
     await expectFocusTarget();
   },
 };
 
 export const NarrowKeyboard: Story = {
+  tags: ["!dev"],
   ...viewport(1199),
   play: async () => {
     await userEvent.tab();
-    await expectFocusedTarget("button", "Menu");
+    await expectFocusedTarget("button", text("選單", "Menu"));
     await userEvent.keyboard("{Enter}");
-    const navigation = await screen.findByRole("navigation", { name: "Admin" });
+    const navigation = await screen.findByRole("navigation", {
+      name: text("管理", "Admin"),
+    });
     await waitFor(() => expect(navigation).toBeVisible());
     await userEvent.tab();
-    await waitFor(() => expect(link("Dashboard")).toHaveFocus());
+    await waitFor(() => expect(link(text("總覽", "Dashboard"))).toHaveFocus());
     await expectFocusTarget();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(navigation).not.toBeInTheDocument());
-    await expectFocusedTarget("button", "Menu");
+    await expectFocusedTarget("button", text("選單", "Menu"));
   },
 };
 
-// Regression for issue #159: the styles set no font size, so the text took the 16 to 17 px of the page.
-export const Issue159FontSize: Story = {
-  ...viewport(1200),
-  play: async () => {
-    await expectMeasures(() => link("Members"), { fontSize: 14 });
-  },
-};
-
-// Issue #159: the prototype's rail holds the logo at the top and the way back at the bottom. It marks the current page
-// with a gold icon and a gold line at the start.
+// Issue #159: the prototype's rail holds the logo at the top and the way back at the bottom.
 const railSlots = {
   railHeader: (
-    <span className="text-fs-3xs text-ink-mute">Admin · Grace Church</span>
+    <span className="text-fs-3xs text-ink-mute">
+      {text("管理 · Grace Church", "Admin · Grace Church")}
+    </span>
   ),
   railFooter: (
     <Link variant="chip" href="#home">
-      Back to Selah
+      {text("回到 Selah", "Back to Selah")}
     </Link>
   ),
 } as const;
-export const Issue159Rail: Story = {
+// Issue #159: the prototype's rail marks the current page with a gold icon and a gold line at the start.
+export const WithHeaderAndFooter: Story = {
   ...viewport(1200),
   parameters: { layout: "fullscreen" },
   args: { ...railSlots, currentId: "reports" },
   play: async () => {
-    const current = () => link("Reports");
+    const current = () => link(text("回報", "Reports"));
     const iconOf = (name: string) => () =>
       link(name).querySelector("svg") ?? document.body;
     const rail = closest(current, ".selah-manage-layout-rail");
@@ -187,8 +212,10 @@ export const Issue159Rail: Story = {
     await expect(
       getComputedStyle(current(), "::before").borderInlineStartWidth,
     ).toBe("2px");
-    await expectMeasures(iconOf("Reports"), { color: "gold" });
-    await expectMeasures(iconOf("Library"), { color: "ink-mute" });
+    await expectMeasures(iconOf(text("回報", "Reports")), { color: "gold" });
+    await expectMeasures(iconOf(text("曲庫", "Library")), {
+      color: "ink-mute",
+    });
     await expectMeasures(() => within(current()).getByText("7"), {
       fontSize: 12,
       color: "gold-text",
@@ -196,9 +223,10 @@ export const Issue159Rail: Story = {
       borderColor: "transparent",
     });
     const top = (find: Find) => find().getBoundingClientRect().top;
-    const back = () => screen.getByRole("link", { name: "Back to Selah" });
+    const back = () =>
+      screen.getByRole("link", { name: text("回到 Selah", "Back to Selah") });
     await expect(top(() => screen.getByText(/Grace Church/))).toBeLessThan(
-      top(() => link("Dashboard")),
+      top(() => link(text("總覽", "Dashboard"))),
     );
     await expect(top(back)).toBeGreaterThan(top(current));
     await expect(back().getBoundingClientRect().bottom).toBeLessThanOrEqual(
@@ -206,22 +234,26 @@ export const Issue159Rail: Story = {
     );
   },
 };
-export const Issue159RailDark: Story = {
-  ...Issue159Rail,
-  globals: { ...Issue159Rail.globals, ...dark.globals },
+export const WithHeaderAndFooterDark: Story = {
+  ...WithHeaderAndFooter,
+  globals: { ...WithHeaderAndFooter.globals, ...dark.globals },
 };
 
-// Below the xl breakpoint, the popover of the menu holds the same header and footer.
-export const Issue159RailNarrow: Story = {
+// Issue #159: below the xl breakpoint, the popover of the menu holds the same header and footer.
+export const NarrowWithHeaderAndFooter: Story = {
   ...viewport(1199),
   args: railSlots,
   play: async () => {
-    await userEvent.click(screen.getByRole("button", { name: "Menu" }));
-    await waitFor(() => expect(link("Dashboard")).toBeVisible());
+    await userEvent.click(
+      screen.getByRole("button", { name: text("選單", "Menu") }),
+    );
+    await waitFor(() => expect(link(text("總覽", "Dashboard"))).toBeVisible());
     const navigation = within(screen.getByRole("navigation"));
     await expect(navigation.getByText(/Grace Church/)).toBeVisible();
     await expect(
-      navigation.getByRole("link", { name: "Back to Selah" }),
+      navigation.getByRole("link", {
+        name: text("回到 Selah", "Back to Selah"),
+      }),
     ).toBeVisible();
   },
 };

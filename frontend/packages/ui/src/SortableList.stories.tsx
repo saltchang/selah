@@ -13,6 +13,7 @@ import {
   expectFocusTarget,
   expectMeasures,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const songs: readonly SortableItem[] = [
   { id: "grace", textValue: "Amazing Grace" },
@@ -32,12 +33,16 @@ function Reorderable(args: Readonly<SortableListProps<SortableItem>>) {
 
 const meta = {
   component: SortableList,
+  tags: ["untranslated"],
   args: {
-    "aria-label": "Playlist",
+    "aria-label": text("歌單", "Playlist"),
     items: songs,
     onReorder: () => undefined,
     movedMessage: (item, position, count) =>
-      `${item.textValue}, ${position} of ${count}`,
+      text(
+        `${item.textValue}，第 ${position} 首，共 ${count} 首`,
+        `${item.textValue}, ${position} of ${count}`,
+      ),
     children: (item) => (
       <GridListItem key={item.id} id={item.id}>
         {item.textValue}
@@ -68,7 +73,7 @@ export const Default: Story = {};
 export const Dark: Story = dark;
 
 // Issue #159: the songs of a playlist have no frame around them.
-export const Issue159Plain: Story = {
+export const Plain: Story = {
   args: { variant: "plain" },
   play: async () => {
     await expectMeasures(() => screen.getByRole("grid"), {
@@ -82,7 +87,7 @@ export const Issue159Plain: Story = {
     });
   },
 };
-export const Issue159PlainDark: Story = { ...Issue159Plain, ...dark };
+export const PlainDark: Story = { ...Plain, ...dark };
 
 export const Hovered: Story = {
   play: async () => {
@@ -102,6 +107,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { disabledKeys: ["holy"] } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     await expect(row("Amazing Grace")).toHaveFocus();
@@ -121,12 +127,13 @@ export const Keyboard: Story = {
       "It Is Well with My Soul",
     );
     await expect(screen.getByRole("status")).toHaveTextContent(
-      "Amazing Grace, 2 of 4",
+      text("Amazing Grace，第 2 首，共 4 首", "Amazing Grace, 2 of 4"),
     );
   },
 };
 
 export const Drag: Story = {
+  tags: ["!dev"],
   play: async () => {
     // Chrome ignores the effects that a script sets on a DataTransfer outside a real drag, and React Aria reads them.
     const dataTransfer = Object.defineProperties(new DataTransfer(), {
@@ -167,12 +174,13 @@ export const Drag: Story = {
       "It Is Well with My Soul",
     );
     await expect(screen.getByRole("status")).toHaveTextContent(
-      "Amazing Grace, 3 of 4",
+      text("Amazing Grace，第 3 首，共 4 首", "Amazing Grace, 3 of 4"),
     );
   },
 };
 
 export const English: Story = {
+  tags: ["!dev"],
   globals: { locale: "en" },
   play: async () => {
     await expect(
@@ -182,6 +190,7 @@ export const English: Story = {
 };
 
 export const TraditionalChinese: Story = {
+  tags: ["!dev"],
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
     await expect(

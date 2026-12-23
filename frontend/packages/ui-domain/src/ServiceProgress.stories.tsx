@@ -3,14 +3,15 @@ import { dark } from "@selah/ui/play";
 import { expectMeasures } from "@selah/ui/storyChecks";
 import { expect, screen } from "storybook/test";
 import { ServiceCounter, ServiceProgress } from "./ServiceProgress";
+import { text } from "@selah/ui/storyText";
 
 const meta = {
   component: ServiceProgress,
   args: {
-    "aria-label": "Playlist progress",
+    "aria-label": text("歌單進度", "Playlist progress"),
     position: 2,
     count: 5,
-    valueText: "Song 2 of 5",
+    valueText: text("第 2 首，共 5 首", "Song 2 of 5"),
   },
   render: (args) => (
     <div className="max-w-md">
@@ -25,14 +26,19 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async () => {
     await expect(
-      screen.getByRole("progressbar", { name: "Playlist progress" }),
-    ).toHaveAttribute("aria-valuetext", "Song 2 of 5");
+      screen.getByRole("progressbar", {
+        name: text("歌單進度", "Playlist progress"),
+      }),
+    ).toHaveAttribute(
+      "aria-valuetext",
+      text("第 2 首，共 5 首", "Song 2 of 5"),
+    );
   },
 };
 export const Dark: Story = { ...Default, ...dark };
 
 export const Last: Story = {
-  args: { position: 5, valueText: "Song 5 of 5" },
+  args: { position: 5, valueText: text("第 5 首，共 5 首", "Song 5 of 5") },
 };
 
 const segments = () => [
@@ -45,7 +51,8 @@ const segment = (index: number) => () => {
 };
 
 // Regression for issue #159: the counter was always at the end of the bar.
-export const Issue159Bar: Story = {
+export const BarWithCounter: Story = {
+  tags: ["untranslated"],
   render: (args) => (
     <div className="flex max-w-md flex-col items-center gap-2">
       <ServiceCounter position={args.position} count={args.count} />
@@ -74,10 +81,14 @@ export const Issue159Bar: Story = {
     });
   },
 };
-export const Issue159BarDark: Story = { ...Issue159Bar, ...dark };
+export const BarWithCounterDark: Story = {
+  tags: ["untranslated"],
+  ...BarWithCounter,
+  ...dark,
+};
 
 // Regression for issue #159: the sections of a single version had a counter and touching segments.
-export const Issue159Segments: Story = {
+export const Segments: Story = {
   args: { variant: "segments" },
   play: async () => {
     await expectMeasures(segment(0), {
@@ -91,4 +102,4 @@ export const Issue159Segments: Story = {
     });
   },
 };
-export const Issue159SegmentsDark: Story = { ...Issue159Segments, ...dark };
+export const SegmentsDark: Story = { ...Segments, ...dark };

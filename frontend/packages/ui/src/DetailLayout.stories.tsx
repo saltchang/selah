@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 import { dark, expectHidden } from "./play";
 import { expectFocusTarget, type Find, tabTo } from "./storyChecks";
 import { TextField } from "./TextField";
+import { text } from "./storyText";
 
 const onBack = fn();
 
@@ -29,16 +30,33 @@ function Record({ isEditing, title, saved, onTitleChange }: RecordProps) {
   return (
     <article className="flex flex-col gap-3 p-6">
       {isEditing ? (
-        <TextField label="標題" value={title} onChange={onTitleChange} />
+        <TextField
+          label={text("標題", "Title")}
+          value={title}
+          onChange={onTitleChange}
+        />
       ) : (
         <h1 className="text-fs-3xl font-semibold">{saved}</h1>
       )}
       <p className="text-fs-sm text-ink-soft">
-        John Newton 作詞，1779 年出版。
+        {text(
+          "John Newton 作詞，1779 年出版。",
+          "Words by John Newton, published in 1779.",
+        )}
       </p>
     </article>
   );
 }
+
+const discardTexts = {
+  discardTitle: text("放棄修改？", "Discard the changes?"),
+  discardMessage: text(
+    "尚未儲存的修改會消失。",
+    "The changes that are not saved will be lost.",
+  ),
+  discardLabel: text("放棄", "Discard"),
+  keepLabel: text("繼續編輯", "Keep editing"),
+};
 
 // The story plays the screen: it owns the record, the edit state and whether the panel is open.
 function Work({
@@ -48,7 +66,7 @@ function Work({
 }: WorkProps) {
   const [isOpen, setIsOpen] = useState(open);
   const [editing, setEditing] = useState(isEditing);
-  const [saved, setSaved] = useState("奇異恩典");
+  const [saved, setSaved] = useState(text("奇異恩典", "Amazing Grace"));
   const [title, setTitle] = useState(saved);
   const leave = () => {
     setTitle(saved);
@@ -59,12 +77,12 @@ function Work({
     bar: {
       back:
         presentation === "page"
-          ? { label: "返回", onPress: onBack }
+          ? { label: text("返回", "Back"), onPress: onBack }
           : undefined,
       children: (
         <Breadcrumbs>
           <Breadcrumb id="library" href="#library">
-            曲庫
+            {text("曲庫", "Library")}
           </Breadcrumb>
           <Breadcrumb id="work">{saved}</Breadcrumb>
         </Breadcrumbs>
@@ -73,26 +91,26 @@ function Work({
         <Button variant="ghost" onPress={() => setEditing(true)}>
           <>
             <Icon icon={Pencil} />
-            編輯
+            {text("編輯", "Edit")}
           </>
         </Button>
       ),
     },
     edit: editing
       ? {
-          status: title === saved ? "沒有修改" : "1 項修改尚未儲存",
-          cancelLabel: "取消",
-          doneLabel: "完成",
+          status:
+            title === saved
+              ? text("沒有修改", "No changes")
+              : text("1 項修改尚未儲存", "1 change is not saved"),
+          cancelLabel: text("取消", "Cancel"),
+          doneLabel: text("完成", "Done"),
           onDone: () => {
             setSaved(title);
             setEditing(false);
           },
           hasChanges: title !== saved,
           onDiscard: leave,
-          discardTitle: "放棄修改？",
-          discardMessage: "尚未儲存的修改會消失。",
-          discardLabel: "放棄",
-          keepLabel: "繼續編輯",
+          ...discardTexts,
         }
       : undefined,
     children: (
@@ -108,13 +126,15 @@ function Work({
     return <DetailLayout {...layout} presentation="page" />;
   return (
     <>
-      <Button onPress={() => setIsOpen(true)}>開啟作品</Button>
+      <Button onPress={() => setIsOpen(true)}>
+        {text("開啟作品", "Open the work")}
+      </Button>
       <DetailLayout
         {...layout}
         presentation="panel"
         isOpen={isOpen}
         onOpenChange={setIsOpen}
-        closeLabel="關閉作品"
+        closeLabel={text("關閉作品", "Close the work")}
       />
     </>
   );
@@ -125,9 +145,9 @@ const meta = {
   parameters: { layout: "fullscreen" },
   args: {
     presentation: "page",
-    title: "奇異恩典",
-    bar: { children: "奇異恩典" },
-    children: "奇異恩典",
+    title: text("奇異恩典", "Amazing Grace"),
+    bar: { children: text("奇異恩典", "Amazing Grace") },
+    children: text("奇異恩典", "Amazing Grace"),
   },
   render: (args: Readonly<DetailLayoutProps>) => (
     <Work
@@ -145,7 +165,7 @@ const closed = {
   presentation: "panel",
   isOpen: false,
   onOpenChange: fn(),
-  closeLabel: "關閉作品",
+  closeLabel: text("關閉作品", "Close the work"),
 } as const;
 
 const open = { ...closed, isOpen: true } as const;
@@ -190,71 +210,107 @@ const focusLeavesBody = async () =>
 
 // The dialog fades out before it leaves the page, so the next question is a new dialog.
 const keepEditing = async () => {
-  await userEvent.click(screen.getByRole("button", { name: "繼續編輯" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: text("繼續編輯", "Keep editing") }),
+  );
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   await focusLeavesBody();
 };
 
 const changeTitle = async () => {
-  await userEvent.click(screen.getByRole("button", { name: "編輯" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: text("編輯", "Edit") }),
+  );
   await userEvent.type(
-    screen.getByRole("textbox", { name: "標題" }),
-    "（新版）",
+    screen.getByRole("textbox", { name: text("標題", "Title") }),
+    text("（新版）", " (new)"),
   );
 };
 
 export const CancelAsksFirst: Story = {
+  tags: ["!dev"],
   args: { presentation: "page" },
   play: async () => {
     await changeTitle();
-    await userEvent.click(screen.getByRole("button", { name: "取消" }));
-    await screen.findByRole("alertdialog", { name: "放棄修改？" });
-    await keepEditing();
-    await expect(screen.getByRole("textbox", { name: "標題" })).toHaveValue(
-      "奇異恩典（新版）",
+    await userEvent.click(
+      screen.getByRole("button", { name: text("取消", "Cancel") }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "取消" }));
-    await userEvent.click(await screen.findByRole("button", { name: "放棄" }));
+    await screen.findByRole("alertdialog", {
+      name: text("放棄修改？", "Discard the changes?"),
+    });
+    await keepEditing();
+    await expect(
+      screen.getByRole("textbox", { name: text("標題", "Title") }),
+    ).toHaveValue(text("奇異恩典（新版）", "Amazing Grace (new)"));
+    await userEvent.click(
+      screen.getByRole("button", { name: text("取消", "Cancel") }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: text("放棄", "Discard") }),
+    );
     await waitFor(async () =>
       expect(
-        screen.getByRole("heading", { level: 1, name: "奇異恩典" }),
+        screen.getByRole("heading", {
+          level: 1,
+          name: text("奇異恩典", "Amazing Grace"),
+        }),
       ).toBeVisible(),
     );
   },
 };
 
 export const ClosePanelAsksFirst: Story = {
+  tags: ["!dev"],
   args: open,
   play: async () => {
-    await screen.findByRole("dialog", { name: "奇異恩典" });
+    await screen.findByRole("dialog", {
+      name: text("奇異恩典", "Amazing Grace"),
+    });
     await changeTitle();
-    await userEvent.click(screen.getByRole("button", { name: "關閉作品" }));
-    await screen.findByRole("alertdialog", { name: "放棄修改？" });
+    await userEvent.click(
+      screen.getByRole("button", { name: text("關閉作品", "Close the work") }),
+    );
+    await screen.findByRole("alertdialog", {
+      name: text("放棄修改？", "Discard the changes?"),
+    });
     await keepEditing();
     await expect(
-      screen.getByRole("dialog", { name: "奇異恩典" }),
+      screen.getByRole("dialog", { name: text("奇異恩典", "Amazing Grace") }),
     ).toBeVisible();
     await userEvent.keyboard("{Escape}");
-    await screen.findByRole("alertdialog", { name: "放棄修改？" });
-    await userEvent.click(screen.getByRole("button", { name: "放棄" }));
+    await screen.findByRole("alertdialog", {
+      name: text("放棄修改？", "Discard the changes?"),
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: text("放棄", "Discard") }),
+    );
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "奇異恩典" })).toBeNull(),
+      expect(
+        screen.queryByRole("dialog", {
+          name: text("奇異恩典", "Amazing Grace"),
+        }),
+      ).toBeNull(),
     );
   },
 };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   args: closed,
   play: async () => {
     await userEvent.tab();
     await expectFocusTarget();
     await userEvent.keyboard("{Enter}");
-    const panel = await screen.findByRole("dialog", { name: "奇異恩典" });
-    await waitFor(async () => expectHidden("button", "開啟作品"));
+    const panel = await screen.findByRole("dialog", {
+      name: text("奇異恩典", "Amazing Grace"),
+    });
+    await waitFor(async () =>
+      expectHidden("button", text("開啟作品", "Open the work")),
+    );
     for (const [role, name] of [
-      ["link", "曲庫"],
-      ["button", "編輯"],
-      ["button", "關閉作品"],
+      ["link", text("曲庫", "Library")],
+      ["button", text("編輯", "Edit")],
+      ["button", text("關閉作品", "Close the work")],
     ] as const) {
       await userEvent.tab();
       await expect(screen.getByRole(role, { name })).toHaveFocus();
@@ -262,22 +318,29 @@ export const Keyboard: Story = {
     }
     await userEvent.tab({ shift: true });
     await userEvent.keyboard("{Enter}");
-    await tabTo(() => screen.getByRole("textbox", { name: "標題" }));
-    await userEvent.keyboard("{End}！");
-    for (const name of ["取消", "完成"]) {
+    await tabTo(() =>
+      screen.getByRole("textbox", { name: text("標題", "Title") }),
+    );
+    await userEvent.keyboard(text("{End}！", "{End}!"));
+    for (const name of [text("取消", "Cancel"), text("完成", "Done")]) {
       await userEvent.tab();
       await expect(screen.getByRole("button", { name })).toHaveFocus();
       await expectFocusTarget();
     }
     await userEvent.keyboard("{Enter}");
     await expect(
-      screen.getByRole("heading", { level: 1, name: "奇異恩典！" }),
+      screen.getByRole("heading", {
+        level: 1,
+        name: text("奇異恩典！", "Amazing Grace!"),
+      }),
     ).toBeVisible();
     await focusLeavesBody();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(panel).not.toBeInTheDocument());
     await waitFor(async () =>
-      expect(screen.getByRole("button", { name: "開啟作品" })).toHaveFocus(),
+      expect(
+        screen.getByRole("button", { name: text("開啟作品", "Open the work") }),
+      ).toHaveFocus(),
     );
   },
 };
@@ -298,6 +361,7 @@ const edges = async (
 // The story reports reduced motion to React Aria Components, which reads it with matchMedia when the panel opens and
 // closes. Chromium's own setting needs the browser's DevTools protocol, which a story cannot reach.
 export const ReducedMotion: Story = {
+  tags: ["!dev"],
   args: closed,
   beforeEach: () => {
     const real = window.matchMedia.bind(window);
@@ -309,8 +373,12 @@ export const ReducedMotion: Story = {
     return () => spy.mockRestore();
   },
   play: async () => {
-    await userEvent.click(screen.getByRole("button", { name: "開啟作品" }));
-    const panel = await screen.findByRole("dialog", { name: "奇異恩典" });
+    await userEvent.click(
+      screen.getByRole("button", { name: text("開啟作品", "Open the work") }),
+    );
+    const panel = await screen.findByRole("dialog", {
+      name: text("奇異恩典", "Amazing Grace"),
+    });
     const opening = await edges(
       () => panel,
       () => false,

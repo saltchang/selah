@@ -2,10 +2,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { dark } from "./play";
 import { expect, screen } from "storybook/test";
 import { Highlight, type HighlightProps } from "./Highlight";
+import { text } from "./storyText";
 
 const meta = {
   component: Highlight,
-  args: { text: "Amazing grace, how sweet the sound", match: "grace" },
+  args: {
+    text: text("奇異恩典，何等甘甜", "Amazing grace, how sweet the sound"),
+    match: text("恩典", "grace"),
+  },
   render: (args: Readonly<HighlightProps>) => (
     <p className="font-sans text-fs-md text-ink-soft">
       <Highlight {...args} />
@@ -18,11 +22,11 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   play: async () => {
-    const hit = screen.getByText("grace");
+    const hit = screen.getByText(text("恩典", "grace"));
     const paragraph = hit.closest("p");
     // A screen reader reads the same text as without the marks: no element in the paragraph has a role.
     await expect(paragraph).toHaveTextContent(
-      "Amazing grace, how sweet the sound",
+      text("奇異恩典，何等甘甜", "Amazing grace, how sweet the sound"),
     );
     await expect(paragraph?.querySelectorAll("[role], mark")).toHaveLength(0);
     const style = getComputedStyle(hit);
@@ -32,7 +36,9 @@ export const Default: Story = {
 };
 export const Dark: Story = dark;
 
+// The match ignores the case, which Chinese does not have.
 export const EveryMatch: Story = {
+  tags: ["untranslated"],
   args: { text: "Holy, holy, holy! Lord God Almighty", match: "HOLY" },
   play: async () => {
     await expect(document.querySelectorAll("p span")).toHaveLength(3);
@@ -41,11 +47,17 @@ export const EveryMatch: Story = {
 };
 
 export const SpecialCharacters: Story = {
-  args: { text: "Psalm 23 (KJV) and Psalm 23 (NIV)", match: "(kjv)" },
+  args: {
+    text: text(
+      "詩篇 23 (KJV) 與詩篇 23 (NIV)",
+      "Psalm 23 (KJV) and Psalm 23 (NIV)",
+    ),
+    match: "(kjv)",
+  },
   play: async () => {
     await expect(document.querySelectorAll("p span")).toHaveLength(1);
     await expect(screen.getByText("(KJV)").tagName).toBe("SPAN");
   },
 };
 
-export const NoMatch: Story = { args: { match: "hymn" } };
+export const NoMatch: Story = { args: { match: text("讚美", "hymn") } };

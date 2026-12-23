@@ -4,6 +4,7 @@ import type { Size, Theme } from "./screens.ts";
 type Styles = Readonly<{ width: string; height: string }>;
 type Preview = Readonly<{
   currentRender?: Readonly<{
+    id?: string;
     phase?: string;
     // .storybook/preview.tsx sets the viewport options of every story.
     story?: Readonly<{
@@ -20,6 +21,9 @@ type Preview = Readonly<{
 declare global {
   interface Window {
     __STORYBOOK_PREVIEW__?: Preview;
+    __STORYBOOK_ADDONS_CHANNEL__?: Readonly<{
+      emit: (event: string, value: unknown) => void;
+    }>;
   }
 }
 
@@ -74,6 +78,11 @@ export const storyViewport = (
       };
 };
 
+const prepare = async (page: Page): Promise<void> => {
+  await page.addInitScript(stillPage);
+  await page.addInitScript(KEEP_PLAY_ERROR);
+};
+
 const render = async (
   page: Page,
   id: string,
@@ -93,6 +102,12 @@ const render = async (
   return root;
 };
 
+const failOnPlayError = async (page: Page, id: string): Promise<void> => {
+  const error: unknown = await page.evaluate("window.__PLAY_ERROR__");
+  if (typeof error === "string")
+    throw new Error(`the play function of ${id} failed: ${error}`);
+};
+
 // Opens one story of storybook-static/ and waits for its play function and fonts, so a screenshot shows the story in
 // the state its play function leaves. React Aria Components renders an open overlay, such as a dialog or a toast,
 // outside #storybook-root, so a story with one is shown as the whole page.
@@ -101,17 +116,14 @@ export const openStory = async (
   id: string,
   theme: Theme = "light",
 ): Promise<Locator | Page> => {
-  await page.addInitScript(stillPage);
-  await page.addInitScript(KEEP_PLAY_ERROR);
+  await prepare(page);
   // A story renders once at the default size to read its viewport, and again at that viewport's size.
   const first = await render(page, id, theme);
   // Playwright sends the function to the page, where it reads the page's own preview.
   const size = await page.evaluate(storyViewport, undefined);
   if (size !== null) await page.setViewportSize(size);
   const root = size === null ? first : await render(page, id, theme);
-  const playError: unknown = await page.evaluate("window.__PLAY_ERROR__");
-  if (typeof playError === "string")
-    throw new Error(`the play function of ${id} failed: ${playError}`);
+  await failOnPlayError(page, id);
   await page.evaluate(async () => document.fonts.ready);
   const overlays = await page
     .locator(
@@ -119,4 +131,62 @@ export const openStory = async (
     )
     .count();
   return overlays > 0 ? page : root;
+};
+
+const settle = async (
+  page: Page,
+  id: string,
+  event: string,
+  value: unknown,
+): Promise<void> => {
+  await page.evaluate(
+    ([name, payload]) =>
+      window.__STORYBOOK_ADDONS_CHANNEL__?.emit(name, payload),
+    [event, value] as const,
+  );
+  await page.waitForFunction(
+    (story) => {
+      const current = window.__STORYBOOK_PREVIEW__?.currentRender;
+      return (
+        current?.id === story &&
+        ["finished", "errored"].includes(current.phase ?? "")
+      );
+    },
+    id,
+    { timeout: 20_000 },
+  );
+};
+
+/** Opens a story in a locale of the toolbar. showStory then shows other stories in the same page. */
+export const openLocale = async (
+  page: Page,
+  id: string,
+  locale: string,
+): Promise<void> => {
+  await prepare(page);
+  // Storybook reads the globals of the URL only when the URL also names a story.
+  await page.goto(
+    `/iframe.html?id=${id}&viewMode=story&globals=locale:${locale}`,
+  );
+  await page.waitForFunction(
+    (story) => window.__STORYBOOK_PREVIEW__?.currentRender?.id === story,
+    id,
+  );
+};
+
+// The default viewport of Playwright, which playwright.config.ts keeps.
+const DEFAULT_VIEWPORT: Size = { width: 1280, height: 720 };
+
+/** Shows another story in a page that already runs the Storybook preview, which takes less time than openStory. */
+export const showStory = async (page: Page, id: string): Promise<void> => {
+  await settle(page, id, "setCurrentStory", { storyId: id, viewMode: "story" });
+  // The story before this one may have changed the size of the page.
+  const size =
+    (await page.evaluate(storyViewport, undefined)) ?? DEFAULT_VIEWPORT;
+  if (size.width !== page.viewportSize()?.width) {
+    await page.setViewportSize(size);
+    await page.evaluate("delete window.__PLAY_ERROR__");
+    await settle(page, id, "forceRemount", { storyId: id });
+  }
+  await failOnPlayError(page, id);
 };

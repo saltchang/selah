@@ -12,6 +12,7 @@ import {
   visiblePartOf,
 } from "./storyChecks";
 import { ZoomToolbar, type ZoomToolbarProps } from "./ZoomToolbar";
+import { text } from "./storyText";
 
 const onFitWidth = fn();
 const onFitPage = fn();
@@ -23,13 +24,14 @@ function Zoomable(args: Readonly<ZoomToolbarProps>) {
 
 const meta = {
   component: ZoomToolbar,
+  tags: ["untranslated"],
   args: {
-    label: "Zoom",
+    label: text("縮放", "Zoom"),
     zoom: 1.2,
     onZoomChange: () => undefined,
-    fitWidthLabel: "Fit to width",
+    fitWidthLabel: text("符合寬度", "Fit to width"),
     onFitWidth,
-    fitPageLabel: "Fit to page",
+    fitPageLabel: text("符合頁面", "Fit to page"),
     onFitPage,
   },
   render: (args) => (
@@ -42,7 +44,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const fitWidth = () => screen.getByRole("button", { name: "Fit to width" });
+const fitWidth = () =>
+  screen.getByRole("button", { name: text("符合寬度", "Fit to width") });
 
 export const Default: Story = {};
 export const Dark: Story = dark;
@@ -52,6 +55,7 @@ export const Pressed: Story = { play: () => holdPress(fitWidth) };
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     await userEvent.tab();
     await expect(fitWidth()).toHaveFocus();
@@ -63,7 +67,8 @@ export const Keyboard: Story = {
     await userEvent.keyboard(" ");
     await expect(onFitPage).toHaveBeenCalled();
     await userEvent.tab();
-    const slider = () => screen.getByRole("slider", { name: "Zoom" });
+    const slider = () =>
+      screen.getByRole("slider", { name: text("縮放", "Zoom") });
     await expect(slider()).toHaveFocus();
     const thumb = closest(slider, ".selah-slider-thumb");
     await expectFocusRing(visiblePartOf(thumb));

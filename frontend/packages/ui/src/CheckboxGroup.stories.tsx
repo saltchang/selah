@@ -12,21 +12,22 @@ import {
   tabTo,
   visiblePartOf,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: CheckboxGroup,
   args: {
-    label: "服事角色",
+    label: text("服事角色", "Roles"),
     defaultValue: ["vocal"],
     children: [
       <Checkbox key="vocal" value="vocal">
-        主領
+        {text("主領", "Worship leader")}
       </Checkbox>,
       <Checkbox key="keys" value="keys">
-        鍵盤
+        {text("鍵盤", "Keyboard")}
       </Checkbox>,
       <Checkbox key="drums" value="drums">
-        鼓
+        {text("鼓", "Drums")}
       </Checkbox>,
     ],
   },
@@ -43,11 +44,11 @@ export const Default: Story = {};
 export const DefaultDark: Story = { ...Default, ...dark };
 
 export const Hover: Story = {
-  play: () => hover(() => screen.getByText("鍵盤")),
+  play: () => hover(() => screen.getByText(text("鍵盤", "Keyboard"))),
 };
 
 export const Pressed: Story = {
-  play: () => holdPress(() => screen.getByText("鍵盤")),
+  play: () => holdPress(() => screen.getByText(text("鍵盤", "Keyboard"))),
 };
 
 export const Disabled: Story = { args: { isDisabled: true } };
@@ -56,14 +57,16 @@ export const Invalid: Story = {
   args: {
     defaultValue: [],
     isInvalid: true,
-    errorMessage: "至少選一個角色",
+    errorMessage: text("至少選一個角色", "Pick at least one role"),
   },
 };
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
-    const keys = () => screen.getByRole("checkbox", { name: "鍵盤" });
+    const keys = () =>
+      screen.getByRole("checkbox", { name: text("鍵盤", "Keyboard") });
     await tabTo(keys);
     await expectFocusRing(ringOf(keys));
     await expectTarget(closest(keys, "label"));
@@ -73,11 +76,11 @@ export const Keyboard: Story = {
 };
 
 // Issue #159: horizontal options share a row and wrap when it is full.
-export const Issue159Horizontal: Story = {
+export const Horizontal: Story = {
   args: { orientation: "horizontal" },
   play: async () => {
     const group = closest(
-      () => screen.getByText("主領"),
+      () => screen.getByText(text("主領", "Worship leader")),
       ".selah-checkbox-options",
     );
     await expectMeasures(group, { height: 44, gap: 20 });
