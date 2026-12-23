@@ -141,7 +141,7 @@ const showsLyrics = async (app: App) => {
   await app.click("[role=dialog] article a[href$='/lyrics']");
   await expect
     .poll(async () => [
-      (await app.find("[role=dialog] article nav a")).length,
+      (await app.find("[role=dialog] article nav [role=link]")).length,
       (await app.find(sections)).length,
     ])
     .toEqual([4, 4]);
