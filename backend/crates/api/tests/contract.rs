@@ -164,6 +164,7 @@ fn app(
         score_files: scores.clone(),
         score_store: scores.clone(),
         search: Arc::new(common::Found),
+        links: Arc::new(common::Links),
         identity: identity.clone(),
         membership: common::membership(members),
         google,
@@ -1053,6 +1054,119 @@ async fn downloads_a_score_file(checker: &mut Checker, content: &str) {
 }
 
 /// Calls `search` with each status it returns.
+/// Calls each operation on the themes, the scripture references and the related works of a music work.
+async fn links_a_music_work(checker: &mut Checker) {
+    let works = || Works::Count(0);
+    let json_body = [("content-type", "application/json")];
+    let id = |n: u128| Uuid::from_u128(n).to_string();
+    let themes = "/api/v1/themes";
+    assert_eq!(
+        checker.get(works(), themes, themes).await.1["items"][0]["name"],
+        "Grace"
+    );
+
+    let verses = json!({ "book": "EPH", "start_chapter": 2, "start_verse": 8, "end_verse": 9 });
+    let whole =
+        json!({ "id": id(1), "book": "EPH", "start_chapter": 2, "start_verse": 8, "end_chapter": 2, "end_verse": 9 });
+    let reference = |field: &str, value: Value| {
+        let mut body = verses.clone();
+        body[field] = value;
+        body
+    };
+    for (part, item, new, added, refused) in [
+        (
+            "themes",
+            "theme_id",
+            json!({ "name": "Cafe\u{301}" }),
+            json!({ "id": id(1), "name": "Caf\u{e9}" }),
+            vec![(json!({ "name": " " }), "/name")],
+        ),
+        (
+            "scripture-references",
+            "reference_id",
+            verses.clone(),
+            whole,
+            vec![
+                (reference("book", json!("Ephesians")), "/book"),
+                (reference("start_chapter", json!(7)), "/start_chapter"),
+                (reference("start_verse", Value::Null), "/start_verse"),
+                (reference("end_chapter", json!(1)), "/end_chapter"),
+                (reference("end_verse", json!(7)), "/end_verse"),
+            ],
+        ),
+        (
+            "related-works",
+            "related_id",
+            json!({ "music_work_id": id(2) }),
+            json!({ "id": id(2), "title": "Work 2", "subtitle": null }),
+            [id(1), id(3), "x".to_owned()]
+                .map(|other| (json!({ "music_work_id": other }), "/music_work_id"))
+                .to_vec(),
+        ),
+    ] {
+        let list = format!("/api/v1/music-works/{{id}}/{part}");
+        let path = |work: &str| format!("/api/v1/music-works/{work}/{part}");
+        let (status, listed) = checker.get(works(), &list, &path(&id(1))).await;
+        assert_eq!((status, listed["items"].as_array().unwrap().len()), (200, 1), "{part}");
+        let (one, body) = (path(&id(1)), new.to_string());
+        let post = ("POST", list.as_str(), one.as_str());
+        let (status, answered, _) = checker.write(works(), post, &json_body, &body).await;
+        assert_eq!((status, answered), (201, added), "{part}");
+        for missing in [path(&id(9)), path("x")] {
+            assert_eq!(checker.get(works(), &list, &missing).await.0, 404, "{part}");
+            let (status, ..) = checker
+                .write(works(), ("POST", list.as_str(), missing.as_str()), &json_body, &body)
+                .await;
+            assert_eq!(status, 404, "{part}");
+        }
+        for (body, pointer) in refused {
+            let (status, problem, _) = checker.write(works(), post, &json_body, &body.to_string()).await;
+            assert_eq!(status, 422, "{body}");
+            assert_eq!(
+                problem["errors"],
+                json!([{ "pointer": pointer, "code": "invalid" }]),
+                "{body}"
+            );
+        }
+
+        let template = format!("{list}/{{{item}}}");
+        let [known, malformed] = [id(2), "x".to_owned()].map(|item| format!("{one}/{item}"));
+        for (path, expected) in [(&known, 204), (&malformed, 404)] {
+            let delete = ("DELETE", template.as_str(), path.as_str());
+            assert_eq!(checker.write(works(), delete, &[], "").await.0, expected, "{path}");
+        }
+        checker.members.viewer.store(true, Ordering::Relaxed);
+        let delete = ("DELETE", template.as_str(), known.as_str());
+        assert_eq!(checker.write(works(), delete, &[], "").await.0, 403, "{part}");
+        let (status, ..) = checker.write(works(), post, &json_body, &body).await;
+        assert_eq!(status, 403, "{part}");
+        checker.members.viewer.store(false, Ordering::Relaxed);
+    }
+}
+
+async fn lists_the_works_with_a_theme(checker: &mut Checker) {
+    let list = "/api/v1/music-works";
+    for (name, count) in [("Grace", 1), ("Faith", 0)] {
+        let (status, page) = checker
+            .get(Works::Count(3), list, &format!("{list}?theme={name}"))
+            .await;
+        assert_eq!(
+            (status, page["items"].as_array().unwrap().len()),
+            (200, count),
+            "{name}"
+        );
+    }
+    for (query, code) in [("theme=", "invalid"), ("theme=a&theme=b", "duplicate")] {
+        let (status, refused) = checker.get(Works::Count(3), list, &format!("{list}?{query}")).await;
+        assert_eq!(status, 422, "{query}");
+        assert_eq!(
+            refused["errors"],
+            json!([{ "pointer": "/theme", "code": code }]),
+            "{query}"
+        );
+    }
+}
+
 async fn searches(checker: &mut Checker) {
     let search = "/api/v1/search";
     let (status, first) = checker.get(Works::Count(0), search, "/api/v1/search?q=7").await;
@@ -1063,6 +1177,10 @@ async fn searches(checker: &mut Checker) {
     let (status, last) = checker.get(Works::Count(0), search, &next).await;
     assert_eq!((status, last["items"].as_array().unwrap().len()), (200, 1));
     assert_eq!(last["next_cursor"], Value::Null);
+    assert_eq!(
+        (first["themes"][0]["name"].as_str(), &last["themes"]),
+        (Some("Grace"), &json!([]))
+    );
 
     for (query, code) in [
         ("", "invalid"),
@@ -1132,6 +1250,8 @@ async fn every_operation_conforms_to_the_contract() {
     reads_and_changes_a_version(&mut checker).await;
     let content = uploads_a_score_file(&mut checker).await;
     downloads_a_score_file(&mut checker, &content).await;
+    links_a_music_work(&mut checker).await;
+    lists_the_works_with_a_theme(&mut checker).await;
     searches(&mut checker).await;
 
     let (status, first) = checker.get(Works::Count(51), list, list).await;

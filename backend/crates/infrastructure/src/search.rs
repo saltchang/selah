@@ -1,10 +1,12 @@
 use application::error::{AppError, PortFuture};
 use application::search::SearchRepository;
+use domain::library::Theme;
 use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
 use domain::shared::{MusicWorkId, VersionId};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use crate::library::link::{ThemeRow, theme};
 use crate::postgres::port;
 
 pub struct PgSearchRepository {
@@ -30,7 +32,8 @@ impl PgSearchRepository {
         Self { pool }
     }
 
-    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, and rank 2 the start of a catalog number.
+    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number, and
+    /// rank 3 a theme or a book, which an empty line separates from the title in the document.
     async fn find(
         &self,
         text: &SearchText,
@@ -42,12 +45,14 @@ impl PgSearchRepository {
             Row,
             r#"
             WITH matched AS MATERIALIZED (
-                SELECT music_work_id, version_id, version_id IS NULL AS is_work, content = $1 AS is_exact
+                SELECT music_work_id, version_id, version_id IS NULL AS is_work, content = $1 AS is_exact,
+                    strpos(lower(split_part(content, E'\n\n', 1)), lower($1)) > 0 AS in_title
                 FROM search_document
                 WHERE search_tokens(content) @@ search_query($1) AND strpos(lower(content), lower($1)) > 0
             ), hit AS (
                 SELECT music_work_id, bool_or(is_work) AS has_work,
-                    min(CASE WHEN is_work THEN 1 WHEN is_exact THEN 0 ELSE 2 END) AS rank
+                    min(CASE WHEN is_work AND in_title THEN 1 WHEN is_work THEN 3 WHEN is_exact THEN 0 ELSE 2 END)
+                        AS rank
                 FROM matched
                 GROUP BY music_work_id
             ), page AS (
@@ -75,6 +80,23 @@ impl PgSearchRepository {
             .chunk_by(|one, next| one.music_work_id == next.music_work_id)
             .map(hit)
             .collect()
+    }
+
+    async fn matching_themes(&self, text: &SearchText, count: usize) -> Result<Vec<Theme>, AppError> {
+        let count = i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))?;
+        let rows = sqlx::query_as!(
+            ThemeRow,
+            "SELECT id, name FROM theme t
+             WHERE search_tokens(name) @@ search_query($1) AND strpos(lower(name), lower($1)) > 0
+                 AND EXISTS (SELECT 1 FROM music_work_theme mt WHERE mt.theme_id = t.id)
+             ORDER BY lower(name)
+             LIMIT $2",
+            text.as_str(),
+            count,
+        )
+        .fetch_all(&self.pool)
+        .await;
+        port(rows)?.into_iter().map(theme).collect()
     }
 }
 
@@ -111,6 +133,10 @@ impl SearchRepository for PgSearchRepository {
         count: usize,
     ) -> PortFuture<'a, Vec<SearchHit>> {
         Box::pin(self.find(text, after, count))
+    }
+
+    fn themes<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<Theme>> {
+        Box::pin(self.matching_themes(text, count))
     }
 }
 

@@ -5,10 +5,11 @@ paths:
       tags: [search]
       summary: Search the library
       description: >-
-        Returns one page of the music works that `q` matches. `q` matches a title, a subtitle or a catalog number when
-        the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a
+        Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme
+        or the Chinese or English name of a book in a scripture reference when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a
         number. When `q` is a catalog number, the music work of that version comes first, with that version first. The
-        music works whose title or subtitle matches come next. To read the next page, send the same `q` and the page's
+        music works whose title or subtitle matches come next, and those that only a theme or a book matches come last. To
+        read the next page, send the same `q` and the page's
         `next_cursor` as `cursor`.
       parameters:
         - name: q
@@ -56,8 +57,16 @@ components:
     SearchPage:
       type: object
       additionalProperties: false
-      required: [items, next_cursor]
+      required: [themes, items, next_cursor]
       properties:
+        themes:
+          description: >-
+            On the first page, the first 50 themes that `q` matches and that a music work has. On each other page, it is
+            empty.
+          type: array
+          maxItems: 50
+          items:
+            $ref: library.yaml#/components/schemas/Theme
         items:
           type: array
           items:
@@ -74,7 +83,7 @@ components:
           $ref: "#/components/schemas/MusicWorkHit"
         versions:
           description: >-
-            Every version of the music work when its title or subtitle matches. Otherwise, the versions whose catalog
+            Every version of the music work when its title, subtitle, theme or scripture reference matches. Otherwise, the versions whose catalog
             number matches.
           type: array
           items:

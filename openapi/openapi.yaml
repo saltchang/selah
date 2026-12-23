@@ -60,6 +60,20 @@ paths:
     $ref: library.yaml#/paths/music-work
   /api/v1/music-works/{id}/versions:
     $ref: library.yaml#/paths/versions
+  /api/v1/themes:
+    $ref: library.yaml#/paths/themes
+  /api/v1/music-works/{id}/themes:
+    $ref: library.yaml#/paths/work-themes
+  /api/v1/music-works/{id}/themes/{theme_id}:
+    $ref: library.yaml#/paths/work-theme
+  /api/v1/music-works/{id}/scripture-references:
+    $ref: library.yaml#/paths/scripture-references
+  /api/v1/music-works/{id}/scripture-references/{reference_id}:
+    $ref: library.yaml#/paths/scripture-reference
+  /api/v1/music-works/{id}/related-works:
+    $ref: library.yaml#/paths/related-works
+  /api/v1/music-works/{id}/related-works/{related_id}:
+    $ref: library.yaml#/paths/related-work
   /api/v1/versions/{id}:
     $ref: library.yaml#/paths/version
   /api/v1/versions/{id}/score-files/{score_type}:

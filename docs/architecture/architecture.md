@@ -311,7 +311,7 @@ selah/
 2. 曲庫資料表的 trigger 在寫入曲庫的同一個 transaction 更新搜尋文件（[bounded context](README.md#bounded-context) 規則 5），所以搜尋結果不落後於資料。上一個發行版的 server 在新的 schema 上寫入時，trigger 也更新搜尋文件。
 3. Server 把 CJK 文字切成單字與相鄰兩字、把拉丁文字切成小寫單字，建立 GIN index；查詢用同樣的切法，再以原文精確複查每個候選。
    中文從任何一個字開始比對，拉丁單字與數字從單字的開頭比對，因為 GIN index 只支援詞的開頭。
-4. 排序：標題高於人物，人物高於歌詞。搜尋字串全是數字時，編號完全相同的版本排在最前面。
+4. 排序：標題與副標題高於主題與經文出處，標題高於人物，人物高於歌詞。搜尋字串全是數字時，編號完全相同的版本排在最前面。經文出處以書卷的中文名稱與英文名稱比對。
 5. 第 1 版依原字搜尋，不做簡繁轉換。
 
 Spike 在規模上限的資料量下量到的最差 p95 見[決定總表](decisions.md#資料庫)的「中文全文搜尋」列。
@@ -412,7 +412,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | 列表 | Cursor 分頁，`limit` 最多 50；server 不回傳總筆數 |
 | 部分更新 | `PATCH` 用 JSON Merge Patch（RFC 7396） |
 | 同時編輯 | Optimistic concurrency：每個曲庫 entity 與每份歌單有 `revision`，修改要帶 `If-Match`。沒帶時回 `428`，revision 過期時回 `412`，client 請成員重新載入。 |
-| Idempotency | 建立內容的 `POST` 接受 `Idempotency-Key` 標頭；server 保留 key 24 小時 |
+| Idempotency | 建立內容的 `POST` 接受 `Idempotency-Key` 標頭；server 保留 key 24 小時。加入作品的主題、經文出處與相關的作品時不用這個標頭，因為重送相同的內容不改變資料 |
 | Rate limit | 超過時回 `429` 與 `Retry-After` |
 
 ## 離線

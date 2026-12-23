@@ -1,4 +1,5 @@
-use domain::shared::MusicWorkId;
+use domain::library::ThemeName;
+use domain::shared::{MusicWorkId, ThemeId};
 use uuid::Uuid;
 
 use super::*;
@@ -20,6 +21,13 @@ fn hit(n: u128) -> SearchHit {
     }
 }
 
+fn theme(n: usize) -> Theme {
+    Theme {
+        id: ThemeId::new(Uuid::from_u128(n as u128)),
+        name: ThemeName::parse(&format!("Theme {n}")).unwrap(),
+    }
+}
+
 impl SearchRepository for Three {
     fn search<'a>(
         &'a self,
@@ -31,12 +39,20 @@ impl SearchRepository for Three {
         let hits = hits.take(count).collect();
         Box::pin(async { Ok(hits) })
     }
+
+    fn themes<'a>(&'a self, _: &'a SearchText, count: usize) -> PortFuture<'a, Vec<Theme>> {
+        Box::pin(async move { Ok((0..count).map(theme).collect()) })
+    }
 }
 
 struct Down;
 
 impl SearchRepository for Down {
     fn search<'a>(&'a self, _: &'a SearchText, _: Option<SearchKey>, _: usize) -> PortFuture<'a, Vec<SearchHit>> {
+        Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
+    }
+
+    fn themes<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<Theme>> {
         Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
     }
 }
@@ -62,4 +78,14 @@ fn the_next_page_starts_after_the_key() {
 #[test]
 fn a_failing_repository_fails_the_search() {
     assert_eq!(page(&Down, None), Err(AppError::Unavailable("database".to_owned())));
+}
+
+#[test]
+fn only_the_first_page_has_themes() {
+    let limit = Limit::new(2).unwrap();
+    let text = SearchText::parse("theme").unwrap();
+    let themes = |repository, after| block_on(search_themes(repository, &text, PageRequest { after, limit }));
+    assert_eq!(themes(&Three, None).unwrap().len(), 50);
+    assert_eq!(themes(&Three, Some(hit(1).key)), Ok(vec![]));
+    assert_eq!(themes(&Down, None), Err(AppError::Unavailable("database".to_owned())));
 }

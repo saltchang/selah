@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM music_work_theme mt USING theme t\n             WHERE mt.music_work_id = $1 AND mt.theme_id = $2 AND t.id = mt.theme_id\n             RETURNING t.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "theme",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "502fd4b9a65fe1c2ce9e3b0f6c1b595f97acf625f9a591b3765c6530417c060b"
+}

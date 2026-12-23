@@ -16,6 +16,12 @@ fn each_action_has_its_own_name() {
         AuditAction::InvitationAccepted,
         AuditAction::MusicWorkCreated,
         AuditAction::MusicWorkUpdated,
+        AuditAction::ThemeAdded,
+        AuditAction::ThemeRemoved,
+        AuditAction::ScriptureReferenceAdded,
+        AuditAction::ScriptureReferenceRemoved,
+        AuditAction::RelatedWorkAdded,
+        AuditAction::RelatedWorkRemoved,
         AuditAction::ScoreFileUploaded,
         AuditAction::VersionUpdated { renumbered: None },
     ]
@@ -36,6 +42,12 @@ fn each_action_has_its_own_name() {
             "invitation.accepted",
             "music_work.created",
             "music_work.updated",
+            "music_work.theme_added",
+            "music_work.theme_removed",
+            "music_work.scripture_reference_added",
+            "music_work.scripture_reference_removed",
+            "music_work.related_work_added",
+            "music_work.related_work_removed",
             "score_file.uploaded",
             "version.updated"
         ]

@@ -17,6 +17,7 @@ use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderS
 use application::identity::{
     Credential, Identity, IdentityStore, Mailer, PasswordHasher, SignInLinkStore, SignInLinks, TokenSource,
 };
+use application::library::link::WorkLinkRepository;
 use application::library::score_file::{
     ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
 };
@@ -28,11 +29,14 @@ use domain::identity::{
     Password, Provider, Token, TokenHash,
 };
 use domain::library::{
-    CatalogNumber, ContentHash, Revision, ScoreFile, ScoreFormat, Version, VersionDetails, VersionKind,
+    CatalogNumber, ContentHash, MusicWorkSummary, RelatedPair, RelatedWork, Revision, ScoreFile, ScoreFormat,
+    ScriptureBook, ScripturePassage, ScriptureReference, Theme, ThemeName, Version, VersionDetails, VersionKind,
+    WorkTitle,
 };
 use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
 use domain::shared::{
-    Actor, InvitationId, Locale, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId,
+    Actor, InvitationId, Locale, MemberId, MusicWorkId, Role, ScoreFileId, ScriptureReferenceId, SignInAttemptId,
+    ThemeId, VersionId,
 };
 use uuid::Uuid;
 
@@ -777,5 +781,104 @@ impl SearchRepository for Found {
                 .collect()),
         };
         Box::pin(async { result })
+    }
+
+    fn themes<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<Theme>> {
+        Box::pin(async { Ok(vec![theme()]) })
+    }
+}
+
+/// Work 1 has one theme, one scripture reference and the related work 2. No other work exists.
+pub struct Links;
+
+fn linked<T: Send + 'static>(work: MusicWorkId, value: T) -> PortFuture<'static, T> {
+    let exists = work == MusicWorkId::new(Uuid::from_u128(1));
+    Box::pin(async move { exists.then_some(value).ok_or(AppError::NotFound) })
+}
+
+fn theme() -> Theme {
+    Theme {
+        id: ThemeId::new(Uuid::from_u128(1)),
+        name: ThemeName::parse("Grace").unwrap(),
+    }
+}
+
+fn reference(passage: ScripturePassage) -> ScriptureReference {
+    ScriptureReference {
+        id: ScriptureReferenceId::new(Uuid::from_u128(1)),
+        passage,
+    }
+}
+
+fn related(n: u128) -> RelatedWork {
+    RelatedWork {
+        id: MusicWorkId::new(Uuid::from_u128(n)),
+        title: format!("Work {n}"),
+        subtitle: None,
+    }
+}
+
+impl WorkLinkRepository for Links {
+    fn themes(&self) -> PortFuture<'_, Vec<Theme>> {
+        Box::pin(async { Ok(vec![theme()]) })
+    }
+
+    fn works_with_theme<'a>(
+        &'a self,
+        name: &'a ThemeName,
+        _: Option<MusicWorkId>,
+        _: usize,
+    ) -> PortFuture<'a, Vec<MusicWorkSummary>> {
+        let work = MusicWorkSummary {
+            id: related(1).id,
+            title: WorkTitle::parse("Work 1").unwrap(),
+            version_count: 1,
+            revision: Revision(1),
+        };
+        let works = (*name == theme().name).then_some(work).into_iter().collect();
+        Box::pin(async { Ok(works) })
+    }
+
+    fn themes_of(&self, work: MusicWorkId) -> PortFuture<'_, Vec<Theme>> {
+        linked(work, vec![theme()])
+    }
+
+    fn add_theme<'a>(&'a self, work: MusicWorkId, name: &'a ThemeName, _: AuditEvent) -> PortFuture<'a, Theme> {
+        let name = name.clone();
+        linked(work, Theme { name, ..theme() })
+    }
+
+    fn remove_theme(&self, _: MusicWorkId, _: ThemeId, _: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn references_of(&self, work: MusicWorkId) -> PortFuture<'_, Vec<ScriptureReference>> {
+        let psalm = ScripturePassage::new(ScriptureBook::parse("PSA").unwrap(), (23, None), (None, None));
+        linked(work, vec![reference(psalm.unwrap())])
+    }
+
+    fn add_reference(
+        &self,
+        work: MusicWorkId,
+        passage: ScripturePassage,
+        _: AuditEvent,
+    ) -> PortFuture<'_, ScriptureReference> {
+        linked(work, reference(passage))
+    }
+
+    fn remove_reference(&self, _: MusicWorkId, _: ScriptureReferenceId, _: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn related_to(&self, work: MusicWorkId) -> PortFuture<'_, Vec<RelatedWork>> {
+        linked(work, vec![related(2)])
+    }
+
+    fn relate(&self, pair: RelatedPair, _: AuditEvent) -> PortFuture<'_, Option<RelatedWork>> {
+        linked(pair.work(), (pair.other() == related(2).id).then(|| related(2)))
+    }
+
+    fn unrelate(&self, _: MusicWorkId, _: MusicWorkId, _: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
     }
 }

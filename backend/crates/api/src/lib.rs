@@ -5,6 +5,7 @@ mod health;
 mod identity;
 mod json;
 mod library;
+mod link;
 mod problem;
 mod request;
 mod score_file;
@@ -23,6 +24,7 @@ use application::identity::membership::Membership;
 use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks};
 use application::library::MusicWorkRepository;
+use application::library::link::WorkLinkRepository;
 use application::library::score_file::{ScoreFileRepository, ScoreFileStore};
 use application::library::version::VersionRepository;
 use application::readiness::DependencyProbe;
@@ -30,7 +32,7 @@ use application::search::SearchRepository;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::routing::{any, get, post, put};
+use axum::routing::{any, delete, get, post, put};
 use client_limit::ClientLimit;
 use identity::membership;
 use tower::{Layer, ServiceBuilder};
@@ -55,6 +57,7 @@ pub struct AppState {
     pub versions: Arc<dyn VersionRepository>,
     pub score_files: Arc<dyn ScoreFileRepository>,
     pub search: Arc<dyn SearchRepository>,
+    pub links: Arc<dyn WorkLinkRepository>,
     pub score_store: Arc<dyn ScoreFileStore>,
     pub identity: Arc<Identity>,
     pub membership: Arc<Membership>,
@@ -168,6 +171,28 @@ fn music_library() -> Router<Arc<AppState>> {
         .route("/api/v1/music-works", get(library::list).post(library::create))
         .route("/api/v1/music-works/{id}", get(library::get).patch(library::update))
         .route("/api/v1/music-works/{id}/versions", get(version::list))
+        .route("/api/v1/themes", get(link::themes))
+        .route(
+            "/api/v1/music-works/{id}/themes",
+            get(link::work_themes).post(link::add_theme),
+        )
+        .route("/api/v1/music-works/{id}/themes/{theme_id}", delete(link::remove_theme))
+        .route(
+            "/api/v1/music-works/{id}/scripture-references",
+            get(link::scripture_references).post(link::add_reference),
+        )
+        .route(
+            "/api/v1/music-works/{id}/scripture-references/{reference_id}",
+            delete(link::remove_reference),
+        )
+        .route(
+            "/api/v1/music-works/{id}/related-works",
+            get(link::related_works).post(link::relate),
+        )
+        .route(
+            "/api/v1/music-works/{id}/related-works/{related_id}",
+            delete(link::unrelate),
+        )
         .route("/api/v1/versions/{id}", get(version::get).patch(version::update))
         .route("/api/v1/score-files/{id}/content", get(score_file::download))
         .route("/api/v1/search", get(search::search))

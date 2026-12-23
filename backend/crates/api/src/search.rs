@@ -8,11 +8,13 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::AppState;
+use crate::link::ThemeItem;
 use crate::problem::{FieldError, Problem};
 use crate::request::{keyed_page_request, nfc};
 
 #[derive(Serialize)]
 pub struct SearchPage {
+    themes: Vec<ThemeItem>,
     items: Vec<SearchItem>,
     next_cursor: Option<String>,
 }
@@ -71,11 +73,17 @@ pub async fn search(
     let (texts, paging): (Vec<_>, Vec<_>) = parameters.into_iter().partition(|(name, _)| name == "q");
     let text = search_text(&texts)?;
     let request = keyed_page_request(paging, key)?;
+    let themes = application::search::search_themes(state.search.as_ref(), &text, request).await?;
     let page = application::search::search(state.search.as_ref(), &text, request).await?;
     let last = page.items.last().filter(|_| page.has_more);
     let next_cursor = last.map(|hit| cursor(hit.key));
     let items = page.items.into_iter().map(SearchItem::from).collect();
-    Ok(Json(SearchPage { items, next_cursor }))
+    let themes = themes.into_iter().map(ThemeItem::from).collect();
+    Ok(Json(SearchPage {
+        themes,
+        items,
+        next_cursor,
+    }))
 }
 
 fn search_text(parameters: &[(String, String)]) -> Result<SearchText, Problem> {

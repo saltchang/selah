@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM related_work WHERE lower_id = least($1::uuid, $2::uuid) AND higher_id = greatest($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b4c186c994090c35213889800931d4318e53702625233a365ba838b592f1003e"
+}
