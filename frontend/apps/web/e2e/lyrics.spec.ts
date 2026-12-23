@@ -45,6 +45,18 @@ const createLyrics = async (
 const sectionNames = (page: Page) =>
   page.getByRole("group", { name: / · (主歌|副歌|橋段)$/u });
 
+// In a keyboard drag, React Aria moves focus to the next drop target some frames after the key, and the next key acts
+// on the focused target.
+const pressAndMoveFocus = async (page: Page, key: string) => {
+  const before = await page.evaluateHandle(() => document.activeElement);
+  await page.keyboard.press(key);
+  await expect
+    .poll(async () =>
+      before.evaluate((element: unknown) => element === document.activeElement),
+    )
+    .toBe(false);
+};
+
 test("adds, moves, changes and deletes sections of the lyrics", async ({
   page,
 }: WithPage) => {
@@ -77,15 +89,13 @@ test("adds, moves, changes and deletes sections of the lyrics", async ({
   await panel.getByRole("button", { name: "編輯" }).click();
   const rows = panel.getByRole("grid", { name: "段落的順序" }).getByRole("row");
   await expect(rows).toHaveText([/^V1/u, /^C/u, /^B/u]);
-  await rows
-    .nth(2)
-    .getByRole("button")
-    .dragTo(rows.nth(0), { targetPosition: { x: 80, y: 4 } });
+  // React Aria Components lets the pointer drag the whole row, so the row, not the drag Button, takes the pointer.
+  await rows.nth(2).dragTo(rows.nth(0), { targetPosition: { x: 80, y: 4 } });
   await expect(rows).toHaveText([/^B/u, /^V1/u, /^C/u]);
 
   await rows.nth(0).getByRole("button").focus();
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("ArrowDown");
+  await pressAndMoveFocus(page, "Enter");
+  await pressAndMoveFocus(page, "ArrowDown");
   await page.keyboard.press("Enter");
   await expect(rows).toHaveText([/^V1/u, /^B/u, /^C/u]);
 
