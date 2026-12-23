@@ -236,7 +236,8 @@ jobs:
           SCRIPTS: ${{ hashFiles('frontend/apps/storybook/playwright.config.ts', 'frontend/apps/storybook/visual/**', 'frontend/apps/storybook/scripts/screens.ts', 'frontend/apps/storybook/scripts/story.ts', 'frontend/apps/storybook/scripts/visual.ts') }}
         run: |
           sha=$(git merge-base "$BASE_SHA" HEAD)
-          image=$(sed -n 's|^ *image: mcr\.microsoft\.com/playwright:.*@sha256:\([0-9a-f]*\)$|\1|p' .github/workflows/ci.yml)
+          # Two different digests make this step fail, so ui-base and ui-check always use the same image.
+          image=$(sed -n 's|^ *image: mcr\.microsoft\.com/playwright:.*@sha256:\([0-9a-f]*\)$|\1|p' .github/workflows/ci.yml | sort -u)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "prefix=ui-base-$sha-$image-$SCRIPTS" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
