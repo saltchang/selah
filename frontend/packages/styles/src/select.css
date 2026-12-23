@@ -20,6 +20,11 @@
 .selah-select-value {
   flex: 1;
 
+  /* The trigger has the height of one line. */
+  .selah-option-description {
+    display: none;
+  }
+
   &[data-placeholder] {
     color: var(--color-ink-mute);
   }

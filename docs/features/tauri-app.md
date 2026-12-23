@@ -1,6 +1,6 @@
 # Tauri App
 
-成員在 Linux 桌面、Android 手機或 Android 平板的 selah App 輸入教會的 server 網址，在系統瀏覽器登入，再回到 App 看作品列表。App 以 bearer token 呼叫 API，token 存在作業系統的安全儲存。成員能在 App 登出。Server 的發行版太舊時，App 請成員聯絡維運者升級；server 的主版本比 App 支援的新時，App 請成員更新 App。
+成員在 Linux 桌面、Android 手機或 Android 平板的 selah App 輸入教會的 server 網址，在系統瀏覽器登入，再回到 App 看作品列表、[作品詳情](music-work-detail.md)與[版本詳情](version-detail.md)。App 以 bearer token 呼叫 API，token 存在作業系統的安全儲存。成員能在 App 登出。Server 的發行版太舊時，App 請成員聯絡維運者升級；server 的主版本比 App 支援的新時，App 請成員更新 App。
 
 ## Sub-features
 
@@ -8,6 +8,7 @@
 - `tauri-app.sign-in`：成員按下「在瀏覽器登入」後，系統瀏覽器開啟 `<server>/app-sign-in#code_challenge=<challenge>&state=<state>`。沒有登入的成員先看到登入方式，登入工作階段已結束的成員也一樣。已經登入的成員直接看到「允許 App 登入」。成員登入並按下「允許 App 登入」後，瀏覽器以 `selah://app-sign-in?code=<code>&state=<state>` 開回 App，App 以 code 與 PKCE verifier 呼叫 `POST /api/v1/app-sessions` 換得 token。以 Google 或登入連結登入時，見 [`google.app`](google-sign-in.md) 與 [`sign-in-link.app`](sign-in-link.md)。
 - `tauri-app.process-ended`：App 把等待 deep link 的登入存在安全儲存。成員使用瀏覽器時，Android 可能銷毀 App 的 Activity，或結束 App 的程序。之後 deep link 重建 Activity 或啟動新的程序，App 完成登入並顯示作品列表。一次登入只回應一個 deep link；登入開始 15 分鐘後，App 不再接受它的 deep link。
 - `tauri-app.music-works`：登入後 App 以設計系統的元件、design token 與自架字型顯示作品列表，外觀與 web client 的列表相同。App 以 bearer token 讀樂譜檔，所以樂譜閱讀器與[存到裝置](offline.md)都能使用。App 讀得到 server 接受的最大樂譜檔，50 MiB。
+- `tauri-app.membership`：管理者在 App 按下「後台」後看到成員頁。App 的 `/invitation#token=<token>` 顯示接受邀請頁，沒有「以 Google 登入」。管理者在 App 產生的連結指向 server 的網址。
 - `tauri-app.sign-out`：成員按下「登出」後，server 結束 App 工作階段，App 刪除裝置上的 token 與離線儲存，並顯示登入畫面。舊的 token 之後得到 `401`。Server 無法連線時，App 保留 token，顯示原因，成員可以再登出一次。
 - `tauri-app.bearer`：API 只對 `app` 登入工作階段的 token 接受 bearer token。以 `web` 登入工作階段的 token 當作 bearer token 時，API 回 `401`。
 - `tauri-app.server-outdated`：成員按下「連線」時，App 送出 `POST /api/v1/app-sessions`。Server 回 `404` 時，server 沒有 App 登入，App 不記住網址並顯示「selah server 需要升級」。登入後，API 回應的 `Selah-Version` 比 App 支援的最舊發行版舊，或無法讀取時，App 也顯示同一個畫面。
@@ -29,10 +30,10 @@ Preconditions:
 Scenario：
 
 - **Web client 交出 App 授權碼，App 登出後舊的 token 失效，web 的 token 不能當 bearer token**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e -- e2e/app-sign-in.spec.ts`。5 個測試都通過：沒有登入的瀏覽器開啟 `/app-sign-in` 時先看到登入頁，以密碼登入後只按一次「允許 App 登入」就得到連結；登入工作階段已被撤銷、仍有 session cookie 的瀏覽器也一樣；「允許 App 登入」後的「開啟 selah App」連結以 `selah:` 開頭並帶回 `state`；以 code 與 verifier 呼叫 `POST /api/v1/app-sessions` 回 `201`；以它的 token 讀 `GET /api/v1/music-works` 回 `200` 與 `Selah-Version`；以這個 token 呼叫 `DELETE /api/v1/session` 回 `204`，之後以它讀 `GET /api/v1/music-works` 回 `401`，同一個瀏覽器的 web 登入工作階段仍回 `200`；以 web 登入工作階段的 token 當 bearer token 回 `401`。
-- **在 Linux 桌面，App 的程序結束後完成登入，再登出**：執行下列指令。`tauri-app.spec.ts` 的測試通過：App 開啟登入頁後，測試結束 App 的程序；啟用 TOTP 的成員以密碼與 TOTP 碼登入並允許後，deep link 交給重新啟動的 App，App 的列表有 50 筆；成員按下「登出」後，App 顯示登入畫面；再重新啟動 App，App 仍顯示登入畫面。
+- **在 Linux 桌面，App 的程序結束後完成登入，再登出**：執行下列指令。`tauri-app.spec.ts` 的測試通過：App 開啟登入頁後，測試結束 App 的程序；啟用 TOTP 的成員以密碼與 TOTP 碼登入並允許後，deep link 交給重新啟動的 App，App 的列表有 50 筆；開啟第一件作品後，side panel 列出它的 4 個版本；開啟第一個版本後，side panel 顯示它的編號與版本類型；成員關閉 side panel，管理者按下「後台」後，App 顯示成員與邀請的表格；App 開啟接受邀請頁後，頁面顯示受邀的 email；成員按下「登出」後，App 顯示登入畫面；再重新啟動 App，App 仍顯示登入畫面。
 
   ```sh
-  export SELAH_URL=http://127.0.0.1:18080 SELAH_APP_SERVER=http://127.0.0.1:18080 \
+  export SELAH_URL=http://127.0.0.1:18080 SELAH_APP_SERVER=http://localhost:18080 \
     SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_APP="$PWD/frontend/apps/app/src-tauri/target/debug/selah-app" \
     SELAH_APP_OPENED="$STATE/opened.txt" PATH="$STATE/bin:$PATH"
   mkdir -p "$STATE/bin"
@@ -65,6 +66,7 @@ Scenario：
 - 沒有 X 顯示或 D-Bus session 時，App 無法啟動，Linux 的 scenario 失敗，原因不在 feature。`xvfb-run` 與 `dbus-run-session` 提供兩者。
 - Secret Service 沒有解鎖時，App 存不了 token，Linux 的 scenario 停在登入，原因不在 feature。
 - App 以 `xdg-open` 開啟登入頁。`$STATE/bin` 不在 `PATH` 的最前面時，系統的 `xdg-open` 開啟真的瀏覽器，`opened.txt` 沒有網址，Linux 的 scenario 失敗。`xdg-open` 在有 X 顯示時先用桌面預設的瀏覽器，不讀 `BROWSER`。
+- 在 Linux 桌面的 scenario，`SELAH_APP_SERVER` 與 `SELAH_URL` 的 host 不同。兩者相同時，瀏覽器已有登入工作階段，不顯示登入頁，測試因此逾時。
 - App 不信任 Caddy 的 certificate authority，所以 `SELAH_APP_SERVER` 指向 selah 的 HTTP port，不經過 Caddy。
 - `adb devices` 沒有列出狀態是 `device` 的裝置，或裝置上的 App 不是這個 commit 的建置時，Android 的 scenario 失敗或測到舊的 App，原因不在 feature。
 - 沒有設定 `SELAH_ANDROID=1` 時，`android-app.spec.ts` 跳過 4 個測試，Playwright 仍回報成功。

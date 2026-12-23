@@ -8,7 +8,7 @@ import { useActionState, useEffect, useState } from "react";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { textOf } from "web/ui/form";
 import { PageTitle } from "web/ui/PageTitle";
-import { Routes, type SignInScreenProps } from "web/ui/routes";
+import { Routes, type Membership, type SignInScreenProps } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
 import type { SignOutAction } from "web/ui/SignOut";
 
@@ -184,11 +184,13 @@ function Outdated({ side }: { readonly side: "server" | "app" }) {
 export function App({
   library,
   totp,
+  membership,
   connection,
   signOut,
 }: {
   readonly library: LibraryActions;
   readonly totp: TotpGateway;
+  readonly membership: Membership;
   readonly connection: AppConnection;
   readonly signOut: SignOutAction;
 }) {
@@ -219,6 +221,7 @@ export function App({
         client={{
           library,
           totp,
+          membership,
           signOut,
           SignInScreen,
           guest: view.guest,

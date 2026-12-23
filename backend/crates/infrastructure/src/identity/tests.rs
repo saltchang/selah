@@ -523,6 +523,7 @@ fn google_sign_in(pool: &PgPool) -> (ProviderSignIn, Arc<FakeGoogle>) {
         subject: "subject".to_owned(),
         email: Some(email().as_str().to_owned()),
         email_verified: true,
+        name: None,
         hosted_domain: Some("example.com".to_owned()),
         nonce: None,
     })));
@@ -530,6 +531,7 @@ fn google_sign_in(pool: &PgPool) -> (ProviderSignIn, Arc<FakeGoogle>) {
         Provider::Google,
         google.clone(),
         Arc::new(PgIdentityStore::new(pool.clone())),
+        Arc::new(PgMemberStore::new(pool.clone())),
         Arc::new(PgAuditLog::new(pool.clone())),
         Arc::new(RandomTokens),
         Arc::new(SystemClock),

@@ -254,7 +254,7 @@ export interface paths {
         };
         /**
          * Finish signing in with Google
-         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same email when Google is authoritative for the email: a Gmail address, or a verified email with the Google Workspace claim `hd`. It never creates a member. On success it sets the session cookie and sends the browser to `/`, or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie `__Host-selah_app_sign_in` holds an App sign-in request; otherwise it sends the browser to `/sign-in-failed`. Either way it removes that cookie. For a member who enabled TOTP it sets the cookie `__Host-selah_pending_sign_in` instead of the session cookie, and sends the browser to `/#totp` or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>&totp`; `finishSignIn` starts the session.
+         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same email when Google is authoritative for the email: a Gmail address, or a verified email with the Google Workspace claim `hd`. When no member has such an email and a pending invitation does, it accepts the invitation, which creates the member. On success it sets the session cookie and sends the browser to `/`, or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie `__Host-selah_app_sign_in` holds an App sign-in request; otherwise it sends the browser to `/sign-in-failed`. Either way it removes that cookie. For a member who enabled TOTP it sets the cookie `__Host-selah_pending_sign_in` instead of the session cookie, and sends the browser to `/#totp` or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>&totp`; `finishSignIn` starts the session.
          */
         get: operations["finishGoogleSignIn"];
         put?: never;
@@ -325,6 +325,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in member
+         * @description Returns the role of the member. A client hides the operations that the role does not allow; the server checks the role of each request again.
+         */
+        get: operations["getCurrentMember"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List members
+         * @description Returns one page of members in the order they were created. Every member may read it. Only an administrator reads the emails: for another role, `email` is null.
+         */
+        get: operations["listMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List invitations
+         * @description Returns one page of invitations, the newest first. Only an administrator reads invitations: for another role, the response is `404`.
+         */
+        get: operations["listInvitations"];
+        put?: never;
+        /**
+         * Invite a person by email
+         * @description Creates an invitation that expires in 7 days, and mails its link in the default locale of the church. A pending invitation of the same email is revoked. Without SMTP configuration, the invitation is created and `mail` is `not_sent`. Only an administrator invites. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the invitation of the first request for 24 hours.
+         */
+        post: operations["createInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{id}/revocation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the invitation. */
+                id: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an invitation
+         * @description Revokes a pending or expired invitation, so its link stops working. For a member who is not an administrator, the response is `404`.
+         */
+        post: operations["revokeInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{id}/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the invitation. */
+                id: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail an invitation again
+         * @description Mails a new link for a pending or expired invitation. The link works for 7 days from now, and the earlier link stops working. Without SMTP configuration, `mail` of the invitation becomes `not_sent`. For a member who is not an administrator, the response is `404`.
+         */
+        post: operations["resendInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the invitation. */
+                id: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a link to hand over
+         * @description Returns the token of a new link of a pending invitation, for an administrator who hands the link over instead of mailing it. The earlier link stops working, and the expiry stays. For a member who is not an administrator, the response is `404`.
+         */
+        post: operations["createInvitationLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/held-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the invitation of a link
+         * @description Returns the email and the status of the invitation that the link belongs to. The token is in the body, so no access log holds it.
+         */
+        post: operations["getHeldInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitation-acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation with a password
+         * @description Creates the member with the email and the role of the invitation, and uses the link up. The new member then signs in.
+         */
+        post: operations["acceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/music-works": {
         parameters: {
             query?: never;
@@ -340,7 +513,7 @@ export interface paths {
         put?: never;
         /**
          * Create a music work
-         * @description Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.
+         * @description Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. When 2147483647 is taken, the catalog number is a lower free number. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.
          */
         post: operations["createMusicWork"];
         delete?: never;
@@ -360,7 +533,7 @@ export interface paths {
         };
         /**
          * Get a music work
-         * @description Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current title and `ETag`.
+         * @description Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current fields and `ETag`.
          */
         get: operations["getMusicWork"];
         put?: never;
@@ -369,8 +542,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change the title of a music work
-         * @description Changes the music work by a JSON Merge Patch (RFC 7396). Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.
+         * Change a music work
+         * @description Changes the music work by a JSON Merge Patch (RFC 7396): an absent field keeps its value and `null` removes it. Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.
          */
         patch: operations["updateMusicWork"];
         trace?: never;
@@ -396,6 +569,32 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a version
+         * @description Returns one version with its music work and its score files. A client that receives `412` from `updateVersion` reads the version again for its current fields and `ETag`.
+         */
+        get: operations["getVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a version
+         * @description Changes the version by a JSON Merge Patch (RFC 7396): an absent field keeps its value and `null` removes it. `catalog_number` and `kind` cannot be removed. Only an administrator or an editor changes a version. `If-Match` holds the `ETag` that the client read last. The code `taken` at `/catalog_number` in a `422` says that another version has the catalog number.
+         */
+        patch: operations["updateVersion"];
         trace?: never;
     };
     "/api/v1/versions/{id}/score-files/{score_type}": {
@@ -542,10 +741,74 @@ export interface components {
         PendingSignIn: {
             app_sign_in?: components["schemas"]["AppSignInRequest"];
         };
+        /** @enum {string} */
+        Role: "administrator" | "editor" | "contributor" | "viewer";
+        CurrentMember: {
+            role: components["schemas"]["Role"];
+        };
+        MemberItem: {
+            /** Format: uuid */
+            id: string;
+            /** @description Null for a member who has not given a name. */
+            display_name: string | null;
+            /** @description Null when the signed-in member is not an administrator. */
+            email: string | null;
+            role: components["schemas"]["Role"];
+            /** @enum {string} */
+            status: "pending" | "active" | "suspended";
+        };
+        MemberPage: {
+            items: components["schemas"]["MemberItem"][];
+            /** @description The `cursor` of the next page, or null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @enum {string} */
+        InvitationStatus: "pending" | "accepted" | "expired" | "revoked";
+        InvitationItem: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            role: components["schemas"]["Role"];
+            status: components["schemas"]["InvitationStatus"];
+            /** Format: date-time */
+            expires_at: string;
+            /**
+             * @description Whether the server mailed the current link. `not_sent` means that SMTP is not configured, that the last try to send the mail failed, or that an administrator created the link to hand over. The server can still send a mail that failed.
+             * @enum {string}
+             */
+            mail: "queued" | "sent" | "not_sent";
+        };
+        InvitationPage: {
+            items: components["schemas"]["InvitationItem"][];
+            /** @description The `cursor` of the next page, or null on the last page. */
+            next_cursor: string | null;
+        };
+        NewInvitation: {
+            email: components["schemas"]["Email"];
+            role: components["schemas"]["Role"];
+        };
+        /** @description The token after `/invitation#token=` in the link of an invitation. */
+        LinkToken: string;
+        InvitationLink: {
+            token: components["schemas"]["LinkToken"];
+        };
+        InvitationToken: {
+            token: components["schemas"]["LinkToken"];
+        };
+        HeldInvitation: {
+            email: string;
+            status: components["schemas"]["InvitationStatus"];
+        };
+        InvitationAcceptance: {
+            token: components["schemas"]["LinkToken"];
+            display_name: string;
+            password: components["schemas"]["Password"];
+        };
+        Title: string;
         MusicWorkItem: {
             /** Format: uuid */
             id: string;
-            title: string;
+            title: components["schemas"]["Title"];
             version_count: number;
             /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
             revision: number;
@@ -555,9 +818,53 @@ export interface components {
             /** @description The cursor of the next page, or `null` on the last page. */
             next_cursor: string | null;
         };
-        MusicWorkChange: {
-            title: string;
+        NewMusicWork: {
+            title: components["schemas"]["Title"];
         };
+        /** @description The subtitle, such as the title in another language, or `null` without one. */
+        Subtitle: string | null;
+        /** @description The year that the music work was written in, or `null` when it is not known. */
+        Year: number | null;
+        /** @description How the music work came about, as plain text, or `null` without one. A client shows a tag as text and keeps the line breaks. */
+        Background: string | null;
+        /** @description What the music work expresses, as plain text with the rules of `background`, or `null` without one. */
+        Interpretation: string | null;
+        MusicWork: {
+            /** Format: uuid */
+            id: string;
+            title: components["schemas"]["Title"];
+            version_count: number;
+            /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
+            revision: number;
+            subtitle: components["schemas"]["Subtitle"];
+            year: components["schemas"]["Year"];
+            background: components["schemas"]["Background"];
+            interpretation: components["schemas"]["Interpretation"];
+        };
+        MusicWorkChange: {
+            title?: components["schemas"]["Title"];
+            subtitle?: components["schemas"]["Subtitle"];
+            year?: components["schemas"]["Year"];
+            background?: components["schemas"]["Background"];
+            interpretation?: components["schemas"]["Interpretation"];
+        };
+        /** @description The number of the version, which no other version of the church has. */
+        CatalogNumber: number;
+        /**
+         * @description Whether the version is a translation, an arrangement or a recording of the music work.
+         * @enum {string}
+         */
+        VersionKind: "translation" | "arrangement" | "recording";
+        /** @description The language of the lyrics as a BCP 47 tag of a language, an optional script and an optional region, such as `zh-Hant`, or `null` when it is not known. */
+        Language: string | null;
+        /** @description The key as a note from `A` to `G`, an optional `#` or `b`, and `m` for a minor key, such as `Bb` or `F#m`, or `null` when it is not known. */
+        Key: string | null;
+        /** @description The time signature, whose beats are from 1 to 32 and whose unit is 1, 2, 4, 8, 16 or 32, such as `6/8`, or `null` when it is not known. */
+        TimeSignature: string | null;
+        /** @description The beats per minute, or `null` when they are not known. */
+        Bpm: number | null;
+        /** @description The copyright notice, as plain text with the rules of `background`, or `null` without one. */
+        Copyright: string | null;
         /**
          * @description The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).
          * @enum {string}
@@ -578,11 +885,43 @@ export interface components {
         Version: {
             /** Format: uuid */
             id: string;
-            catalog_number: number;
+            catalog_number: components["schemas"]["CatalogNumber"];
+            kind: components["schemas"]["VersionKind"];
+            language: components["schemas"]["Language"];
+            key: components["schemas"]["Key"];
+            time_signature: components["schemas"]["TimeSignature"];
+            bpm: components["schemas"]["Bpm"];
+            copyright: components["schemas"]["Copyright"];
+            /** @description The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`. */
+            revision: number;
             score_files: components["schemas"]["ScoreFileItem"][];
         };
         VersionList: {
             items: components["schemas"]["Version"][];
+        };
+        VersionRecord: {
+            /** Format: uuid */
+            id: string;
+            catalog_number: components["schemas"]["CatalogNumber"];
+            kind: components["schemas"]["VersionKind"];
+            language: components["schemas"]["Language"];
+            key: components["schemas"]["Key"];
+            time_signature: components["schemas"]["TimeSignature"];
+            bpm: components["schemas"]["Bpm"];
+            copyright: components["schemas"]["Copyright"];
+            /** @description The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`. */
+            revision: number;
+            music_work: components["schemas"]["MusicWorkItem"];
+            score_files: components["schemas"]["ScoreFileItem"][];
+        };
+        VersionChange: {
+            catalog_number?: components["schemas"]["CatalogNumber"];
+            kind?: components["schemas"]["VersionKind"];
+            language?: components["schemas"]["Language"];
+            key?: components["schemas"]["Key"];
+            time_signature?: components["schemas"]["TimeSignature"];
+            bpm?: components["schemas"]["Bpm"];
+            copyright?: components["schemas"]["Copyright"];
         };
     };
     responses: {
@@ -679,6 +1018,33 @@ export interface components {
             };
             content?: never;
         };
+        /** @description No invitation has the ID, the invitation is accepted, revoked or, for a new link, expired, or the member is not an administrator. */
+        InvitationNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description A member has the email. */
+        AlreadyMember: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No invitation has the token. For an acceptance, the invitation may also not be pending anymore. */
+        LinkNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description No music work has the ID. */
         NotFound: {
             headers: {
@@ -725,10 +1091,17 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /** @description The most items the page holds. */
+        Limit: number;
+        /** @description The `next_cursor` of the page before. Clients treat it as an opaque string. */
+        Cursor: string;
+        /** @description The ID of the invitation. */
+        InvitationId: string;
+    };
     requestBodies: never;
     headers: {
-        /** @description The revision of the music work, such as `"3"`. Each change adds 1. */
+        /** @description The revision of the music work or the version, such as `"3"`. Each change adds 1. */
         ETag: string;
         /** @description The SHA-256 of the file's content in hex, in quotes. */
         ScoreFileETag: string;
@@ -1340,6 +1713,281 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    getCurrentMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed-in member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentMember"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listMembers: {
+        parameters: {
+            query?: {
+                /** @description The most items the page holds. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the page before. Clients treat it as an opaque string. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of members. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listInvitations: {
+        parameters: {
+            query?: {
+                /** @description The most items the page holds. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the page before. Clients treat it as an opaque string. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of invitations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["InvitationNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key the client creates for each new invitation, such as a UUID. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInvitation"];
+            };
+        };
+        responses: {
+            /** @description The invitation is created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            408: components["responses"]["Timeout"];
+            409: components["responses"]["AlreadyMember"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    revokeInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the invitation. */
+                id: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invitation is revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["InvitationNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    resendInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the invitation. */
+                id: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mail is queued. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["InvitationNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createInvitationLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the invitation. */
+                id: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationLink"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["InvitationNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getHeldInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationToken"];
+            };
+        };
+        responses: {
+            /** @description The invitation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldInvitation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["LinkNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    acceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationAcceptance"];
+            };
+        };
+        responses: {
+            /** @description The member is created. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["LinkNotFound"];
+            408: components["responses"]["Timeout"];
+            409: components["responses"]["AlreadyMember"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listMusicWorks: {
         parameters: {
             query?: {
@@ -1385,7 +2033,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MusicWorkChange"];
+                "application/json": components["schemas"]["NewMusicWork"];
             };
         };
         responses: {
@@ -1429,7 +2077,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MusicWorkItem"];
+                    "application/json": components["schemas"]["MusicWork"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -1465,7 +2113,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MusicWorkItem"];
+                    "application/json": components["schemas"]["MusicWork"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -1506,6 +2154,76 @@ export interface operations {
             404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRecord"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["VersionNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `ETag` of the version, such as `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["VersionChange"];
+            };
+        };
+        responses: {
+            /** @description The version after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRecord"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["VersionNotFound"];
+            408: components["responses"]["Timeout"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            428: components["responses"]["PreconditionRequired"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };

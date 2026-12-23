@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
 import { createWorkWithScore as createScoredWork } from "./fields";
 
+// Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 /** Creates a work with a PDF score file on the page, and resolves once the service worker keeps the app shell. */
 const createWorkWithScore = async (page: Page, title: string) => {
   await page.goto("/");
@@ -76,6 +79,79 @@ test("opens a saved work and its PDF score file offline", async ({
   );
   expect(loaded).toContain("loaded");
   await page.context().setOffline(false);
+});
+
+test("opens the detail of a saved work offline, without its background and without editing", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const title = `E2E offline detail ${Date.now()}`;
+  await saveToDevice(page, title);
+  await page
+    .getByRole("region", { name: "在這個頁面新增的作品" })
+    .getByRole("link", { name: title })
+    .click();
+  const panel = page.getByRole("dialog", { name: title, exact: true });
+  await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
+
+  await page.context().setOffline(true);
+  await expect(panel.getByRole("button", { name: "編輯" })).toBeDisabled();
+  await page.reload();
+
+  await expect(panel.getByText("背景說明需要連線。")).toBeVisible();
+  await expect(panel.getByText("詮釋說明需要連線。")).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "編輯", disabled: false }),
+  ).toHaveCount(0);
+
+  await panel.getByRole("link", { name: /^編號 \d+$/u }).click();
+  const version = page.getByRole("dialog", { name: `${title}，編號` });
+  await expect(version.getByText("翻譯版本", { exact: true })).toBeVisible();
+  await expect(
+    version.getByRole("button", { name: "打開樂譜：五線譜" }),
+  ).toBeVisible();
+  await expect(
+    version.getByRole("button", { name: "編輯", disabled: false }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("目前離線。連線後才能修改作品與版本。"),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(panel.getByText("背景說明需要連線。")).toBeVisible();
+  await page.context().setOffline(false);
+
+  await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
+  await expect(panel.getByText("背景說明需要連線。")).toHaveCount(0);
+});
+
+test("keeps the side panel open when the connection returns after the member had scrolled the list", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const title = `E2E offline scroll ${Date.now()}`;
+  await saveToDevice(page, title);
+  // Not as far as the end: the page is shorter after the reload, and the client restores only a position that it has.
+  await page.evaluate(() => scrollTo(0, 1500));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(1500);
+
+  await page.context().setOffline(true);
+  await page.reload();
+  await savedOnDevice(page).getByRole("link", { name: title }).click();
+  const panel = page.getByRole("dialog", { name: title });
+  await expect(panel.getByText("背景說明需要連線。")).toBeVisible();
+  const scrolled = await page.evaluate(() => scrollY);
+  await page.context().setOffline(false);
+
+  await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
+  // The list under the panel is long again. A scroll of the page now would close the panel once it has finished opening.
+  await expect(
+    page.getByRole("button", { name: "載入更多", includeHidden: true }),
+  ).toBeAttached();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+  await expect(panel).toBeVisible();
 });
 
 test("says that a work is not available offline when the device cannot store it", async ({

@@ -2,6 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { appSignInRequest } from "./app";
 import { createWorkWithScore } from "./fields";
+import { invitationPath } from "./membership";
+
+// Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 const widths = [360, 768, 1200] as const;
 const schemes = ["light", "dark"] as const;
@@ -14,6 +18,11 @@ type Screen = Readonly<{
 
 const heading = (page: Page, name: string) =>
   expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+
+const firstWorkLink = async (page: Page) => {
+  await page.goto("/");
+  return page.getByRole("link", { name: "Music work 0001" });
+};
 
 const screens: readonly Screen[] = [
   {
@@ -49,6 +58,27 @@ const screens: readonly Screen[] = [
     },
   },
   {
+    name: "accept-invitation",
+    visitor: false,
+    open: async (page) => {
+      const email = `e2e-appearance-${test.info().testId}@selah.test`;
+      await page.goto(await invitationPath(page, email));
+      await expect(page.getByLabel("姓名")).toBeVisible();
+    },
+  },
+  {
+    name: "members",
+    visitor: false,
+    open: async (page) => {
+      await invitationPath(
+        page,
+        `e2e-appearance-${test.info().testId}@selah.test`,
+      );
+      await page.goto("/admin/members");
+      await expect(page.getByRole("grid")).toHaveCount(2);
+    },
+  },
+  {
     name: "app-sign-in",
     visitor: false,
     open: async (page) => {
@@ -70,14 +100,58 @@ const screens: readonly Screen[] = [
     },
   },
   {
-    name: "edit-and-scores",
+    name: "music-work",
+    visitor: false,
+    open: async (page) => {
+      const link = await firstWorkLink(page);
+      await page.goto((await link.getAttribute("href")) ?? "");
+      await heading(page, "Music work 0001");
+    },
+  },
+  {
+    name: "music-work-edit",
+    visitor: false,
+    open: async (page) => {
+      await (await firstWorkLink(page)).click();
+      const panel = page.getByRole("dialog", { name: "Music work 0001" });
+      await panel.getByRole("button", { name: "編輯" }).click();
+      await expect(panel.getByLabel("詮釋說明")).toBeVisible();
+    },
+  },
+  {
+    name: "version",
+    visitor: false,
+    open: async (page) => {
+      await (await firstWorkLink(page)).click();
+      const link = page
+        .getByRole("dialog", { name: "Music work 0001" })
+        .getByRole("link", { name: "編號 1", exact: true });
+      await page.goto((await link.getAttribute("href")) ?? "");
+      await heading(page, "Music work 0001");
+    },
+  },
+  {
+    name: "version-edit",
+    visitor: false,
+    open: async (page) => {
+      await (await firstWorkLink(page)).click();
+      await page
+        .getByRole("dialog", { name: "Music work 0001" })
+        .getByRole("link", { name: "編號 1", exact: true })
+        .click();
+      const panel = page.getByRole("dialog", {
+        name: "Music work 0001，編號 1",
+      });
+      await panel.getByRole("button", { name: "編輯" }).click();
+      await expect(panel.getByLabel("版權聲明")).toBeVisible();
+    },
+  },
+  {
+    name: "scores",
     visitor: false,
     open: async (page) => {
       await page.goto("/");
       const first = page.getByRole("main").getByRole("listitem").first();
-      await first
-        .getByRole("button", { name: "修改「Music work 0001」" })
-        .click();
       await first
         .getByRole("button", { name: "「Music work 0001」的樂譜" })
         .click();

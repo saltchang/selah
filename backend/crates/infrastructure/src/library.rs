@@ -4,7 +4,7 @@ use application::error::{AppError, PortFuture};
 use application::idempotency::IdempotencyKey;
 use application::library::MusicWorkRepository;
 use domain::audit::AuditEvent;
-use domain::library::{MusicWorkSummary, Revision, WorkTitle};
+use domain::library::{MusicWork, MusicWorkSummary, Prose, Revision, Subtitle, WorkDetails, WorkTitle, Year};
 use domain::shared::MusicWorkId;
 use sqlx::{PgExecutor, PgPool};
 use time::OffsetDateTime;
@@ -15,6 +15,7 @@ use crate::postgres::to_app_error;
 
 pub mod file_store;
 pub mod score_file;
+pub mod version;
 
 const IDEMPOTENCY_KEY_LIFETIME: Duration = Duration::from_hours(24);
 /// The advisory lock that orders the transactions that pick a catalog number, so two never pick the same one.
@@ -29,6 +30,17 @@ struct Row {
     title: String,
     version_count: i64,
     revision: i32,
+}
+
+struct DetailRow {
+    id: Uuid,
+    title: String,
+    version_count: i64,
+    revision: i32,
+    subtitle: Option<String>,
+    year: Option<i32>,
+    background: Option<String>,
+    interpretation: Option<String>,
 }
 
 impl PgMusicWorkRepository {
@@ -71,14 +83,14 @@ impl PgMusicWorkRepository {
             .unwrap_or(SystemTime::UNIX_EPOCH);
         let since = OffsetDateTime::from(since);
         if let Some(existing) = self.created_with(member, key, since).await? {
-            return one(&self.pool, existing).await;
+            return Ok(one(&self.pool, existing).await?.summary);
         }
         let mut transaction = self.pool.begin().await.map_err(|error| to_app_error(&error))?;
         let id = insert_work(&mut transaction, title, event)
             .await
             .map_err(|error| to_app_error(&error))?;
         let Some(key) = key else {
-            return self.commit_with(transaction, id).await;
+            return Ok(commit_with(transaction, id).await?.summary);
         };
         let claimed = sqlx::query_scalar!(
             "INSERT INTO idempotency_key (member_id, key, music_work_id, created_at) VALUES ($1, $2, $3, $4)
@@ -96,16 +108,13 @@ impl PgMusicWorkRepository {
         .await
         .map_err(|error| to_app_error(&error))?;
         if claimed.is_some() {
-            return self.commit_with(transaction, id).await;
+            return Ok(commit_with(transaction, id).await?.summary);
         }
         // A request with the same key committed while this one waited, so this one changes nothing.
         transaction.rollback().await.map_err(|error| to_app_error(&error))?;
         let existing = self.created_with(member, Some(key), since).await?;
-        one(
-            &self.pool,
-            existing.ok_or_else(|| AppError::Unexpected("the idempotency key vanished".to_owned()))?,
-        )
-        .await
+        let existing = existing.ok_or_else(|| AppError::Unexpected("the idempotency key vanished".to_owned()))?;
+        Ok(one(&self.pool, existing).await?.summary)
     }
 
     async fn created_with(
@@ -126,30 +135,28 @@ impl PgMusicWorkRepository {
         .map_err(|error| to_app_error(&error))
     }
 
-    async fn commit_with(
-        &self,
-        mut transaction: sqlx::Transaction<'_, sqlx::Postgres>,
-        id: Uuid,
-    ) -> Result<MusicWorkSummary, AppError> {
-        let work = one(&mut *transaction, id).await?;
-        transaction.commit().await.map_err(|error| to_app_error(&error))?;
-        Ok(work)
-    }
-
-    async fn rename(
+    async fn save(
         &self,
         id: MusicWorkId,
         revision: Revision,
         title: &WorkTitle,
+        details: &WorkDetails,
         event: AuditEvent,
-    ) -> Result<MusicWorkSummary, AppError> {
+    ) -> Result<MusicWork, AppError> {
         let revision = i32::try_from(revision.0).map_err(|_| AppError::PreconditionFailed)?;
         let mut transaction = self.pool.begin().await.map_err(|error| to_app_error(&error))?;
         let updated = sqlx::query_scalar!(
-            "UPDATE music_work SET title = $3, revision = revision + 1 WHERE id = $1 AND revision = $2 RETURNING id",
+            "UPDATE music_work
+             SET title = $3, subtitle = $4, year = $5, background = $6, interpretation = $7, revision = revision + 1
+             WHERE id = $1 AND revision = $2
+             RETURNING id",
             id.as_uuid(),
             revision,
             title.as_str(),
+            details.subtitle.as_ref().map(Subtitle::as_str),
+            details.year.map(|year| i32::from(year.get())),
+            details.background.as_ref().map(Prose::as_str),
+            details.interpretation.as_ref().map(Prose::as_str),
         )
         .fetch_optional(&mut *transaction)
         .await
@@ -160,8 +167,15 @@ impl PgMusicWorkRepository {
         audit::insert(&mut *transaction, event, Some(updated))
             .await
             .map_err(|error| to_app_error(&error))?;
-        self.commit_with(transaction, updated).await
+        commit_with(transaction, updated).await
     }
+}
+
+/// Commits the transaction and returns the work with the ID as the transaction left it.
+async fn commit_with(mut transaction: sqlx::Transaction<'_, sqlx::Postgres>, id: Uuid) -> Result<MusicWork, AppError> {
+    let work = one(&mut *transaction, id).await?;
+    transaction.commit().await.map_err(|error| to_app_error(&error))?;
+    Ok(work)
 }
 
 async fn why_not_updated(executor: impl PgExecutor<'_>, id: MusicWorkId) -> AppError {
@@ -179,11 +193,11 @@ async fn why_not_updated(executor: impl PgExecutor<'_>, id: MusicWorkId) -> AppE
 }
 
 /// The work with the ID. Fails with `AppError::NotFound` when no work has the ID.
-async fn one(executor: impl PgExecutor<'_>, id: Uuid) -> Result<MusicWorkSummary, AppError> {
+async fn one(executor: impl PgExecutor<'_>, id: Uuid) -> Result<MusicWork, AppError> {
     let row = sqlx::query_as!(
-        Row,
+        DetailRow,
         r#"
-        SELECT w.id, w.title, w.revision,
+        SELECT w.id, w.title, w.revision, w.subtitle, w.year, w.background, w.interpretation,
             (SELECT count(*) FROM version v WHERE v.music_work_id = w.id) AS "version_count!"
         FROM music_work w
         WHERE w.id = $1
@@ -193,7 +207,7 @@ async fn one(executor: impl PgExecutor<'_>, id: Uuid) -> Result<MusicWorkSummary
     .fetch_optional(executor)
     .await
     .map_err(|error| to_app_error(&error))?;
-    summary(&row.ok_or(AppError::NotFound)?)
+    detailed(row.ok_or(AppError::NotFound)?)
 }
 
 /// Inserts the work, its first version and the event's record, and returns the work's ID.
@@ -211,9 +225,16 @@ async fn insert_work(
     sqlx::query!("SELECT pg_advisory_xact_lock($1)", CATALOG_NUMBER_LOCK)
         .execute(&mut **transaction)
         .await?;
+    // The largest number plus 1. An editor may have used the largest `integer`, so then the next lower free number.
     sqlx::query!(
         "INSERT INTO version (music_work_id, catalog_number)
-         SELECT $1, coalesce(max(catalog_number), 0) + 1 FROM version",
+         SELECT $1, coalesce(
+             (SELECT v.catalog_number + 1 FROM version v
+              WHERE v.catalog_number < 2147483647
+                  AND NOT EXISTS (SELECT 1 FROM version n WHERE n.catalog_number = v.catalog_number + 1)
+              ORDER BY v.catalog_number DESC
+              LIMIT 1),
+             1)",
         id,
     )
     .execute(&mut **transaction)
@@ -233,12 +254,46 @@ fn summary(row: &Row) -> Result<MusicWorkSummary, AppError> {
     })
 }
 
+fn detailed(row: DetailRow) -> Result<MusicWork, AppError> {
+    let id = row.id;
+    let invalid = |what: &str| AppError::Unexpected(format!("music work {id} has an invalid {what}"));
+    let details = WorkDetails {
+        subtitle: row
+            .subtitle
+            .map(|text| Subtitle::parse(&text))
+            .transpose()
+            .map_err(|_| invalid("subtitle"))?,
+        year: row
+            .year
+            .map(|year| Year::new(i64::from(year)))
+            .transpose()
+            .map_err(|_| invalid("year"))?,
+        background: row
+            .background
+            .map(|text| Prose::parse(&text))
+            .transpose()
+            .map_err(|_| invalid("background"))?,
+        interpretation: row
+            .interpretation
+            .map(|text| Prose::parse(&text))
+            .transpose()
+            .map_err(|_| invalid("interpretation"))?,
+    };
+    let summary = summary(&Row {
+        id,
+        title: row.title,
+        version_count: row.version_count,
+        revision: row.revision,
+    })?;
+    Ok(MusicWork { summary, details })
+}
+
 impl MusicWorkRepository for PgMusicWorkRepository {
     fn list(&self, after: Option<MusicWorkId>, count: usize) -> PortFuture<'_, Vec<MusicWorkSummary>> {
         Box::pin(self.fetch(after, count))
     }
 
-    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWork> {
         Box::pin(one(&self.pool, id.as_uuid()))
     }
 
@@ -256,9 +311,10 @@ impl MusicWorkRepository for PgMusicWorkRepository {
         id: MusicWorkId,
         revision: Revision,
         title: &'a WorkTitle,
+        details: &'a WorkDetails,
         event: AuditEvent,
-    ) -> PortFuture<'a, MusicWorkSummary> {
-        Box::pin(self.rename(id, revision, title, event))
+    ) -> PortFuture<'a, MusicWork> {
+        Box::pin(self.save(id, revision, title, details, event))
     }
 }
 

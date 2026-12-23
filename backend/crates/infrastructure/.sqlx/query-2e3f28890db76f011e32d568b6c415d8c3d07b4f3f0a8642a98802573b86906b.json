@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO version (music_work_id, catalog_number)\n         SELECT $1, coalesce(\n             (SELECT v.catalog_number + 1 FROM version v\n              WHERE v.catalog_number < 2147483647\n                  AND NOT EXISTS (SELECT 1 FROM version n WHERE n.catalog_number = v.catalog_number + 1)\n              ORDER BY v.catalog_number DESC\n              LIMIT 1),\n             1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2e3f28890db76f011e32d568b6c415d8c3d07b4f3f0a8642a98802573b86906b"
+}

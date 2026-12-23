@@ -54,6 +54,7 @@ export const identityGateway = (
       answered(client.GET("/api/v1/sign-in-methods"), (data) => ({
         signInLink: data.sign_in_link,
       })),
+    currentRole: () => answered(client.GET("/api/v1/me"), (data) => data.role),
     requestSignInLink: (email, app) =>
       done(
         client.POST("/api/v1/sign-in-links", {

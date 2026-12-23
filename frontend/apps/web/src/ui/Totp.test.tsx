@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { IdentityActions } from "./routes";
+import { refusedMembership } from "./testMembership";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -51,6 +52,8 @@ const show = async ({
         get: unexpected,
         create: unexpected,
         update: unexpected,
+        version: { get: unexpected, update: unexpected },
+        role: unexpected,
         scoreFiles: {
           versions: unexpected,
           upload: unexpected,
@@ -63,6 +66,7 @@ const show = async ({
         },
       },
       totp: { ...gateway, ...totp },
+      membership: refusedMembership,
       identity: {
         setPassword: unexpected,
         signIn: () => ok("needsCode" as const),

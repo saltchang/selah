@@ -1,9 +1,13 @@
 import type { SavedMusicWork } from "@selah/core/application/offline";
+import { undescribedVersion, type Version } from "@selah/core/domain/version";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
 import { indexedDbStorage } from "./storage";
 
-const version = (fileIds: readonly string[]) => ({
+const version = (fileIds: readonly string[]): Version => ({
+  ...undescribedVersion,
+  kind: "recording",
+  key: "Bb",
   id: "v1",
   catalogNumber: 1,
   scoreFiles: fileIds.map((id) => ({
@@ -69,6 +73,19 @@ describe("indexedDbStorage", () => {
     });
     const file = await storage.scoreFile("f2");
     expect(file.ok && [...new Uint8Array(file.value)]).toEqual([4]);
+  });
+
+  it("fills in the fields that a copy from before they existed lacks", async () => {
+    const storage = freshStorage();
+    const old = { id: "v1", catalogNumber: 1, scoreFiles: [] } as const;
+    const { work } = saved([]);
+
+    await storage.save({ work, versions: [old as unknown as Version] }, []);
+
+    expect(await storage.works()).toEqual({
+      ok: true,
+      value: [{ work, versions: [{ ...undescribedVersion, ...old }] }],
+    });
   });
 
   it("deletes everything on clear", async () => {

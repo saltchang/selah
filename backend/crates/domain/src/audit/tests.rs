@@ -13,9 +13,15 @@ fn each_action_has_its_own_name() {
         AuditAction::TotpEnabled,
         AuditAction::TotpDisabled,
         AuditAction::RecoveryCodesRegenerated,
+        AuditAction::InvitationCreated,
+        AuditAction::InvitationRevoked,
+        AuditAction::InvitationResent,
+        AuditAction::InvitationLinkCreated,
+        AuditAction::InvitationAccepted,
         AuditAction::MusicWorkCreated,
         AuditAction::MusicWorkUpdated,
         AuditAction::ScoreFileUploaded,
+        AuditAction::VersionUpdated { renumbered: None },
     ]
     .map(AuditAction::as_str);
     assert_eq!(
@@ -31,9 +37,15 @@ fn each_action_has_its_own_name() {
             "totp.enabled",
             "totp.disabled",
             "recovery_codes.regenerated",
+            "invitation.created",
+            "invitation.revoked",
+            "invitation.resent",
+            "invitation.link_created",
+            "invitation.accepted",
             "music_work.created",
             "music_work.updated",
-            "score_file.uploaded"
+            "score_file.uploaded",
+            "version.updated"
         ]
     );
 }

@@ -2,8 +2,8 @@ use std::ops::Range;
 use std::time::{Duration, SystemTime};
 
 use domain::audit::{AuditAction, AuditEvent};
-use domain::library::{ContentHash, SCORE_FILE_MAX_BYTES, ScoreFile, ScoreFormat, ScoreType, VersionSummary};
-use domain::shared::{Actor, MusicWorkId, ScoreFileId, VersionId};
+use domain::library::{ContentHash, SCORE_FILE_MAX_BYTES, ScoreFile, ScoreFormat, ScoreType};
+use domain::shared::{Actor, ScoreFileId, VersionId};
 
 use crate::clock::Clock;
 use crate::error::{AppError, PortFuture};
@@ -80,8 +80,6 @@ pub trait ScoreFileRepository: Send + Sync {
     ) -> PortFuture<'a, ScoreFile>;
     /// Fails with `AppError::NotFound` when no score file has the ID.
     fn find(&self, id: ScoreFileId) -> PortFuture<'_, ScoreFile>;
-    /// The work's versions in catalog number order. Fails with `AppError::NotFound` when no work has the ID.
-    fn versions(&self, work: MusicWorkId) -> PortFuture<'_, Vec<VersionSummary>>;
     /// Marks each stored file that no score file uses as unused at `now`, then deletes from the store each file that
     /// has been unused since `unused_before`. Resolves to the number of files it deleted.
     fn sweep<'a>(
@@ -154,18 +152,6 @@ pub async fn read_score_file(
     range: Range<u64>,
 ) -> Result<Box<dyn ByteStream>, AppError> {
     store.read(file.hash, range).await
-}
-
-/// Lists the versions of a music work with their score files.
-///
-/// # Errors
-///
-/// Returns `AppError::NotFound` when no work has the ID, or the repository's error.
-pub async fn list_versions(
-    repository: &dyn ScoreFileRepository,
-    work: MusicWorkId,
-) -> Result<Vec<VersionSummary>, AppError> {
-    repository.versions(work).await
 }
 
 /// Deletes the staged files older than `STAGED_FILE_RETENTION` and the stored files that no score file has used for

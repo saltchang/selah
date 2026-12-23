@@ -158,6 +158,10 @@ impl Mailer for InMemory {
         };
         Box::pin(async move { result })
     }
+
+    fn send_invitation<'a>(&'a self, _: &'a Email, _: &'a Token, _: Locale) -> PortFuture<'a, ()> {
+        self.respond(|_| ())
+    }
 }
 
 impl TokenSource for InMemory {

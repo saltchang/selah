@@ -26,12 +26,16 @@ export const setupLink = (email: string): string =>
     .split("\n")
     .at(-1) ?? "";
 
+/** Runs SQL as the superuser, for a state that no page or command sets, such as an expired link. */
+export const runSql = (sql: string): void => {
+  execSync(psql, { cwd: repoRoot, input: sql });
+};
+
 /** Revokes every session of the member with this email, as a member who removes a device will. */
 export const revokeSessions = (email: string): void => {
-  execSync(psql, {
-    cwd: repoRoot,
-    input: `UPDATE session SET revoked_at = now() WHERE member_id = (SELECT id FROM member WHERE email = '${email}');`,
-  });
+  runSql(
+    `UPDATE session SET revoked_at = now() WHERE member_id = (SELECT id FROM member WHERE email = '${email}');`,
+  );
 };
 
 export const setPassword = async (page: Page, link: string): Promise<void> => {

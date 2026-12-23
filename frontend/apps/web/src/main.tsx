@@ -1,6 +1,7 @@
 import {
   authorizeApp,
   finishSignIn,
+  currentRole,
   listSignInProviders,
   requestSignInLink,
   setPassword,
@@ -20,22 +21,30 @@ import {
   listVersions,
   uploadScoreFile,
 } from "@selah/core/application/scoreFile";
+import { getVersion, updateVersion } from "@selah/core/application/version";
 import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { hydrate } from "./ui/hydrate";
 import { appLinkFor } from "./infrastructure/appSignIn";
+import { copyText } from "./infrastructure/clipboard";
 import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
+import { memberGateway } from "./infrastructure/member";
 import {
   scoreFileContent,
   scoreFileReader,
   scoreFileWriter,
 } from "./infrastructure/scoreFile";
 import { forgettingRevokedSession } from "./infrastructure/problem";
+import { versionReader, versionWriter } from "./infrastructure/version";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
-import { setupTokenOf, signInLinkTokenOf } from "./infrastructure/setupLink";
+import {
+  invitationTokenOf,
+  setupTokenOf,
+  signInLinkTokenOf,
+} from "./infrastructure/setupLink";
 import { totpGateway } from "./infrastructure/totp";
 import { signInPageOf } from "./ui/signInPage";
 import { webApp } from "./ui/App";
@@ -47,8 +56,9 @@ await activate(offer?.locale ?? pickLocale(navigator.languages));
 
 const setupToken = setupTokenOf(window.location);
 const signInLinkToken = signInLinkTokenOf(window.location);
+const invitationToken = invitationTokenOf(window.location);
 // The token stays in memory only, so the address bar and the history do not keep it.
-if (setupToken !== null || signInLinkToken !== null)
+if ((setupToken ?? signInLinkToken ?? invitationToken) !== null)
   window.history.replaceState(null, "", window.location.pathname);
 
 const origin = window.location.origin;
@@ -57,7 +67,7 @@ const apiFetch = forgettingRevokedSession(fetch, storage.clear);
 const gateway = identityGateway(origin, apiFetch);
 const reader = musicWorkReader(origin, apiFetch);
 const writer = musicWorkWriter(origin, apiFetch);
-const versionReader = scoreFileReader(origin, apiFetch);
+const versionsReader = scoreFileReader(origin, apiFetch);
 const content = scoreFileContent(origin, apiFetch);
 // The service worker keeps the app shell, so the web client opens without a connection (docs/architecture/architecture.md#離線).
 if (import.meta.env.PROD) void navigator.serviceWorker?.register("/sw.js");
@@ -67,13 +77,18 @@ const app = await webApp({
     get: getMusicWork(reader),
     create: createMusicWork(writer),
     update: updateMusicWork(writer),
+    version: {
+      get: getVersion(versionReader(origin, apiFetch)),
+      update: updateVersion(versionWriter(origin, apiFetch)),
+    },
+    role: currentRole(gateway),
     scoreFiles: {
-      versions: listVersions(versionReader),
+      versions: listVersions(versionsReader),
       upload: uploadScoreFile(scoreFileWriter(origin, apiFetch)),
       read: pdfScoreReader(content),
     },
     offline: {
-      save: saveMusicWork(versionReader, content, storage),
+      save: saveMusicWork(versionsReader, content, storage),
       works: storage.works,
       scoreFiles: {
         versions: savedVersions(storage),
@@ -83,6 +98,11 @@ const app = await webApp({
     },
   },
   totp: totpGateway(origin, apiFetch),
+  membership: {
+    members: memberGateway(origin, () => Promise.resolve(origin), apiFetch),
+    copy: copyText,
+    invitationToken,
+  },
   identity: {
     setPassword: setPassword(gateway),
     signIn: signIn(gateway),

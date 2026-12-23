@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
+import { canChangeMusicWorks } from "../domain/role";
 import type { IdentityGateway } from "./identity";
 import {
   authorizeApp,
   finishSignIn,
+  currentRole,
   listSignInProviders,
   requestSignInLink,
   setPassword,
@@ -52,6 +54,10 @@ const recording = (result: Result<null>) => {
     signInMethods: () => {
       calls.push(["signInMethods"]);
       return Promise.resolve({ ok: true, value: { signInLink: true } });
+    },
+    currentRole: () => {
+      calls.push(["currentRole"]);
+      return Promise.resolve({ ok: true, value: "editor" });
     },
     requestSignInLink: answer("requestSignInLink"),
     signInWithLink: (token) => {
@@ -144,6 +150,22 @@ test("lists the configured providers through the gateway", async () => {
     value: ["google"],
   });
   expect(calls).toEqual([["signInProviders"]]);
+});
+
+test("reads the member's role through the gateway", async () => {
+  const { calls, gateway } = recording({ ok: true, value: null });
+
+  expect(await currentRole(gateway)()).toEqual({ ok: true, value: "editor" });
+  expect(calls).toEqual([["currentRole"]]);
+});
+
+test.each([
+  ["administrator", true],
+  ["editor", true],
+  ["contributor", false],
+  ["viewer", false],
+] as const)("says whether the role %s changes music works", (role, can) => {
+  expect(canChangeMusicWorks(role)).toBe(can);
 });
 
 const app = { codeChallenge: "c".repeat(43), state: "s1" };

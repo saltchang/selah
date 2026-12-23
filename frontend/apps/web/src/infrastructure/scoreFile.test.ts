@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { undescribedVersion } from "@selah/core/domain/version";
 import {
   scoreFileContent,
   scoreFileReader,
@@ -26,7 +27,7 @@ afterEach(() => vi.unstubAllGlobals());
 const item = { id: "f1", score_type: "staff", format: "pdf", size: 1867 };
 const scoreFile = { id: "f1", scoreType: "staff", format: "pdf", size: 1867 };
 
-test("reads the versions of a work with their score files", async () => {
+test("reads the versions of a work from a server that sends only their numbers and score files", async () => {
   respond(200, {
     items: [{ id: "v1", catalog_number: 7, score_files: [item] }],
   });
@@ -35,7 +36,14 @@ test("reads the versions of a work with their score files", async () => {
 
   expect(result).toEqual({
     ok: true,
-    value: [{ id: "v1", catalogNumber: 7, scoreFiles: [scoreFile] }],
+    value: [
+      {
+        ...undescribedVersion,
+        id: "v1",
+        catalogNumber: 7,
+        scoreFiles: [scoreFile],
+      },
+    ],
   });
   const [request] = vi.mocked(fetch).mock.calls[0] as [Request];
   expect(request.url).toBe("http://selah.test/api/v1/music-works/w1/versions");

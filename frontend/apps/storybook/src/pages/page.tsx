@@ -3,6 +3,7 @@
 import { activate, pickLocale } from "@selah/i18n";
 import type { ReactNode } from "react";
 import { screen } from "storybook/test";
+import type { Membership } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
 import { MemberActions } from "web/ui/MemberActions";
 
@@ -18,6 +19,31 @@ export const fails = () =>
     ok: false as const,
     error: { kind: "unexpected" as const },
   });
+
+/** The membership of a page that does not use it. */
+export const membership: Membership = {
+  members: {
+    members: fails,
+    invitations: fails,
+    invite: fails,
+    revoke: fails,
+    resend: fails,
+    createLink: fails,
+    heldInvitation: fails,
+    accept: fails,
+  },
+  copy: () => Promise.resolve(false),
+  invitationToken: null,
+};
+
+/** The TOTP actions of a page that does not use them. */
+export const totp = {
+  status: fails,
+  enrol: fails,
+  activate: fails,
+  deactivate: fails,
+  regenerateRecoveryCodes: fails,
+};
 
 const withShell = (Story: () => ReactNode) => (
   <Shell onUnauthenticated={nothing} actions={null}>

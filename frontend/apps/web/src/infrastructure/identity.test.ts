@@ -149,6 +149,26 @@ test("reads whether the deployment offers a sign-in link", async () => {
   });
 });
 
+test("reads the role of the signed-in member", async () => {
+  respond(200, { role: "editor" });
+
+  expect(await gateway().currentRole()).toEqual({ ok: true, value: "editor" });
+  expect(await sent()).toEqual({
+    method: "GET",
+    url: "http://selah.test/api/v1/me",
+    body: null,
+  });
+});
+
+test("returns the error when the role cannot be read", async () => {
+  respond(503, { request_id: "r1" });
+
+  expect(await gateway().currentRole()).toEqual({
+    ok: false,
+    error: { kind: "unavailable", requestId: "r1" },
+  });
+});
+
 test("sends the email to request a sign-in link", async () => {
   respond(202);
 

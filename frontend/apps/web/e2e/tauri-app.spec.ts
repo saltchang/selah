@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { setPassword, setupLink, signIn } from "./admin";
 import { enableTotp, enterCode } from "./totp";
+import { invitationPath } from "./membership";
 
 // The Linux build of the Tauri App, which tauri-driver starts. Without it, as in `pnpm e2e`, this test is skipped.
 const application = process.env["SELAH_APP"];
@@ -69,8 +70,29 @@ const startApp = async () => {
     const [element] = await find(css);
     return `${session}/element/${element?.[elementKey] ?? ""}`;
   };
+  // The driver cannot click in the side panel while it slides in.
+  const panelIsOpen = async () =>
+    expect
+      .poll(() =>
+        webDriver("POST", `${session}/execute/sync`, {
+          script:
+            "const panel = document.querySelector('[role=dialog]'); return panel !== null && Math.round(panel.getBoundingClientRect().right) <= innerWidth;",
+          args: [],
+        }),
+      )
+      .toBe(true);
   return {
     find,
+    panelIsOpen,
+    /** Opens a path of the App's own webview, which has no address bar. */
+    open: async (path: string) => {
+      const url = (await webDriver("GET", `${session}/url`)) as string;
+      await webDriver("POST", `${session}/url`, {
+        url: new URL(path, url).href,
+      });
+    },
+    valueOf: async (css: string) =>
+      webDriver("GET", `${await one(css)}/property/value`),
     type: async (css: string, text: string) =>
       webDriver("POST", `${await one(css)}/value`, { text }),
     click: async (css: string) =>
@@ -114,40 +136,59 @@ const atSignIn = async (app: Readonly<Awaited<ReturnType<typeof startApp>>>) =>
 const allowApp = async (page: Page) =>
   page.getByRole("button", { name: "允許 App 登入" }).click();
 
+/** Asks for a sign-in in a new App, and ends its process as Android does while the member uses the browser. */
+const openSignInPage = async () => {
+  const app = await startApp();
+  try {
+    await app.type("input[name=url]", server);
+    await app.click("form button");
+    await expect
+      .poll(async () => (await app.find("input[name=url]")).length)
+      .toBe(0);
+    await app.click("form button");
+    await expect.poll(lastOpened).toContain(`${server}/app-sign-in#`);
+  } catch (error) {
+    await app.attachScreen();
+    throw error;
+  } finally {
+    await app.quit();
+  }
+};
+
+/** A new process of the App opens at the sign-in screen, with no works on it. */
+const opensSignedOut = async () => {
+  const app = await startApp();
+  try {
+    await atSignIn(app);
+    expect(await app.find("main li")).toHaveLength(0);
+  } catch (error) {
+    await app.attachScreen();
+    throw error;
+  } finally {
+    await app.quit();
+  }
+};
+
 test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs a member with TOTP in to the Tauri App in the system browser after the App's process ended, and signs out", async ({
+test("signs a member with TOTP in to the Tauri App in the system browser after the App's process ended, opens a work and the membership pages, and signs out", async ({
   page,
 }: {
   readonly page: Page;
 }) => {
-  // Starting the App three times, two sign-ins and the hand-over of the link take longer than the default 30 seconds.
+  // Starting the App three times, three sign-ins and the hand-over of the link take longer than the default 30 seconds.
   test.setTimeout(240_000);
   await setPassword(page, setupLink(email));
+  // This session belongs to the host of baseURL, so the browser still has none for the server that the App calls.
   await signIn(page, email);
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  const invited = `e2e-app-invited-${Date.now()}@selah.test`;
+  const invitation = await invitationPath(page, invited);
   const totp = await enableTotp(page);
-  await page.getByRole("button", { name: "登出" }).click();
-  await expect(page.getByRole("heading", { name: "登入" })).toBeVisible();
-  const first = await startApp();
-  try {
-    await first.type("input[name=url]", server);
-    await first.click("form button");
-    await expect
-      .poll(async () => (await first.find("input[name=url]")).length)
-      .toBe(0);
-    await first.click("form button");
-    await expect.poll(lastOpened).toContain(`${server}/app-sign-in#`);
-  } catch (error) {
-    await first.attachScreen();
-    throw error;
-  } finally {
-    // As Android does while the member uses the browser, the App's process ends before the deep link comes back.
-    await first.quit();
-  }
 
+  await openSignInPage();
   await page.goto(lastOpened());
   await signIn(page, email);
   await enterCode(page, await totp.nextCode());
@@ -166,6 +207,33 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
     expect(handOver.status).toBe(0);
     await expect.poll(async () => (await app.find("main li")).length).toBe(50);
 
+    await app.click("main li a");
+    await expect
+      .poll(async () => (await app.find("[role=dialog] article li")).length)
+      .toBe(4);
+
+    await app.panelIsOpen();
+    await app.click("[role=dialog] article li a");
+    // The first list has the key, the time signature and the BPM, and the second one the other three fields.
+    await expect
+      .poll(async () => (await app.find("[role=dialog] article dd")).length)
+      .toBe(6);
+    await app.panelIsOpen();
+    await app.click("[role=dialog] .selah-page-bar-actions button:last-child");
+    await expect
+      .poll(async () => (await app.find("[role=dialog]")).length)
+      .toBe(0);
+    await app.click('header a[href="/admin/members"]');
+    // The members and the invitations each have a table with at least one row.
+    await expect
+      .poll(async () => (await app.find("table:has(tbody tr)")).length, {
+        timeout: 30_000,
+      })
+      .toBe(2);
+    await app.open(invitation);
+    expect(await app.valueOf("input[name=email]")).toBe(invited);
+    await app.open("/");
+
     await app.click("header form button");
     await atSignIn(app);
     expect(await app.find("main li")).toHaveLength(0);
@@ -176,14 +244,5 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
     await app.quit();
   }
 
-  const again = await startApp();
-  try {
-    await atSignIn(again);
-    expect(await again.find("main li")).toHaveLength(0);
-  } catch (error) {
-    await again.attachScreen();
-    throw error;
-  } finally {
-    await again.quit();
-  }
+  await opensSignedOut();
 });

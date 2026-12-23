@@ -108,6 +108,25 @@ async fn the_mail_holds_the_sign_in_link_once_in_each_language() {
 }
 
 #[tokio::test]
+async fn the_invitation_mail_holds_the_link_in_the_language_of_the_church() {
+    let (port, messages) = fake_smtp_server(None).await;
+    let link = format!("https://selah.example.org/invitation#token={}", "ab".repeat(32));
+
+    for locale in [Locale::En, Locale::ZhHantTw] {
+        mailer(port).send_invitation(&member(), &token(), locale).await.unwrap();
+    }
+
+    let messages = messages.lock().unwrap();
+    let [english, chinese] = messages.as_slice() else {
+        panic!("{messages:?}");
+    };
+    assert_eq!(english.matches(&link).count(), 1, "{english}");
+    assert!(english.contains("Subject: selah invitation"), "{english}");
+    assert!(english.contains("within 7 days"), "{english}");
+    assert!(!chinese.contains("within 7 days"), "{chinese}");
+}
+
+#[tokio::test]
 async fn a_message_refused_for_now_is_unavailable_and_the_error_holds_no_email() {
     let (port, _) = fake_smtp_server(Some(b"451 4.2.0 <member@example.org>: try again later\r\n")).await;
 

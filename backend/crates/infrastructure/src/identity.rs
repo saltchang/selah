@@ -1,3 +1,4 @@
+mod membership;
 mod openid;
 mod password;
 mod sign_in_link;
@@ -16,6 +17,7 @@ use domain::shared::{Actor, MemberId, Role};
 use sqlx::PgPool;
 use time::OffsetDateTime;
 
+pub use membership::PgMemberStore;
 pub use openid::{OpenIdClient, OpenIdSettings};
 pub use password::Argon2Hasher;
 pub use token::RandomTokens;

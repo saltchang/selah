@@ -90,6 +90,21 @@ impl JobId {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct InvitationId(Uuid);
+
+impl InvitationId {
+    #[must_use]
+    pub const fn new(id: Uuid) -> Self {
+        Self(id)
+    }
+
+    #[must_use]
+    pub const fn as_uuid(self) -> Uuid {
+        self.0
+    }
+}
+
 /// A member's permission role, which decides what the member may do (docs/architecture/security.md#角色與權限).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
@@ -116,6 +131,31 @@ impl Role {
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|role| role.as_str() == name)
+    }
+}
+
+/// A language that selah writes to members in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Locale {
+    ZhHantTw,
+    En,
+}
+
+impl Locale {
+    const ALL: [Self; 2] = [Self::ZhHantTw, Self::En];
+
+    /// The BCP 47 tag, which the database stores.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ZhHantTw => "zh-Hant-TW",
+            Self::En => "en",
+        }
+    }
+
+    #[must_use]
+    pub fn parse(tag: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|locale| locale.as_str() == tag)
     }
 }
 

@@ -70,7 +70,10 @@ async fn lists_every_migration_before_the_first_run(pool: PgPool) {
             "7_score file",
             "8_app",
             "9_session revocation",
-            "10_totp",
+            "10_music work details",
+            "11_invitation",
+            "12_version details",
+            "13_totp",
         ]
         .map(str::to_owned)
     );

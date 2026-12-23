@@ -3,6 +3,7 @@ import type {
   SavedMusicWork,
 } from "@selah/core/application/offline";
 import type { Result } from "@selah/core/application/result";
+import { undescribedVersion } from "@selah/core/domain/version";
 
 const works = "works";
 const scoreFiles = "score-files";
@@ -50,6 +51,12 @@ const transaction = async <T>(
   }
 };
 
+/** A copy that the device saved before versions had more than a number and score files lacks their other fields. */
+const described = ({ work, versions }: SavedMusicWork): SavedMusicWork => ({
+  work,
+  versions: versions.map((version) => ({ ...undescribedVersion, ...version })),
+});
+
 const fileIdsOf = (saved: SavedMusicWork | undefined): readonly string[] =>
   saved?.versions.flatMap((version) =>
     version.scoreFiles.map(({ id }) => id),
@@ -79,7 +86,7 @@ export const indexedDbStorage = (
   works: () =>
     transaction(factory, "readonly", (store) => {
       const all = store(works).getAll();
-      return () => all.result as SavedMusicWork[];
+      return () => (all.result as SavedMusicWork[]).map(described);
     }),
   scoreFile: async (fileId) => {
     const read = await transaction(factory, "readonly", (store) => {

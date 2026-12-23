@@ -3,37 +3,9 @@ import type {
   ScoreFileReader,
   ScoreFileWriter,
 } from "@selah/core/application/scoreFile";
-import type { ScoreFile, Version } from "@selah/core/domain/scoreFile";
-import { createApiClient, type Fetch, type Schemas } from "@selah/api-client";
+import { createApiClient, type Fetch } from "@selah/api-client";
 import { failure, unreachable } from "./problem";
-
-const toScoreFile = ({
-  id,
-  score_type,
-  format,
-  size,
-}: Readonly<Schemas["ScoreFileItem"]>): ScoreFile => ({
-  id,
-  scoreType: score_type,
-  format,
-  size,
-});
-
-type VersionItem = Readonly<
-  Omit<Schemas["Version"], "score_files"> & {
-    score_files: readonly Readonly<Schemas["ScoreFileItem"]>[];
-  }
->;
-
-const toVersion = ({
-  id,
-  catalog_number,
-  score_files,
-}: VersionItem): Version => ({
-  id,
-  catalogNumber: catalog_number,
-  scoreFiles: score_files.map(toScoreFile),
-});
+import { toScoreFile, toVersion } from "./version";
 
 /** Downloads the bytes of a score file. */
 export const scoreFileContent = (

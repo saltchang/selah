@@ -1,5 +1,5 @@
 import type { AppErrorKind } from "@selah/core/application/result";
-import type { Version } from "@selah/core/domain/scoreFile";
+import { undescribedVersion, type Version } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
 import {
   cleanup,
@@ -8,9 +8,10 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { ScoreFileActions } from "./ScoreFiles";
+import { refusedMembership } from "./testMembership";
 
 const failing = (kind: AppErrorKind) => () =>
   Promise.resolve({ ok: false as const, error: { kind } });
@@ -22,6 +23,7 @@ const pdf = {
   size: 1867,
 } as const;
 const version = (scoreFiles: Version["scoreFiles"]): Version => ({
+  ...undescribedVersion,
   id: "v1",
   catalogNumber: 7,
   scoreFiles,
@@ -55,6 +57,11 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
         get: failing("unexpected"),
         create: failing("unexpected"),
         update: failing("unexpected"),
+        version: {
+          get: failing("unexpected"),
+          update: failing("unexpected"),
+        },
+        role: () => Promise.resolve({ ok: true, value: "viewer" }),
         scoreFiles: {
           versions: listed([version([pdf])]),
           upload: failing("unexpected"),
@@ -78,6 +85,7 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
         deactivate: failing("unexpected"),
         regenerateRecoveryCodes: failing("unexpected"),
       },
+      membership: refusedMembership,
       identity: {
         setPassword: failing("unexpected"),
         signIn: failing("unexpected"),
@@ -119,6 +127,8 @@ const upload = async (name: string, bytes = "%PDF-1.7", type = "lead") => {
   fireEvent.submit(form);
 };
 
+// The first import of a lazy page can take longer than the 1 second that findBy waits.
+beforeAll(() => import("./MusicWorkList"));
 beforeEach(() => activate("zh-Hant-TW"));
 afterEach(cleanup);
 

@@ -1,3 +1,4 @@
+import type { Role } from "../domain/role";
 import type { OfflineStorage } from "./offline";
 import type { Result } from "./result";
 
@@ -40,6 +41,8 @@ export interface IdentityGateway {
   readonly authorizeApp: (codeChallenge: string) => Promise<Result<string>>;
   readonly signInProviders: () => Promise<Result<readonly SignInProvider[]>>;
   readonly signInMethods: () => Promise<Result<SignInMethods>>;
+  /** Returns the role of the signed-in member. */
+  readonly currentRole: () => Promise<Result<Role>>;
   /** The server keeps `app` for the browser that uses the link. */
   readonly requestSignInLink: (
     email: string,
@@ -93,6 +96,10 @@ export const listSignInProviders =
 export const signInMethods =
   (gateway: IdentityGateway) => (): Promise<Result<SignInMethods>> =>
     gateway.signInMethods();
+
+export const currentRole =
+  (gateway: IdentityGateway) => (): Promise<Result<Role>> =>
+    gateway.currentRole();
 
 export const requestSignInLink =
   (gateway: IdentityGateway) =>

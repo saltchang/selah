@@ -2,10 +2,11 @@ use std::sync::Mutex;
 
 use domain::audit::AuditEvent;
 use domain::identity::{CodeChallenge, CodeVerifier, Email, SIGN_IN_ATTEMPT_LIFETIME, Token, TokenHash};
-use domain::shared::MemberId;
+use domain::shared::{Actor, Locale, MemberId, Role};
 use uuid::Uuid;
 
 use super::*;
+use crate::identity::tests::InMemory;
 use crate::identity::{FirstFactor, Mailer, SignInLinkStore, TokenSource};
 use crate::tests::block_on;
 
@@ -20,6 +21,7 @@ enum Row {
 #[derive(Default)]
 struct State {
     jobs: Vec<(Row, u32)>,
+    kind: Option<Job>,
     errors: Vec<String>,
     mail_failures: u32,
     mail_refused: bool,
@@ -70,12 +72,14 @@ impl JobQueue for Fake {
                 .jobs
                 .iter()
                 .position(|(row, _)| matches!(row, Row::Due(at) if *at <= now))?;
+            let sign_in_link = Job::SendSignInLink(SignInAttemptId::new(Uuid::nil()));
+            let job = state.kind.unwrap_or(sign_in_link);
             let (row, tries) = &mut state.jobs[index];
             *row = Row::Due(lease_until);
             *tries += 1;
             Some(ClaimedJob {
                 id: job_id(index),
-                job: Job::SendSignInLink(SignInAttemptId::new(Uuid::nil())),
+                job,
                 tries: *tries,
             })
         })
@@ -124,8 +128,8 @@ impl SignInLinkStore for Fake {
     }
 }
 
-impl Mailer for Fake {
-    fn send_sign_in_link<'a>(&'a self, _: &'a Email, _: &'a Token) -> PortFuture<'a, ()> {
+impl Fake {
+    fn mail(&self) -> PortFuture<'static, ()> {
         let mut state = self.state.lock().unwrap();
         if state.mail_refused {
             return ready(Err(AppError::Unexpected("refused".to_owned())));
@@ -136,6 +140,16 @@ impl Mailer for Fake {
         }
         state.sent += 1;
         ready(Ok(()))
+    }
+}
+
+impl Mailer for Fake {
+    fn send_sign_in_link<'a>(&'a self, _: &'a Email, _: &'a Token) -> PortFuture<'a, ()> {
+        self.mail()
+    }
+
+    fn send_invitation<'a>(&'a self, _: &'a Email, _: &'a Token, _: Locale) -> PortFuture<'a, ()> {
+        self.mail()
     }
 }
 
@@ -167,7 +181,51 @@ fn worker_with_one_job(mail_failures: u32) -> (Worker, Arc<Fake>) {
         state.mail_failures = mail_failures;
     }
     let links = SignInLinks::new(fake.clone(), fake.clone(), fake.clone(), fake.clone());
-    (Worker::new(fake.clone(), Arc::new(links), fake.clone()), fake)
+    let ports = Arc::new(InMemory::default());
+    let membership = Membership::new(ports.clone(), Some(fake.clone()), fake.clone(), ports, fake.clone());
+    let worker = Worker::new(fake.clone(), Arc::new(links), Arc::new(membership), fake.clone());
+    (worker, fake)
+}
+
+fn worker_with_an_invitation(mail_failures: u32) -> (Worker, Arc<Fake>) {
+    let (worker, fake) = worker_with_one_job(mail_failures);
+    let admin = Actor {
+        member: MemberId::new(Uuid::nil()),
+        role: Role::Administrator,
+    };
+    let guest = Email::parse("guest@example.org").unwrap();
+    let invitation = block_on(worker.membership.invite(&admin, &guest, Role::Viewer, None)).unwrap();
+    fake.state.lock().unwrap().kind = Some(Job::SendInvitation(invitation.id));
+    (worker, fake)
+}
+
+/// Runs the job at each time it is due, until it is no longer retried.
+fn last_outcome(worker: &Worker, fake: &Fake) -> Outcome {
+    let mut outcome = block_on(worker.run_next()).unwrap();
+    while let Outcome::Retried { at, .. } = outcome {
+        fake.advance_to(at);
+        outcome = block_on(worker.run_next()).unwrap();
+    }
+    outcome
+}
+
+#[test]
+fn an_invitation_that_is_mailed_is_completed() {
+    let (worker, fake) = worker_with_an_invitation(0);
+
+    assert_eq!(block_on(worker.run_next()), Ok(Outcome::Completed));
+    assert_eq!(fake.state.lock().unwrap().sent, 1);
+}
+
+#[test]
+fn an_invitation_that_fails_9_times_in_about_2_hours_is_marked_failed() {
+    let (worker, fake) = worker_with_an_invitation(u32::MAX);
+
+    let outcome = last_outcome(&worker, &fake);
+
+    assert!(matches!(outcome, Outcome::Failed { .. }));
+    assert_eq!(fake.rows(), vec![(Row::Failed, 9)]);
+    assert_eq!(fake.now(), SystemTime::UNIX_EPOCH + 30 * SECOND * 255);
 }
 
 #[test]
@@ -214,11 +272,8 @@ fn a_failed_job_is_retried_after_30_seconds_then_after_a_doubled_delay() {
 #[test]
 fn a_job_that_fails_5_times_before_the_link_expires_is_marked_failed() {
     let (worker, fake) = worker_with_one_job(u32::MAX);
-    let mut outcome = block_on(worker.run_next()).unwrap();
-    while let Outcome::Retried { at, .. } = outcome {
-        fake.advance_to(at);
-        outcome = block_on(worker.run_next()).unwrap();
-    }
+
+    let outcome = last_outcome(&worker, &fake);
 
     assert_eq!(
         outcome,

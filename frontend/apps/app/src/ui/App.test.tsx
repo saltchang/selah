@@ -8,6 +8,7 @@ import {
   screen,
 } from "@testing-library/react";
 import type { LibraryActions } from "web/ui/MusicWorkList";
+import type { Membership } from "web/ui/routes";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { App, type AppConnection } from "./App";
 
@@ -41,6 +42,7 @@ const offline = {
 
 const library = {
   offline,
+  role: () => Promise.resolve({ ok: true, value: "viewer" }),
   list: () =>
     Promise.resolve({
       ok: true,
@@ -70,6 +72,17 @@ const totp: TotpGateway = {
   regenerateRecoveryCodes: unexpected,
 };
 
+const membership = {
+  members: {
+    heldInvitation: () =>
+      Promise.resolve({
+        ok: true,
+        value: { email: "guest@example.com", status: "pending" },
+      }),
+  },
+  invitationToken: "t1",
+} as unknown as Membership;
+
 const signOut = () => Promise.resolve({ ok: true, value: null } as const);
 
 const heading = (name: string) =>
@@ -85,6 +98,7 @@ test("asks for the server URL on the first start", async () => {
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
@@ -109,6 +123,7 @@ test("says how to type the server URL when the Rust process refuses it", async (
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
@@ -132,6 +147,7 @@ test("opens the browser to sign in and shows the music works once the deep link 
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
@@ -145,7 +161,7 @@ test("opens the browser to sign in and shows the music works once the deep link 
 
   await heading("Music works");
   expect(
-    await screen.findByText(/Amazing Grace/, { selector: "p" }),
+    await screen.findByText(/Amazing Grace/, { selector: "a" }),
   ).toBeDefined();
 });
 
@@ -155,13 +171,14 @@ test("shows the music works at once when the member signed in before", async () 
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
   );
 
   expect(
-    await screen.findByText(/Amazing Grace/, { selector: "p" }),
+    await screen.findByText(/Amazing Grace/, { selector: "a" }),
   ).toBeDefined();
 });
 
@@ -171,6 +188,7 @@ test("asks the member to sign in again when the sign-in did not finish", async (
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
@@ -190,6 +208,7 @@ test("says when the App cannot open the browser", async () => {
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
@@ -212,16 +231,17 @@ test("asks for an upgrade of the server when the server's release is too old for
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
   );
 
-  await screen.findByText(/Amazing Grace/, { selector: "p" });
+  await screen.findByText(/Amazing Grace/, { selector: "a" });
   emit("server-outdated");
 
   await heading("The selah server needs an upgrade");
-  expect(screen.queryByText(/Amazing Grace/, { selector: "p" })).toBeNull();
+  expect(screen.queryByText(/Amazing Grace/, { selector: "a" })).toBeNull();
 });
 
 test("asks for an upgrade of the server when the server has no App sign-in at connect", async () => {
@@ -234,6 +254,7 @@ test("asks for an upgrade of the server when the server has no App sign-in at co
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={{ ...outdated.connection, setServer }}
       signOut={signOut}
     />,
@@ -260,6 +281,7 @@ test("asks the member to sign in when the server ends the App session", async ()
     <App
       totp={totp}
       library={ended}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
@@ -279,6 +301,7 @@ test("asks the member to sign in when the server revoked the session", async () 
     <App
       totp={totp}
       library={revoked}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
@@ -293,6 +316,7 @@ test("stops listening to the Rust process when the App closes", async () => {
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
@@ -312,12 +336,13 @@ test("asks for an update of the App when the server's release is newer than the 
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
   );
 
-  await screen.findByText(/Amazing Grace/, { selector: "p" });
+  await screen.findByText(/Amazing Grace/, { selector: "a" });
   emit("app-outdated");
 
   await heading("The App needs an update");
@@ -331,6 +356,7 @@ test("signs the member out and shows the sign-in screen", async () => {
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signingOut}
     />,
@@ -349,6 +375,7 @@ test("stays signed in and says why when the server cannot sign the member out", 
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={() =>
         Promise.resolve({ ok: false, error: { kind: "unavailable" } })
@@ -371,6 +398,7 @@ test("shows the page not found at the URL of a page that only the web client has
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
@@ -387,6 +415,7 @@ test("opens the personal settings of a signed-in member", async () => {
     <App
       totp={totp}
       library={library}
+      membership={membership}
       connection={connection}
       signOut={signOut}
     />,
@@ -398,4 +427,25 @@ test("opens the personal settings of a signed-in member", async () => {
 
   await heading("Personal settings");
   expect(await screen.findByText("Recovery codes left: 8")).toBeDefined();
+});
+
+test("opens an invitation link without a sign-in, and offers no Google sign-in", async () => {
+  window.history.replaceState(null, "", "/invitation");
+  const { connection } = connected();
+  render(
+    <App
+      totp={totp}
+      library={library}
+      membership={membership}
+      connection={connection}
+      signOut={signOut}
+    />,
+  );
+
+  await heading("Accept the invitation");
+  expect((await screen.findByLabelText<HTMLInputElement>(/^Email/)).value).toBe(
+    "guest@example.com",
+  );
+  expect(screen.queryByRole("link", { name: /Google/ })).toBeNull();
+  window.history.replaceState(null, "", "/");
 });

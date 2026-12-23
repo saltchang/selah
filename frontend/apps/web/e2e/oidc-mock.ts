@@ -53,6 +53,7 @@ const idToken = (grant: Grant): string => {
     aud: grant.tamper === "audience" ? "another-client" : clientId,
     sub: `subject-${grant.email}`,
     email: grant.email,
+    name: `Google ${grant.email}`,
     email_verified: true,
     ...(grant.hostedDomain === "" ? {} : { hd: grant.hostedDomain }),
     nonce: grant.tamper === "nonce" ? "another-nonce" : grant.nonce,

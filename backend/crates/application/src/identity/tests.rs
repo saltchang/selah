@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use domain::identity::DisplayName;
 use domain::shared::Role;
 use uuid::Uuid;
 
@@ -39,7 +40,7 @@ pub(super) struct StoredTotp {
 }
 
 #[derive(Default)]
-pub(super) struct State {
+pub(crate) struct State {
     pub(super) members: Vec<(Email, Option<String>)>,
     links: HashMap<TokenHash, (MemberId, SystemTime, bool)>,
     pub(super) sessions: HashMap<TokenHash, Session>,
@@ -49,12 +50,15 @@ pub(super) struct State {
     pub(super) totps: HashMap<MemberId, StoredTotp>,
     pub(super) pending: HashMap<TokenHash, (MemberId, SystemTime)>,
     pub(super) events: Vec<(Option<MemberId>, AuditAction)>,
+    pub(super) invitations: Vec<super::membership::tests::Stored>,
+    pub(super) accepted: Vec<(MemberId, Option<DisplayName>, Role)>,
+    pub(super) acceptance_races: bool,
     pub(super) link_races: bool,
     pub(super) down: bool,
 }
 
 #[derive(Default)]
-pub(super) struct InMemory {
+pub(crate) struct InMemory {
     pub(super) state: Mutex<State>,
     now: Mutex<Duration>,
     pub(super) tokens: AtomicU64,
@@ -338,7 +342,7 @@ fn identity() -> (Identity, Arc<InMemory>) {
     (identity, ports)
 }
 
-pub(super) fn email() -> Email {
+pub(crate) fn email() -> Email {
     Email::parse("admin@example.org").unwrap()
 }
 

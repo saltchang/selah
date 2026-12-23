@@ -8,3 +8,6 @@ export const setupTokenOf = tokenAt("/setup-password");
 
 /** The token of a sign-in link, which the sign-in link mail holds as `/sign-in-link#token=<token>`. */
 export const signInLinkTokenOf = tokenAt("/sign-in-link");
+
+/** The token of an invitation link, which the invitation mail holds as `/invitation#token=<token>`. */
+export const invitationTokenOf = tokenAt("/invitation");

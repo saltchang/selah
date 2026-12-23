@@ -1,5 +1,9 @@
+import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
+import type { MemberGateway } from "@selah/core/application/member";
 import type { TotpGateway } from "@selah/core/application/totp";
+import { Link } from "@selah/ui/Link";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
   createRoute,
@@ -16,6 +20,7 @@ import {
   createContext,
   lazy,
   use,
+  useCallback,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -26,11 +31,16 @@ import * as v from "valibot";
 import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
 import { focusHeading } from "./focusHeading";
 import { MemberActions } from "./MemberActions";
+import type { Message } from "./errors";
+import type { CopyText } from "./Invitations";
 import type { LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
+import { useRole, type CurrentRole } from "./queries";
 import { Shell } from "./Shell";
 import {
+  googleSignIn,
   SignIn,
+  useProviders,
   type ListSignInProviders,
   type RequestSignInLinkAction,
   type SignInAction,
@@ -41,6 +51,7 @@ import {
 import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
 import type { SignOutAction } from "./SignOut";
 import type { FinishSignInAction } from "./TotpStep";
+import { useOnline } from "./useOnline";
 
 export interface SignInScreenProps {
   readonly notice: SignInNotice;
@@ -68,9 +79,18 @@ export interface WebPages {
   readonly offer: SignInOffer | null;
 }
 
+/** What the members' page and the page of an invitation link need. */
+export interface Membership {
+  readonly members: MemberGateway;
+  readonly copy: CopyText;
+  /** The token of the invitation link that opened the client. */
+  readonly invitationToken: string | null;
+}
+
 export interface Client {
   readonly library: LibraryActions;
   readonly totp: TotpGateway;
+  readonly membership: Membership;
   readonly signOut: SignOutAction;
   /** The client's sign-in screen, which a member's URL shows while no member is signed in. */
   readonly SignInScreen: (props: SignInScreenProps) => ReactElement;
@@ -79,6 +99,37 @@ export interface Client {
   /** Null in the Tauri App, which shows the not-found page at the URLs of these pages. */
   readonly web: WebPages | null;
 }
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /**
+     * How many records the member opened in the side panel, one from another, with this one. Closing the panel leaves
+     * them all. Absent on a page.
+     */
+    readonly panel?: number;
+  }
+}
+
+interface LinkOptions {
+  readonly state?: { readonly panel: number };
+  readonly resetScroll?: boolean;
+}
+
+declare module "react-aria-components" {
+  interface RouterConfig {
+    readonly routerOptions: LinkOptions;
+  }
+}
+
+const offlineMessage: Message = /*i18n*/ {
+  id: "offline.status",
+  message: "You are offline. Connect to change music works and versions.",
+};
+
+export const adminOfflineMessage: Message = /*i18n*/ {
+  id: "admin.offline",
+  message: "You are offline. Connect to manage members and invitations.",
+};
 
 interface Session {
   /** Null while the client shows a member's screens. */
@@ -95,22 +146,34 @@ const useSession = (): Session => {
   return session;
 };
 
+/** Starts the session of the member who signed in, without what the client loaded for the member before. */
+const useStartSession = () => {
+  const { signedIn } = useSession();
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    queryClient.clear();
+    signedIn();
+  }, [queryClient, signedIn]);
+};
+
 // Moves the focus to the new screen's heading after a navigation, so a screen reader reads where the member is.
 function FocusOnNavigation() {
   const router = useRouter();
   useEffect(() => {
     // The page the client opens with keeps the focus where it is.
-    let shown = router.state.resolvedLocation?.href;
+    let shown = router.state.resolvedLocation;
     // A screen that loads on its own shows its heading after the navigation resolves.
     const waiting = new MutationObserver(() => {
       if (focusHeading()) waiting.disconnect();
     });
     const unsubscribe = router.subscribe("onResolved", () => {
       waiting.disconnect();
-      const href = router.state.resolvedLocation?.href;
-      const opened = shown === undefined || href === shown;
-      shown = href;
-      if (opened || focusHeading()) return;
+      const next = router.state.resolvedLocation;
+      const opened = shown === undefined || next?.href === shown.href;
+      // The side panel takes the focus when it opens, and gives it back to the link when it closes.
+      const panel = shown?.state.panel ?? next?.state.panel;
+      shown = next;
+      if (opened || panel !== undefined || focusHeading()) return;
       waiting.observe(document.body, { childList: true, subtree: true });
     });
     return () => {
@@ -121,12 +184,55 @@ function FocusOnNavigation() {
   return null;
 }
 
+type PanelLocation = Readonly<{ state: Readonly<{ panel?: number }> }>;
+type PanelNavigation = Readonly<{
+  fromLocation?: PanelLocation;
+  toLocation: PanelLocation;
+}>;
+
+// The side panel of a record opened from another gives the focus back to a link of the closed record, so this gives it
+// to the link that opened the first one.
+function ReturnFocusOnClose() {
+  const router = useRouter();
+  useEffect(() => {
+    let opener: Element | null = null;
+    const isOpening = ({ fromLocation, toLocation }: PanelNavigation) =>
+      fromLocation?.state.panel === undefined &&
+      toLocation.state.panel !== undefined;
+    const giveBack = () => {
+      const link = opener;
+      opener = null;
+      if (document.activeElement !== document.body) return;
+      if (link instanceof HTMLElement) link.focus({ preventScroll: true });
+    };
+    const stopRemembering = router.subscribe(
+      "onBeforeNavigate",
+      (event: PanelNavigation) => {
+        if (isOpening(event)) opener = document.activeElement;
+      },
+    );
+    const stopReturning = router.subscribe(
+      "onResolved",
+      ({ toLocation }: PanelNavigation) => {
+        if (toLocation.state.panel === undefined)
+          requestAnimationFrame(giveBack);
+      },
+    );
+    return () => {
+      stopRemembering();
+      stopReturning();
+    };
+  }, [router]);
+  return null;
+}
+
 // The router restores the scroll position before a screen's data arrives when the client opens on a back navigation,
-// so this scrolls there once the page is tall enough, unless the member scrolls or types first.
+// so this scrolls there once the page is tall enough, unless the member scrolls, presses or types first. It leaves the
+// page as it is under the side panel, which a scroll of the page closes.
 function RestoreScrollOnOpen() {
-  const [savedOnOpen] = useState(
-    useElementScrollRestoration({ getElement: () => window }),
-  );
+  const saved = useElementScrollRestoration({ getElement: () => window });
+  const isPanel = useOpenedRecord() === "panel";
+  const [savedOnOpen] = useState(isPanel ? undefined : saved);
   useEffect(() => {
     if (savedOnOpen === undefined || savedOnOpen.scrollY === 0) return;
     const observer = new ResizeObserver(() => {
@@ -138,13 +244,22 @@ function RestoreScrollOnOpen() {
       stop();
       scrollTo(savedOnOpen.scrollX, savedOnOpen.scrollY);
     });
-    const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    // Assistive technology may send only a click.
+    const inputs = [
+      "wheel",
+      "touchstart",
+      "keydown",
+      "pointerdown",
+      "click",
+    ] as const;
+    // React Aria stops the presses on its buttons and links, so this listens before they do.
+    const first = { capture: true };
     const stop = () => {
       observer.disconnect();
-      for (const input of inputs) removeEventListener(input, stop);
+      for (const input of inputs) removeEventListener(input, stop, first);
     };
     observer.observe(document.body);
-    for (const input of inputs) addEventListener(input, stop, { once: true });
+    for (const input of inputs) addEventListener(input, stop, first);
     return stop;
   }, [savedOnOpen]);
   return null;
@@ -154,8 +269,29 @@ function RestoreScrollOnOpen() {
 const leavesClient = (to: string): boolean =>
   to.startsWith("/api/") || /^[a-z][a-z\d+.-]*:/iu.test(to);
 
+const administration = /*i18n*/ {
+  id: "admin.title",
+  message: "Administration",
+};
+
+function AdminEntry({ role }: { readonly role: CurrentRole }) {
+  const { _ } = useLingui();
+  return useRole(role).data === "administrator" ? (
+    <Link variant="plain" href="/admin/members">
+      {_(administration)}
+    </Link>
+  ) : null;
+}
+
+const usePageOfflineMessage = (isMember: boolean, isManagePage: boolean) => {
+  const online = useOnline();
+  if (online) return undefined;
+  if (isManagePage) return adminOfflineMessage;
+  return isMember ? offlineMessage : undefined;
+};
+
 function Root() {
-  const { signOut, guest } = rootRoute.useRouteContext();
+  const { signOut, guest, library } = rootRoute.useRouteContext();
   const router = useRouter();
   const [signIn, setSignIn] = useState<Session["signIn"]>(
     guest ? { notice: null } : null,
@@ -165,15 +301,22 @@ function Root() {
     signedIn: () => setSignIn(null),
   }));
   const session: Session = { signIn, ...change };
-  const home = useMatch({ from: homeRoute.id, shouldThrow: false });
+  const admin = useMatch({ from: adminMembersRoute.id, shouldThrow: false });
+  const isMember =
+    useMatch({ from: libraryRoute.id, shouldThrow: false }) !== undefined &&
+    signIn === null;
+  const isRecordPage = useOpenedRecord() === "page" && isMember;
+  const isManagePage = admin !== undefined && signIn === null;
+  const pageOfflineMessage = usePageOfflineMessage(isMember, isManagePage);
   const settings = useMatch({ from: settingsRoute.id, shouldThrow: false });
+  const isSettings = settings !== undefined && signIn === null;
 
   return (
     <SessionContext value={session}>
       <DesignSystemRouter
-        navigate={(to) => {
+        navigate={(to, options: LinkOptions | undefined) => {
           if (leavesClient(to)) window.location.assign(to);
-          else void router.navigate({ to });
+          else void router.navigate({ to, ...options });
         }}
         useHref={(to) =>
           leavesClient(to) ? to : router.buildLocation({ to }).href
@@ -181,22 +324,27 @@ function Root() {
       >
         <Shell
           onUnauthenticated={() => session.showSignIn(null)}
+          offlineMessage={pageOfflineMessage}
+          isRecordPage={isRecordPage}
           actions={
-            (home ?? settings) !== undefined && signIn === null ? (
-              <MemberActions
-                linkTo={home === undefined ? "/" : "/settings"}
-                signOut={signOut}
-                onSignedOut={() => session.showSignIn(null)}
-              />
+            isMember || isSettings ? (
+              <>
+                {isMember && <AdminEntry role={library.role} />}
+                <MemberActions
+                  linkTo={isMember ? "/settings" : "/"}
+                  signOut={signOut}
+                  onSignedOut={() => session.showSignIn(null)}
+                />
+              </>
             ) : null
           }
+          isManagePage={isManagePage}
         >
-          <>
-            <Outlet />
-            <FocusOnNavigation />
-            <RestoreScrollOnOpen />
-          </>
+          <Outlet />
         </Shell>
+        <FocusOnNavigation />
+        <ReturnFocusOnClose />
+        <RestoreScrollOnOpen />
       </DesignSystemRouter>
     </SessionContext>
   );
@@ -207,6 +355,10 @@ const NotFound = lazy(() => import("./NotFound"));
 const MusicWorkList = lazy(() => import("./MusicWorkList"));
 const Settings = lazy(() => import("./Settings"));
 const TotpStep = lazy(() => import("./TotpStep"));
+const AdminMembers = lazy(() => import("./AdminMembers"));
+const AcceptInvitation = lazy(() => import("./AcceptInvitation"));
+const MusicWorkDetail = lazy(() => import("./MusicWorkDetail"));
+const VersionDetail = lazy(() => import("./VersionDetail"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
   component: Root,
@@ -220,20 +372,110 @@ const memberRoute = createRoute({
   id: "member",
   component: function Member() {
     const { SignInScreen } = memberRoute.useRouteContext();
-    const { signIn, signedIn } = useSession();
+    const { signIn } = useSession();
+    const startSession = useStartSession();
     return signIn === null ? (
       <Outlet />
     ) : (
-      <SignInScreen notice={signIn.notice} onSignedIn={signedIn} />
+      <SignInScreen notice={signIn.notice} onSignedIn={startSession} />
     );
   },
 });
 
-const homeRoute = createRoute({
+/** How the URL shows a record: in the side panel over the list, as a full page, or not at all. */
+function useOpenedRecord(): "panel" | "page" | null {
+  const record = useMatch({ from: recordRoute.id, shouldThrow: false });
+  if (record === undefined) return null;
+  return record.context.panel > 0 ? "panel" : "page";
+}
+
+// The list and a record share this route, so the list stays as it is under the side panel.
+function Library(): ReactElement {
+  const { library } = libraryRoute.useRouteContext();
+  return (
+    <>
+      {useOpenedRecord() === "page" ? null : (
+        <MusicWorkList library={library} />
+      )}
+      <Outlet />
+    </>
+  );
+}
+
+const libraryRoute = createRoute({
   getParentRoute: () => memberRoute,
+  id: "library",
+  component: Library,
+});
+
+const homeRoute = createRoute({
+  getParentRoute: () => libraryRoute,
   path: "/",
-  component: function Home() {
-    return <MusicWorkList library={homeRoute.useRouteContext().library} />;
+});
+
+const recordRoute = createRoute({
+  getParentRoute: () => libraryRoute,
+  id: "record",
+  // While the code of the detail loads, the list stays in view and keeps the focus, which returns to it on close.
+  wrapInSuspense: true,
+  // The router changes its location before its matches, so a screen that read the location would show the panel as a
+  // page while it closes, and lose the list under it.
+  beforeLoad: ({
+    location,
+  }: {
+    readonly location: { readonly state: { readonly panel?: number } };
+  }) => ({ panel: location.state.panel ?? 0 }),
+});
+
+/** Where the opened record shows, and how it closes: the panel to the list under it, and the page to `parent`. */
+const useRecordPlace = () => {
+  const router = useRouter();
+  const { panel } = recordRoute.useRouteContext();
+  return {
+    presentation: panel > 0 ? ("panel" as const) : ("page" as const),
+    // DetailLayout asks about unsaved changes before it closes the panel, so the blocker does not ask again.
+    close: (parent: string) =>
+      panel > 0
+        ? router.history.go(-panel, { ignoreBlocker: true })
+        : void router.navigate({ to: parent }),
+  };
+};
+
+const workRoute = createRoute({
+  getParentRoute: () => recordRoute,
+  path: "/works/$workId",
+  component: function Work(): ReactElement {
+    const { library } = workRoute.useRouteContext();
+    const { workId } = workRoute.useParams();
+    const { presentation, close } = useRecordPlace();
+    return (
+      <MusicWorkDetail
+        key={workId}
+        id={workId}
+        library={library}
+        presentation={presentation}
+        onClose={() => close("/")}
+      />
+    );
+  },
+});
+
+const versionRoute = createRoute({
+  getParentRoute: () => recordRoute,
+  path: "/versions/$versionId",
+  component: function Version(): ReactElement {
+    const { library } = versionRoute.useRouteContext();
+    const { versionId } = versionRoute.useParams();
+    const { presentation, close } = useRecordPlace();
+    return (
+      <VersionDetail
+        key={versionId}
+        id={versionId}
+        library={library}
+        presentation={presentation}
+        onClose={(workId) => close(workId === null ? "/" : `/works/${workId}`)}
+      />
+    );
   },
 });
 
@@ -260,6 +502,21 @@ function GoHome() {
   }, [navigate]);
   return null;
 }
+
+const adminMembersRoute = createRoute({
+  getParentRoute: () => memberRoute,
+  path: "/admin/members",
+  component: function AdminMembersPage() {
+    const { library, membership } = adminMembersRoute.useRouteContext();
+    const { members, copy } = membership;
+    const { data: role } = useRole(library.role);
+    return role === undefined || role === "administrator" ? (
+      <AdminMembers members={members} copy={copy} />
+    ) : (
+      <GoHome />
+    );
+  },
+});
 
 const appSignInFragment = v.object({
   code_challenge: v.pipe(v.string(), v.nonEmpty()),
@@ -409,7 +666,8 @@ const signInLinkRoute = createRoute({
   component: webOnly(function SignInLink({
     web: { signInLinkToken, identity },
   }) {
-    const { showSignIn, signedIn } = useSession();
+    const { showSignIn } = useSession();
+    const startSession = useStartSession();
     const navigate = useNavigate();
     return signInLinkToken === null ? (
       <GoHome />
@@ -419,7 +677,7 @@ const signInLinkRoute = createRoute({
         token={signInLinkToken}
         onAccepted={({ next, app }) => {
           if (next === "needsCode") showSignIn(null);
-          else signedIn();
+          else startSession();
           void navigate({
             to: app === null ? "/" : "/app-sign-in",
             hash: fragmentOf(app, next === "needsCode"),
@@ -433,6 +691,37 @@ const signInLinkRoute = createRoute({
       />
     );
   }),
+});
+
+const noProviders: ListSignInProviders = () =>
+  Promise.resolve({ ok: true, value: [] });
+
+const invitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invitation",
+  component: function Invitation() {
+    const { membership, web } = invitationRoute.useRouteContext();
+    const { showSignIn } = useSession();
+    const navigate = useNavigate();
+    // A sign-in with Google returns to the browser, so the Tauri App offers none here.
+    const providers = useProviders(
+      web?.identity.listSignInProviders ?? noProviders,
+      null,
+    );
+    return membership.invitationToken === null ? (
+      <GoHome />
+    ) : (
+      <AcceptInvitation
+        invitation={membership.members}
+        token={membership.invitationToken}
+        googleUrl={providers.includes("google") ? googleSignIn : null}
+        onAccepted={() => {
+          showSignIn("passwordSet");
+          void navigate({ to: "/", replace: true });
+        }}
+      />
+    );
+  },
 });
 
 // Shows the sign-in page at the home URL with the failure, so the address bar and a reload do not keep it.
@@ -451,15 +740,34 @@ const signInFailedRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  memberRoute.addChildren([homeRoute, settingsRoute, appSignInRoute]),
+  memberRoute.addChildren([
+    libraryRoute.addChildren([
+      homeRoute,
+      recordRoute.addChildren([workRoute, versionRoute]),
+    ]),
+    settingsRoute,
+    adminMembersRoute,
+    appSignInRoute,
+  ]),
   setupPasswordRoute,
   signInLinkRoute,
   signInFailedRoute,
+  invitationRoute,
 ]);
 
 /** The router of a client's screens. The web client and the Tauri App share these routes. */
 export const clientRouter = (client: Client) =>
-  createRouter({ routeTree, context: client, scrollRestoration: true });
+  createRouter({
+    routeTree,
+    context: client,
+    // The side panel opens by scrolling itself into view and takes the focus once that scroll ends. Restoring its scroll
+    // position would skip the scroll, and the panel would never take the focus.
+    scrollRestoration: ({
+      location,
+    }: {
+      readonly location: { readonly state: { readonly panel?: number } };
+    }) => location.state.panel === undefined,
+  });
 
 export type ClientRouter = ReturnType<typeof clientRouter>;
 

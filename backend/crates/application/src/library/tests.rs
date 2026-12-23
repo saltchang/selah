@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 use std::time::SystemTime;
 
+use domain::library::{FieldChange, Subtitle, Year};
 use domain::shared::MemberId;
 use uuid::Uuid;
 
@@ -13,16 +14,16 @@ const NOW: SystemTime = SystemTime::UNIX_EPOCH;
 #[derive(Debug, PartialEq, Eq)]
 enum Change {
     Create(String, Option<String>, AuditEvent),
-    Update(MusicWorkId, Revision, String, AuditEvent),
+    Update(MusicWorkId, Revision, WorkTitle, WorkDetails, AuditEvent),
 }
 
-struct InMemory {
+pub(super) struct InMemory {
     works: Vec<MusicWorkSummary>,
     asked: Mutex<Vec<(Option<MusicWorkId>, usize)>>,
     changes: Mutex<Vec<Change>>,
 }
 
-struct Fixed;
+pub(super) struct Fixed;
 
 impl Clock for Fixed {
     fn now(&self) -> SystemTime {
@@ -43,8 +44,8 @@ impl MusicWorkRepository for InMemory {
         Box::pin(async move { Ok(rows) })
     }
 
-    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
-        let found = self.works.iter().find(|work| work.id == id).cloned();
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWork> {
+        let found = self.works.iter().find(|work| work.id == id).cloned().map(detailed);
         Box::pin(async move { found.ok_or(AppError::NotFound) })
     }
 
@@ -67,13 +68,14 @@ impl MusicWorkRepository for InMemory {
         id: MusicWorkId,
         revision: Revision,
         title: &'a WorkTitle,
+        details: &'a WorkDetails,
         event: AuditEvent,
-    ) -> PortFuture<'a, MusicWorkSummary> {
+    ) -> PortFuture<'a, MusicWork> {
         self.changes
             .lock()
             .unwrap()
-            .push(Change::Update(id, revision, title.as_str().to_owned(), event));
-        Box::pin(async move { Ok(work(2)) })
+            .push(Change::Update(id, revision, title.clone(), details.clone(), event));
+        Box::pin(async move { Ok(detailed(work(2))) })
     }
 }
 
@@ -88,7 +90,7 @@ impl MusicWorkRepository for Down {
         down()
     }
 
-    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWork> {
         down()
     }
 
@@ -106,13 +108,14 @@ impl MusicWorkRepository for Down {
         _: MusicWorkId,
         _: Revision,
         _: &'a WorkTitle,
+        _: &'a WorkDetails,
         _: AuditEvent,
-    ) -> PortFuture<'a, MusicWorkSummary> {
+    ) -> PortFuture<'a, MusicWork> {
         down()
     }
 }
 
-fn work(n: u128) -> MusicWorkSummary {
+pub(super) fn work(n: u128) -> MusicWorkSummary {
     MusicWorkSummary {
         id: MusicWorkId::new(Uuid::from_u128(n)),
         title: WorkTitle::parse(&format!("Work {n}")).unwrap(),
@@ -121,7 +124,26 @@ fn work(n: u128) -> MusicWorkSummary {
     }
 }
 
-fn library(count: u128) -> InMemory {
+fn detailed(summary: MusicWorkSummary) -> MusicWork {
+    MusicWork {
+        summary,
+        details: WorkDetails {
+            subtitle: Subtitle::parse("Subtitle").ok(),
+            year: Year::new(1779).ok(),
+            ..WorkDetails::default()
+        },
+    }
+}
+
+fn retitled() -> WorkChange {
+    WorkChange {
+        title: Some(title()),
+        subtitle: FieldChange::Clear,
+        ..WorkChange::default()
+    }
+}
+
+pub(super) fn library(count: u128) -> InMemory {
     InMemory {
         works: (1..=count).map(work).collect(),
         asked: Mutex::new(Vec::new()),
@@ -129,7 +151,7 @@ fn library(count: u128) -> InMemory {
     }
 }
 
-fn actor(role: Role) -> Actor {
+pub(super) fn actor(role: Role) -> Actor {
     Actor {
         member: MemberId::new(Uuid::from_u128(7)),
         role,
@@ -140,7 +162,7 @@ fn title() -> WorkTitle {
     WorkTitle::parse("奇異恩典").unwrap()
 }
 
-fn event(action: AuditAction) -> AuditEvent {
+pub(super) fn event(action: AuditAction) -> AuditEvent {
     AuditEvent {
         member: Some(actor(Role::Editor).member),
         action,
@@ -205,7 +227,7 @@ fn passes_on_the_repository_error() {
 
 #[test]
 fn gets_the_work_with_the_id() {
-    assert_eq!(block_on(get_music_work(&library(3), work(2).id)), Ok(work(2)));
+    assert_eq!(block_on(get_music_work(&library(3), work(2).id)), Ok(detailed(work(2))));
     assert_eq!(
         block_on(get_music_work(&library(1), work(2).id)),
         Err(AppError::NotFound)
@@ -242,27 +264,50 @@ fn an_editor_creates_a_work_with_the_key_and_an_activity_record() {
 }
 
 #[test]
-fn an_editor_updates_the_title_at_a_revision_with_an_activity_record() {
-    let repository = library(0);
+fn an_editor_updates_only_the_changed_fields_with_an_activity_record() {
+    let repository = library(2);
     let id = work(2).id;
     let updated = block_on(update_music_work(
         &repository,
         &Fixed,
         &actor(Role::Editor),
         id,
-        Revision(3),
-        &title(),
+        Revision(1),
+        retitled(),
     ));
-    assert_eq!(updated, Ok(work(2)));
+    assert_eq!(updated, Ok(detailed(work(2))));
     assert_eq!(
         *repository.changes.lock().unwrap(),
         vec![Change::Update(
             id,
-            Revision(3),
-            "奇異恩典".to_owned(),
+            Revision(1),
+            title(),
+            WorkDetails {
+                subtitle: None,
+                ..detailed(work(2)).details
+            },
             event(AuditAction::MusicWorkUpdated)
         )]
     );
+}
+
+#[test]
+fn an_update_of_another_revision_or_a_missing_work_changes_nothing() {
+    let repository = library(1);
+    let update = |id, revision| {
+        let editor = actor(Role::Editor);
+        block_on(update_music_work(
+            &repository,
+            &Fixed,
+            &editor,
+            id,
+            revision,
+            retitled(),
+        ))
+    };
+    assert_eq!(update(work(1).id, Revision(2)), Err(AppError::PreconditionFailed));
+    assert_eq!(update(work(2).id, Revision(1)), Err(AppError::NotFound));
+    assert!(repository.changes.lock().unwrap().is_empty());
 }
 
 #[test]
@@ -276,7 +321,7 @@ fn a_viewer_changes_nothing() {
         &viewer,
         work(1).id,
         Revision(1),
-        &title(),
+        retitled(),
     ));
     assert_eq!((created, updated), (Err(AppError::Forbidden), Err(AppError::Forbidden)));
     assert!(repository.changes.lock().unwrap().is_empty());
@@ -297,8 +342,8 @@ fn a_change_passes_on_the_repository_error() {
             &editor,
             work(1).id,
             Revision(1),
-            &title()
+            retitled()
         )),
-        unavailable
+        Err(AppError::Unavailable("database".to_owned()))
     );
 }

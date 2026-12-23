@@ -97,6 +97,12 @@ async fn deleting_the_attempt_deletes_its_job(pool: PgPool) {
 
 #[test]
 fn a_row_of_an_unknown_kind_is_unexpected() {
-    assert!(matches!(job_of("send_invitation", None), Err(AppError::Unexpected(_))));
-    assert!(matches!(job_of(SEND_SIGN_IN_LINK, None), Err(AppError::Unexpected(_))));
+    assert!(matches!(
+        job_of("send_reminder", None, None),
+        Err(AppError::Unexpected(_))
+    ));
+    assert!(matches!(
+        job_of(SEND_SIGN_IN_LINK, None, None),
+        Err(AppError::Unexpected(_))
+    ));
 }

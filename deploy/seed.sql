@@ -4,8 +4,12 @@ INSERT INTO music_work (title)
 SELECT format('Music work %s', lpad(n::text, 4, '0'))
 FROM generate_series(1, 5000) AS n;
 
-INSERT INTO version (music_work_id, catalog_number)
-SELECT w.id, row_number() OVER (ORDER BY w.id, k)
+-- Versions 1 and 2 of each work are translations, version 3 is an arrangement and version 4 is a recording.
+INSERT INTO version (music_work_id, catalog_number, kind, language, musical_key, time_signature, bpm, copyright)
+SELECT w.id, row_number() OVER (ORDER BY w.id, k),
+  (ARRAY['translation', 'translation', 'arrangement', 'recording'])[k],
+  (ARRAY['zh-Hant', 'nan', 'en'])[k], (ARRAY['Eb', 'D', 'F#m'])[k], (ARRAY['3/4', '4/4', '6/8'])[k],
+  (ARRAY[72, 80, 96])[k], format('Copyright of version %s', k)
 FROM music_work w, generate_series(1, 4) AS k;
 
 ANALYZE music_work, version;

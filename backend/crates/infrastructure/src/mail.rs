@@ -3,6 +3,7 @@ use std::time::Duration;
 use application::error::{AppError, PortFuture};
 use application::identity::Mailer;
 use domain::identity::{Email, Token};
+use domain::shared::Locale;
 use lettre::message::Mailbox;
 use lettre::message::header::ContentType;
 use lettre::transport::smtp::authentication::Credentials;
@@ -67,15 +68,19 @@ impl SmtpMailer {
         })
     }
 
-    async fn send(&self, to: &Email, link: &Token) -> Result<(), AppError> {
+    /// The link to `path` of the web client. The token is in the fragment, which browsers do not send to the server.
+    fn link(&self, path: &str, token: &Token) -> String {
+        format!("{}/{path}#token={}", self.public_url, token.expose())
+    }
+
+    async fn send(&self, to: &Email, subject: &str, text: String) -> Result<(), AppError> {
         let unexpected = |error: &dyn std::fmt::Display| AppError::Unexpected(error.to_string());
-        let link = format!("{}/sign-in-link#token={}", self.public_url, link.expose());
         let message = Message::builder()
             .from(self.from.clone())
             .to(to.as_str().parse().map_err(|error| unexpected(&error))?)
-            .subject("selah 登入連結 | selah sign-in link")
+            .subject(subject)
             .header(ContentType::TEXT_PLAIN)
-            .body(sign_in_link_text(&link))
+            .body(text)
             .map_err(|error| unexpected(&error))?;
         self.transport
             .send(message)
@@ -112,9 +117,37 @@ fn sign_in_link_text(link: &str) -> String {
     )
 }
 
+fn invitation_text(locale: Locale, link: &str) -> (&'static str, String) {
+    match locale {
+        Locale::ZhHantTw => (
+            "selah 邀請",
+            format!(
+                "管理者邀請你加入 selah。請在 7 天內開啟下面的連結，建立你的帳號。這個連結只能用一次。\n\
+                 {link}\n\
+                 你不認識寄件者時，請忽略這封信。\n"
+            ),
+        ),
+        Locale::En => (
+            "selah invitation",
+            format!(
+                "An administrator invited you to selah. Open the link below within 7 days to create your account. The link works once.\n\
+                 {link}\n\
+                 If you do not know the sender, ignore this email.\n"
+            ),
+        ),
+    }
+}
+
 impl Mailer for SmtpMailer {
     fn send_sign_in_link<'a>(&'a self, to: &'a Email, link: &'a Token) -> PortFuture<'a, ()> {
-        Box::pin(self.send(to, link))
+        let text = sign_in_link_text(&self.link("sign-in-link", link));
+        Box::pin(self.send(to, "selah 登入連結 | selah sign-in link", text))
+    }
+
+    fn send_invitation<'a>(&'a self, to: &'a Email, link: &'a Token, locale: Locale) -> PortFuture<'a, ()> {
+        let link = self.link("invitation", link);
+        let (subject, text) = invitation_text(locale, &link);
+        Box::pin(self.send(to, subject, text))
     }
 }
 

@@ -2,15 +2,15 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use application::error::{AppError, PortFuture};
-use application::library::score_file::{ByteStream, get_score_file, list_versions, read_score_file, upload_score_file};
+use application::library::score_file::{ByteStream, get_score_file, read_score_file, upload_score_file};
 use axum::body::{Body, BodyDataStream};
 use axum::extract::{Path, State};
 use axum::http::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG, IF_NONE_MATCH, RANGE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use domain::library::{SCORE_FILE_MAX_BYTES, ScoreFile, ScoreType, VersionSummary};
-use domain::shared::{Actor, MusicWorkId, ScoreFileId, VersionId};
+use domain::library::{SCORE_FILE_MAX_BYTES, ScoreFile, ScoreType};
+use domain::shared::{Actor, ScoreFileId, VersionId};
 use futures_util::StreamExt;
 use serde::Serialize;
 use tower_http::timeout::TimeoutError;
@@ -18,18 +18,6 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::problem::{FieldError, Problem};
-
-#[derive(Serialize)]
-pub struct VersionList {
-    items: Vec<VersionItem>,
-}
-
-#[derive(Serialize)]
-pub struct VersionItem {
-    id: Uuid,
-    catalog_number: u32,
-    score_files: Vec<ScoreFileItem>,
-}
 
 #[derive(Serialize)]
 pub struct ScoreFileItem {
@@ -48,27 +36,6 @@ impl From<ScoreFile> for ScoreFileItem {
             size: file.size,
         }
     }
-}
-
-impl From<VersionSummary> for VersionItem {
-    fn from(version: VersionSummary) -> Self {
-        Self {
-            id: version.id.as_uuid(),
-            catalog_number: version.catalog_number,
-            score_files: version.score_files.into_iter().map(ScoreFileItem::from).collect(),
-        }
-    }
-}
-
-pub async fn versions(
-    State(state): State<Arc<AppState>>,
-    Path(id): Path<String>,
-) -> Result<Json<VersionList>, Problem> {
-    let work = uuid(&id).map(MusicWorkId::new)?;
-    let versions = list_versions(state.score_files.as_ref(), work).await?;
-    Ok(Json(VersionList {
-        items: versions.into_iter().map(VersionItem::from).collect(),
-    }))
 }
 
 pub async fn upload(
@@ -151,7 +118,7 @@ pub async fn download(
     Ok(response)
 }
 
-fn uuid(id: &str) -> Result<Uuid, Problem> {
+pub(crate) fn uuid(id: &str) -> Result<Uuid, Problem> {
     Uuid::parse_str(id).map_err(|_| Problem::not_found())
 }
 
