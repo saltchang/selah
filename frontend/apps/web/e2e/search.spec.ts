@@ -186,9 +186,7 @@ const createVersion = async (page: Page, values: object) => {
 };
 
 const pick = async (page: Page, filter: string, value: string) => {
-  await page
-    .getByRole("button", { name: new RegExp(`^${filter}`, "u") })
-    .click();
+  await page.getByRole("button", { name: filter, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: filter });
   await dialog.getByText(value, { exact: true }).click();
   await expect(dialog.getByRole("checkbox", { name: value })).toBeChecked();

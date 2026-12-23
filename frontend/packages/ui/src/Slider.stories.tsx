@@ -88,7 +88,8 @@ export const Keyboard: Story = {
 
 /** Issue #120: where the two thumbs of a range meet at the end of the track, the first one stays on top. */
 export const RangeKeyboard: typeof Range = {
-  tags: ["!dev"],
+  // Both thumbs end at the same value, which both languages write alike.
+  tags: ["!dev", "untranslated"],
   args: { ...Range.args, defaultValue: [198, 200] },
   play: async () => {
     const slowest = () => screen.getByRole("slider", { name: /最慢|Slowest/u });
