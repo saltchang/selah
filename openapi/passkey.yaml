@@ -17,11 +17,7 @@ paths:
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
         "404":
-          description: The deployment has no domain that a passkey can belong to.
-          content:
-            application/problem+json:
-              schema:
-                $ref: problem.yaml#/components/schemas/Problem
+          $ref: "#/components/responses/NoPasskeys"
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -61,11 +57,7 @@ paths:
         "403":
           $ref: problem.yaml#/components/responses/Forbidden
         "404":
-          description: The deployment has no domain that a passkey can belong to.
-          content:
-            application/problem+json:
-              schema:
-                $ref: problem.yaml#/components/schemas/Problem
+          $ref: "#/components/responses/NoPasskeys"
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "409":
@@ -116,11 +108,7 @@ paths:
         "403":
           $ref: problem.yaml#/components/responses/Forbidden
         "404":
-          description: The deployment has no domain that a passkey can belong to.
-          content:
-            application/problem+json:
-              schema:
-                $ref: problem.yaml#/components/schemas/Problem
+          $ref: "#/components/responses/NoPasskeys"
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -193,11 +181,7 @@ paths:
         "403":
           $ref: problem.yaml#/components/responses/Forbidden
         "404":
-          description: The deployment has no domain that a passkey can belong to.
-          content:
-            application/problem+json:
-              schema:
-                $ref: problem.yaml#/components/schemas/Problem
+          $ref: "#/components/responses/NoPasskeys"
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -244,11 +228,7 @@ paths:
         "403":
           $ref: problem.yaml#/components/responses/Forbidden
         "404":
-          description: The deployment has no domain that a passkey can belong to.
-          content:
-            application/problem+json:
-              schema:
-                $ref: problem.yaml#/components/schemas/Problem
+          $ref: "#/components/responses/NoPasskeys"
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -268,6 +248,13 @@ components:
       schema:
         type: string
         format: uuid
+  responses:
+    NoPasskeys:
+      description: The deployment has no domain that a passkey can belong to.
+      content:
+        application/problem+json:
+          schema:
+            $ref: problem.yaml#/components/schemas/Problem
   schemas:
     PasskeyList:
       type: object

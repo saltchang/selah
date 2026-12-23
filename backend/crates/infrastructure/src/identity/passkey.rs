@@ -162,8 +162,9 @@ impl PgIdentityStore {
         event: AuditEvent,
     ) -> Result<bool, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
+        // Of two sign-ins at the same time, the one with the lower count can come last.
         let member = sqlx::query_scalar!(
-            "UPDATE passkey SET uses = $2, last_used_at = $3 WHERE id = $1 RETURNING member_id",
+            "UPDATE passkey SET uses = GREATEST(uses, $2), last_used_at = $3 WHERE id = $1 RETURNING member_id",
             passkey.as_uuid(),
             i64::from(uses),
             OffsetDateTime::from(event.occurred_at),

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
-import { screen, userEvent, within } from "storybook/test";
+import { viewport } from "@selah/ui/play";
+import { expect, screen, userEvent, within } from "storybook/test";
 import Settings from "web/ui/Settings";
 import { fails, page, succeeds, withMemberShell } from "./page";
 
@@ -201,6 +202,33 @@ const removeFirst = async () => {
 };
 
 export const RemovePasskey: Story = { play: removeFirst };
+
+// Regression for issue #124: in a page of 640 px, the label broke into two lines and touched the border of the button.
+export const NarrowPasskeys: Story = {
+  tags: ["!dev"],
+  ...viewport(640),
+  args: {
+    passkeys: {
+      ...passkeys,
+      list: lists([
+        {
+          ...macBook,
+          name: "辦公室的共用平板電腦",
+          createdAt: "2026-12-22T22:37:00Z",
+          lastUsedAt: "2026-12-23T22:37:00Z",
+        },
+      ]),
+    },
+  },
+  play: async () => {
+    const [button] = await screen.findAllByRole("button", {
+      name: /^(?:移除|Remove)$/u,
+    });
+    const label = document.createRange();
+    if (button) label.selectNodeContents(button);
+    await expect(label.getClientRects()).toHaveLength(1);
+  },
+};
 
 /** The member has no other way to sign in. */
 export const LastPasskey: Story = {

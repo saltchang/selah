@@ -246,7 +246,9 @@ function List({
       id: "actions",
       name: _(messages.actions),
       cell: ({ id, name }) => (
-        <Remove name={name} onRemove={() => onRemove(id)} />
+        <span className="whitespace-nowrap">
+          <Remove name={name} onRemove={() => onRemove(id)} />
+        </span>
       ),
     },
   ];

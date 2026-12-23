@@ -26,7 +26,7 @@ Preconditions:
 
 Scenario：
 
-- **存到裝置後斷網開啟作品與 PDF 樂譜檔（Chromium）**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e -- --project member e2e/offline.spec.ts`。6 個測試都通過：斷網重新載入後，「已存到裝置」區塊的樂譜閱讀器顯示「第 1 頁」；作品詳情寫出背景說明與詮釋說明需要連線；作品的版本詳情顯示編號與版本類型，沒有可用的「編輯」按鈕；先捲動列表再斷網時，恢復連線後 side panel 保持開啟；IndexedDB 的 `put` 失敗時頁面寫「「<標題>」無法離線使用。」；登出後與撤銷後的下一次連線，`selah-offline` 資料庫的 `works` 與 `score-files` 都是 0 筆，再登入時沒有「已存到裝置」區塊。
+- **存到裝置後斷網開啟作品與 PDF 樂譜檔（Chromium）**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e --project member e2e/offline.spec.ts`。6 個測試都通過：斷網重新載入後，「已存到裝置」區塊的樂譜閱讀器顯示「第 1 頁」；作品詳情寫出背景說明與詮釋說明需要連線；作品的版本詳情顯示編號與版本類型，沒有可用的「編輯」按鈕；先捲動列表再斷網時，恢復連線後 side panel 保持開啟；IndexedDB 的 `put` 失敗時頁面寫「「<標題>」無法離線使用。」；登出後與撤銷後的下一次連線，`selah-offline` 資料庫的 `works` 與 `score-files` 都是 0 筆，再登入時沒有「已存到裝置」區塊。
 - **同樣的 6 個測試在 WebKit 通過**：在 CI 的 `image-check` job 執行，`webkit` project 只跑 `e2e/offline.spec.ts`。在本機以 `--project webkit` 取代 `--project member` 重跑。
 - **App 斷網開啟已存的作品（Android 實機檢查表）**：在 Android 手機與 Android 平板各做一次下列步驟，並錄影：
   1. 從 `selah-app-android` artifact 安裝 APK，依 [Tauri App](tauri-app.md) 的實機檢查表登入。App 顯示作品列表。

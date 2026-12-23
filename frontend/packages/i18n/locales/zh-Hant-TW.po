@@ -300,6 +300,10 @@ msgid "error.unsupported"
 msgstr "這個瀏覽器不支援 passkey。請改用較新的瀏覽器。"
 
 #. js-lingui-explicit-id
+msgid "error.wrongAddress"
+msgstr "Passkey 只能在維運者為 selah 設定的網址使用。請以該網址開啟 selah。"
+
+#. js-lingui-explicit-id
 msgid "identity.appSignIn.allow"
 msgstr "允許 App 登入"
 

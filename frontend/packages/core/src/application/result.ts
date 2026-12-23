@@ -14,7 +14,9 @@ export type AppErrorKind =
   | "unavailable"
   | "unexpected"
   /** The browser has no passkeys. */
-  | "unsupported";
+  | "unsupported"
+  /** The browser opened selah at an address that its passkeys do not belong to. */
+  | "wrongAddress";
 
 export interface AppError {
   readonly kind: AppErrorKind;

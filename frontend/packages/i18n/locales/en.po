@@ -300,6 +300,10 @@ msgid "error.unsupported"
 msgstr "This browser does not support passkeys. Use a newer browser."
 
 #. js-lingui-explicit-id
+msgid "error.wrongAddress"
+msgstr "Passkeys work only at the address that the operator set for selah. Open selah there."
+
+#. js-lingui-explicit-id
 msgid "identity.appSignIn.allow"
 msgstr "Allow the App to sign in"
 

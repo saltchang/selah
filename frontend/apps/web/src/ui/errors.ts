@@ -73,6 +73,11 @@ export const errors: Record<AppErrorKind, Message> = {
     id: "error.unsupported",
     message: "This browser does not support passkeys. Use a newer browser.",
   },
+  wrongAddress: /*i18n*/ {
+    id: "error.wrongAddress",
+    message:
+      "Passkeys work only at the address that the operator set for selah. Open selah there.",
+  },
 };
 
 export const kindOf = (error: Readonly<Error> | null): AppErrorKind | null =>

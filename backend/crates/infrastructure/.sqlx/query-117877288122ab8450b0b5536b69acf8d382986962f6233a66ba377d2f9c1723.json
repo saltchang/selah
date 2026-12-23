@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE passkey SET uses = $2, last_used_at = $3 WHERE id = $1 RETURNING member_id",
+  "query": "UPDATE passkey SET uses = GREATEST(uses, $2), last_used_at = $3 WHERE id = $1 RETURNING member_id",
   "describe": {
     "columns": [
       {
@@ -26,5 +26,5 @@
       false
     ]
   },
-  "hash": "4d9c03ffc2656e071eeecceff9b3b8f7455cfcdd4510b85a6add8a7f36c0ba2b"
+  "hash": "117877288122ab8450b0b5536b69acf8d382986962f6233a66ba377d2f9c1723"
 }

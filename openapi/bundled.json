@@ -1045,14 +1045,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "The deployment has no domain that a passkey can belong to.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NoPasskeys"
           },
           "408": {
             "$ref": "#/components/responses/Timeout"
@@ -1120,14 +1113,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "The deployment has no domain that a passkey can belong to.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NoPasskeys"
           },
           "408": {
             "$ref": "#/components/responses/Timeout"
@@ -1170,14 +1156,7 @@
             "$ref": "#/components/responses/Unauthenticated"
           },
           "404": {
-            "description": "The deployment has no domain that a passkey can belong to.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NoPasskeys"
           },
           "408": {
             "$ref": "#/components/responses/Timeout"
@@ -1232,14 +1211,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "The deployment has no domain that a passkey can belong to.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NoPasskeys"
           },
           "408": {
             "$ref": "#/components/responses/Timeout"
@@ -1316,14 +1288,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "The deployment has no domain that a passkey can belong to.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+            "$ref": "#/components/responses/NoPasskeys"
           },
           "408": {
             "$ref": "#/components/responses/Timeout"
@@ -4781,6 +4746,16 @@
             "description": "Sets or removes the sign-in attempt cookie `__Host-selah_sign_in`, and on success sets the session cookie `__Host-selah_session` or the cookie `__Host-selah_pending_sign_in` of a sign-in that waits for a TOTP code. Each has `Path=/`, `Secure`, `HttpOnly` and `SameSite=Lax`.",
             "schema": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "NoPasskeys": {
+        "description": "The deployment has no domain that a passkey can belong to.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
             }
           }
         }

@@ -13,6 +13,7 @@ const kinds: Partial<Record<string, AppErrorKind>> = {
   InvalidStateError: "alreadyExists",
   NotAllowedError: "cancelled",
   NotSupportedError: "unsupported",
+  SecurityError: "wrongAddress",
 };
 
 const failed = (kind: AppErrorKind): Result<never> => ({

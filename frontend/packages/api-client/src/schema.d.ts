@@ -1451,6 +1451,15 @@ export interface components {
             };
             content?: never;
         };
+        /** @description The deployment has no domain that a passkey can belong to. */
+        NoPasskeys: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description No invitation has the ID, the invitation is accepted, revoked or, for a new link, expired, or the member is not an administrator. */
         InvitationNotFound: {
             headers: {
@@ -2214,15 +2223,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description The deployment has no domain that a passkey can belong to. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            404: components["responses"]["NoPasskeys"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             429: components["responses"]["RateLimited"];
@@ -2263,15 +2264,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description The deployment has no domain that a passkey can belong to. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            404: components["responses"]["NoPasskeys"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
@@ -2298,15 +2291,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
-            /** @description The deployment has no domain that a passkey can belong to. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            404: components["responses"]["NoPasskeys"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
@@ -2338,15 +2323,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description The deployment has no domain that a passkey can belong to. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            404: components["responses"]["NoPasskeys"];
             408: components["responses"]["Timeout"];
             /** @description The passkey is already registered. */
             409: {
@@ -2390,15 +2367,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description The deployment has no domain that a passkey can belong to. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            404: components["responses"]["NoPasskeys"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];

@@ -29,7 +29,7 @@ Preconditions:
 
 Scenario：
 
-- **成員搜尋的流程**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e -- e2e/search.spec.ts`。每個測試都通過：
+- **成員搜尋的流程**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e e2e/search.spec.ts`。每個測試都通過：
   - 搜尋「異恩」列出標題含「奇異恩典」的作品，「異恩」有標示。新分頁開啟同一個網址時，結果相同。
   - 搜尋 `12` 時，第一件作品有編號 `12` 的版本。
   - 以大寫搜尋英文標題中的一個單字，列出這件作品。

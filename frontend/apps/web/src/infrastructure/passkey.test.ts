@@ -122,7 +122,7 @@ test.each([
   ["AbortError", "cancelled"],
   ["InvalidStateError", "alreadyExists"],
   ["NotSupportedError", "unsupported"],
-  ["SecurityError", "unexpected"],
+  ["SecurityError", "wrongAddress"],
 ])("maps the %s of the device to %s", async (name, kind) => {
   respond([200, { options }]);
   credentials.create.mockRejectedValue(new DOMException("no", name));
