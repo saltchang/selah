@@ -78,8 +78,8 @@ export default function TotpStep({
       <CodeForm
         submitLabel={_(messages.submit)}
         verify={finishSignIn}
-        onVerified={(left, isRecovery) => {
-          if (isRecovery) setCodesLeft(left);
+        onVerified={(left, usedRecoveryCode) => {
+          if (usedRecoveryCode) setCodesLeft(left);
           else onSignedIn();
         }}
         onFailed={(kind) => {

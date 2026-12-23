@@ -45,6 +45,9 @@ const messages = {
   },
 };
 
+// As the server does, so the kind of a code does not depend on the field that the member entered it in.
+const isTotpCode = (code: string): boolean => /^\d{6}$/u.test(code);
+
 function CodeField({ isRecovery }: { readonly isRecovery: boolean }) {
   const { _ } = useLingui();
   return isRecovery ? (
@@ -86,7 +89,7 @@ export function CodeForm<T>({
   readonly isDanger?: boolean;
   readonly acceptsRecoveryCode?: boolean;
   readonly verify: (code: string) => Promise<Result<T>>;
-  readonly onVerified: (value: T, isRecovery: boolean) => void;
+  readonly onVerified: (value: T, usedRecoveryCode: boolean) => void;
   readonly onFailed?: (kind: AppErrorKind) => void;
   /** Another button next to the submit button, such as the one that closes the dialog. */
   readonly children?: Readonly<ReactElement> | null;
@@ -98,9 +101,10 @@ export function CodeForm<T>({
       _previous: Message | null,
       form: Readonly<FormData>,
     ): Promise<Message | null> => {
-      const result = await verify(textOf(form, "code").replaceAll(/\s/gu, ""));
+      const code = textOf(form, "code").replaceAll(/[\s-]/gu, "");
+      const result = await verify(code);
       if (result.ok) {
-        onVerified(result.value, isRecovery);
+        onVerified(result.value, !isTotpCode(code));
         return null;
       }
       const { kind } = result.error;

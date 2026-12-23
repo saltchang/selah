@@ -27,16 +27,24 @@
 
 .selah-app-shell-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: calc(var(--spacing) * 3);
   align-items: center;
   justify-content: space-between;
   min-height: calc(var(--spacing) * 14);
 }
 
+/* On a narrow page, the controls move to a line below the logo. */
 .selah-app-shell-actions {
   display: flex;
   gap: var(--spacing);
   align-items: center;
+  margin-inline-start: auto;
+
+  /* A link takes two lines before a button does. */
+  .selah-button {
+    white-space: nowrap;
+  }
 }
 
 .selah-app-shell-screen {

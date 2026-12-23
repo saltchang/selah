@@ -34,7 +34,10 @@ export function SignOut({
   );
 
   return (
-    <form action={submit} className="flex items-center gap-2">
+    <form
+      action={submit}
+      className="flex flex-wrap items-center justify-end gap-2"
+    >
       {failure && <Banner tone="danger">{_(errors[failure])}</Banner>}
       <Button variant="ghost" type="submit" isDisabled={pending}>
         {_(label)}
