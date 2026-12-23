@@ -23,9 +23,13 @@ function Failure({
   kind,
   stale,
   onReload,
-}: Readonly<{ kind: AppErrorKind; stale: Message; onReload: () => void }>) {
+}: Readonly<{
+  kind: AppErrorKind;
+  stale: Message | undefined;
+  onReload: (() => void) | undefined;
+}>) {
   const { _ } = useLingui();
-  if (kind !== "conflict")
+  if (kind !== "conflict" || stale === undefined || onReload === undefined)
     return <Banner tone="danger">{_(errors[kind])}</Banner>;
   return (
     <Banner tone="danger">
@@ -57,32 +61,45 @@ export interface FieldState<Value = string> {
   readonly onChange: (value: Value) => void;
 }
 
+/** The state of the field with the name, and the message that shows when the check of the fields refuses it. */
+export type FieldReader<Typed extends object> = <Field extends FieldOf<Typed>>(
+  name: Field,
+  invalid: Message,
+) => FieldState<Typed[Field]>;
+
+/** What a group of fields needs to draw them in the form of an edit or of a new record. */
+export type InputsProps<Typed extends object> = Readonly<{
+  field: FieldReader<Typed>;
+  isSaving: boolean;
+}>;
+
 /** The form of a record's fields, which `children` draws. The screen saves the draft. */
 export function RecordForm<Kept, Typed extends object>({
   draft,
   onChange,
   onReload,
   stale,
+  isPage = false,
   children,
-}: Omit<RecordFormProps<Kept, Typed>, "isSaving"> &
+}: Pick<RecordFormProps<Kept, Typed>, "draft" | "onChange"> &
   Readonly<{
+    /** Absent for a new record, which nobody else can change. */
+    onReload?: () => void;
     /** What happened when someone else changed the record first. */
-    stale: Message;
-    children: (
-      field: <Field extends FieldOf<Typed>>(
-        name: Field,
-        invalid: Message,
-      ) => FieldState<Typed[Field]>,
-    ) => Readonly<ReactElement>;
+    stale?: Message;
+    /** True where the page starts with the form, so the page has the padding and its heading takes the focus. */
+    isPage?: boolean;
+    children: (field: FieldReader<Typed>) => Readonly<ReactElement>;
   }>) {
   const { _ } = useLingui();
   const form = useRef<HTMLDivElement>(null);
   const { typed, refused, rejections, failure } = draft;
   useEffect(() => {
+    if (isPage && rejections === 0) return;
     // The button that started the edit is gone, so the focus moves to the first field.
     const target = rejections === 0 ? "input" : '[aria-invalid="true"]';
     form.current?.querySelector<HTMLElement>(target)?.focus();
-  }, [rejections]);
+  }, [isPage, rejections]);
   const reason = useRef<HTMLDivElement>(null);
   useEffect(() => {
     reason.current?.focus();
@@ -104,7 +121,7 @@ export function RecordForm<Kept, Typed extends object>({
   };
 
   return (
-    <div ref={form} className="p-6">
+    <div ref={form} className={isPage ? undefined : "p-6"}>
       <Form validationBehavior="aria">
         {failure === null ? null : (
           <div

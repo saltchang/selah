@@ -6,7 +6,7 @@ import { Link } from "@selah/ui/Link";
 import { StateView } from "@selah/ui/StateView";
 import { LibraryPicker } from "@selah/ui-domain/LibraryPicker";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { reasonOf } from "./errors";
 import { LinkSection, RemoveButton, type LinkEdit } from "./LinkSection";
 import { linkLabels } from "./linkLabels";
@@ -19,6 +19,7 @@ import {
   type WorkLinkActions,
 } from "./queries";
 import { useRecordLink } from "./recordLink";
+import { useSettled } from "./useSettled";
 
 const messages = {
   choose: /*i18n*/ {
@@ -40,18 +41,6 @@ const messages = {
     message: "Nothing found for “{text}”",
   },
   done: /*i18n*/ { id: "library.links.done", message: "Done" },
-};
-
-const pauseBeforeSearch = 300;
-
-/** The value once it stays the same for a moment, so a search does not run for each letter. */
-const useSettled = (value: string): string => {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), pauseBeforeSearch);
-    return () => clearTimeout(timer);
-  }, [value]);
-  return settled;
 };
 
 /** Why the picker lists no work. */

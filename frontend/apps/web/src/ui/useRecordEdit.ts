@@ -2,7 +2,8 @@ import { useLingui } from "@lingui/react";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
 import { changedFields, isSame } from "@selah/core/domain/fields";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import type { Message } from "./errors";
 import { searchKey } from "./queries";
 import {
   draftOf,
@@ -99,15 +100,31 @@ const useSavedReads = <Kept>({
   };
 };
 
+interface BarLabels {
+  readonly unchanged: Message;
+  readonly unsaved: Message;
+  readonly done: Message;
+}
+
+const editLabels: BarLabels = {
+  unchanged: messages.unchanged,
+  unsaved: messages.unsaved,
+  done: messages.save,
+};
+
 /** The parts of the edit bar that are the same for each draft. */
-const useEditBar = (isChanged: boolean, isSaving: boolean) => {
+const useEditBar = (
+  isChanged: boolean,
+  isSaving: boolean,
+  labels: BarLabels,
+) => {
   const { _ } = useLingui();
-  const unsaved = isChanged ? messages.unsaved : messages.unchanged;
+  const unsaved = isChanged ? labels.unsaved : labels.unchanged;
   return {
     ...useDiscardLabels(),
     status: _(isSaving ? messages.saving : unsaved),
     cancelLabel: _(messages.cancel),
-    doneLabel: _(messages.save),
+    doneLabel: _(labels.done),
     isSaving,
     hasChanges: isChanged,
   };
@@ -130,7 +147,7 @@ export const useRecordEdit = <
   const [isSaving, startSaving] = useTransition();
   const isChanged =
     draft !== null && !isSame(draft.typed, typedOf(fieldsOf(draft.record)));
-  const bar = useEditBar(isChanged, isSaving);
+  const bar = useEditBar(isChanged, isSaving, editLabels);
 
   const change = (next: (draft: EditDraft) => EditDraft) =>
     setDraft((latest) => latest && next(latest));
@@ -188,5 +205,95 @@ export const useRecordEdit = <
             isDoneDisabled: draft.failure === "conflict",
             onDiscard: stop,
           },
+  };
+};
+
+/** What the form of a new record needs to know about a kind of record. */
+export interface NewRecord<Fields, Typed extends object, Created> {
+  readonly blank: Typed;
+  readonly labels: BarLabels;
+  readonly parse: (
+    typed: Typed,
+  ) =>
+    | { readonly ok: true; readonly value: Fields }
+    | { readonly ok: false; readonly invalid: readonly FieldOf<Typed>[] };
+  readonly refusedField: (kind: AppErrorKind) => FieldOf<Typed> | undefined;
+  readonly create: (
+    fields: Fields,
+    idempotencyKey: string,
+  ) => Promise<Result<Created>>;
+  /** Runs before the form closes. */
+  readonly onCreated: (created: Created) => Promise<void>;
+}
+
+/** The form of a new record: the draft, its creation, and the edit bar. `isOpen` says whether the form starts open. */
+export const useNewRecord = <Fields, Typed extends object, Created>(
+  {
+    blank,
+    labels,
+    parse,
+    refusedField,
+    create,
+    onCreated,
+  }: NewRecord<Fields, Typed, Created>,
+  isOpen: boolean,
+) => {
+  type NewDraft = Draft<null, Typed>;
+  const [draft, setDraft] = useState<NewDraft | null>(
+    isOpen ? () => draftOf(null, blank) : null,
+  );
+  const [edited, setEdited] = useState(false);
+  const [isSaving, startSaving] = useTransition();
+  const isChanged = draft !== null && !isSame(draft.typed, blank);
+  const bar = useEditBar(isChanged, isSaving, labels);
+  // The same fields keep their key, so a retry after a lost response creates no second record.
+  const request = useRef<Readonly<{ fields: Fields; key: string }>>(null);
+  const keyFor = (fields: Fields): string => {
+    if (request.current === null || !isSame(request.current.fields, fields))
+      request.current = { fields, key: crypto.randomUUID() };
+    return request.current.key;
+  };
+
+  const change = (next: (draft: NewDraft) => NewDraft) =>
+    setDraft((latest) => latest && next(latest));
+  const stop = () => {
+    request.current = null;
+    setDraft(null);
+    setEdited(true);
+  };
+  const save = (current: NewDraft) => {
+    const parsed = parse(current.typed);
+    if (!parsed.ok) {
+      setDraft(rejected(current, parsed.invalid, "invalid"));
+      return;
+    }
+    change(({ typed, rejections }) => ({
+      ...draftOf(null, typed),
+      rejections,
+    }));
+    startSaving(async () => {
+      const result = await create(parsed.value, keyFor(parsed.value));
+      if (!result.ok) {
+        const { kind } = result.error;
+        change((latest) => failed(latest, kind, refusedField(kind)));
+        return;
+      }
+      await onCreated(result.value);
+      stop();
+    });
+  };
+
+  return {
+    draft,
+    change,
+    isChanged,
+    isSaving,
+    /** True once the member left the form. */
+    edited,
+    start: () => setDraft(draftOf(null, blank)),
+    bar:
+      draft === null
+        ? undefined
+        : { ...bar, onDone: () => save(draft), onDiscard: stop },
   };
 };
