@@ -206,9 +206,9 @@ jobs:
           BASE_REF: origin/${{ github.base_ref || 'main' }}
         run: openapi/breaking.sh "$BASE_REF"
 
-  # Compares the stories of the PR head with those of the merge-base in one Playwright container:
-  # docs/architecture/conventions/git.md#ci-的檢查
-  ui-check:
+  # Takes the screenshots of the merge-base for ui-check, so each of the two jobs ends within its limit of 10 minutes
+  # when the PR affects every story.
+  ui-base:
     needs: quick-check
     if: needs.quick-check.outputs.ui == 'true'
     runs-on: ubuntu-24.04
@@ -216,6 +216,9 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       options: --ipc=host
+    outputs:
+      sha: ${{ steps.base.outputs.sha }}
+      prefix: ${{ steps.base.outputs.prefix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -241,11 +244,47 @@ jobs:
           path: frontend/apps/storybook/test-results/base
           key: ${{ steps.base.outputs.prefix }}
           restore-keys: ${{ steps.base.outputs.prefix }}-
-      - name: Compare the stories that the PR affects with the merge-base
+      - name: Take the screenshots of the merge-base that the cache lacks
         id: visual
         env:
           MERGE_BASE: ${{ steps.base.outputs.sha }}
           CACHE_PREFIX: ${{ steps.base.outputs.prefix }}
+        run: pnpm --filter storybook visual --base-only
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.visual.outputs.cache-key != ''
+        with:
+          path: frontend/apps/storybook/test-results/base
+          key: ${{ steps.visual.outputs.cache-key }}
+
+  # Compares the stories of the PR head with those of the merge-base in one Playwright container:
+  # docs/architecture/conventions/git.md#ci-的檢查
+  ui-check:
+    needs: [quick-check, ui-base]
+    # A skipped required check counts as passed, so it also runs when ui-base failed, and takes those screenshots itself.
+    if: ${{ !cancelled() && needs.quick-check.result == 'success' && needs.quick-check.outputs.ui == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The PR head, not the merge commit; the merge-base is the other side of the comparison.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      # The container runs as root, and git refuses a repo that another user owns.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: frontend/apps/storybook/test-results/base
+          key: ${{ needs.ui-base.outputs.prefix }}
+          restore-keys: ${{ needs.ui-base.outputs.prefix }}-
+      - name: Compare the stories that the PR affects with the merge-base
+        env:
+          MERGE_BASE: ${{ needs.ui-base.outputs.sha }}
           UI_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'ui-change') }}
         run: pnpm --filter storybook visual
       # Runs on the Storybook that the comparison built, also when the comparison found a change without its label.
@@ -274,11 +313,6 @@ jobs:
         run: |
           apt-get update -qq && apt-get install -qq --no-install-recommends jq >/dev/null
           .github/ci/ui-report.sh section frontend/apps/storybook/test-results/ui-result.json >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always() && steps.visual.outputs.cache-key != ''
-        with:
-          path: frontend/apps/storybook/test-results/base
-          key: ${{ steps.visual.outputs.cache-key }}
       # ui-report.yml reads this artifact and writes the section to the PR body.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

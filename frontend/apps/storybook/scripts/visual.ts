@@ -318,6 +318,13 @@ if (import.meta.main) {
   console.log(`checking ${ids.length} of ${stories.length} stories`);
   const before = existsSync(BASE_DIR) ? readdirSync(BASE_DIR).length : 0;
   fillBase(base, ids);
+  if (readdirSync(BASE_DIR).length !== before)
+    appendOutput(
+      "cache-key",
+      cacheKeyOf(process.env["CACHE_PREFIX"] ?? "ui-base"),
+    );
+  // The job ui-base takes only these, and ui-check reads them from the cache.
+  if (process.argv.includes("--base-only")) process.exit(0);
   const baseIds: readonly string[] = JSON.parse(
     readFileSync(BASE_STORIES, "utf8"),
   );
@@ -345,11 +352,6 @@ if (import.meta.main) {
     baseFailed,
   });
   writeFileSync(join(RESULTS, "ui-result.json"), JSON.stringify(result));
-  if (readdirSync(BASE_DIR).length !== before)
-    appendOutput(
-      "cache-key",
-      cacheKeyOf(process.env["CACHE_PREFIX"] ?? "ui-base"),
-    );
   const problems = [...problemsOf(result, labeled), ...plainHtmlProblems()];
   problems.forEach((problem) => console.error(problem));
   process.exitCode = problems.length === 0 ? 0 : 1;
