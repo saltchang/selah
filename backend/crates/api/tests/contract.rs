@@ -1053,7 +1053,6 @@ async fn downloads_a_score_file(checker: &mut Checker, content: &str) {
     checker.scores.store_down.store(false, Ordering::Relaxed);
 }
 
-/// Calls `search` with each status it returns.
 /// Calls each operation on the themes, the scripture references and the related works of a music work.
 async fn links_a_music_work(checker: &mut Checker) {
     let works = || Works::Count(0);
@@ -1167,6 +1166,7 @@ async fn lists_the_works_with_a_theme(checker: &mut Checker) {
     }
 }
 
+/// Calls `search` with each status it returns.
 async fn searches(checker: &mut Checker) {
     let search = "/api/v1/search";
     let (status, first) = checker.get(Works::Count(0), search, "/api/v1/search?q=7").await;

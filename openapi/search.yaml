@@ -5,12 +5,12 @@ paths:
       tags: [search]
       summary: Search the library
       description: >-
-        Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme
-        or the Chinese or English name of a book in a scripture reference when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a
-        number. When `q` is a catalog number, the music work of that version comes first, with that version first. The
-        music works whose title or subtitle matches come next, and those that only a theme or a book matches come last. To
-        read the next page, send the same `q` and the page's
-        `next_cursor` as `cursor`.
+        Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a
+        theme or the Chinese or English name of a book in a scripture reference when the text contains `q` in any
+        letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a
+        catalog number, the music work of that version comes first, with that version first. The music works whose
+        title or subtitle matches come next, and those that only a theme or a book matches come last. To read the next
+        page, send the same `q` and the page's `next_cursor` as `cursor`.
       parameters:
         - name: q
           in: query
@@ -83,8 +83,8 @@ components:
           $ref: "#/components/schemas/MusicWorkHit"
         versions:
           description: >-
-            Every version of the music work when its title, subtitle, theme or scripture reference matches. Otherwise, the versions whose catalog
-            number matches.
+            Every version of the music work when its title, subtitle, theme or scripture reference matches.
+            Otherwise, the versions whose catalog number matches.
           type: array
           items:
             $ref: "#/components/schemas/VersionHit"
