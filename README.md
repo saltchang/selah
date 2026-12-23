@@ -50,7 +50,7 @@ docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-adm
 
 | 指令 | 用途 |
 | --- | --- |
-| `pnpm install` | 安裝前端的依賴與 pre-commit hook |
+| `pnpm install` | 安裝前端的依賴與 git hook |
 | `pnpm lint`、`pnpm lint:layers`、`pnpm format:check`、`pnpm typecheck`、`pnpm test` | 前端的檢查、分層檢查與含 coverage 的測試 |
 | `pnpm e2e` | 對 `http://127.0.0.1:8080` 執行 Playwright 的 E2E 測試；`SELAH_URL` 可改成其他網址。測試在 `deploy/compose.yaml` 的部署中執行 `selah create-admin`，建立 `e2e@selah.test` 與 `e2e-identity@selah.test` 兩位管理者 |
 | `cargo clippy --workspace --all-targets -- -D warnings` | 後端的檢查 |

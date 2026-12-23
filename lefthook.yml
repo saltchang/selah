@@ -1,4 +1,4 @@
-# Blocks a commit that breaks the format or lint rules of docs/architecture/decisions.md#工具檢查的規範.
+# Blocks a commit that breaks the format, lint or commit message rules of docs/architecture/decisions.md#工具檢查的規範.
 # lefthook hides unstaged changes while the checks run, so the checks read what the commit holds.
 pre-commit:
   parallel: true
@@ -14,3 +14,7 @@ pre-commit:
     - name: oxlint
       glob: ["frontend/**/*.ts", "frontend/**/*.tsx"]
       run: pnpm lint
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit {1}
