@@ -12,6 +12,7 @@ import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { ScoreFileActions } from "./ScoreFiles";
 import { refusedMembership } from "./testMembership";
+import { noPeople } from "./testPeople";
 
 const failing = (kind: AppErrorKind) => () =>
   Promise.resolve({ ok: false as const, error: { kind } });
@@ -62,6 +63,7 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
           get: failing("unexpected"),
           update: failing("unexpected"),
         },
+        people: noPeople,
         role: () => Promise.resolve({ ok: true, value: "viewer" }),
         scoreFiles: {
           versions: listed([version([pdf])]),

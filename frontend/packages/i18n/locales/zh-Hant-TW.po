@@ -492,6 +492,90 @@ msgid "library.createMusicWork.title"
 msgstr "新增作品"
 
 #. js-lingui-explicit-id
+msgid "library.credit.arranger"
+msgstr "編曲"
+
+#. js-lingui-explicit-id
+msgid "library.credit.composer"
+msgstr "作曲"
+
+#. js-lingui-explicit-id
+msgid "library.credit.lyricist"
+msgstr "作詞"
+
+#. js-lingui-explicit-id
+msgid "library.credit.translator"
+msgstr "翻譯"
+
+#. js-lingui-explicit-id
+msgid "library.credits.add"
+msgstr "加入"
+
+#. js-lingui-explicit-id
+msgid "library.credits.added"
+msgstr "已加入{role}：{name}。"
+
+#. js-lingui-explicit-id
+msgid "library.credits.choose"
+msgstr "請輸入名稱，再從清單選擇人物。"
+
+#. js-lingui-explicit-id
+msgid "library.credits.create"
+msgstr "建立「{name}」"
+
+#. js-lingui-explicit-id
+msgid "library.credits.done"
+msgstr "完成"
+
+#. js-lingui-explicit-id
+msgid "library.credits.edit"
+msgstr "編輯署名"
+
+#. js-lingui-explicit-id
+msgid "library.credits.finding"
+msgstr "正在找人物…"
+
+#. js-lingui-explicit-id
+msgid "library.credits.form"
+msgstr "加入署名"
+
+#. js-lingui-explicit-id
+msgid "library.credits.hint"
+msgstr "輸入名稱以尋找人物。"
+
+#. js-lingui-explicit-id
+msgid "library.credits.loading"
+msgstr "載入署名…"
+
+#. js-lingui-explicit-id
+msgid "library.credits.none"
+msgstr "還沒有署名。"
+
+#. js-lingui-explicit-id
+msgid "library.credits.person"
+msgstr "人物"
+
+#. js-lingui-explicit-id
+msgid "library.credits.remove"
+msgstr "移除"
+
+#. js-lingui-explicit-id
+msgid "library.credits.removeCredit"
+msgstr "移除{role}：{name}"
+
+#. js-lingui-explicit-id
+msgid "library.credits.removed"
+msgstr "已移除{role}：{name}。"
+
+#. js-lingui-explicit-id
+msgid "library.credits.role"
+msgstr "署名角色"
+
+#. js-lingui-explicit-id
+msgid "library.credits.title"
+msgstr "署名"
+
+#. js-lingui-explicit-id
 msgid "library.language.hak"
 msgstr "客家話"
 

@@ -26,6 +26,7 @@ import {
 import { identityGateway } from "web/infrastructure/identity";
 import { memberGateway } from "web/infrastructure/member";
 import { forgettingRevokedSession } from "web/infrastructure/problem";
+import { personGateway } from "web/infrastructure/person";
 import { searchReader } from "web/infrastructure/search";
 import { versionReader, versionWriter } from "web/infrastructure/version";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
@@ -65,6 +66,7 @@ if (root) {
             get: getVersion(versionReader(origin, fetch)),
             update: updateVersion(versionWriter(origin, fetch)),
           },
+          people: personGateway(origin, fetch),
           role: currentRole(gateway),
           scoreFiles: {
             versions: listVersions(versionsReader),

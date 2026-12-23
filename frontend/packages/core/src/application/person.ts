@@ -47,3 +47,22 @@ export interface PersonGateway {
     personId: string,
   ) => Promise<Result<null>>;
 }
+
+/** A person that an editor names in a credit and that selah does not have yet. */
+export interface NewPerson extends PersonFields {
+  /** Stays the same when the editor tries again, so a retry creates no second person. */
+  readonly idempotencyKey: string;
+}
+
+/** Credits a person. It creates a new person first. */
+export const creditPerson =
+  ({ create, addCredit }: Pick<PersonGateway, "create" | "addCredit">) =>
+  async (
+    target: CreditTarget,
+    role: CreditRole,
+    person: PersonSummary | NewPerson,
+  ): Promise<Result<null>> => {
+    if ("id" in person) return addCredit(target, role, person.id);
+    const created = await create(person.name, person.idempotencyKey);
+    return created.ok ? addCredit(target, role, created.value.id) : created;
+  };

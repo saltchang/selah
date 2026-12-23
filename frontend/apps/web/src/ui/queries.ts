@@ -4,12 +4,19 @@ import type {
   listMusicWorks,
 } from "@selah/core/application/library";
 import type { SavedMusicWork } from "@selah/core/application/offline";
+import type { PersonGateway } from "@selah/core/application/person";
 import type { Result } from "@selah/core/application/result";
 import type { listVersions } from "@selah/core/application/scoreFile";
 import type { searchLibrary } from "@selah/core/application/search";
 import type { getVersion } from "@selah/core/application/version";
+import type { CreditTarget } from "@selah/core/domain/person";
 import { canChangeMusicWorks } from "@selah/core/domain/role";
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  skipToken,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { isKind, LoadError } from "./errors";
 
 export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
@@ -58,6 +65,26 @@ export const versionsQuery = (
   queryOptions({
     queryKey: [...versionsKey, source, musicWorkId],
     queryFn: () => loaded(versions(musicWorkId)),
+  });
+
+export const peopleKey = ["people"];
+
+/** The people whose name has the text. It reads nothing without a text. */
+export const peopleQuery = (find: PersonGateway["find"], text: string | null) =>
+  queryOptions({
+    queryKey: [...peopleKey, text],
+    queryFn: text === null ? skipToken : () => loaded(find(text)),
+  });
+
+export const creditsKey = ["credits"];
+
+export const creditsQuery = (
+  credits: PersonGateway["credits"],
+  target: CreditTarget,
+) =>
+  queryOptions({
+    queryKey: [...creditsKey, target.kind, target.id],
+    queryFn: () => loaded(credits(target)),
   });
 
 export const savedMusicWorksQuery = (

@@ -16,6 +16,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import type { SearchLibrary } from "./queries";
 import { refusedMembership } from "./testMembership";
+import { noPeople } from "./testPeople";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -70,6 +71,7 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
           get: failing("unexpected"),
           update: failing("unexpected"),
         },
+        people: noPeople,
         role: () => ok("editor" as const),
         scoreFiles: {
           versions: () => ok([]),

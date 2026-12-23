@@ -4,7 +4,8 @@ import type { VersionField, VersionOfWork } from "@selah/core/domain/version";
 import { Badge } from "@selah/ui/Badge";
 import { Button } from "@selah/ui/Button";
 import { StateView } from "@selah/ui/StateView";
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
+import { creditsTitle } from "./creditLabels";
 import { noText, Prose, RecordTitle, Section } from "./RecordParts";
 import { ScoreReader, scoreTypeNames, type ReadScoreFile } from "./ScoreFiles";
 import {
@@ -92,10 +93,13 @@ function Scores({
 /** The record of a version. */
 export function VersionRecord({
   found: { work, version },
+  credits,
   read,
   takesFocus,
 }: Readonly<{
   found: VersionOfWork;
+  /** Null when only the copy on the device is at hand, which has no credits. */
+  credits: Readonly<ReactElement> | null;
   read: ReadScoreFile;
   /** True after an edit, whose form had the focus. */
   takesFocus: boolean;
@@ -120,6 +124,13 @@ export function VersionRecord({
           />
         </dl>
       </header>
+      {credits ?? (
+        <Prose
+          label={creditsTitle}
+          text={null}
+          empty={noText.needsConnection}
+        />
+      )}
       <Section title={_(messages.scores)}>
         <Scores files={version.scoreFiles} read={read} />
       </Section>
