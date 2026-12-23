@@ -6,7 +6,7 @@
 
 - `search.text`：成員輸入標題或副標題中的文字。中文從任何一個字開始比對。英文單字從單字的開頭比對，不分大小寫，例如「gra」找得到「Grace」，「race」找不到它。
 - `search.number`：成員輸入編號。編號完全相同的版本排在最前面，其次是標題或副標題符合的作品，最後是編號以這些數字開頭的版本。
-- `search.people`：成員輸入[人物](people.md)的名稱。畫面先列出符合的人物，最多 20 位，再列出作品。他署名的作品排在標題、副標題或編號符合的作品之後。人物的名稱開啟人物頁的 side panel。
+- `search.people`：成員輸入[人物](people.md)的名稱。畫面先列出符合的人物，最多 20 位，再列出作品。編號與輸入的數字完全相同時，該版本的作品排在人物之前。他署名的作品排在標題、副標題或編號符合的作品之後。人物的名稱開啟人物頁的 side panel。
 - `search.results`：標題開啟[作品詳情](music-work-detail.md)的 side panel，編號開啟[版本詳情](version-detail.md)的 side panel。關閉 side panel 後，搜尋結果還在。
 - `search.next-page`：一頁最多 50 件作品。成員捲到接近底部時，client 載入下一頁。
 - `search.url`：網址 `/search?q=<文字>` 保留搜尋字串。在新分頁開啟同一個網址時，畫面顯示同一個搜尋字串與結果。

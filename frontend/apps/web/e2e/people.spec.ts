@@ -90,7 +90,7 @@ test("credits a new and an existing person, renames the person everywhere, and r
   await creditsOf(page).getByRole("link", { name }).click();
 
   await expect(page).toHaveURL(/\/people\//u);
-  const person = page.getByRole("dialog", { name });
+  const person = page.getByRole("main");
   await expect(
     person.getByRole("region", { name: "作詞" }).getByRole("link"),
   ).toHaveAttribute("href", `/works/${work.id}`);
@@ -100,13 +100,11 @@ test("credits a new and an existing person, renames the person everywhere, and r
   await expectAccessible(page);
   const { pathname } = new URL(page.url());
 
-  await person.getByRole("button", { name: "編輯" }).click();
+  await person.getByRole("button", { name: "編輯", exact: true }).click();
   await person.getByRole("textbox", { name: "名稱" }).fill(renamed);
   await person.getByRole("button", { name: "儲存" }).click();
   await expect(
-    page
-      .getByRole("dialog", { name: renamed })
-      .getByRole("heading", { level: 1, name: renamed }),
+    person.getByRole("heading", { level: 1, name: renamed }),
   ).toBeVisible();
 
   for (const path of [`/works/${work.id}`, `/versions/${work.versionId}`]) {
@@ -272,7 +270,9 @@ test("shows no edit to a contributor and a viewer, and refuses their changes", a
     await expect(member.getByRole("button", { name: /^編輯/u })).toHaveCount(0);
     await member.goto(`/people/${id}`);
     await expect(member.getByRole("region", { name: "作詞" })).toBeVisible();
-    await expect(member.getByRole("button", { name: "編輯" })).toHaveCount(0);
+    await expect(
+      member.getByRole("button", { name: "編輯", exact: true }),
+    ).toHaveCount(0);
 
     const refused = [
       await member.request.post("/api/v1/people", { data: { name: "No" } }),

@@ -178,6 +178,27 @@ test("searches from the list, groups the versions by language and marks the text
   expect(within(unnamed).getByRole("link", { name: "編號 101" })).toBeDefined();
 });
 
+test("shows the version with exactly the searched number before the people", async () => {
+  const numbered = { id: "p2", name: "Choir 12" };
+  const found = { people: [numbered], items: [hit(12), hit(1)] };
+  await show(
+    { search: () => ok({ ...found, nextCursor: null }) },
+    "/search?q=12",
+  );
+
+  await screen.findByRole("region", { name: "人物" });
+  const order = within(screen.getByRole("main"))
+    .getAllByRole("link")
+    .map((link: Readonly<Pick<Element, "getAttribute">>) =>
+      link.getAttribute("href"),
+    );
+  const exact = order.indexOf("/works/w12");
+  const person = order.indexOf("/people/p2");
+  expect(exact).toBeGreaterThanOrEqual(0);
+  expect(exact).toBeLessThan(person);
+  expect(person).toBeLessThan(order.indexOf("/works/w1"));
+});
+
 test("shows the people before the works, and only a person without works", async () => {
   const john = { id: "p1", name: "John Newton" };
   const found = { people: [john], items: [hit(1)], nextCursor: null };

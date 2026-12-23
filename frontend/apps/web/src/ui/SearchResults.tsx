@@ -159,6 +159,22 @@ function ScrollEnd({ onReach }: Readonly<{ onReach: () => unknown }>) {
   return <div ref={end} />;
 }
 
+function HitList({
+  hits,
+  text,
+}: Readonly<{ hits: readonly SearchHit[]; text: string }>) {
+  if (hits.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-4">
+      {hits.map((hit) => (
+        <li key={hit.work.id}>
+          <Hit hit={hit} text={text} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Found({
   people,
   hits,
@@ -178,18 +194,17 @@ function Found({
         description={_(messages.emptyHint)}
       />
     );
+  // The server lists the version with exactly the searched number first.
+  const exact = hits[0]?.versions.some(
+    ({ catalogNumber }) => String(catalogNumber) === text.trim(),
+  )
+    ? 1
+    : 0;
   return (
     <>
+      <HitList hits={hits.slice(0, exact)} text={text} />
       {people.length === 0 ? null : <FoundPeople people={people} text={text} />}
-      {hits.length === 0 ? null : (
-        <ul className="flex flex-col gap-4">
-          {hits.map((hit) => (
-            <li key={hit.work.id}>
-              <Hit hit={hit} text={text} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <HitList hits={hits.slice(exact)} text={text} />
     </>
   );
 }

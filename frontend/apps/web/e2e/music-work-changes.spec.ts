@@ -70,7 +70,7 @@ test("creates a music work and changes its details in the side panel", async ({
 
   await created.getByRole("link", { name: title }).click();
   const panel = page.getByRole("dialog", { name: title });
-  await panel.getByRole("button", { name: "編輯" }).click();
+  await panel.getByRole("button", { name: "編輯", exact: true }).click();
   await panel
     .getByRole("textbox", { name: "標題", exact: true })
     .fill(`${title} renamed`);
@@ -115,7 +115,7 @@ test("reads back a created work that someone else changed first (#15)", async ({
   const { id, created } = await createWork(page, title);
   await created.getByRole("link", { name: title }).click();
   const panel = page.getByRole("dialog");
-  await panel.getByRole("button", { name: "編輯" }).click();
+  await panel.getByRole("button", { name: "編輯", exact: true }).click();
   const theirs = await page.request.patch(`/api/v1/music-works/${id}`, {
     headers: {
       "Content-Type": "application/merge-patch+json",
@@ -136,7 +136,7 @@ test("reads back a created work that someone else changed first (#15)", async ({
     panel.getByRole("heading", { level: 1, name: `${title} theirs` }),
   ).toBeVisible();
 
-  await panel.getByRole("button", { name: "編輯" }).click();
+  await panel.getByRole("button", { name: "編輯", exact: true }).click();
   await panel
     .getByRole("textbox", { name: "標題", exact: true })
     .fill(`${title} mine`);
@@ -185,7 +185,7 @@ test.describe("with animations", () => {
     const { id, created } = await createWork(page, title);
     await created.getByRole("link", { name: title }).click();
     const panel = page.getByRole("dialog", { name: title });
-    const edit = panel.getByRole("button", { name: "編輯" });
+    const edit = panel.getByRole("button", { name: "編輯", exact: true });
     // A click scrolls to a button outside the screen, and a scroll while the panel slides in closes the panel.
     await expect(edit).toBeInViewport({ ratio: 1 });
     await edit.click();
