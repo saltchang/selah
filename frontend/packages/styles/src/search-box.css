@@ -73,7 +73,10 @@
     padding: calc(var(--spacing) * 2);
   }
 
+  /* A row of one line is as high as a row of two lines, so the thumbnails and the texts line up. */
   & .selah-option {
+    gap: calc(var(--spacing) * 3.5);
+    min-height: calc(var(--spacing) * 15);
     border-radius: var(--radius-lg);
   }
 }

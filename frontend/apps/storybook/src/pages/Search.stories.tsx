@@ -1,12 +1,33 @@
+import { Button } from "@selah/ui/Button";
+import { Highlight } from "@selah/ui/Highlight";
+import { Music, Quote, Sparkles, User } from "@selah/ui/icons";
+import { Option } from "@selah/ui/Option";
+import {
+  SearchBox,
+  SuggestionList,
+  Suggestions as SuggestionPanel,
+  SuggestionSection,
+} from "@selah/ui/SearchBox";
+import { StateView } from "@selah/ui/StateView";
+import { text as inLocale } from "@selah/ui/storyText";
+import { Thumbnail } from "@selah/ui/Thumbnail";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { noLinks } from "web/ui/testLinks";
 import type { SignOutAction } from "web/ui/SignOut";
-import { fails, membership, noPeople, page, succeeds, totp } from "./page";
+import {
+  fails,
+  membership,
+  nothing,
+  noPeople,
+  page,
+  succeeds,
+  totp,
+} from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["search"]>>;
 type SearchHit = Extract<Read, { ok: true }>["value"]["items"][number];
@@ -205,4 +226,157 @@ export const Offline: Story = {
     spyOn(navigator, "onLine", "get").mockReturnValue(false);
   },
   play: showsRetry,
+};
+
+const longTitle = hits[1]?.work.title ?? "";
+type SuggestedSection = Readonly<{
+  title: string;
+  start: Readonly<ReactElement>;
+  items: readonly Readonly<{
+    id: string;
+    label: string;
+    description?: string;
+  }>[];
+}>;
+const sections: readonly SuggestedSection[] = [
+  {
+    title: inLocale("作品", "Works"),
+    start: <Thumbnail icon={Music} shape="circle" />,
+    items: [
+      { id: "w1", label: "示範詩歌一", description: "A Sample Hymn" },
+      { id: "w2", label: longTitle },
+    ],
+  },
+  {
+    title: inLocale("人物", "People"),
+    start: <Thumbnail icon={User} shape="circle" tone="neutral" />,
+    items: people.slice(0, 2).map(({ id, name }) => ({ id, label: name })),
+  },
+  {
+    title: inLocale("主題", "Themes"),
+    start: <Thumbnail icon={Sparkles} shape="circle" tone="gold" />,
+    items: [{ id: "t1", label: "示範主題" }],
+  },
+  {
+    title: inLocale("歌詞", "Lyrics"),
+    start: <Thumbnail icon={Quote} shape="circle" />,
+    items: [
+      {
+        id: "v101",
+        label: "清晨的光照進小窗 示範的歌，一起唱…",
+        description: inLocale(
+          "示範詩歌一 · 編號 101",
+          "示範詩歌一 · Number 101",
+        ),
+      },
+    ],
+  },
+];
+const suggested = (
+  <SuggestionList>
+    {sections.map(({ title, start, items }) => (
+      <SuggestionSection key={title} title={title}>
+        {items.map(({ id, label, description }) => (
+          <Option
+            key={id}
+            id={id}
+            href={`#${id}`}
+            textValue={label}
+            start={start}
+            description={description}
+          >
+            <Highlight text={label} match={text} />
+          </Option>
+        ))}
+      </SuggestionSection>
+    ))}
+  </SuggestionList>
+);
+
+const searchLabel = inLocale("搜尋曲庫", "Search the library");
+
+/** The design of the suggestions with made-up data, before the client loads them. */
+const suggesting = (content: Readonly<ReactElement>, shown: string): Story => ({
+  decorators: page.decorators,
+  render: () => (
+    <SearchBox
+      label={searchLabel}
+      placeholder={inLocale(
+        "標題、編號、人物、主題、書卷或歌詞",
+        "Title, number, name, theme, book or lyrics",
+      )}
+      submitLabel={inLocale("搜尋", "Search")}
+      backLabel={inLocale("返回", "Back")}
+      onSubmit={nothing}
+      suggestions={() => (
+        <SuggestionPanel
+          announcement=""
+          hints={[
+            { keys: ["↑", "↓"], label: inLocale("移動", "Move") },
+            { keys: ["Enter"], label: inLocale("開啟", "Open") },
+            { keys: ["Esc"], label: inLocale("關閉", "Close") },
+          ]}
+        >
+          {content}
+        </SuggestionPanel>
+      )}
+    />
+  ),
+  play: async () => {
+    const trigger = screen.queryByRole("button", {
+      name: new RegExp(searchLabel, "u"),
+    });
+    if (trigger) await userEvent.click(trigger);
+    await userEvent.type(await screen.findByRole("searchbox"), text);
+    await screen.findByText(shown);
+  },
+});
+
+export const Suggestions: Story = suggesting(
+  suggested,
+  inLocale("歌詞", "Lyrics"),
+);
+export const SuggestionsLoading: Story = suggesting(
+  <StateView state="loading" title={inLocale("搜尋中…", "Searching…")} />,
+  inLocale("搜尋中…", "Searching…"),
+);
+export const SuggestionsEmpty: Story = suggesting(
+  <StateView
+    state="empty"
+    title={inLocale(`沒有「${text}」的建議`, `No suggestions for “${text}”`)}
+    description={inLocale(
+      "按「搜尋」搜尋整個曲庫。",
+      "Select Search to search the whole library.",
+    )}
+  />,
+  inLocale(`沒有「${text}」的建議`, `No suggestions for “${text}”`),
+);
+export const SuggestionsError: Story = suggesting(
+  <StateView
+    state="error"
+    title={inLocale("無法載入建議", "The suggestions did not load")}
+    action={
+      <Button variant="secondary">{inLocale("再試一次", "Try again")}</Button>
+    }
+  />,
+  inLocale("無法載入建議", "The suggestions did not load"),
+);
+export const SuggestionsOffline: Story = {
+  render: () => (
+    <SearchBox
+      label={searchLabel}
+      submitLabel={inLocale("搜尋", "Search")}
+      backLabel={inLocale("返回", "Back")}
+      isDisabled
+      description={inLocale("搜尋需要連線。", "Searching needs a connection.")}
+      onSubmit={nothing}
+      suggestions={() => <></>}
+    />
+  ),
+  decorators: page.decorators,
+  play: async () => {
+    await screen.findByText(
+      inLocale("搜尋需要連線。", "Searching needs a connection."),
+    );
+  },
 };
