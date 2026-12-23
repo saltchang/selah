@@ -24,6 +24,19 @@ const version: VersionOfWork["version"] = {
   timeSignature: "3/4",
   bpm: 72,
   copyright: "示範的詞曲版權聲明。\n教會內部使用。",
+  lyrics: [
+    {
+      kind: "verse",
+      label: "V1",
+      text: "清晨的光照進小窗\n我把第一句歌輕輕地唱",
+    },
+    {
+      kind: "chorus",
+      label: "C",
+      text: "示範的歌，一起唱\n示範的歌，一起唱",
+    },
+    { kind: "bridge", label: "B", text: "安靜一拍\n再唱一次" },
+  ],
   revision: 1,
   scoreFiles: [
     { id: "f1", scoreType: "staff", format: "pdf", size: 10 },

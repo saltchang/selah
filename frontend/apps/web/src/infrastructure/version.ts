@@ -42,6 +42,7 @@ export const toVersion = (item: VersionItem): Version => ({
   timeSignature: item.time_signature ?? null,
   bpm: item.bpm ?? null,
   copyright: item.copyright ?? null,
+  lyrics: item.lyrics ?? undescribedVersion.lyrics,
   revision: item.revision ?? undescribedVersion.revision,
   scoreFiles: item.score_files.map(toScoreFile),
 });
@@ -59,11 +60,13 @@ const toVersionOfWork = (
 const toChange = ({
   catalogNumber,
   timeSignature,
+  lyrics,
   ...change
 }: Readonly<Partial<VersionFields>>): Schemas["VersionChange"] => ({
   ...change,
   ...(catalogNumber === undefined ? {} : { catalog_number: catalogNumber }),
   ...(timeSignature === undefined ? {} : { time_signature: timeSignature }),
+  ...(lyrics === undefined ? {} : { lyrics: [...lyrics] }),
 });
 
 export const versionReader = (

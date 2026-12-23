@@ -4,6 +4,7 @@ import {
   type SearchHit,
   type VersionHit,
 } from "@selah/core/domain/search";
+import { Badge } from "@selah/ui/Badge";
 import { Button } from "@selah/ui/Button";
 import { Card } from "@selah/ui/Card";
 import {
@@ -22,7 +23,7 @@ import { loaded, searchKey, type SearchLibrary } from "./queries";
 import { inPanel } from "./recordLink";
 import { SearchForm } from "./SearchForm";
 import { VersionRow } from "./VersionList";
-import { languageName } from "./versionLabels";
+import { languageName, versionLabels } from "./versionLabels";
 
 const messages = {
   title: /*i18n*/ { id: "search.title", message: "Search" },
@@ -38,7 +39,7 @@ const messages = {
   empty: /*i18n*/ { id: "search.empty", message: "Nothing found for “{text}”" },
   emptyHint: /*i18n*/ {
     id: "search.emptyHint",
-    message: "Try other words of the title, or a number.",
+    message: "Try other words of the title or the lyrics, or a number.",
   },
   noLanguage: /*i18n*/ {
     id: "search.noLanguage",
@@ -72,7 +73,16 @@ function LanguageGroup({
               // The header above names the language.
               version={{ ...version, language: null }}
               link={inPanel(1, text)}
-            />
+            >
+              {version.lyricsExcerpt === null ? null : (
+                <p className="flex flex-wrap items-baseline gap-2 text-fs-sm text-ink-soft">
+                  <Badge tone="gold">{_(versionLabels.lyrics)}</Badge>
+                  <span lang={language ?? undefined} className="wrap-anywhere">
+                    <Highlight text={version.lyricsExcerpt} match={text} />
+                  </span>
+                </p>
+              )}
+            </VersionRow>
           ))}
         </ul>
       </DisclosurePanel>

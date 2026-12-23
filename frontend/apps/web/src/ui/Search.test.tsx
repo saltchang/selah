@@ -30,6 +30,7 @@ const hit = (n: number, title = `Work ${n}`): SearchHit => ({
       kind: "translation",
       language: "zh-Hant",
       key: null,
+      lyricsExcerpt: null,
     },
     {
       id: `r${n}`,
@@ -37,6 +38,7 @@ const hit = (n: number, title = `Work ${n}`): SearchHit => ({
       kind: "recording",
       language: null,
       key: null,
+      lyricsExcerpt: null,
     },
   ],
 });
@@ -174,6 +176,25 @@ test("searches from the list, groups the versions by language and marks the text
   expect(within(chinese).getByRole("link", { name: "編號 1" })).toBeDefined();
   const unnamed = screen.getByRole("group", { name: "未填寫語言" });
   expect(within(unnamed).getByRole("link", { name: "編號 101" })).toBeDefined();
+});
+
+test("shows the lyrics that have the text in the language of the version, with the text marked", async () => {
+  const { work, versions } = hit(1);
+  const [version] = versions;
+  await show(
+    {
+      search: finds({
+        work,
+        versions: [{ ...version!, lyricsExcerpt: "…第一句歌輕輕地唱" }],
+      }),
+    },
+    `/search?q=${encodeURIComponent("第一句")}`,
+  );
+
+  const mark = await screen.findByText("第一句");
+  expect(mark.className).toBe("selah-highlight");
+  expect(mark.closest("[lang]")?.getAttribute("lang")).toBe("zh-Hant");
+  expect(mark.closest("li")?.textContent).toContain("歌詞");
 });
 
 test("opens a search at its URL and reads a number as text", async () => {

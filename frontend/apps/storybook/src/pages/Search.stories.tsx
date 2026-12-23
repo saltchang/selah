@@ -17,6 +17,7 @@ const versions = [
     kind: "translation",
     language: "zh-Hant",
     key: "Eb",
+    lyricsExcerpt: "清晨的光照進小窗 示範的歌，一起唱…",
   },
   {
     id: "v102",
@@ -24,6 +25,7 @@ const versions = [
     kind: "arrangement",
     language: "zh-Hant",
     key: "D",
+    lyricsExcerpt: null,
   },
   {
     id: "v215",
@@ -31,6 +33,7 @@ const versions = [
     kind: "translation",
     language: "en",
     key: "F#m",
+    lyricsExcerpt: null,
   },
   {
     id: "v216",
@@ -38,6 +41,7 @@ const versions = [
     kind: "recording",
     language: null,
     key: null,
+    lyricsExcerpt: null,
   },
 ] as const;
 const hits: readonly SearchHit[] = [

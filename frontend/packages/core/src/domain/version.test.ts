@@ -3,6 +3,7 @@ import {
   groupedVersions,
   parseVersionFields,
   undescribedVersion,
+  type TypedVersion,
   type Version,
   type VersionKind,
 } from "./version";
@@ -15,9 +16,10 @@ const typed = {
   timeSignature: "6/8",
   bpm: "72",
   copyright: "First line\nSecond line",
-};
+  lyrics: [{ kind: "verse", label: "V1", text: "First line" }],
+} satisfies TypedVersion;
 
-test("reads the seven fields that an editor typed", () => {
+test("reads the eight fields that an editor typed", () => {
   expect(parseVersionFields(typed)).toEqual({
     ok: true,
     value: { ...typed, catalogNumber: 101, bpm: 72 },
@@ -33,6 +35,7 @@ test("reads an empty or blank field as null", () => {
       timeSignature: "",
       bpm: " ",
       copyright: "\n",
+      lyrics: [],
     }),
   ).toEqual({
     ok: true,
@@ -44,6 +47,7 @@ test("reads an empty or blank field as null", () => {
       timeSignature: null,
       bpm: null,
       copyright: null,
+      lyrics: [],
     },
   });
 });
@@ -105,6 +109,28 @@ test.each([
     ok: false,
     invalid: [field],
   });
+});
+
+test("cleans each section of the lyrics", () => {
+  expect(
+    parseVersionFields({
+      ...typed,
+      lyrics: [{ kind: "tag", label: " T ", text: "Line\r\n" }],
+    }),
+  ).toMatchObject({
+    ok: true,
+    value: { lyrics: [{ kind: "tag", label: "T", text: "Line" }] },
+  });
+});
+
+test.each([
+  ["a section without a label", [{ ...typed.lyrics[0], label: " " }]],
+  ["a section without a text", [{ ...typed.lyrics[0], text: "" }]],
+  ["too many sections", Array.from({ length: 51 }, () => typed.lyrics[0])],
+])("refuses lyrics with %s", (_, lyrics: readonly unknown[]) => {
+  expect(
+    parseVersionFields({ ...typed, lyrics: lyrics as TypedVersion["lyrics"] }),
+  ).toEqual({ ok: false, invalid: ["lyrics"] });
 });
 
 test("names every invalid field in the order of the form", () => {

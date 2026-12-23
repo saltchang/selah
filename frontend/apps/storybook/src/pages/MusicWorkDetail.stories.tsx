@@ -39,6 +39,7 @@ const versions = (
   timeSignature: null,
   bpm: null,
   copyright: null,
+  lyrics: [],
   revision: 1,
   scoreFiles: [],
 }));

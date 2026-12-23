@@ -2,7 +2,10 @@ import type { MusicWork } from "./library";
 import type { Version } from "./version";
 
 export type VersionHit = Readonly<
-  Pick<Version, "id" | "catalogNumber" | "kind" | "language" | "key">
+  Pick<Version, "id" | "catalogNumber" | "kind" | "language" | "key"> & {
+    /** The lyrics around the first match, or `null` when the lyrics do not have the text. */
+    lyricsExcerpt: string | null;
+  }
 >;
 
 /** A music work that a search found, with the versions to show under it. */
