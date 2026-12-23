@@ -178,7 +178,7 @@ async fn a_proof_finishes_a_pending_sign_in_once(pool: PgPool) {
     assert_eq!(finish(link(3), recovery, link(7), with_code).await.unwrap(), None);
 
     let session = store.touch_session(link(5), Client::Web, NOW, NOW - MINUTE, NOW - MINUTE);
-    assert_eq!(session.await.unwrap().map(|actor| actor.member), Some(member));
+    assert_eq!(session.await.unwrap().map(|session| session.actor.member), Some(member));
     assert_eq!(
         actions(&pool).await[2..],
         ["sign_in.succeeded", "sign_in.succeeded_with_recovery_code"]

@@ -5,6 +5,7 @@
 ## Sub-features
 
 - `membership.members`：`/admin/members` 列出每位成員的姓名、email、權限角色與狀態。`GET /api/v1/members` 以加入的順序分頁列出成員，只有管理者的回應有 email，其他權限角色的 `email` 是 `null`。
+- `membership.no-mfa`：`auth.require_mfa` 是 `false` 時，成員頁顯示這個部署沒有要求 MFA。見 [`mfa.not-required`](mfa.md)。
 - `membership.invitations`：成員頁列出每筆邀請的 email、權限角色、狀態與連結的期限，新的在前。狀態是 `pending`、`accepted`、`expired` 或 `revoked`。期限已過 30 天的邀請，在下一次有人建立邀請時刪除。
 - `membership.invite`：`POST /api/v1/invitations` 建立 7 天後過期的邀請，並以教會的預設語系寄出邀請信。資料庫只存 token 的 hash。同一個 email 原本 `pending` 的邀請變成 `revoked`。Email 已是成員時，server 回 `409`，不建立邀請。
 - `membership.accept`：受邀者開啟 `<http.public_url>/invitation#token=<token>`，設定姓名與密碼。他成為 `active` 的成員，權限角色與邀請相同，邀請變成 `accepted`。以 Google 登入時，見 [`google.invitation`](google-sign-in.md)。

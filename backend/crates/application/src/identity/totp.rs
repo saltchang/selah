@@ -50,7 +50,8 @@ pub trait TotpStore: Send + Sync {
         event: AuditEvent,
     ) -> PortFuture<'_, bool>;
     /// Removes the secret, the recovery codes and the pending sign-ins of the member. Resolves to whether the store
-    /// accepted the proof.
+    /// accepted the proof. Fails with `AppError::LastMfa`, and keeps the proof, when the member must have MFA and has no
+    /// passkey.
     fn disable(&self, member: MemberId, proof: Proof, event: AuditEvent) -> PortFuture<'_, bool>;
     /// Replaces the recovery codes. Resolves to whether the store accepted the proof.
     fn replace_recovery_codes(
@@ -196,7 +197,8 @@ impl Totp {
     /// # Errors
     ///
     /// Returns `AppError::RateLimited` after 5 wrong codes in 15 minutes, `AppError::NotFound` when TOTP is not
-    /// enabled, `AppError::WrongCode` when the code is wrong or used, or a port's error.
+    /// enabled, `AppError::WrongCode` when the code is wrong or used, `AppError::LastMfa` when the member must have MFA
+    /// and has no passkey, or a port's error.
     pub async fn deactivate(&self, member: MemberId, code: &SecondFactorCode) -> Result<(), AppError> {
         let (now, proof) = self.checked(member, code).await?;
         let event = event(Some(member), AuditAction::TotpDisabled, now);

@@ -234,7 +234,11 @@ export function App({
       />
     );
   return (
-    <Shell onUnauthenticated={() => setView({ guest: true })} actions={null}>
+    <Shell
+      onUnauthenticated={() => setView({ guest: true })}
+      onMfaRequired={() => setView({ guest: false })}
+      actions={null}
+    >
       <>
         {view === "server" && (
           <ServerForm

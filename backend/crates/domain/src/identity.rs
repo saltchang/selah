@@ -25,6 +25,24 @@ const PASSWORD_CHARS: std::ops::RangeInclusive<usize> = 12..=128;
 const TOKEN_CHARS: usize = 64;
 const CODE_VERIFIER_CHARS: std::ops::RangeInclusive<usize> = 43..=128;
 
+/// Whether the deployment requires MFA (docs/architecture/security.md#帳號).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MfaPolicy {
+    Required,
+    Optional,
+}
+
+impl MfaPolicy {
+    /// The roles whose members must have MFA.
+    #[must_use]
+    pub const fn roles(self) -> &'static [Role] {
+        match self {
+            Self::Required => &[Role::Administrator, Role::Editor],
+            Self::Optional => &[],
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IdentityError {
     InvalidEmail,

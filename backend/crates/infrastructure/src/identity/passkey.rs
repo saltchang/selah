@@ -9,7 +9,7 @@ use domain::identity::{Client, Email, Passkey, PasskeyName, TokenHash};
 use domain::shared::{MemberId, PasskeyId};
 use time::OffsetDateTime;
 
-use super::{PgIdentityStore, insert_session};
+use super::{PgIdentityStore, insert_session, lock_member};
 use crate::audit;
 use crate::postgres::port;
 
@@ -177,8 +177,7 @@ impl PgIdentityStore {
         Ok(true)
     }
 
-    /// The lock of the member makes a second removal wait, and then count the passkeys that the first one left. The
-    /// weaker lock mode lets a sign-in, whose session refers to the member, go on.
+    /// The lock of the member makes a second removal wait, and then count the passkeys that the first one left.
     async fn delete_passkey(
         &self,
         member: MemberId,
@@ -187,12 +186,7 @@ impl PgIdentityStore {
         event: AuditEvent,
     ) -> Result<Removal, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
-        sqlx::query!(
-            "SELECT id FROM member WHERE id = $1 FOR NO KEY UPDATE",
-            member.as_uuid()
-        )
-        .fetch_optional(&mut *transaction)
-        .await?;
+        lock_member(&mut transaction, member).await?;
         let deleted = sqlx::query!(
             "DELETE FROM passkey WHERE id = $1 AND member_id = $2",
             passkey.as_uuid(),
@@ -218,6 +212,9 @@ impl PgIdentityStore {
         .await?;
         if !can_sign_in {
             return Ok(Removal::LastSignIn);
+        }
+        if self.lacks_mfa(&mut transaction, member).await? {
+            return Ok(Removal::LastMfa);
         }
         audit::insert(&mut *transaction, event, None).await?;
         transaction.commit().await?;

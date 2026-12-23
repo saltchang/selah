@@ -136,6 +136,30 @@ impl Problem {
         )
     }
 
+    const fn mfa_required() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            "/problems/mfa-required",
+            "The member must set up MFA before they do anything else.",
+        )
+    }
+
+    const fn passkey_required() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            "/problems/passkey-required",
+            "The member must have MFA, so they sign in with their passkey.",
+        )
+    }
+
+    const fn last_mfa() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "/problems/last-mfa",
+            "The member must have MFA and has no other.",
+        )
+    }
+
     pub const fn range_not_satisfiable() -> Self {
         Self::new(
             StatusCode::RANGE_NOT_SATISFIABLE,
@@ -212,6 +236,9 @@ impl From<AppError> for Problem {
             AppError::NotFound => Self::not_found(),
             AppError::Unauthenticated => Self::unauthenticated(),
             AppError::SessionRevoked => Self::session_revoked(),
+            AppError::MfaRequired => Self::mfa_required(),
+            AppError::PasskeyRequired => Self::passkey_required(),
+            AppError::LastMfa => Self::last_mfa(),
             AppError::Forbidden => Self::forbidden(),
             AppError::Conflict => Self::conflict(),
             AppError::PreconditionFailed => Self::precondition_failed(),

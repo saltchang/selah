@@ -1,6 +1,8 @@
 use application::identity::IdentityStore;
 use application::job::{Job, JobQueue};
 
+use domain::identity::MfaPolicy;
+
 use super::*;
 use crate::identity::PgIdentityStore;
 use crate::job::PgJobQueue;
@@ -27,7 +29,7 @@ const fn event(member: Option<MemberId>, action: AuditAction, occurred_at: Syste
 }
 
 async fn with_administrator(pool: &PgPool) -> (PgMemberStore, MemberId) {
-    let member = PgIdentityStore::new(pool.clone())
+    let member = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional)
         .administrator(&address("admin@example.org"))
         .await
         .unwrap();
@@ -341,7 +343,7 @@ async fn a_link_is_accepted_once_and_creates_the_member(pool: PgPool) {
     assert_eq!(accept(&store, InvitationClaim::Link(LINK), NOW).await, Ok(None));
     let held = store.invitation_of(LINK).await.unwrap().unwrap();
     assert_eq!(held.status, InvitationStatus::Accepted);
-    let credential = PgIdentityStore::new(pool.clone())
+    let credential = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional)
         .credential(&guest())
         .await
         .unwrap()
@@ -369,7 +371,7 @@ async fn an_expired_invitation_is_not_accepted(pool: PgPool) {
 #[sqlx::test]
 async fn accepting_changes_nothing_when_a_member_has_the_email(pool: PgPool) {
     let (store, _, id) = with_invitation(&pool).await;
-    PgIdentityStore::new(pool.clone())
+    PgIdentityStore::new(pool.clone(), MfaPolicy::Optional)
         .administrator(&guest())
         .await
         .unwrap();

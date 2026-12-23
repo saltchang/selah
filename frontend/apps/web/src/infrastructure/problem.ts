@@ -18,6 +18,13 @@ export const kindOf = (status: number): AppErrorKind =>
 
 const sessionRevoked = "/problems/session-revoked";
 
+const kindsOfType: Readonly<Record<string, AppErrorKind>> = {
+  [sessionRevoked]: "sessionRevoked",
+  "/problems/last-mfa": "lastMfa",
+  "/problems/mfa-required": "mfaRequired",
+  "/problems/passkey-required": "passkeyRequired",
+};
+
 const isRevoked = (problem: unknown): boolean =>
   typeof problem === "object" &&
   problem !== null &&
@@ -34,7 +41,8 @@ const kindOfProblem = (
   status: number,
   problem: ProblemBody | undefined,
 ): AppErrorKind => {
-  if (isRevoked(problem)) return "sessionRevoked";
+  const kind = kindsOfType[problem?.type ?? ""];
+  if (kind !== undefined) return kind;
   // Only the catalog number of a version has the code `taken`.
   return problem?.errors?.some(({ code }) => code === "taken") === true
     ? "catalogNumberTaken"

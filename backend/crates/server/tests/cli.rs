@@ -127,6 +127,19 @@ fn generate_key_prints_a_new_key_that_serve_accepts() {
 }
 
 #[test]
+fn warns_at_the_start_when_mfa_is_not_required() {
+    let warning = "auth.require_mfa is false; administrators and editors can sign in without MFA";
+    let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = taken.local_addr().unwrap().to_string();
+    let log_with =
+        |require_mfa: &str| exit_and_log(&[("SELAH_HTTP__ADDR", &addr), ("SELAH_AUTH__REQUIRE_MFA", require_mfa)]).1;
+    let log = log_with("false");
+    let line = log.lines().find(|line| line.contains(warning)).unwrap();
+    assert!(line.contains("\"level\":\"WARN\""), "{line}");
+    assert!(!log_with("true").contains(warning));
+}
+
+#[test]
 fn fails_when_the_http_port_is_taken() {
     let taken = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = taken.local_addr().unwrap().to_string();

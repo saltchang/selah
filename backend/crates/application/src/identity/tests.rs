@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use domain::identity::{DisplayName, Passkey};
+use domain::identity::{DisplayName, MfaPolicy, Passkey};
 use domain::shared::Role;
 use uuid::Uuid;
 
@@ -57,7 +57,21 @@ pub(crate) struct State {
     pub(super) accepted: Vec<(MemberId, Option<DisplayName>, Role)>,
     pub(super) acceptance_races: bool,
     pub(super) link_races: bool,
+    /// `Required` applies to every member, whatever the role.
+    pub(super) mfa: Option<MfaPolicy>,
     pub(super) down: bool,
+}
+
+impl State {
+    pub(super) fn requires_mfa(&self) -> bool {
+        self.mfa == Some(MfaPolicy::Required)
+    }
+
+    pub(super) fn needs_mfa(&self, member: MemberId) -> bool {
+        let has_totp = self.totps.get(&member).is_some_and(|totp| totp.enabled);
+        let has_passkey = self.passkeys.iter().any(|(passkey, _)| passkey.member == member);
+        self.requires_mfa() && !has_totp && !has_passkey
+    }
 }
 
 #[derive(Default)]
@@ -195,7 +209,7 @@ impl IdentityStore for InMemory {
         now: SystemTime,
         created_after: SystemTime,
         used_after: SystemTime,
-    ) -> PortFuture<'_, Option<Actor>> {
+    ) -> PortFuture<'_, Option<super::Session>> {
         self.respond(move |state| {
             let session = state.sessions.get_mut(&session).filter(|session| {
                 !session.revoked
@@ -204,9 +218,13 @@ impl IdentityStore for InMemory {
                     && session.used_at > used_after
             })?;
             session.used_at = now;
-            Some(Actor {
-                member: session.member,
-                role: Role::Administrator,
+            let member = session.member;
+            Some(super::Session {
+                actor: Actor {
+                    member,
+                    role: Role::Administrator,
+                },
+                needs_mfa: state.needs_mfa(member),
             })
         })
     }
@@ -540,6 +558,28 @@ fn a_revoked_session_fails_as_revoked_so_the_device_deletes_its_offline_storage(
     assert_eq!(
         block_on(identity.authenticate(&session, Client::Web)),
         Err(AppError::SessionRevoked)
+    );
+}
+
+#[test]
+fn a_member_who_must_set_up_mfa_only_sets_it_up_or_signs_out() {
+    let (identity, ports) = with_admin();
+    let session = block_on(identity.sign_in(&email(), &right())).unwrap().token;
+    ports.state.lock().unwrap().mfa = Some(MfaPolicy::Required);
+    assert_eq!(
+        block_on(identity.authenticate(&session, Client::Web)),
+        Err(AppError::MfaRequired)
+    );
+    assert_eq!(
+        block_on(identity.authorize_app(&session, challenge_of(&verifier("v")))).err(),
+        Some(AppError::MfaRequired)
+    );
+    let actor = block_on(identity.authenticate_without_mfa(&session, Client::Web)).unwrap();
+    assert_eq!(actor.member, member_id(0));
+    assert_eq!(block_on(identity.sign_out(&session, Client::Web)), Ok(()));
+    assert_eq!(
+        block_on(identity.authenticate_without_mfa(&session, Client::Web)),
+        Err(AppError::Unauthenticated)
     );
 }
 

@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT FROM totp WHERE member_id = $1 AND enabled_at IS NOT NULL) AS \"code!\",\n                   (role = ANY($2) AND EXISTS (SELECT FROM passkey WHERE member_id = $1)) AS \"passkey!\"\n               FROM member WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "passkey!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "2589515a56e4ac563f729e59c7004646b83670dd745d3b41e2b678f233a110f4"
+}

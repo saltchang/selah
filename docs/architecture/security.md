@@ -120,7 +120,7 @@
 | Passkey | WebAuthn 的 passkey，登入時要求裝置驗證成員（生物辨識或裝置密碼），所以 passkey 本身就是 MFA。成員可以登錄多個 passkey，並為每個 passkey 命名。Server 只存公鑰、credential ID 與使用次數。Passkey 屬於 `http.public_url` 的網域，更換網域後成員要重新登錄。`http.public_url` 沒有設定，或它的 host 是 IP 位址時，沒有這種登入方法。Server 為每次登錄與登入產生 5 分鐘有效的 challenge，以 cookie `__Host-selah_passkey` 綁定瀏覽器，並在收到第一個回應時刪除它，所以同一個回應不能使用兩次。Passkey 是成員唯一的登入方法時，server 拒絕移除它。 |
 | Email | 成員改 email 時，server 寄確認連結到新的 email；成員開啟連結後新的 email 才生效，server 並通知舊的 email。 |
 | TOTP | 啟用後，成員以 passkey 以外的登入方法登入時，都要再輸入 TOTP 碼。輸入之前，server 只建立 10 分鐘有效的[等待驗證的登入](README.md#術語表)，不建立登入工作階段。Server 接受前一個、目前與下一個 30 秒的碼，每個碼只能使用一次。成員有 10 個單次使用的復原碼。停用 TOTP 或重新產生復原碼時，成員要輸入目前的 TOTP 碼或一個復原碼。 |
-| MFA | 管理者與編輯者必須用 MFA：以 passkey 登入，或以其他登入方法加 TOTP 登入。其他成員可選用。Server 不讓管理者與編輯者只以 passkey 以外的一種登入方法完成登入：這兩種權限角色的成員有 passkey 但沒有啟用 TOTP 時，只能以 passkey 登入。還沒有 passkey 也沒有 TOTP 的管理者或編輯者，登入後只能設定其中一種，設定完成前不能做其他操作；剛被改為這兩種權限角色的成員也一樣。以教會 provider 登入時見[教會 provider](#教會-provider)規則 4。 |
+| MFA | 管理者與編輯者必須用 MFA：以 passkey 登入，或以其他登入方法加 TOTP 登入。其他成員可選用。Server 不讓管理者與編輯者只以 passkey 以外的一種登入方法完成登入：這兩種權限角色的成員有 passkey 但沒有啟用 TOTP 時，只能以 passkey 登入。還沒有 passkey 也沒有 TOTP 的管理者或編輯者，登入後只能設定其中一種，設定完成前不能做其他操作；剛被改為這兩種權限角色的成員也一樣。成員不能移除使他符合這項要求的最後一種 MFA。`auth.require_mfa` 開啟這項要求，預設是 `true`，正式的部署不關閉它。維運者只在開發與測試用的部署設為 `false`；這時 server 啟動時寫一筆 `warn` 的 log，後台的成員頁也顯示部署沒有要求 MFA。`false` 只關閉這項要求：已啟用 TOTP 的成員登入時仍要輸入 TOTP 碼。以教會 provider 登入時見[教會 provider](#教會-provider)規則 4。 |
 | MFA 的復原 | 成員無法取得 TOTP 碼時用復原碼登入，再重設 TOTP。復原碼也遺失，或 passkey 遺失時，管理者確認該成員的身分後在後台重設 MFA：server 移除該成員的 TOTP、復原碼與 passkey，並撤銷該成員所有登入工作階段。該成員以其他登入方法登入後重新設定；沒有其他登入方法時，管理者產生重設密碼連結。唯一的管理者由維運者執行 `selah create-admin`（見「第一位管理者」列）。 |
 | 重設密碼 | Server 寄出單次使用、30 分鐘有效的連結。重設後撤銷該成員所有登入工作階段。重設密碼不移除 TOTP：成員以新密碼登入時仍要輸入 TOTP 碼。 |
 
@@ -309,7 +309,7 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 
 | 條文 | 要求 | selah 的做法 | 理由與補償措施 |
 | --- | --- | --- | --- |
-| 6.3.3（level 2） | 每個帳號都要用多因素認證 | 管理者與編輯者必須用 MFA；`contributor` 與 `viewer` 可選用 | 需求方的決定，做法與 GitHub 相同：依權限要求 MFA。`contributor` 與 `viewer` 不能改曲庫與成員資料，能讀的只有所有成員都能讀的歌詞與樂譜檔。強制每位成員設定 MFA 會讓不熟悉的成員無法登入。補償措施：登入的 rate limit、外洩密碼檢查、可撤銷的登入工作階段、活動紀錄，以及每位成員都能自行啟用 passkey 或 TOTP。 |
+| 6.3.3（level 2） | 每個帳號都要用多因素認證 | 管理者與編輯者必須用 MFA；`contributor` 與 `viewer` 可選用。`auth.require_mfa` 預設是 `true`；開發與測試用的部署可以設為 `false`，正式的部署不關閉它 | 需求方的決定，做法與 GitHub 相同：依權限要求 MFA。`contributor` 與 `viewer` 不能改曲庫與成員資料，能讀的只有所有成員都能讀的歌詞與樂譜檔。強制每位成員設定 MFA 會讓不熟悉的成員無法登入。補償措施：登入的 rate limit、外洩密碼檢查、可撤銷的登入工作階段、活動紀錄，以及每位成員都能自行啟用 passkey 或 TOTP。 |
 | 7.5.1（level 2） | 改 email、MFA 設定等影響登入的帳號屬性前，要完整重新驗證 | 成員驗證後 15 分鐘內不用再驗證（[登入工作階段](#登入工作階段)） | 需求方的決定，做法與 GitHub 的 sudo mode 相同。補償措施：改 email 要經新 email 的確認並通知舊 email；每項敏感操作都寫入活動紀錄。 |
 
 ## 著作權
