@@ -1,4 +1,5 @@
 import { cleaned, isLine, isProse } from "./fields";
+import type { NewVersion } from "./version";
 
 export interface MusicWorkSummary {
   readonly id: string;
@@ -17,6 +18,11 @@ export interface MusicWorkFields {
 }
 
 export type MusicWorkField = keyof MusicWorkFields;
+
+/** What editors write about a music work that they add with its first version. */
+export interface NewMusicWork extends MusicWorkFields {
+  readonly version: NewVersion;
+}
 
 /** A music work with its details. */
 export interface MusicWork extends MusicWorkSummary, MusicWorkFields {}
@@ -60,4 +66,13 @@ export const parseMusicWorkFields = (
       interpretation: cleaned(typed.interpretation) || null,
     },
   };
+};
+
+/** The works whose whole title is the one that an editor typed, without regard to case. */
+export const worksTitled = <Work extends Readonly<{ title: string }>>(
+  works: readonly Work[],
+  typed: string,
+): readonly Work[] => {
+  const sought = cleaned(typed).toLowerCase();
+  return works.filter(({ title }) => title.toLowerCase() === sought);
 };

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { undescribedVersion } from "./undescribedVersion";
 import {
   groupedVersions,
+  parseNewVersion,
   parseVersionFields,
   type TypedVersion,
   type Version,
@@ -168,4 +169,24 @@ test("leaves out a group without a version", () => {
     { group: "arrangement", versions: [arrangement] },
   ]);
   expect(groupedVersions([])).toEqual([]);
+});
+
+test("leaves the blank catalog number of a new version to the server", () => {
+  const { catalogNumber: _, ...fields } = typed;
+  expect(parseNewVersion({ ...typed, catalogNumber: " " })).toEqual({
+    ok: true,
+    value: { ...fields, bpm: 72, catalogNumber: null },
+  });
+  expect(parseNewVersion(typed)).toEqual(parseVersionFields(typed));
+});
+
+test("refuses the invalid fields of a new version", () => {
+  expect(parseNewVersion({ ...typed, catalogNumber: "", key: "H" })).toEqual({
+    ok: false,
+    invalid: ["key"],
+  });
+  expect(parseNewVersion({ ...typed, catalogNumber: "0" })).toEqual({
+    ok: false,
+    invalid: ["catalogNumber"],
+  });
 });

@@ -1,3 +1,4 @@
+import type { NewMusicWork } from "@selah/core/domain/library";
 import { afterEach, expect, test, vi } from "vitest";
 import { musicWorkReader, musicWorkWriter } from "./library";
 
@@ -105,18 +106,45 @@ const item = { id: "w1", title: "Grace", version_count: 1, revision: 2 };
 const work = { id: "w1", title: "Grace", versionCount: 1, revision: 2 };
 const sent = () => vi.mocked(fetch).mock.calls[0]?.[0] as Request;
 
+const newWork: NewMusicWork = {
+  title: "Grace",
+  ...details,
+  version: {
+    catalogNumber: null,
+    kind: "recording",
+    language: "en",
+    key: null,
+    timeSignature: "6/8",
+    bpm: null,
+    copyright: null,
+    lyrics: [],
+  },
+};
+
 test("creates a work with the idempotency key", async () => {
   respond(201, item);
 
   const result = await musicWorkWriter("http://selah.test").create(
-    "Grace",
+    newWork,
     "k1",
   );
 
   expect(result).toEqual({ ok: true, value: work });
   expect(sent().method).toBe("POST");
   expect(sent().headers.get("Idempotency-Key")).toBe("k1");
-  expect(await sent().json()).toEqual({ title: "Grace" });
+  expect(await sent().json()).toEqual({
+    title: "Grace",
+    ...details,
+    version: {
+      kind: "recording",
+      language: "en",
+      key: null,
+      time_signature: "6/8",
+      bpm: null,
+      copyright: null,
+      lyrics: [],
+    },
+  });
 });
 
 test("updates a work by a merge patch at its revision", async () => {
@@ -162,6 +190,20 @@ test("returns an unavailable error when a write fails", async () => {
   );
 
   expect(
-    await musicWorkWriter("http://selah.test").create("Grace", "k1"),
+    await musicWorkWriter("http://selah.test").create(newWork, "k1"),
   ).toEqual({ ok: false, error: { kind: "unavailable" } });
+});
+
+test("deletes a work by its ID", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(new Response(null, { status: 204 }))),
+  );
+
+  expect(await musicWorkWriter("http://selah.test").delete("w1")).toEqual({
+    ok: true,
+    value: null,
+  });
+  expect(sent().method).toBe("DELETE");
+  expect(sent().url).toBe("http://selah.test/api/v1/music-works/w1");
 });

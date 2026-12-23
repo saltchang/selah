@@ -5,13 +5,10 @@ import type {
 } from "@selah/core/application/version";
 import type { ScoreFile } from "@selah/core/domain/scoreFile";
 import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
-import type {
-  Version,
-  VersionFields,
-  VersionOfWork,
-} from "@selah/core/domain/version";
+import type { Version, VersionOfWork } from "@selah/core/domain/version";
 import { toSummary } from "./library";
-import { answered } from "./problem";
+import { toChange, toNewVersion } from "./versionBody";
+import { answered, done } from "./problem";
 
 export const toScoreFile = ({
   id,
@@ -57,18 +54,6 @@ const toVersionOfWork = (
   version: toVersion(record),
 });
 
-const toChange = ({
-  catalogNumber,
-  timeSignature,
-  lyrics,
-  ...change
-}: Readonly<Partial<VersionFields>>): Schemas["VersionChange"] => ({
-  ...change,
-  ...(catalogNumber === undefined ? {} : { catalog_number: catalogNumber }),
-  ...(timeSignature === undefined ? {} : { time_signature: timeSignature }),
-  ...(lyrics === undefined ? {} : { lyrics: [...lyrics] }),
-});
-
 export const versionReader = (
   baseUrl: string,
   fetch?: Fetch,
@@ -89,6 +74,17 @@ export const versionWriter = (
 ): VersionWriter => {
   const client = createApiClient(baseUrl, fetch);
   return {
+    create: (musicWorkId, version, idempotencyKey) =>
+      answered(
+        client.POST("/api/v1/music-works/{id}/versions", {
+          params: {
+            path: { id: musicWorkId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+          body: toNewVersion(version),
+        }),
+        toVersionOfWork,
+      ),
     update: ({ id, revision }, change) =>
       answered(
         client.PATCH("/api/v1/versions/{id}", {
@@ -97,6 +93,10 @@ export const versionWriter = (
           body: toChange(change),
         }),
         toVersionOfWork,
+      ),
+    delete: (id) =>
+      done(
+        client.DELETE("/api/v1/versions/{id}", { params: { path: { id } } }),
       ),
   };
 };
