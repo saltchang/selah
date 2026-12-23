@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { expectAccessible } from "./a11y";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -23,15 +23,6 @@ const searchFor = async (page: Page, text: string) => {
 
 const works = (page: Page) =>
   page.getByRole("main").getByRole("heading", { level: 2 });
-
-const expectAccessible = async (page: Page) =>
-  expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-        .analyze()
-    ).violations,
-  ).toEqual([]);
 
 test("finds a work by two adjacent Chinese characters, marks them, and opens the same search in a new tab", async ({
   page,

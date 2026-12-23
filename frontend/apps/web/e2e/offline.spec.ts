@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
-import { createWorkWithScore as createScoredWork } from "./fields";
+import {
+  createWorkWithScore as createScoredWork,
+  describeVersion,
+} from "./fields";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -123,6 +126,30 @@ test("opens the detail of a saved work offline, without its background and witho
 
   await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
   await expect(panel.getByText("背景說明需要連線。")).toHaveCount(0);
+});
+
+test("shows the lyrics of a saved version offline", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const title = `E2E offline lyrics ${Date.now()}`;
+  const created = await createWorkWithScore(page, title);
+  const version = await describeVersion(
+    page,
+    created.getByRole("link", { name: title }),
+    { lyrics: [{ kind: "verse", label: "V1", text: "雨停以後，窗邊還有歌" }] },
+  );
+  await created.getByRole("button", { name: `把「${title}」存到裝置` }).click();
+  await expect(created.getByText(`已把「${title}」存到裝置。`)).toBeVisible();
+
+  await page.context().setOffline(true);
+  await page.goto(`${version}/lyrics`);
+
+  await expect(page.getByRole("group", { name: "V1 · 主歌" })).toContainText(
+    "雨停以後，窗邊還有歌",
+  );
+  await page.context().setOffline(false);
 });
 
 test("keeps the side panel open when the connection returns after the member had scrolled the list", async ({

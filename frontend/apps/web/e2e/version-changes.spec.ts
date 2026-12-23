@@ -1,32 +1,9 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { choose, createWorkWithScore } from "./fields";
+import { expectAccessible } from "./a11y";
+import { choose, openNewVersion } from "./fields";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
-
-const expectAccessible = async (page: Page) =>
-  expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-        .analyze()
-    ).violations,
-  ).toEqual([]);
-
-/** Creates a work with a score and opens its version in the side panel. Resolves to the panel. */
-const openNewVersion = async (page: Page, title: string) => {
-  await page.goto("/");
-  const created = await createWorkWithScore(page, title);
-  await created.getByRole("link", { name: title }).click();
-  await page
-    .getByRole("dialog", { name: title, exact: true })
-    .getByRole("link", { name: /^編號 \d+$/u })
-    .click();
-  const panel = page.getByRole("dialog", { name: `${title}，編號` });
-  await expect(panel.getByRole("button", { name: "編輯" })).toBeVisible();
-  return panel;
-};
 
 // Above the numbers that the server gives to new versions during the tests.
 const unusedNumber = () => 1_000_000_000 + (Date.now() % 1_000_000_000);

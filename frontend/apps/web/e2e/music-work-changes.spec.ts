@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
   test,
@@ -6,6 +5,7 @@ import {
   type Response,
   type Route,
 } from "@playwright/test";
+import { expectAccessible } from "./a11y";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -49,15 +49,6 @@ const createWork = async (page: Page, title: string) => {
     created: page.getByRole("region", { name: "在這個頁面新增的作品" }),
   };
 };
-
-const expectAccessible = async (page: Page) =>
-  expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-        .analyze()
-    ).violations,
-  ).toEqual([]);
 
 test("creates a music work and changes its details in the side panel", async ({
   page,
