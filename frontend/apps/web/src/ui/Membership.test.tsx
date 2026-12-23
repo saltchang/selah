@@ -309,6 +309,29 @@ test("the members' page shows its loading, empty and error states", async () => 
   expect(await screen.findByText("admin@example.com")).toBeDefined();
 });
 
+test("#126 the members' page loads and retries the signed-in member with the list", async () => {
+  await open("/admin/members", {
+    currentMember: () => new Promise(() => {}),
+    members: twoMembers,
+  });
+  expect(await screen.findByText("Loading members…")).toBeDefined();
+  cleanup();
+
+  const answers = [refused, gateway.currentMember];
+  await open("/admin/members", {
+    currentMember: () => answers.shift()!(),
+    members: twoMembers,
+  });
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Something went wrong on the server.",
+  );
+  await press("Try again");
+  expect(
+    await screen.findByRole("button", { name: "Reset MFA" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("the members' page says when the deployment does not require MFA", async () => {
   await open("/admin/members");
   expect(await screen.findByText(admin.email ?? "")).toBeDefined();

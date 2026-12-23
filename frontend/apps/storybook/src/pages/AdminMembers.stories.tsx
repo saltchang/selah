@@ -183,6 +183,24 @@ export const LoadFailed: Story = {
   },
 };
 
+/** Regression test for #126. */
+export const CurrentMemberLoading: Story = {
+  args: { members: { ...administration, currentMember: waits } },
+  play: async () => {
+    await screen.findByText(/正在載入成員|Loading members/u);
+    await screen.findByText("late@example.com");
+  },
+};
+
+/** Regression test for #126. */
+export const CurrentMemberFailed: Story = {
+  args: { members: { ...administration, currentMember: fails } },
+  play: async () => {
+    await screen.findByRole("alert");
+    await screen.findByText("late@example.com");
+  },
+};
+
 export const Empty: Story = {
   args: {
     members: {

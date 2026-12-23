@@ -11,7 +11,7 @@ import { Link } from "@selah/ui/Link";
 import { ManageLayout } from "@selah/ui/ManageLayout";
 import { ToastRegion } from "@selah/ui/Toast";
 import { Logo } from "@selah/ui-domain/Logo";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Message } from "./errors";
 import { Invitations, invitationsKey, type CopyText } from "./Invitations";
 import { InviteMember } from "./InviteMember";
@@ -129,14 +129,29 @@ function useColumns(
   ];
 }
 
+/** The signed-in member, and a list of members that waits for them because its actions depend on them. */
+function useMembers({ currentMember, members }: MemberAdministration) {
+  const queryClient = useQueryClient();
+  const currentMemberQuery = queryOptions({
+    queryKey: ["current-member"],
+    queryFn: () => loaded(currentMember()),
+  });
+  const { data: current } = useQuery(currentMemberQuery);
+  const loadMembers: typeof members = async (cursor) => {
+    const [page] = await Promise.all([
+      members(cursor),
+      queryClient.ensureQueryData(currentMemberQuery),
+    ]);
+    return page;
+  };
+  return { current, loadMembers };
+}
+
 /** The members' page of the administration area, which only an administrator can open. */
 export default function AdminMembers({ members, copy }: AdminActions) {
   const { _ } = useLingui();
   const queryClient = useQueryClient();
-  const { data: current } = useQuery({
-    queryKey: ["current-member"],
-    queryFn: () => loaded(members.currentMember()),
-  });
+  const { current, loadMembers } = useMembers(members);
   const refresh = (queryKey: readonly string[]) =>
     void queryClient.invalidateQueries({ queryKey });
   const mfaReset = useMfaReset(members.resetMfa, () => refresh(membersKey));
@@ -185,7 +200,7 @@ export default function AdminMembers({ members, copy }: AdminActions) {
           loading={messages.loading}
           empty={messages.empty}
           queryKey={membersKey}
-          load={members.members}
+          load={loadMembers}
         >
           {(items) => (
             <DataTable

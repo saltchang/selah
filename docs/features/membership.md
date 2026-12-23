@@ -5,6 +5,7 @@
 ## Sub-features
 
 - `membership.members`：`/admin/members` 列出每位成員的姓名、email、權限角色與狀態。`GET /api/v1/members` 以加入的順序分頁列出成員，只有管理者的回應有 email，其他權限角色的 `email` 是 `null`。
+- `membership.members-states`：讀取成員列表或目前成員（`GET /api/v1/me`）時，成員頁在「成員」區塊顯示「正在載入成員…」。任何一個失敗時，「成員」區塊顯示原因與「再試一次」。
 - `membership.reset-mfa`：成員頁每位其他成員的列有「重設 MFA」。見 [`mfa.reset`](mfa.md)。
 - `membership.no-mfa`：`auth.require_mfa` 是 `false` 時，成員頁顯示這個部署沒有要求 MFA。見 [`mfa.not-required`](mfa.md)。
 - `membership.invitations`：成員頁列出每筆邀請的 email、權限角色、狀態與連結的期限，新的在前。狀態是 `pending`、`accepted`、`expired` 或 `revoked`。期限已過 30 天的邀請，在下一次有人建立邀請時刪除。
