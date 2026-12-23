@@ -21,6 +21,7 @@ const sentUrl = () =>
 
 test("reads a page of hits with the text as it is", async () => {
   respond(200, {
+    themes: [{ id: "t1", name: "Grace" }],
     items: [
       {
         music_work: { id: "w1", title: "Grace", subtitle: null },
@@ -43,6 +44,7 @@ test("reads a page of hits with the text as it is", async () => {
   ).toEqual({
     ok: true,
     value: {
+      themes: [{ id: "t1", name: "Grace" }],
       items: [
         {
           work: { id: "w1", title: "Grace", subtitle: null },
@@ -74,4 +76,12 @@ test("sends no cursor for the first page, and reports a text that is too long", 
     await searchReader("http://selah.test").search("a".repeat(201), null),
   ).toEqual({ ok: false, error: { kind: "invalid", requestId: "r1" } });
   expect(sentUrl().searchParams.has("cursor")).toBe(false);
+});
+
+test("finds no theme on a server that sends none", async () => {
+  respond(200, { items: [], next_cursor: null });
+
+  expect(await searchReader("http://selah.test").search("grace", null)).toEqual(
+    { ok: true, value: { themes: [], items: [], nextCursor: null } },
+  );
 });

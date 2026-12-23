@@ -53,7 +53,7 @@ const grace: MusicWork = {
 const finds =
   (...items: readonly SearchHit[]): SearchLibrary =>
   () =>
-    ok({ items, nextCursor: null });
+    ok({ themes: [], items, nextCursor: null });
 
 const show = async (library: Partial<LibraryActions>, path: string) => {
   window.history.replaceState(null, "", path);
@@ -208,8 +208,8 @@ test("shows only the search box without a text, and does not search for spaces",
 test("loads the next page once the member scrolls to the end", async () => {
   const search = vi.fn<SearchLibrary>((_text, cursor) =>
     cursor === null
-      ? ok({ items: [hit(1)], nextCursor: "c2" })
-      : ok({ items: [hit(2)], nextCursor: null }),
+      ? ok({ themes: [], items: [hit(1)], nextCursor: "c2" })
+      : ok({ themes: [], items: [hit(2)], nextCursor: null }),
   );
   await show({ search }, "/search?q=work");
   await screen.findByRole("link", { name: "Work 1" });
@@ -226,9 +226,9 @@ test("loads the next page once the member scrolls to the end", async () => {
 test("keeps the results when the next page fails, and tries that page again", async () => {
   const search = vi
     .fn<SearchLibrary>()
-    .mockReturnValueOnce(ok({ items: [hit(1)], nextCursor: "c2" }))
+    .mockReturnValueOnce(ok({ themes: [], items: [hit(1)], nextCursor: "c2" }))
     .mockImplementationOnce(failing("unavailable"))
-    .mockReturnValueOnce(ok({ items: [hit(2)], nextCursor: null }));
+    .mockReturnValueOnce(ok({ themes: [], items: [hit(2)], nextCursor: null }));
   await show({ search }, "/search?q=work");
   await scrollToEnd();
 
@@ -242,7 +242,7 @@ test("shows that it searches, that it finds nothing, and why it fails", async ()
   const search = vi
     .fn<SearchLibrary>()
     .mockImplementationOnce(failing("unavailable"))
-    .mockReturnValueOnce(ok({ items: [], nextCursor: null }));
+    .mockReturnValueOnce(ok({ themes: [], items: [], nextCursor: null }));
   await show({ search }, "/search?q=none");
 
   expect(await screen.findByText(/無法連上 selah/u)).toBeDefined();

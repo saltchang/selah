@@ -62,7 +62,10 @@ const hits: readonly SearchHit[] = [
 const finds =
   (items: readonly SearchHit[]): LibraryActions["search"] =>
   () =>
-    Promise.resolve({ ok: true, value: { items, nextCursor: null } });
+    Promise.resolve({
+      ok: true,
+      value: { themes: [], items, nextCursor: null },
+    });
 const unreachable: LibraryActions["search"] = () =>
   Promise.resolve({ ok: false, error: { kind: "unavailable" } });
 
