@@ -19,6 +19,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { refusedMembership } from "./testMembership";
+import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
@@ -81,6 +82,7 @@ const readable: LibraryActions = {
   create: failing("unexpected"),
   update: failing("unexpected"),
   version: { get: () => ok(found), update: failing("unexpected") },
+  links: noLinks,
   people: noPeople,
   role: () => ok<Role>("editor"),
   scoreFiles: {

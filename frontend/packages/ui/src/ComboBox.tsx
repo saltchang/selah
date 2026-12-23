@@ -38,6 +38,8 @@ export type ComboBoxProps<T extends object> = Pick<
   FieldText &
   Options<T> &
   Readonly<{
+    /** Options that the field filters by the typed text. The caller filters `items` itself, such as for a search. */
+    defaultItems?: readonly T[];
     placeholder?: string;
     /**
      * - `default`: a field in a form.
@@ -61,13 +63,19 @@ export function ComboBox<T extends object>({
   variant = "default",
   clearLabel,
   items,
+  defaultItems,
   children,
   ...props
 }: Readonly<ComboBoxProps<T>>) {
   const hero = variant === "hero";
   const inputRef = useRef<HTMLInputElement>(null);
   return (
-    <AriaComboBox {...props} items={items} className="selah-field">
+    <AriaComboBox
+      {...props}
+      items={items}
+      defaultItems={defaultItems}
+      className="selah-field"
+    >
       <Label isRequired={props.isRequired} isHidden={hero || isLabelHidden}>
         {label}
       </Label>
@@ -90,7 +98,7 @@ export function ComboBox<T extends object>({
         )}
       </FieldGroup>
       <FieldParts description={description} errorMessage={errorMessage} />
-      <OptionList items={items} variant={variant}>
+      <OptionList items={items ?? defaultItems} variant={variant}>
         {children}
       </OptionList>
     </AriaComboBox>

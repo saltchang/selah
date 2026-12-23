@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT w.id, w.title, w.revision,\n                (SELECT count(*) FROM version v WHERE v.music_work_id = w.id) AS \"version_count!\"\n            FROM music_work_theme mt\n            JOIN theme t ON t.id = mt.theme_id\n            JOIN music_work w ON w.id = mt.music_work_id\n            WHERE lower(t.name) = lower($1)\n                AND w.id > coalesce($2, '00000000-0000-0000-0000-000000000000'::uuid)\n            ORDER BY w.id\n            LIMIT $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "music_work",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "music_work",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "revision",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "music_work",
+            "name": "revision"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "version_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "5aa725eaa4a108faf14ff0d3689842a909079f7e69e78a04949a3a4af5692bda"
+}

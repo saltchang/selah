@@ -4,6 +4,7 @@ import { useState } from "react";
 import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
+import { noLinks } from "web/ui/testLinks";
 import type { SignOutAction } from "web/ui/SignOut";
 import { fails, membership, noPeople, page, succeeds, totp } from "./page";
 
@@ -78,7 +79,7 @@ const finds =
   () =>
     Promise.resolve({
       ok: true,
-      value: { people: found, items, nextCursor: null },
+      value: { themes: [], people: found, items, nextCursor: null },
     });
 const unreachable = () =>
   Promise.resolve({
@@ -92,6 +93,7 @@ const library: Omit<LibraryActions, "search" | "role"> = {
   create: fails,
   update: fails,
   version: { get: fails, update: fails },
+  links: noLinks,
   people: noPeople,
   scoreFiles: { versions: fails, upload: null, read: fails },
   offline: {

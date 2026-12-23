@@ -32,6 +32,7 @@ import {
   type GetVersion,
   type ListMusicWorks,
   type SearchLibrary,
+  type WorkLinkActions,
 } from "./queries";
 import type { ScoreFileActions } from "./ScoreFiles";
 import { SearchForm } from "./SearchForm";
@@ -48,6 +49,8 @@ export interface LibraryActions {
     readonly get: GetVersion;
     readonly update: UpdateVersion;
   };
+  /** The themes, scripture references and related works. */
+  readonly links: WorkLinkActions;
   readonly people: PersonGateway;
   /** The role of the signed-in member. */
   readonly role: CurrentRole;

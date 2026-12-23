@@ -4,6 +4,7 @@ import { useState } from "react";
 import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
+import { noLinks } from "web/ui/testLinks";
 import { fails, membership, noPeople, page, succeeds, totp } from "./page";
 
 type People = LibraryActions["people"];
@@ -54,6 +55,7 @@ const library: Omit<LibraryActions, "people" | "role"> = {
   update: fails,
   version: { get: fails, update: fails },
   scoreFiles: { versions: fails, upload: null, read: fails },
+  links: noLinks,
   offline: {
     save: succeeds,
     works: () => ok([]),

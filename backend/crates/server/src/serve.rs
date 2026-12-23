@@ -22,6 +22,7 @@ use infrastructure::identity::{
 use infrastructure::job::PgJobQueue;
 use infrastructure::library::PgMusicWorkRepository;
 use infrastructure::library::file_store::FsScoreFileStore;
+use infrastructure::library::link::PgWorkLinkRepository;
 use infrastructure::library::person::PgPersonRepository;
 use infrastructure::library::score_file::PgScoreFileRepository;
 use infrastructure::library::version::PgVersionRepository;
@@ -288,6 +289,7 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
         score_store: store(config),
         people: Arc::new(PgPersonRepository::new(pool.clone())),
         search: Arc::new(PgSearchRepository::new(pool.clone())),
+        links: Arc::new(PgWorkLinkRepository::new(pool.clone())),
         sign_in_links: mailer.map(|mailer| sign_in_links(&pool, mailer, membership.clone())),
         membership,
         identity: Arc::new(identity_with(pool, hasher)),

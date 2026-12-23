@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO scripture_reference\n                 (music_work_id, book, start_chapter, start_verse, end_chapter, end_verse)\n             VALUES ($1, $2, $3, $4, $5, $6)\n             ON CONFLICT (music_work_id, book, start_chapter, start_verse, end_chapter, end_verse)\n                 DO UPDATE SET book = scripture_reference.book\n             RETURNING id, xmax = 0 AS \"is_new!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "scripture_reference",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "is_new!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int2",
+        "Int2",
+        "Int2",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "7449705323a472d123b6b18d750f54a2743f079957ff5c32d523987e61c88a17"
+}

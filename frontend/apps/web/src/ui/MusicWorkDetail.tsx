@@ -7,9 +7,12 @@ import { MusicWorkFields, musicWorkEdit } from "./MusicWorkFields";
 import type { LibraryActions } from "./MusicWorkList";
 import { MusicWorkRecord } from "./MusicWorkRecord";
 import { musicWorkQuery, useCanChangeMusicWorks } from "./queries";
+import { RelatedWorks } from "./RelatedWorks";
 import { RecordDetail, type RecordPlace } from "./RecordDetail";
 import { useRecord } from "./useRecord";
 import { useRecordEdit } from "./useRecordEdit";
+import { ScriptureReferences } from "./ScriptureReferences";
+import { Themes } from "./Themes";
 import { ServerVersions, VersionList } from "./VersionList";
 
 const messages = {
@@ -45,6 +48,20 @@ function Versions({
   );
 }
 
+function WorkLinks({
+  library,
+  ...work
+}: Readonly<{ workId: string; library: LibraryActions; canChange: boolean }>) {
+  const section = { ...work, links: library.links };
+  return (
+    <>
+      <Themes {...section} />
+      <ScriptureReferences {...section} />
+      <RelatedWorks {...section} search={library.search} />
+    </>
+  );
+}
+
 /** One work with its versions, which an editor changes in the same place. */
 export default function MusicWorkDetail({
   id,
@@ -62,7 +79,6 @@ export default function MusicWorkDetail({
   const { details, saved } = found;
   const work = details ?? saved?.work;
   const title = work?.title ?? _(messages.work);
-
   return (
     <RecordDetail
       {...place}
@@ -97,6 +113,13 @@ export default function MusicWorkDetail({
                 id={id}
                 library={library}
                 saved={details === null ? saved : null}
+              />
+            }
+            links={
+              <WorkLinks
+                workId={id}
+                library={library}
+                canChange={canChange && !found.isOffline}
               />
             }
           />
