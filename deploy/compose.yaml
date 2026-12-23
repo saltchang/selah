@@ -26,6 +26,7 @@ services:
       SELAH_DATABASE__URL: postgres://selah_app:${SELAH_APP_PASSWORD:?set SELAH_APP_PASSWORD in .env}@postgres:5432/selah
       SELAH_AUTH__TOTP_KEY: ${SELAH_TOTP_KEY:?set SELAH_TOTP_KEY in .env to the output of selah generate-key}
       SELAH_HTTP__PUBLIC_URL: ${SELAH_PUBLIC_URL:-http://localhost:8080}
+      SELAH_AUTH__REQUIRE_MFA: ${SELAH_REQUIRE_MFA:-true}
       # selah counts sign-in requests by the client address that this proxy, Caddy by default, adds to X-Forwarded-For.
       SELAH_HTTP__TRUSTED_PROXIES: ${SELAH_TRUSTED_PROXIES:-[172.31.81.2]}
     # Signing in with Google stays off until google.env, next to this file, sets the OAuth client.

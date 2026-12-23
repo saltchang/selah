@@ -50,6 +50,7 @@ const roleIs =
     ok(role);
 
 const gateway: MemberGateway = {
+  requiresMfa: () => ok(true),
   members: () => ok({ items: [admin], nextCursor: null }),
   invitations: () => ok({ items: [invitation], nextCursor: null }),
   invite: () => ok(invitation),
@@ -295,6 +296,16 @@ test("the members' page shows its loading, empty and error states", async () => 
   );
   await press("Try again");
   expect(await screen.findByText("admin@example.com")).toBeDefined();
+});
+
+test("the members' page says when the deployment does not require MFA", async () => {
+  await open("/admin/members");
+  expect(await screen.findByText(admin.email ?? "")).toBeDefined();
+  expect(screen.queryByText(/does not require MFA/u)).toBeNull();
+  cleanup();
+
+  await open("/admin/members", { requiresMfa: () => ok(false) });
+  expect(await screen.findByText(/does not require MFA/u)).toBeDefined();
 });
 
 test("loads the next page of members", async () => {

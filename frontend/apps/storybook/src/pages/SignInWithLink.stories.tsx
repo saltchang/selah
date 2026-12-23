@@ -11,7 +11,7 @@ const meta = {
       Promise.resolve({ ok: true, value: { next: "signedIn", app: null } }),
     token: "sample",
     onAccepted: nothing,
-    onUnusable: nothing,
+    onRefused: nothing,
   },
 } satisfies Meta<typeof SignInWithLink>;
 

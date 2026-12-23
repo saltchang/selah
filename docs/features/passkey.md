@@ -10,6 +10,7 @@
 - `passkey.once`：同一個回應只能使用一次。第二次使用時，`POST /api/v1/session/passkey` 回 `401`。
 - `passkey.remove`：成員移除一個 passkey 後，不能再以它登入。成員的其他 passkey 仍能登入。
 - `passkey.last-sign-in`：成員沒有其他登入方法時，`DELETE /api/v1/passkeys/{id}` 回 `409`，頁面說明原因，並保留這個 passkey。
+- `passkey.last-mfa`：移除 passkey 使管理者或編輯者沒有 MFA 時，見 [`mfa.last`](mfa.md)。
 - `passkey.app`：成員從 Tauri App 開始登入，在系統瀏覽器以 passkey 登入。Tauri App 的個人設定列出與移除 passkey，並請成員在瀏覽器新增 passkey。
 - `passkey.create-admin`：`selah create-admin` 移除這位管理者的 passkey。
 - `passkey.audit`：登錄與移除 passkey 各在活動紀錄寫一筆。
@@ -34,7 +35,7 @@ Scenario：
 - **資料庫只存公鑰、credential ID 與使用次數**：在第一個 scenario 之後執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT column_name FROM information_schema.columns WHERE table_name = 'passkey' ORDER BY ordinal_position" --command "SELECT octet_length(credential_id), public_key, uses FROM passkey LIMIT 1"`。`passkey` 的資料行是 `id`、`member_id`、`credential_id`、`public_key`、`uses`、`name`、`created_at` 與 `last_used_at`。`public_key` 只有演算法與公鑰的座標，沒有私鑰。
 - **活動紀錄**：在第一個 scenario 之後執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT action, count(*) FROM audit_event WHERE action LIKE 'passkey.%' GROUP BY action ORDER BY action"`。結果有 `passkey.registered` 與 `passkey.removed`。
 - **保留唯一的登入方法**：依下列步驟執行：
-  1. 以 verify-selah 的「Run `selah serve` with other configuration」在 port `18081` 啟動 `selah serve`。`SELAH_HTTP__PUBLIC_URL` 用 `http://localhost:18081`，`SELAH_DATABASE__URL` 用 `postgres://selah_app@127.0.0.1:15432/selah`，`SELAH_WEB__DIR` 用 `frontend/apps/web/dist`。不設定 SMTP 與 Google。
+  1. 以 verify-selah 的「Run `selah serve` with other configuration」在 port `18081` 啟動 `selah serve`。`SELAH_HTTP__PUBLIC_URL` 用 `http://localhost:18081`，`SELAH_DATABASE__URL` 用 `postgres://selah_app@127.0.0.1:15432/selah`，`SELAH_WEB__DIR` 用 `frontend/apps/web/dist`，`SELAH_AUTH__REQUIRE_MFA` 用 `false`。不設定 SMTP 與 Google。
   2. 成員在 `http://localhost:18081/settings` 登錄一個 passkey。
   3. 執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "UPDATE member SET password_hash = NULL WHERE email = '<成員的 email>'"`。
   4. 成員移除這個 passkey。頁面寫 `這個 passkey 是你唯一的登入方法，所以 selah 保留它。請先新增另一個 passkey。`，列表仍有這個 passkey。
@@ -46,5 +47,5 @@ Scenario：
 - 在 `http://127.0.0.1:18080` 開啟 web client 時，瀏覽器拒絕 passkey 的操作，因為 passkey 屬於 `localhost`。頁面寫 `Passkey 只能在維運者為 selah 設定的網址使用。請以該網址開啟 selah。`。
 - 每個 client IP 每分鐘最多開始 20 次 passkey 登入。在 1 分鐘內重跑多次 `passkey.spec.ts` 時，登入可能回 `429`，原因不在 feature。
 - 登錄與登入的 challenge 在 5 分鐘後失效。超過 5 分鐘才完成裝置的驗證時，server 拒絕回應。
-- 成員有密碼、部署有 SMTP 設定，或成員已連結 Google 帳號時，server 允許移除最後一個 passkey。
+- `auth.require_mfa` 是 `false`，而且成員有密碼、部署有 SMTP 設定，或成員已連結 Google 帳號時，server 允許移除最後一個 passkey。
 - `SELAH_APP_SERVER` 與 `SELAH_URL` 不同時，`tauri-app.spec.ts` 跳過 passkey 的測試，Playwright 仍回報成功。CI 的這兩個網址不同。

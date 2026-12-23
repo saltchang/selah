@@ -144,7 +144,9 @@ paths:
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "409":
-          description: The member has no other way to sign in.
+          description: >-
+            The member has no other way to sign in, or must have MFA and has no other one. The type is
+            `/problems/last-mfa` in the second case.
           content:
             application/problem+json:
               schema:

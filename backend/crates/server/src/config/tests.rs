@@ -68,6 +68,23 @@ fn debug_output_hides_the_database_url() {
 }
 
 #[test]
+fn mfa_is_required_until_the_operator_turns_it_off() {
+    figment::Jail::expect_with(|jail| {
+        jail.set_env("SELAH_DATABASE__URL", "postgres://env/selah");
+        assert!(load(None).unwrap().auth.require_mfa);
+        jail.set_env("SELAH_AUTH__TOTP_KEY", "key");
+        assert!(load(None).unwrap().auth.require_mfa);
+        jail.create_file("selah.toml", "[auth]\nrequire_mfa = false\n")?;
+        assert!(!load(Some(Path::new("selah.toml"))).unwrap().auth.require_mfa);
+        jail.set_env("SELAH_AUTH__REQUIRE_MFA", "false");
+        assert!(!load(None).unwrap().auth.require_mfa);
+        jail.set_env("SELAH_AUTH__REQUIRE_MFA", "no");
+        assert_eq!(load(None).unwrap_err().key, "auth.require_mfa");
+        Ok(())
+    });
+}
+
+#[test]
 fn google_is_off_until_its_client_is_set() {
     figment::Jail::expect_with(|jail| {
         jail.set_env("SELAH_DATABASE__URL", "postgres://env/selah");

@@ -39,7 +39,12 @@ export interface SignInOffer {
 
 /** What the sign-in page says above the form, before the member tries anything. */
 export type SignInNotice =
-  "passwordSet" | "linkUnusable" | "providerFailed" | "codeExpired" | null;
+  | "passwordSet"
+  | "linkUnusable"
+  | "passkeyRequired"
+  | "providerFailed"
+  | "codeExpired"
+  | null;
 
 const messages = {
   title: /*i18n*/ { id: "identity.signIn.title", message: "Sign in" },
@@ -94,6 +99,7 @@ const messages = {
     message:
       "This sign-in link was used, is older than 10 minutes, is not the latest link this browser asked for, or belongs to another browser. Ask for a new link in the browser that opens it.",
   },
+  passkeyRequired: errors.passkeyRequired,
   codeExpired: /*i18n*/ {
     id: "identity.signIn.codeExpired",
     message: "You did not enter the code within 10 minutes. Sign in again.",

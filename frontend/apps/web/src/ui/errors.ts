@@ -41,9 +41,23 @@ export const errors: Record<AppErrorKind, Message> = {
     id: "error.invalid",
     message: "The request was not valid.",
   },
+  lastMfa: /*i18n*/ {
+    id: "error.lastMfa",
+    message:
+      "Administrators and editors need MFA, so selah keeps the last one you have. Set up another one first.",
+  },
+  mfaRequired: /*i18n*/ {
+    id: "error.mfaRequired",
+    message: "Set up MFA to continue.",
+  },
   notFound: /*i18n*/ {
     id: "error.notFound",
     message: "selah cannot find this.",
+  },
+  passkeyRequired: /*i18n*/ {
+    id: "error.passkeyRequired",
+    message:
+      "Administrators and editors need MFA, and yours is a passkey. Sign in with your passkey.",
   },
   rateLimited: /*i18n*/ {
     id: "error.rateLimited",

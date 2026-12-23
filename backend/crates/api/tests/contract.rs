@@ -20,6 +20,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, header};
 use domain::audit::AuditEvent;
+use domain::identity::MfaPolicy;
 use domain::library::{MusicWork, MusicWorkSummary, Revision, Subtitle, WorkDetails, WorkTitle};
 use domain::shared::MusicWorkId;
 use http_body_util::BodyExt;
@@ -188,6 +189,7 @@ impl Checker {
             google: self.google.clone(),
             sign_in_links: self.sign_in_links.clone(),
             passkeys: self.passkeys.clone(),
+            mfa: MfaPolicy::Required,
             clock: self.members.clone(),
             trusted_proxies: Arc::new([]),
         };
@@ -1164,12 +1166,12 @@ async fn changes_the_details_of_a_music_work(checker: &mut Checker, update: (&st
     let me = "/api/v1/me";
     assert_eq!(
         checker.get(Works::Count(0), me, me).await,
-        (200, json!({ "role": "viewer" }))
+        (200, json!({ "role": "viewer", "mfa_required": true }))
     );
     checker.members.viewer.store(false, Ordering::Relaxed);
     assert_eq!(
         checker.get(Works::Count(0), me, me).await,
-        (200, json!({ "role": "administrator" }))
+        (200, json!({ "role": "administrator", "mfa_required": true }))
     );
 }
 
@@ -1760,6 +1762,117 @@ async fn lists_music_works(checker: &mut Checker) {
     let (status, internal) = checker.get(Works::Failing(bad_row), list, list).await;
     assert_eq!(status, 500);
     assert!(!internal.to_string().contains("invalid row"), "{internal}");
+}
+
+/// The operations of a session that a member who must set up MFA can still call.
+const MFA_SETUP: [&str; 10] = [
+    "signOut",
+    "getTotpStatus",
+    "enrolTotp",
+    "activateTotp",
+    "deactivateTotp",
+    "regenerateRecoveryCodes",
+    "listPasskeys",
+    "startPasskeyRegistration",
+    "finishPasskeyRegistration",
+    "removePasskey",
+];
+
+async fn signed_in() -> Checker {
+    let members = Arc::default();
+    let identity = common::identity(&members);
+    let cookie = common::session_cookie(&identity).await;
+    Checker {
+        contract: contract(),
+        called: BTreeSet::new(),
+        identity,
+        totp: common::totp(&members),
+        google: Some(common::google(&members)),
+        sign_in_links: Some(common::sign_in_links(&members)),
+        passkeys: Some(common::passkeys(&members)),
+        members,
+        scores: Arc::default(),
+        cookie,
+    }
+}
+
+#[tokio::test]
+async fn a_member_who_must_set_up_mfa_can_do_nothing_else() {
+    let mut checker = signed_in().await;
+    checker.members.needs_mfa.store(true, Ordering::Relaxed);
+    let paths = checker.contract["paths"].as_object().unwrap().clone();
+    let body = json!({ "code_challenge": common::challenge_of(&"v".repeat(43)) }).to_string();
+    for (template, method) in paths.keys().flat_map(|path| METHODS.map(|method| (path, method))) {
+        let operation = &paths[template][method];
+        if operation.is_null() || operation["security"] == json!([]) {
+            continue;
+        }
+        let operation = operation["operationId"].as_str().unwrap();
+        let path = template
+            .split('/')
+            .map(|segment| if segment.starts_with('{') { "7" } else { segment })
+            .collect::<Vec<_>>()
+            .join("/");
+        let headers = [("content-type", "application/json")];
+        let call = (method.to_uppercase(), template.as_str(), path.as_str());
+        let request = (call.0.as_str(), call.1, call.2);
+        // `signOut` ends the session.
+        checker.cookie = common::session_cookie(&checker.identity).await;
+        let (status, problem, _) = checker.write(Works::Count(1), request, &headers, &body).await;
+        let is_refused = (status, &problem["type"]) == (403, &json!("/problems/mfa-required"));
+        assert_eq!(
+            is_refused,
+            !MFA_SETUP.contains(&operation),
+            "{operation} {status} {problem}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn each_way_to_sign_in_but_the_passkey_names_the_passkey_that_it_needs() {
+    let mut checker = signed_in().await;
+    let cookie = std::mem::take(&mut checker.cookie);
+    *checker.members.down.lock().unwrap() = Some(|| AppError::PasskeyRequired);
+
+    let sign_in = json!({ "email": common::EMAIL, "password": common::PASSWORD });
+    let (status, problem, headers) = checker.post("/api/v1/session", &sign_in).await;
+    assert_eq!((status, &problem["type"]), (403, &json!("/problems/passkey-required")));
+    assert!(!headers.contains_key(header::SET_COOKIE));
+
+    let token = cookie.split_once('=').unwrap().1;
+    checker.cookie = format!("__Host-selah_sign_in_attempt={token}");
+    let link = json!({ "token": token });
+    let (status, problem, _) = checker.post("/api/v1/sign-in-links/session", &link).await;
+    assert_eq!((status, &problem["type"]), (403, &json!("/problems/passkey-required")));
+
+    let callback = "/api/v1/sign-in/google/callback";
+    checker.cookie = format!("__Host-selah_sign_in={token}");
+    let finish = format!("{callback}?code=x&state=y");
+    let request = Request::get(finish).header(header::COOKIE, &checker.cookie);
+    let request = request.body(Body::empty()).unwrap();
+    let (status, _, headers) = checker.call(Works::Count(0), callback, request).await;
+    assert_eq!(
+        (status, &headers[header::LOCATION]),
+        (
+            303,
+            &header::HeaderValue::from_static("/sign-in-failed#passkey-required")
+        )
+    );
+}
+
+#[tokio::test]
+async fn the_last_mfa_is_a_conflict_that_names_itself() {
+    let mut checker = signed_in().await;
+    checker.post(ENROL_PATH, &Value::Null).await;
+    checker.post(ACTIVATE_PATH, &code("000001")).await;
+    checker.members.keeps_mfa.store(true, Ordering::Relaxed);
+    let (status, problem, _) = checker.post(DEACTIVATE_PATH, &code("000002")).await;
+    assert_eq!((status, &problem["type"]), (409, &json!("/problems/last-mfa")));
+    let path = format!("{PASSKEYS}/{}", Uuid::from_u128(7));
+    let (status, problem, _) = checker
+        .write(Works::Count(0), ("DELETE", PASSKEY, &path), &[], "")
+        .await;
+    assert_eq!((status, &problem["type"]), (409, &json!("/problems/last-mfa")));
 }
 
 #[tokio::test]

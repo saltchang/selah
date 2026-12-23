@@ -14,6 +14,7 @@
 - [sign-in-link.md](sign-in-link.md)：要求登入連結、以登入連結登入、寄信重試，以及沒有 SMTP 設定的部署。
 - [totp.md](totp.md)：在個人設定啟用與停用 TOTP、登入時輸入 TOTP 碼或復原碼、重新產生復原碼、次數上限，以及 `selah generate-key`。
 - [passkey.md](passkey.md)：在個人設定登錄、命名與移除 passkey、以 passkey 登入 web client 與 Tauri App、唯一的登入方法，以及沒有網域的部署。
+- [mfa.md](mfa.md)：管理者與編輯者設定 MFA 的畫面、只有 passkey 的管理者與編輯者、最後一種 MFA，以及以 `auth.require_mfa` 關閉要求的部署。
 - [membership.md](membership.md)：後台的成員頁、以 email 邀請、接受邀請、撤銷與重新寄出、信沒有寄出時的連結、權限角色與活動紀錄。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 - [people.md](people.md)：作品與版本的署名、加入既有或新的人物、移除署名、人物頁、修改人物的名稱、權限角色與活動紀錄。
@@ -35,6 +36,7 @@
 ## 所有 scenario 需要的狀態
 
 - verify-selah skill 的 Launch 已完成，`selah serve` 與它的 PostgreSQL 在執行中。
+- 這個 `selah serve` 的 `auth.require_mfa` 是 `false`，這是 Launch 的預設。[mfa.md](mfa.md) 的 scenario 例外。
 - 登入的測試成員：需要登入的 `curl` scenario 送出 `$STATE/cookie` 中的 cookie。以下列指令建立它一次：
 
   ```sh

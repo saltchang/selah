@@ -132,6 +132,10 @@ msgid "admin.members.loading"
 msgstr "正在載入成員…"
 
 #. js-lingui-explicit-id
+msgid "admin.members.noMfa"
+msgstr "這個部署沒有要求 MFA，所以管理者與編輯者只用密碼就能登入。維運者以 auth.require_mfa 重新要求 MFA。"
+
+#. js-lingui-explicit-id
 msgid "admin.members.noName"
 msgstr "還沒有姓名"
 
@@ -268,8 +272,20 @@ msgid "error.invalid"
 msgstr "請求不合法。"
 
 #. js-lingui-explicit-id
+msgid "error.lastMfa"
+msgstr "管理者與編輯者需要 MFA，所以 selah 保留你最後一種 MFA。請先設定另一種。"
+
+#. js-lingui-explicit-id
+msgid "error.mfaRequired"
+msgstr "請先設定 MFA 再繼續。"
+
+#. js-lingui-explicit-id
 msgid "error.notFound"
 msgstr "selah 找不到這個項目。"
+
+#. js-lingui-explicit-id
+msgid "error.passkeyRequired"
+msgstr "管理者與編輯者需要 MFA，而你的 MFA 是 passkey。請以 passkey 登入。"
 
 #. js-lingui-explicit-id
 msgid "error.rateLimited"
@@ -434,6 +450,18 @@ msgstr "設定密碼"
 #. js-lingui-explicit-id
 msgid "identity.setPassword.title"
 msgstr "設定密碼"
+
+#. js-lingui-explicit-id
+msgid "identity.setUpMfa.about"
+msgstr "管理者與編輯者需要 MFA：以 passkey 登入，或以其他登入方法加 TOTP 碼登入。設定其中一種後，就能使用 selah。"
+
+#. js-lingui-explicit-id
+msgid "identity.setUpMfa.elsewhere"
+msgstr "我已在另一個視窗設定 MFA"
+
+#. js-lingui-explicit-id
+msgid "identity.setUpMfa.title"
+msgstr "設定 MFA"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.codeExpired"
