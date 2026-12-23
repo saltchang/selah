@@ -150,11 +150,13 @@ function Hit({
           </p>
         )}
         {filters.themes.length === 0 ? null : (
-          <MusicWorkActions
-            work={work}
-            scoreFiles={library.scoreFiles}
-            offline={library.offline}
-          />
+          <div className="pt-2">
+            <MusicWorkActions
+              work={work}
+              scoreFiles={library.scoreFiles}
+              offline={library.offline}
+            />
+          </div>
         )}
       </div>
       <div>

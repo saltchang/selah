@@ -253,7 +253,10 @@ export const FilteredEnglish: Story = {
 export const FiltersAlone: Story = { args: { url: "key=Eb&score=chord" } };
 /** The works with a theme, each with the buttons of the list of works. */
 export const ThemeFiltered: Story = {
-  args: { url: `theme=${encodeURIComponent("恩典")}` },
+  args: {
+    search: finds(hits.slice(0, 2)),
+    url: `theme=${encodeURIComponent("恩典")}`,
+  },
 };
 
 const opens =
