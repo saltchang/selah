@@ -17,9 +17,9 @@ pub struct PgWorkLinkRepository {
     pool: PgPool,
 }
 
-pub(crate) struct ThemeRow {
-    pub id: Uuid,
-    pub name: String,
+struct ThemeRow {
+    id: Uuid,
+    name: String,
 }
 
 struct ReferenceRow {
@@ -312,7 +312,7 @@ async fn record(
     port(audit::insert_with_detail(&mut **transaction, event, work.as_uuid(), detail).await)
 }
 
-pub(crate) fn theme(row: ThemeRow) -> Result<Theme, AppError> {
+fn theme(row: ThemeRow) -> Result<Theme, AppError> {
     let ThemeRow { id, name } = row;
     Ok(Theme {
         id: ThemeId::new(id),

@@ -33,7 +33,7 @@ use domain::library::{
     ScriptureBook, ScripturePassage, ScriptureReference, Theme, ThemeName, Version, VersionDetails, VersionKind,
     WorkTitle,
 };
-use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
+use domain::search::{SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
 use domain::shared::{
     Actor, InvitationId, Locale, MemberId, MusicWorkId, Role, ScoreFileId, ScriptureReferenceId, SignInAttemptId,
     ThemeId, VersionId,
@@ -783,8 +783,10 @@ impl SearchRepository for Found {
         Box::pin(async { result })
     }
 
-    fn themes<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<Theme>> {
-        Box::pin(async { Ok(vec![theme()]) })
+    fn themes<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<ThemeHit>> {
+        let Theme { id, name } = theme();
+        let name = name.as_str().to_owned();
+        Box::pin(async move { Ok(vec![ThemeHit { id, name }]) })
     }
 }
 

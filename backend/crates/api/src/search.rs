@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Query, State};
-use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
+use domain::search::{SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
 use domain::shared::MusicWorkId;
 use serde::Serialize;
 use uuid::Uuid;
@@ -62,6 +62,15 @@ impl From<VersionHit> for VersionHitItem {
             kind: version.kind,
             language: version.language,
             key: version.key,
+        }
+    }
+}
+
+impl From<ThemeHit> for ThemeItem {
+    fn from(theme: ThemeHit) -> Self {
+        Self {
+            id: theme.id.as_uuid(),
+            name: theme.name,
         }
     }
 }

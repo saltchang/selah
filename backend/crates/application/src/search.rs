@@ -1,5 +1,4 @@
-use domain::library::Theme;
-use domain::search::{SearchHit, SearchKey, SearchText};
+use domain::search::{SearchHit, SearchKey, SearchText, ThemeHit};
 
 use crate::error::{AppError, PortFuture};
 use crate::page::{Limit, Page, PageRequest};
@@ -13,7 +12,7 @@ pub trait SearchRepository: Send + Sync {
         count: usize,
     ) -> PortFuture<'a, Vec<SearchHit>>;
     /// Up to `count` themes in name order whose name matches the text and that a music work has.
-    fn themes<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<Theme>>;
+    fn themes<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<ThemeHit>>;
 }
 
 /// Finds the music works whose title, subtitle, catalog number, theme or scripture reference matches the text, the best
@@ -40,7 +39,7 @@ pub async fn search_themes(
     repository: &dyn SearchRepository,
     text: &SearchText,
     request: PageRequest<SearchKey>,
-) -> Result<Vec<Theme>, AppError> {
+) -> Result<Vec<ThemeHit>, AppError> {
     if request.after.is_some() {
         return Ok(Vec::new());
     }

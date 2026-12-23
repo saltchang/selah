@@ -27,8 +27,8 @@ pub struct Items<T> {
 
 #[derive(Serialize)]
 pub struct ThemeItem {
-    id: Uuid,
-    name: String,
+    pub id: Uuid,
+    pub name: String,
 }
 
 #[derive(Serialize)]

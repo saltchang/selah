@@ -1,12 +1,10 @@
 use application::error::{AppError, PortFuture};
 use application::search::SearchRepository;
-use domain::library::Theme;
-use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
-use domain::shared::{MusicWorkId, VersionId};
+use domain::search::{SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
+use domain::shared::{MusicWorkId, ThemeId, VersionId};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::library::link::{ThemeRow, theme};
 use crate::postgres::port;
 
 pub struct PgSearchRepository {
@@ -24,6 +22,11 @@ struct Row {
     kind: Option<String>,
     language: Option<String>,
     musical_key: Option<String>,
+}
+
+struct ThemeRow {
+    id: Uuid,
+    name: String,
 }
 
 impl PgSearchRepository {
@@ -82,7 +85,7 @@ impl PgSearchRepository {
             .collect()
     }
 
-    async fn matching_themes(&self, text: &SearchText, count: usize) -> Result<Vec<Theme>, AppError> {
+    async fn matching_themes(&self, text: &SearchText, count: usize) -> Result<Vec<ThemeHit>, AppError> {
         let count = i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))?;
         let rows = sqlx::query_as!(
             ThemeRow,
@@ -96,7 +99,11 @@ impl PgSearchRepository {
         )
         .fetch_all(&self.pool)
         .await;
-        port(rows)?.into_iter().map(theme).collect()
+        let theme = |ThemeRow { id, name }| ThemeHit {
+            id: ThemeId::new(id),
+            name,
+        };
+        Ok(port(rows)?.into_iter().map(theme).collect())
     }
 }
 
@@ -135,7 +142,7 @@ impl SearchRepository for PgSearchRepository {
         Box::pin(self.find(text, after, count))
     }
 
-    fn themes<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<Theme>> {
+    fn themes<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<ThemeHit>> {
         Box::pin(self.matching_themes(text, count))
     }
 }

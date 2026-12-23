@@ -1,12 +1,9 @@
 use std::time::SystemTime;
 
-use application::search::SearchRepository;
 use domain::audit::AuditAction;
-use domain::search::SearchText;
 use sqlx::PgPool;
 
 use super::*;
-use crate::search::PgSearchRepository;
 
 fn event() -> AuditEvent {
     AuditEvent {
@@ -36,17 +33,17 @@ fn missing() -> MusicWorkId {
     MusicWorkId::new(Uuid::from_u128(1))
 }
 
-/// The titles that a search for the text finds, the best match first.
+/// The titles of the works whose search document holds the text.
 async fn found(pool: &PgPool, text: &str) -> Vec<String> {
-    let text = SearchText::parse(text).unwrap();
-    let hits = PgSearchRepository::new(pool.clone()).search(&text, None, 50).await;
-    hits.unwrap().into_iter().map(|hit| hit.title).collect()
-}
-
-async fn themes_found(pool: &PgPool, text: &str) -> Vec<String> {
-    let text = SearchText::parse(text).unwrap();
-    let themes = PgSearchRepository::new(pool.clone()).themes(&text, 50).await;
-    names(&themes.unwrap())
+    sqlx::query_scalar(
+        "SELECT w.title FROM search_document d JOIN music_work w ON w.id = d.target_id
+         WHERE strpos(lower(d.content), lower($1)) > 0
+         ORDER BY w.id",
+    )
+    .bind(text)
+    .fetch_all(pool)
+    .await
+    .unwrap()
 }
 
 fn names(themes: &[Theme]) -> Vec<String> {
@@ -101,18 +98,16 @@ async fn a_theme_is_shared_in_any_letter_case_and_leads_to_its_works(pool: PgPoo
 }
 
 #[sqlx::test]
-async fn a_search_finds_a_theme_and_its_works_until_it_is_removed(pool: PgPool) {
+async fn the_search_document_of_a_work_holds_a_theme_until_it_is_removed(pool: PgPool) {
     let links = PgWorkLinkRepository::new(pool.clone());
     let [one, _] = [work(&pool, "One").await, work(&pool, "Amazing Grace").await];
     let grace = links.add_theme(one, &name("Grace"), event()).await.unwrap();
-    assert_eq!(found(&pool, "grace").await, ["Amazing Grace", "One"]);
-    assert_eq!(themes_found(&pool, "GRA").await, ["Grace"]);
+    assert_eq!(found(&pool, "grace").await, ["One", "Amazing Grace"]);
 
     links.remove_theme(one, grace.id, event()).await.unwrap();
     links.remove_theme(one, grace.id, event()).await.unwrap();
     assert_eq!(links.themes_of(one).await, Ok(vec![]));
     assert_eq!(found(&pool, "grace").await, ["Amazing Grace"]);
-    assert_eq!(themes_found(&pool, "grace").await, Vec::<String>::new());
     assert_eq!(details(&pool, one).await.len(), 2);
 }
 

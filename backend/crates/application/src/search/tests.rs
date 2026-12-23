@@ -1,4 +1,3 @@
-use domain::library::ThemeName;
 use domain::shared::{MusicWorkId, ThemeId};
 use uuid::Uuid;
 
@@ -21,10 +20,10 @@ fn hit(n: u128) -> SearchHit {
     }
 }
 
-fn theme(n: usize) -> Theme {
-    Theme {
+fn theme(n: usize) -> ThemeHit {
+    ThemeHit {
         id: ThemeId::new(Uuid::from_u128(n as u128)),
-        name: ThemeName::parse(&format!("Theme {n}")).unwrap(),
+        name: format!("Theme {n}"),
     }
 }
 
@@ -40,7 +39,7 @@ impl SearchRepository for Three {
         Box::pin(async { Ok(hits) })
     }
 
-    fn themes<'a>(&'a self, _: &'a SearchText, count: usize) -> PortFuture<'a, Vec<Theme>> {
+    fn themes<'a>(&'a self, _: &'a SearchText, count: usize) -> PortFuture<'a, Vec<ThemeHit>> {
         Box::pin(async move { Ok((0..count).map(theme).collect()) })
     }
 }
@@ -52,7 +51,7 @@ impl SearchRepository for Down {
         Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
     }
 
-    fn themes<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<Theme>> {
+    fn themes<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<ThemeHit>> {
         Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
     }
 }

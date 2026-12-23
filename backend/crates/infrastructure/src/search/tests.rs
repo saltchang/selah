@@ -188,3 +188,29 @@ async fn a_closed_pool_is_unavailable(pool: PgPool) {
     let error = PgSearchRepository::new(pool).search(&text, None, 1).await.unwrap_err();
     assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
 }
+
+#[sqlx::test]
+async fn finds_a_theme_that_a_work_has_and_its_works_after_those_with_the_text_in_the_title(pool: PgPool) {
+    let one = insert(&pool, "One", None, &[1]).await;
+    insert(&pool, "Amazing Grace", None, &[2]).await;
+    let ids: Vec<Uuid> = sqlx::query_scalar("INSERT INTO theme (name) VALUES ('Grace'), ('Gratitude') RETURNING id")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO music_work_theme (music_work_id, theme_id) VALUES ($1, $2)")
+        .bind(one.as_uuid())
+        .bind(ids[0])
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(titles(&pool, "grace").await, ["Amazing Grace", "One"]);
+    let themes = PgSearchRepository::new(pool)
+        .themes(&SearchText::parse("GRA").unwrap(), 50)
+        .await;
+    let grace = ThemeHit {
+        id: ThemeId::new(ids[0]),
+        name: "Grace".to_owned(),
+    };
+    assert_eq!(themes, Ok(vec![grace]));
+}
