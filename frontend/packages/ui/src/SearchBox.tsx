@@ -32,7 +32,12 @@ const WIDE = "(width >= 1200px)";
 // Safari sends the Enter that ends a composition after the composition, with this key code and without isComposing.
 const COMPOSING_KEY_CODE = 229;
 
-const CloseContext = createContext<() => void>(() => {});
+type BoxActions = Readonly<{ close: () => void; focusInput: () => void }>;
+
+const BoxContext = createContext<BoxActions>({
+  close: () => {},
+  focusInput: () => {},
+});
 
 type FieldProps = Pick<
   SearchFieldProps,
@@ -129,6 +134,8 @@ export function SearchBox({
   const hasSuggestions = isOpen && sought !== "";
 
   const close = () => setOpen(false);
+  // A disabled input loses the focus without a blur event, so nothing else closes the suggestions below it.
+  if (isWide && isOpen && field.isDisabled === true) close();
   const seek = (typed: string) => {
     setSought(typed.trim());
     setOpen(true);
@@ -164,12 +171,8 @@ export function SearchBox({
       close();
       onSubmit(text);
     },
-    children: hasSuggestions && (
-      // A press on the panel itself keeps the focus in the box, so the panel stays open.
-      <div className="selah-search-box-panel" tabIndex={-1}>
-        <CloseContext value={close}>{suggestions(sought)}</CloseContext>
-      </div>
-    ),
+    onClose: close,
+    children: hasSuggestions && suggestions(sought),
   };
 
   if (isWide) return <SearchForm {...form} onLeave={close} />;
@@ -191,6 +194,17 @@ export function SearchBox({
   );
 }
 
+type PanelProps = BoxActions & Readonly<{ children: Content }>;
+
+function Panel({ children, ...actions }: PanelProps) {
+  return (
+    // A press on the panel itself keeps the focus in the box, so the panel stays open.
+    <div className="selah-search-box-panel" tabIndex={-1}>
+      <BoxContext value={actions}>{children}</BoxContext>
+    </div>
+  );
+}
+
 type SearchFormProps = FieldProps &
   Readonly<{
     submitLabel: string;
@@ -205,7 +219,9 @@ type SearchFormProps = FieldProps &
     onLeave?: () => void;
     /** The button that closes the full-screen box. With it, the box takes the focus when it opens. */
     back?: Readonly<{ label: string; onPress: () => void }>;
-    /** The panel of the suggestions. */
+    /** Called when the member chose a suggestion. */
+    onClose: () => void;
+    /** Suggestions, or nothing. */
     children: Content;
   }>;
 
@@ -218,6 +234,7 @@ function SearchForm({
   onSubmit,
   onLeave,
   back,
+  onClose,
   children,
   ...field
 }: SearchFormProps) {
@@ -275,7 +292,14 @@ function SearchForm({
               {submitLabel}
             </Button>
           </form>
-          {children}
+          {Boolean(children) && (
+            <Panel
+              close={onClose}
+              focusInput={() => box.current?.querySelector("input")?.focus()}
+            >
+              {children}
+            </Panel>
+          )}
         </div>
       </Autocomplete>
     </search>
@@ -335,6 +359,12 @@ export function Suggestions({
   hints,
   children,
 }: SuggestionsProps) {
+  const { focusInput } = use(BoxContext);
+  useEffect(() => {
+    // The browser drops the focus without a blur event when the element that has it goes away, such as a button to try
+    // again. Without the focus in the box, neither Esc nor a press outside closes the suggestions.
+    if (document.activeElement === document.body) focusInput();
+  });
   return (
     <>
       <div className="selah-search-box-hints">
@@ -355,7 +385,7 @@ export function Suggestions({
 
 /** The suggestions of SearchBox, in SuggestionSections. Choosing one closes the box. */
 export function SuggestionList({ children }: Readonly<{ children: Content }>) {
-  const close = use(CloseContext);
+  const { close } = use(BoxContext);
   return (
     <ListBox className="selah-option-list" onAction={close}>
       {children}
