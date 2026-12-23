@@ -6,7 +6,7 @@ import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { errors, reasonOf, type Message } from "./errors";
+import { errors, isKind, reasonOf, type Message } from "./errors";
 import { loaded, searchKey, themeWorksKey, workLinksKey } from "./queries";
 import { noText } from "./RecordParts";
 
@@ -167,6 +167,21 @@ function NoItems({
   );
 }
 
+function EditButton({
+  section,
+  isEditing,
+  onPress,
+}: Readonly<{ section: string; isEditing: boolean; onPress: () => void }>) {
+  const { _ } = useLingui();
+  return (
+    <Button variant="chip" onPress={onPress}>
+      {isEditing
+        ? _(messages.done)
+        : _({ ...messages.edit, values: { section } })}
+    </Button>
+  );
+}
+
 export type LinkSectionProps<Item> = Readonly<{
   title: Message;
   queryKey: readonly string[];
@@ -198,6 +213,8 @@ export function LinkSection<Item>({
   } = useQuery({ queryKey, queryFn: () => loaded(load()) });
   const section = _(title);
   const isEdited = isEditing && canChange;
+  // A server that is older than the App has no links.
+  if (isKind(error, "notFound")) return null;
 
   return (
     <section
@@ -209,17 +226,14 @@ export function LinkSection<Item>({
       <div className="flex items-center justify-between gap-3">
         <SectionHeading title={section} size="label" />
         {canChange && items ? (
-          <Button
-            variant="chip"
+          <EditButton
+            section={section}
+            isEditing={isEditing}
             onPress={() => {
               clear();
               setEditing(!isEditing);
             }}
-          >
-            {isEditing
-              ? _(messages.done)
-              : _({ ...messages.edit, values: { section } })}
-          </Button>
+          />
         ) : null}
       </div>
       {items === undefined || items.length === 0 ? (

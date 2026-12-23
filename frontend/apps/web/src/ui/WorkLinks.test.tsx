@@ -225,6 +225,21 @@ test("shows the loading, empty and error states of each section", async () => {
   expect(await themes.findByRole("link", { name: "恩典" })).toBeDefined();
 });
 
+test("shows no links from a server that is older than the App", async () => {
+  await show({
+    themesOf: failing("notFound"),
+    referencesOf: failing("notFound"),
+    relatedTo: failing("notFound"),
+  });
+
+  // The sections show with the title, and then load.
+  await screen.findByRole("heading", { name: "Work 1", level: 1 });
+  await waitFor(() => {
+    for (const name of ["主題", "經文出處", "相關的作品"])
+      expect(screen.queryByRole("region", { name })).toBeNull();
+  });
+});
+
 test.each<Role>(["contributor", "viewer"])(
   "offers a %s no way to change the links",
   async (role) => {
