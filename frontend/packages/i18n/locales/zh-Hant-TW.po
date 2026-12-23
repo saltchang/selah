@@ -164,6 +164,10 @@ msgid "admin.menu"
 msgstr "選單"
 
 #. js-lingui-explicit-id
+msgid "admin.offline"
+msgstr "目前離線。連線後才能管理成員與邀請。"
+
+#. js-lingui-explicit-id
 msgid "admin.title"
 msgstr "後台"
 

@@ -14,6 +14,7 @@ import { useState } from "react";
 import { errors, type Message } from "./errors";
 import { PagedSection } from "./PagedSection";
 import { roleNames } from "./roles";
+import { useOnline } from "./useOnline";
 
 export const invitationsKey = ["invitations"];
 
@@ -171,21 +172,32 @@ function RowActions({
   handlers,
 }: Readonly<{ invitation: Invitation; handlers: Handlers }>) {
   const { _ } = useLingui();
+  const isDisabled = !useOnline();
   const { status, mail } = invitation;
   if (status === "accepted" || status === "revoked") return null;
   return (
     <div className="flex flex-wrap gap-2 whitespace-nowrap">
       {status === "pending" && mail === "notSent" && (
-        <Button variant="chip" onPress={() => handlers.createLink(invitation)}>
+        <Button
+          variant="chip"
+          isDisabled={isDisabled}
+          onPress={() => handlers.createLink(invitation)}
+        >
           {_(messages.createLink)}
         </Button>
       )}
-      <Button variant="chip" onPress={() => handlers.resend(invitation)}>
+      <Button
+        variant="chip"
+        isDisabled={isDisabled}
+        onPress={() => handlers.resend(invitation)}
+      >
         {_(messages.resend)}
       </Button>
       {status === "pending" && (
         <DialogTrigger>
-          <Button variant="chip">{_(messages.revoke)}</Button>
+          <Button variant="chip" isDisabled={isDisabled}>
+            {_(messages.revoke)}
+          </Button>
           <AlertDialog
             title={_(messages.revokeTitle)}
             actionLabel={_(messages.revoke)}

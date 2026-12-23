@@ -13,6 +13,7 @@ import { useActionState, useState } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
 import { roleHints, roleNames } from "./roles";
+import { useOnline } from "./useOnline";
 
 const messages = {
   open: /*i18n*/ { id: "admin.invite.open", message: "Invite a member" },
@@ -124,9 +125,10 @@ function InviteForm({ invite, onInvited }: InviteProps) {
 export function InviteMember({ invite, onInvited }: InviteProps) {
   const { _ } = useLingui();
   const [isOpen, setOpen] = useState(false);
+  const online = useOnline();
   return (
     <DialogTrigger isOpen={isOpen} onOpenChange={setOpen}>
-      <Button>{_(messages.open)}</Button>
+      <Button isDisabled={!online}>{_(messages.open)}</Button>
       <Dialog title={_(messages.title)} size="lg">
         <InviteForm
           invite={invite}

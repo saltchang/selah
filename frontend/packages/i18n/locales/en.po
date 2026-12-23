@@ -164,6 +164,10 @@ msgid "admin.menu"
 msgstr "Menu"
 
 #. js-lingui-explicit-id
+msgid "admin.offline"
+msgstr "You are offline. Connect to manage members and invitations."
+
+#. js-lingui-explicit-id
 msgid "admin.title"
 msgstr "Administration"
 

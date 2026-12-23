@@ -130,6 +130,7 @@ beforeEach(() => activate("en"));
 afterEach(() => {
   cleanup();
   clearToasts();
+  vi.restoreAllMocks();
 });
 
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
@@ -235,6 +236,34 @@ test("the next member to sign in gets only what their own role allows", async ()
   await waitFor(() => expect(role).toHaveBeenCalled());
   expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+});
+
+test("the members' page turns its actions off while the device is offline", async () => {
+  const network = vi.spyOn(window.navigator, "onLine", "get");
+  await open("/admin/members", {
+    invitations: () =>
+      ok({ items: [{ ...invitation, mail: "notSent" }], nextCursor: null }),
+  });
+  await screen.findByText("guest@example.com");
+  const disabled = () =>
+    ["Invite a member", "Create link", "Send again", "Revoke"].map((name) =>
+      screen.getByRole("button", { name }).hasAttribute("disabled"),
+    );
+  expect(disabled()).toEqual([false, false, false, false]);
+
+  network.mockReturnValue(false);
+  fireEvent(window, new Event("offline"));
+  expect(
+    screen.getByText(
+      "You are offline. Connect to manage members and invitations.",
+    ),
+  ).toBeDefined();
+  expect(disabled()).toEqual([true, true, true, true]);
+
+  network.mockReturnValue(true);
+  fireEvent(window, new Event("online"));
+  expect(screen.queryByText(/^You are offline/)).toBeNull();
+  expect(disabled()).toEqual([false, false, false, false]);
 });
 
 test("the members' page shows its loading, empty and error states", async () => {

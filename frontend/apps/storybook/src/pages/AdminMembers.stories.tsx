@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps, ReactNode } from "react";
-import { screen, userEvent } from "storybook/test";
+import { screen, spyOn, userEvent } from "storybook/test";
 import AdminMembers from "web/ui/AdminMembers";
+import { adminOfflineMessage } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
 import { fails, nothing, page, succeeds } from "./page";
 
@@ -80,7 +81,12 @@ const meta = {
   component: AdminMembers,
   decorators: [
     (Story: () => ReactNode) => (
-      <Shell onUnauthenticated={nothing} actions={null} isManagePage>
+      <Shell
+        onUnauthenticated={nothing}
+        actions={null}
+        offlineMessage={navigator.onLine ? undefined : adminOfflineMessage}
+        isManagePage
+      >
         <>{Story()}</>
       </Shell>
     ),
@@ -96,6 +102,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+export const Offline: Story = {
+  beforeEach: () => {
+    spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  },
+};
 
 export const Loading: Story = {
   args: {

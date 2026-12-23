@@ -117,6 +117,11 @@ const offlineMessage: Message = /*i18n*/ {
   message: "You are offline. Connect to change music works.",
 };
 
+export const adminOfflineMessage: Message = /*i18n*/ {
+  id: "admin.offline",
+  message: "You are offline. Connect to manage members and invitations.",
+};
+
 interface Session {
   /** Null while the client shows a member's screens. */
   readonly signIn: { readonly notice: SignInNotice } | null;
@@ -252,6 +257,10 @@ function Root() {
     useMatch({ from: libraryRoute.id, shouldThrow: false }) !== undefined &&
     signIn === null;
   const isRecordPage = useOpenedWork() === "page" && isMember;
+  const isManagePage = admin !== undefined && signIn === null;
+  const pageOfflineMessage = isManagePage
+    ? adminOfflineMessage
+    : offlineMessage;
 
   return (
     <SessionContext value={session}>
@@ -266,7 +275,11 @@ function Root() {
       >
         <Shell
           onUnauthenticated={() => session.showSignIn(null)}
-          offlineMessage={isMember && !online ? offlineMessage : undefined}
+          offlineMessage={
+            (isMember || isManagePage) && !online
+              ? pageOfflineMessage
+              : undefined
+          }
           isRecordPage={isRecordPage}
           actions={
             isMember ? (
@@ -279,7 +292,7 @@ function Root() {
               </>
             ) : null
           }
-          isManagePage={admin !== undefined && signIn === null}
+          isManagePage={isManagePage}
         >
           <Outlet />
         </Shell>
