@@ -12,9 +12,13 @@ import { useEffect, useState, type ReactElement } from "react";
 import { endsSession, kindOf, type Message } from "./errors";
 import { LocalePicker } from "./LocalePicker";
 
-/** The page frame of a client. It calls `onUnauthenticated` when a query finds no signed-in member. */
+/**
+ * The page frame of a client. It calls `onUnauthenticated` when a query finds no signed-in member, and `onMfaRequired`
+ * when the member must set up MFA first.
+ */
 export function Shell({
   onUnauthenticated,
+  onMfaRequired,
   actions,
   offlineMessage,
   isRecordPage = false,
@@ -22,6 +26,7 @@ export function Shell({
   children,
 }: {
   readonly onUnauthenticated: () => void;
+  readonly onMfaRequired: () => void;
   readonly actions: Readonly<ReactElement> | null;
   readonly offlineMessage?: Message;
   /** True where a DetailLayout fills the page, so the frame has no top bar, padding or footer. */
@@ -45,7 +50,9 @@ export function Shell({
         },
         queryCache: new QueryCache({
           onError: (error: Readonly<Error>) => {
-            if (endsSession(kindOf(error))) onUnauthenticated();
+            const kind = kindOf(error);
+            if (endsSession(kind)) onUnauthenticated();
+            if (kind === "mfaRequired") onMfaRequired();
           },
         }),
       }),

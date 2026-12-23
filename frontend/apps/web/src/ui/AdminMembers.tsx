@@ -3,6 +3,7 @@ import type { MemberAdministration } from "@selah/core/application/member";
 import type { Member, MemberStatus } from "@selah/core/domain/member";
 import { Avatar } from "@selah/ui/Avatar";
 import { Badge, type BadgeProps } from "@selah/ui/Badge";
+import { Banner } from "@selah/ui/Banner";
 import { Breadcrumb, Breadcrumbs } from "@selah/ui/Breadcrumbs";
 import { DataTable, type DataTableColumn } from "@selah/ui/DataTable";
 import { Users } from "@selah/ui/icons";
@@ -10,12 +11,13 @@ import { Link } from "@selah/ui/Link";
 import { ManageLayout } from "@selah/ui/ManageLayout";
 import { ToastRegion } from "@selah/ui/Toast";
 import { Logo } from "@selah/ui-domain/Logo";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Message } from "./errors";
 import { Invitations, invitationsKey, type CopyText } from "./Invitations";
 import { InviteMember } from "./InviteMember";
 import { PagedSection } from "./PagedSection";
 import { PageTitle } from "./PageTitle";
+import { loaded } from "./queries";
 import { roleNames } from "./roles";
 
 export interface AdminActions {
@@ -41,6 +43,11 @@ const messages = {
   email: /*i18n*/ { id: "identity.email", message: "Email" },
   role: /*i18n*/ { id: "admin.members.role", message: "Role" },
   status: /*i18n*/ { id: "admin.members.status", message: "Status" },
+  noMfa: /*i18n*/ {
+    id: "admin.members.noMfa",
+    message:
+      "This deployment does not require MFA, so administrators and editors can sign in with only a password. The operator turns it on again with auth.require_mfa.",
+  },
 };
 
 const statuses: Record<
@@ -113,6 +120,10 @@ export default function AdminMembers({ members, copy }: AdminActions) {
   const { _ } = useLingui();
   const queryClient = useQueryClient();
   const columns = useColumns();
+  const { data: requiresMfa } = useQuery({
+    queryKey: ["requires-mfa"],
+    queryFn: () => loaded(members.requiresMfa()),
+  });
   const refresh = (queryKey: readonly string[]) =>
     void queryClient.invalidateQueries({ queryKey });
 
@@ -150,6 +161,9 @@ export default function AdminMembers({ members, copy }: AdminActions) {
             onInvited={() => refresh(invitationsKey)}
           />
         </div>
+        {requiresMfa === false && (
+          <Banner tone="warning">{_(messages.noMfa)}</Banner>
+        )}
         <PagedSection
           title={messages.list}
           loading={messages.loading}

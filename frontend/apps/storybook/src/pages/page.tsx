@@ -7,6 +7,7 @@ import type { LibraryActions } from "web/ui/MusicWorkList";
 import type { Membership } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
 import { MemberActions } from "web/ui/MemberActions";
+import { SignOut } from "web/ui/SignOut";
 
 type Globals = Readonly<{ globals: Readonly<Record<string, unknown>> }>;
 
@@ -75,6 +76,7 @@ export const peopleFailing = { ...noPeople, credits: fails };
 /** The membership of a page that does not use it. */
 export const membership: Membership = {
   members: {
+    requiresMfa: fails,
     members: fails,
     invitations: fails,
     invite: fails,
@@ -101,7 +103,7 @@ export const totp = {
 export const passkeys = { list: fails, register: fails, remove: fails };
 
 const withShell = (Story: () => ReactNode) => (
-  <Shell onUnauthenticated={nothing} actions={null}>
+  <Shell onUnauthenticated={nothing} onMfaRequired={nothing} actions={null}>
     <>{Story()}</>
   </Shell>
 );
@@ -111,6 +113,7 @@ export const withMemberShell =
   (linkTo: "/" | "/settings") => (Story: () => ReactNode) => (
     <Shell
       onUnauthenticated={nothing}
+      onMfaRequired={nothing}
       actions={
         <MemberActions
           linkTo={linkTo}
@@ -122,6 +125,17 @@ export const withMemberShell =
       <>{Story()}</>
     </Shell>
   );
+
+/** The frame of the screen that a member without MFA cannot leave. */
+export const withMfaSetupShell = (Story: () => ReactNode) => (
+  <Shell
+    onUnauthenticated={nothing}
+    onMfaRequired={nothing}
+    actions={<SignOut signOut={succeeds} onSignedOut={nothing} />}
+  >
+    <>{Story()}</>
+  </Shell>
+);
 
 /** The settings of a page story. The play function ends once the page has loaded its fake data. */
 export const page = {

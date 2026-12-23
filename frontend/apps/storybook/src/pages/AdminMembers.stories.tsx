@@ -62,7 +62,11 @@ const pageOf =
 
 const waits = () => new Promise<never>(() => {});
 
+const mfa = (isRequired: boolean) => () =>
+  Promise.resolve({ ok: true as const, value: isRequired });
+
 const administration = {
+  requiresMfa: mfa(true),
   members: pageOf(members),
   invitations: pageOf(invitations),
   invite: fails,
@@ -83,6 +87,7 @@ const meta = {
     (Story: () => ReactNode) => (
       <Shell
         onUnauthenticated={nothing}
+        onMfaRequired={nothing}
         actions={null}
         offlineMessage={navigator.onLine ? undefined : adminOfflineMessage}
         isManagePage
@@ -102,6 +107,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+/** The operator set `auth.require_mfa` to `false`. */
+export const MfaNotRequired: Story = {
+  args: { members: { ...administration, requiresMfa: mfa(false) } },
+  play: async () => {
+    await screen.findByText(/auth\.require_mfa/u);
+  },
+};
 
 export const Offline: Story = {
   beforeEach: () => {

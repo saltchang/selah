@@ -9,6 +9,7 @@ const refused = () =>
 /** The membership of a test whose screens do not use it. */
 export const refusedMembership: Membership = {
   members: {
+    requiresMfa: refused,
     members: refused,
     invitations: refused,
     invite: refused,

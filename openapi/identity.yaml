@@ -80,7 +80,7 @@ paths:
               schema:
                 $ref: problem.yaml#/components/schemas/Problem
         "403":
-          $ref: problem.yaml#/components/responses/Forbidden
+          $ref: "#/components/responses/PasskeyRequired"
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -126,7 +126,7 @@ paths:
       tags: [identity]
       summary: Read the signed-in member
       description: >-
-        Returns the role of the member. A client hides the operations that the role does not allow; the server checks
+        Returns the role of the member and whether this deployment requires MFA. A client hides the operations that the role does not allow; the server checks
         the role of each request again.
       responses:
         "200":
@@ -137,6 +137,8 @@ paths:
                 $ref: "#/components/schemas/CurrentMember"
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -214,7 +216,8 @@ paths:
         with the Google Workspace claim `hd`. When no member has such an email and a pending invitation does, it accepts
         the invitation, which creates the member. On success it sets the session cookie and sends the browser to `/`, or
         to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie `__Host-selah_app_sign_in` holds
-        an App sign-in request; otherwise it sends the browser to `/sign-in-failed`. Either way it removes that cookie.
+        an App sign-in request; otherwise it sends the browser to `/sign-in-failed`, or to
+        `/sign-in-failed#passkey-required` when the member must sign in with their passkey. Either way it removes that cookie.
         For a member who enabled TOTP it sets the cookie `__Host-selah_pending_sign_in` instead of the session cookie,
         and sends the browser to `/#totp` or to
         `/app-sign-in#code_challenge=<code_challenge>&state=<state>&totp`; `finishSignIn` starts the session.
@@ -371,6 +374,8 @@ paths:
                 type: string
         "400":
           $ref: problem.yaml#/components/responses/BadRequest
+        "403":
+          $ref: "#/components/responses/PasskeyRequired"
         "404":
           description: >-
             The link is unknown, used or older than 10 minutes, the request has no attempt cookie of the attempt, or
@@ -417,6 +422,8 @@ paths:
           $ref: problem.yaml#/components/responses/BadRequest
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -651,6 +658,13 @@ paths:
                 $ref: problem.yaml#/components/schemas/Problem
         "408":
           $ref: problem.yaml#/components/responses/Timeout
+        "409":
+          description: >-
+            The member must have MFA and has no passkey. The type is `/problems/last-mfa`, and TOTP stays enabled.
+          content:
+            application/problem+json:
+              schema:
+                $ref: problem.yaml#/components/schemas/Problem
         "413":
           $ref: problem.yaml#/components/responses/TooLarge
         "422":
@@ -707,6 +721,14 @@ paths:
           $ref: problem.yaml#/components/responses/Unavailable
 components:
   responses:
+    PasskeyRequired:
+      description: >-
+        Another site sent the request, or the member must have MFA and has only a passkey for it. The type is
+        `/problems/passkey-required` in the second case, and `signInWithPasskey` signs the member in.
+      content:
+        application/problem+json:
+          schema:
+            $ref: problem.yaml#/components/schemas/Problem
     SignInRedirect:
       description: The browser goes to Google, to `/` or `/app-sign-in`, or to `/sign-in-failed`.
       headers:
@@ -724,10 +746,13 @@ components:
     CurrentMember:
       type: object
       additionalProperties: false
-      required: [role]
+      required: [role, mfa_required]
       properties:
         role:
           $ref: member.yaml#/components/schemas/Role
+        mfa_required:
+          type: boolean
+          description: Whether administrators and editors must have MFA, as the operator set in `auth.require_mfa`.
     SignInProviders:
       type: object
       additionalProperties: false

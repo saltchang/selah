@@ -6,7 +6,13 @@ export type AppErrorKind =
   | "conflict"
   | "forbidden"
   | "invalid"
+  /** The change leaves an administrator or editor without MFA. */
+  | "lastMfa"
+  /** An administrator or editor has no MFA, and can only set it up. */
+  | "mfaRequired"
   | "notFound"
+  /** An administrator or editor without TOTP can sign in only with their passkey. */
+  | "passkeyRequired"
   | "rateLimited"
   | "sessionRevoked"
   | "storageFailed"

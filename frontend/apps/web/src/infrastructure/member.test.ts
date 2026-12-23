@@ -49,6 +49,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+test("reads whether the server requires MFA", async () => {
+  respond(200, { role: "viewer", mfa_required: false });
+
+  expect(await gateway().requiresMfa()).toEqual({ ok: true, value: false });
+});
+
+test.each([
+  [403, "/problems/mfa-required", "mfaRequired"],
+  [403, "/problems/passkey-required", "passkeyRequired"],
+  [409, "/problems/last-mfa", "lastMfa"],
+  [403, "/problems/forbidden", "forbidden"],
+])("tells a %i of the type %s apart", async (status, type, kind) => {
+  respond(status, { type });
+
+  expect(await gateway().requiresMfa()).toEqual({
+    ok: false,
+    error: { kind },
+  });
+});
+
 test("reads a page of members", async () => {
   respond(200, {
     items: [

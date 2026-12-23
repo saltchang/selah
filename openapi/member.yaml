@@ -19,6 +19,8 @@ paths:
                 $ref: "#/components/schemas/MemberPage"
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -49,6 +51,8 @@ paths:
                 $ref: "#/components/schemas/InvitationPage"
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
         "404":
           $ref: "#/components/responses/InvitationNotFound"
         "408":

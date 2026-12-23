@@ -44,7 +44,10 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     Forbidden:
-      description: The member's role may not do this, or another site sent the request.
+      description: >-
+        The member's role may not do this, or another site sent the request. The type is `/problems/mfa-required` when
+        the member must have MFA and has none: they can then only set it up, read `getTotpStatus` and `listPasskeys`,
+        and sign out.
       content:
         application/problem+json:
           schema:
