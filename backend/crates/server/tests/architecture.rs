@@ -1,5 +1,5 @@
 //! Rule 1 of docs/architecture/architecture.md#bounded-context-在程式中的位置: a context module imports
-//! only `shared` and the ports of `search` and `audit`, in every crate.
+//! only `shared` and the ports of `audit`, in every crate.
 #![expect(clippy::unwrap_used, reason = "a failed unwrap in a test helper fails the test")]
 
 use std::collections::HashMap;
@@ -19,8 +19,8 @@ const CONTEXTS: [&str; 8] = [
     "analytics",
     "shared",
 ];
-// shortcut: allows any path into search and audit, not only their ports; narrow it once those contexts have a port module.
-const OPEN_TO_EVERY_CONTEXT: [&str; 3] = ["shared", "search", "audit"];
+// shortcut: allows any path into audit, not only its ports; narrow it once audit has a port module.
+const OPEN_TO_EVERY_CONTEXT: [&str; 2] = ["shared", "audit"];
 
 fn as_context(name: &str) -> Option<&'static str> {
     CONTEXTS.into_iter().find(|context| *context == name)
@@ -362,9 +362,8 @@ fn finds_another_context_through_an_alias_of_a_crate() {
 }
 
 #[test]
-fn allows_shared_search_audit_and_its_own_context() {
-    let source =
-        "use crate::shared::SongId;\nuse crate::search::Index;\nuse crate::audit::Log;\nuse crate::library::Song;";
+fn allows_shared_audit_and_its_own_context() {
+    let source = "use crate::shared::SongId;\nuse crate::audit::Log;\nuse crate::library::Song;";
     assert_eq!(check("library", source), Vec::<String>::new());
 }
 
