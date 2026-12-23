@@ -11,9 +11,10 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::audit;
-use crate::postgres::to_app_error;
+use crate::postgres::{limit, to_app_error};
 
 pub mod file_store;
+pub mod person;
 pub mod score_file;
 pub mod version;
 
@@ -50,7 +51,6 @@ impl PgMusicWorkRepository {
     }
 
     async fn fetch(&self, after: Option<MusicWorkId>, count: usize) -> Result<Vec<MusicWorkSummary>, AppError> {
-        let count = i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))?;
         let rows = sqlx::query_as!(
             Row,
             r#"
@@ -62,7 +62,7 @@ impl PgMusicWorkRepository {
             LIMIT $2
             "#,
             after.map(MusicWorkId::as_uuid),
-            count,
+            limit(count)?,
         )
         .fetch_all(&self.pool)
         .await

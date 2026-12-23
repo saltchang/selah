@@ -162,6 +162,7 @@ fn app(
         probes: Vec::new(),
         music_works: Arc::new(works),
         versions: scores.clone(),
+        people: Arc::new(common::People),
         score_files: scores.clone(),
         score_store: scores.clone(),
         search: Arc::new(common::Found),
@@ -1265,11 +1266,12 @@ async fn searches(checker: &mut Checker) {
     let (status, first) = checker.get(Works::Count(0), search, "/api/v1/search?q=7").await;
     assert_eq!((status, first["items"].as_array().unwrap().len()), (200, 50));
     assert_eq!(first["items"][0]["versions"][0]["catalog_number"], 7);
+    assert_eq!(first["people"][0]["name"], "John Newton");
     let cursor = first["next_cursor"].as_str().unwrap();
     let next = format!("/api/v1/search?q=7&cursor={cursor}");
     let (status, last) = checker.get(Works::Count(0), search, &next).await;
     assert_eq!((status, last["items"].as_array().unwrap().len()), (200, 1));
-    assert_eq!(last["next_cursor"], Value::Null);
+    assert_eq!((&last["next_cursor"], &last["people"]), (&Value::Null, &json!([])));
 
     for (query, code) in [
         ("", "invalid"),
@@ -1292,6 +1294,153 @@ async fn searches(checker: &mut Checker) {
     for (text, status) in [("%25_%22%5C", 200), ("down", 503), ("broken", 500)] {
         let path = format!("/api/v1/search?q={text}");
         assert_eq!(checker.get(Works::Count(0), search, &path).await.0, status, "{text}");
+    }
+}
+
+const PEOPLE: &str = "/api/v1/people";
+
+/// Calls `listPeople` and `createPerson` with each status they return.
+async fn finds_and_creates_people(checker: &mut Checker) {
+    let (status, listed) = checker.get(Works::Count(0), PEOPLE, "/api/v1/people?q=%20new").await;
+    assert_eq!((status, &listed["items"][0]["name"]), (200, &json!("John Newton")));
+    for (query, pointer, code) in [
+        ("", "/q", "invalid"),
+        ("?q=%20", "/q", "invalid"),
+        ("?q=a&q=b", "/q", "duplicate"),
+        ("?q=a&a~%2Fb=1", "/a~0~1b", "unknown"),
+    ] {
+        let (status, refused) = checker.get(Works::Count(0), PEOPLE, &format!("{PEOPLE}{query}")).await;
+        let expected = json!([{ "pointer": pointer, "code": code }]);
+        assert_eq!((status, &refused["errors"]), (422, &expected), "{query}");
+    }
+    for (text, status) in [("down", 503), ("broken", 500)] {
+        let path = format!("{PEOPLE}?q={text}");
+        assert_eq!(checker.get(Works::Count(0), PEOPLE, &path).await.0, status, "{text}");
+    }
+
+    let (status, created, headers) = checker.post(PEOPLE, &json!({ "name": " Cafe\u{301} " })).await;
+    assert_eq!((status, &created["name"]), (201, &json!("Caf\u{e9}")));
+    assert_eq!(headers[header::ETAG], "\"1\"");
+    let location = format!("{PEOPLE}/{}", common::PERSON.as_uuid());
+    assert_eq!(headers[header::LOCATION], location.as_str());
+    for (body, status) in [
+        (json!({ "name": " " }), 422),
+        (json!({ "name": "a", "role": "lyricist" }), 422),
+        (json!({ "name": "down" }), 503),
+        (json!({ "name": "broken" }), 500),
+    ] {
+        assert_eq!(checker.post(PEOPLE, &body).await.0, status, "{body}");
+    }
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    assert_eq!(checker.post(PEOPLE, &json!({ "name": "a" })).await.0, 403);
+    checker.members.viewer.store(false, Ordering::Relaxed);
+}
+
+/// Calls `getPerson` and `updatePerson` with each status they return.
+async fn reads_and_renames_a_person(checker: &mut Checker) {
+    let one = "/api/v1/people/{id}";
+    let path = format!("{PEOPLE}/{}", common::PERSON.as_uuid());
+    let (status, read) = checker.get(Works::Count(0), one, &path).await;
+    assert_eq!((status, &read["revision"]), (200, &json!(1)));
+    let current = [("content-type", "application/merge-patch+json"), ("if-match", "\"1\"")];
+    let update = ("PATCH", one, path.as_str());
+    for missing in [Uuid::from_u128(8).to_string(), "x".to_owned()] {
+        let path = format!("{PEOPLE}/{missing}");
+        assert_eq!(checker.get(Works::Count(0), one, &path).await.0, 404);
+        let update = ("PATCH", one, path.as_str());
+        assert_eq!(checker.write(Works::Count(0), update, &current, "{}").await.0, 404);
+    }
+    let (status, renamed, headers) = checker
+        .write(Works::Count(0), update, &current, r#"{"name":"J. Newton"}"#)
+        .await;
+    assert_eq!((status, &renamed["name"]), (200, &json!("J. Newton")));
+    assert_eq!(headers[header::ETAG], "\"2\"");
+    let (status, kept, _) = checker.write(Works::Count(0), update, &current, "{}").await;
+    assert_eq!((status, &kept["name"]), (200, &json!("John Newton")));
+    for (body, expected) in [
+        (r#"{"name":null}"#, 422),
+        (r#"{"name":""}"#, 422),
+        ("x", 400),
+        (r#"{"name":"down"}"#, 503),
+        (r#"{"name":"broken"}"#, 500),
+    ] {
+        let (status, ..) = checker.write(Works::Count(0), update, &current, body).await;
+        assert_eq!(status, expected, "{body}");
+    }
+    let stale = [current[0], ("if-match", "\"2\"")];
+    for (headers, expected) in [(&current[..1], 428), (&stale[..], 412)] {
+        assert_eq!(checker.write(Works::Count(0), update, headers, "{}").await.0, expected);
+    }
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    assert_eq!(checker.write(Works::Count(0), update, &current, "{}").await.0, 403);
+    checker.members.viewer.store(false, Ordering::Relaxed);
+}
+
+/// Calls `listPersonCredits` with each status it returns.
+async fn lists_the_credits_of_a_person(checker: &mut Checker) {
+    let credits = "/api/v1/people/{id}/credits";
+    let path = format!("{PEOPLE}/{}/credits", common::PERSON.as_uuid());
+    let (status, first) = checker.get(Works::Count(0), credits, &path).await;
+    assert_eq!((status, first["items"].as_array().unwrap().len()), (200, 50));
+    assert_eq!(first["items"][0]["version"], Value::Null);
+    let next = format!("{path}?cursor={}", first["next_cursor"].as_str().unwrap());
+    let (status, last) = checker.get(Works::Count(0), credits, &next).await;
+    assert_eq!((status, last["items"].as_array().unwrap().len()), (200, 2));
+    assert_eq!(last["next_cursor"], Value::Null);
+    let of_version = &last["items"][1];
+    assert_eq!(
+        (&of_version["role"], &of_version["version"]["catalog_number"]),
+        (&json!("arranger"), &json!(1))
+    );
+    for cursor in ["x", "singer.00000000-0000-0000-0000-000000000001", "lyricist.x"] {
+        let path = format!("{path}?cursor={cursor}");
+        let (status, refused) = checker.get(Works::Count(0), credits, &path).await;
+        assert_eq!((status, &refused["errors"][0]["pointer"]), (422, &json!("/cursor")));
+    }
+    let missing = format!("{PEOPLE}/{}/credits", Uuid::from_u128(8));
+    assert_eq!(checker.get(Works::Count(0), credits, &missing).await.0, 404);
+}
+
+/// Calls the operations of the credits of a music work and of a version with each status they return.
+async fn credits_a_person(checker: &mut Checker) {
+    let version = common::VERSION.as_uuid();
+    for (kind, id, role, other_role) in [
+        ("music-works", Uuid::from_u128(1), "lyricist", "arranger"),
+        ("versions", version, "arranger", "lyricist"),
+    ] {
+        let list = format!("/api/v1/{kind}/{{id}}/credits");
+        let one = format!("{list}/{{role}}/{{person_id}}");
+        let (status, credits) = checker
+            .get(Works::Count(0), &list, &format!("/api/v1/{kind}/{id}/credits"))
+            .await;
+        assert_eq!((status, &credits["items"][0]["role"]), (200, &json!(role)));
+        let missing = Uuid::from_u128(8);
+        for id in [missing.to_string(), "x".to_owned()] {
+            let path = format!("/api/v1/{kind}/{id}/credits");
+            assert_eq!(checker.get(Works::Count(0), &list, &path).await.0, 404);
+        }
+        let person = common::PERSON.as_uuid();
+        let path = |id, role, person| format!("/api/v1/{kind}/{id}/credits/{role}/{person}");
+        for (method, path, expected) in [
+            ("PUT", path(id, role, person), 204),
+            ("PUT", path(id, role, missing), 404),
+            ("PUT", path(missing, role, person), 404),
+            ("PUT", path(id, other_role, person), 422),
+            ("DELETE", path(id, role, person), 204),
+            ("DELETE", path(id, role, missing), 204),
+            ("DELETE", path(id, "singer", person), 422),
+            ("DELETE", format!("/api/v1/{kind}/{id}/credits/{role}/x"), 404),
+        ] {
+            let (status, ..) = checker.write(Works::Count(0), (method, &one, &path), &[], "").await;
+            assert_eq!(status, expected, "{method} {path}");
+        }
+        checker.members.viewer.store(true, Ordering::Relaxed);
+        for method in ["PUT", "DELETE"] {
+            let path = path(id, role, person);
+            let (status, ..) = checker.write(Works::Count(0), (method, &one, &path), &[], "").await;
+            assert_eq!(status, 403, "{method}");
+        }
+        checker.members.viewer.store(false, Ordering::Relaxed);
     }
 }
 
@@ -1343,6 +1492,10 @@ async fn every_operation_conforms_to_the_contract() {
     let content = uploads_a_score_file(&mut checker).await;
     downloads_a_score_file(&mut checker, &content).await;
     searches(&mut checker).await;
+    finds_and_creates_people(&mut checker).await;
+    reads_and_renames_a_person(&mut checker).await;
+    lists_the_credits_of_a_person(&mut checker).await;
+    credits_a_person(&mut checker).await;
 
     let (status, first) = checker.get(Works::Count(51), list, list).await;
     assert_eq!((status, first["items"].as_array().unwrap().len()), (200, 50));

@@ -10,7 +10,7 @@ use sqlx::{PgExecutor, PgPool, PgTransaction};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::postgres::port;
+use crate::postgres::{limit, port};
 use crate::{audit, job};
 
 const IDEMPOTENCY_KEY_LIFETIME: Duration = Duration::from_hours(24);
@@ -378,10 +378,6 @@ async fn commit_change(
     audit::insert(&mut *transaction, event, Some(id.as_uuid())).await?;
     transaction.commit().await?;
     Ok(true)
-}
-
-fn limit(count: usize) -> Result<i64, AppError> {
-    i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))
 }
 
 fn invalid(what: &str, value: &str) -> AppError {

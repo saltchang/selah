@@ -1,6 +1,6 @@
 use std::time::SystemTime;
 
-use crate::shared::MemberId;
+use crate::shared::{MemberId, PersonId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuditAction {
@@ -26,6 +26,17 @@ pub enum AuditAction {
     /// `renumbered` holds the old and the new catalog number when the change gave the version another one.
     VersionUpdated {
         renumbered: Option<(u32, u32)>,
+    },
+    PersonCreated,
+    PersonUpdated,
+    /// `role` is the name of the credit role. The target of the record is the music work or the version.
+    CreditAdded {
+        role: &'static str,
+        person: PersonId,
+    },
+    CreditRemoved {
+        role: &'static str,
+        person: PersonId,
     },
 }
 
@@ -53,6 +64,10 @@ impl AuditAction {
             Self::MusicWorkUpdated => "music_work.updated",
             Self::ScoreFileUploaded => "score_file.uploaded",
             Self::VersionUpdated { .. } => "version.updated",
+            Self::PersonCreated => "person.created",
+            Self::PersonUpdated => "person.updated",
+            Self::CreditAdded { .. } => "credit.added",
+            Self::CreditRemoved { .. } => "credit.removed",
         }
     }
 }

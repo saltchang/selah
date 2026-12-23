@@ -8,7 +8,9 @@ paths:
         Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number or
         lyrics when the text contains `q` in any letter case. A line break in lyrics matches a space. A Latin word or a number of `q` matches from the start of a word or a
         number. When `q` is a catalog number, the music work of that version comes first, with that version first. The
-        music works whose title or subtitle matches come next, and those that match only in lyrics come last. To read the next page, send the same `q` and the page's
+        music works whose title or subtitle matches come next. The music works that credit a person whose name matches
+        come after them, also when only a version credits the person. Those that match only in lyrics come last. The first
+        page also has the people whose name matches. To read the next page, send the same `q` and the page's
         `next_cursor` as `cursor`.
       parameters:
         - name: q
@@ -56,8 +58,16 @@ components:
     SearchPage:
       type: object
       additionalProperties: false
-      required: [items, next_cursor]
+      required: [people, items, next_cursor]
       properties:
+        people:
+          description: >-
+            The people whose name matches, at most 20. The people whose whole name is `q` come first. A page after the
+            first has none.
+          type: array
+          maxItems: 20
+          items:
+            $ref: person.yaml#/components/schemas/PersonItem
         items:
           type: array
           items:
@@ -74,8 +84,8 @@ components:
           $ref: "#/components/schemas/MusicWorkHit"
         versions:
           description: >-
-            Every version of the music work when its title or subtitle matches. Otherwise, the versions whose catalog
-            number or lyrics match.
+            Every version of the music work when its title, its subtitle or a person that it credits matches. Otherwise,
+            the versions whose catalog number or lyrics match, and the versions that credit a person who matches.
           type: array
           items:
             $ref: "#/components/schemas/VersionHit"

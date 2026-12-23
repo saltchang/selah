@@ -233,10 +233,68 @@ async fn an_upgrade_writes_the_document_of_each_existing_work_and_version(pool: 
     }
 }
 
+/// Adds a person whom the music work, or the version with the catalog number, credits.
+async fn credit(pool: &PgPool, name: &str, work: MusicWorkId, catalog_number: Option<i32>) {
+    sqlx::query(
+        "WITH person AS (INSERT INTO person (name) VALUES ($1) RETURNING id)
+         INSERT INTO credit (person_id, role, music_work_id, version_id)
+         SELECT id, CASE WHEN $3::integer IS NULL THEN 'lyricist' ELSE 'arranger' END,
+             CASE WHEN $3 IS NULL THEN $2::uuid END, (SELECT id FROM version WHERE catalog_number = $3)
+         FROM person",
+    )
+    .bind(name)
+    .bind(work.as_uuid())
+    .bind(catalog_number)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[sqlx::test]
+async fn the_works_that_credit_a_matching_person_come_last(pool: PgPool) {
+    let of_work = insert(&pool, "Amazing Grace", None, &[1, 2]).await;
+    let of_version = insert(&pool, "Glorious Things", None, &[3, 4]).await;
+    let both = insert(&pool, "Newton's Hymn", None, &[5]).await;
+    credit(&pool, "John Newton", of_work, None).await;
+    credit(&pool, "Newton Smith", of_version, Some(4)).await;
+    credit(&pool, "Newton Jones", both, None).await;
+    let expected = [
+        ("Newton's Hymn".to_owned(), vec![5]),
+        ("Amazing Grace".to_owned(), vec![1, 2]),
+        ("Glorious Things".to_owned(), vec![4]),
+    ];
+    assert_eq!(found(&pool, "newton").await, expected);
+    let ranks: Vec<u8> = hits(&pool, "newton").await.iter().map(|hit| hit.key.rank).collect();
+    assert_eq!(ranks, [1, 3, 3]);
+}
+
+#[sqlx::test]
+async fn finds_people_by_name_with_the_whole_name_first(pool: PgPool) {
+    let repository = PgSearchRepository::new(pool.clone());
+    for name in ["John Newton", "Newton", "Ann Newton", "Newman", "約翰牛頓"] {
+        sqlx::query("INSERT INTO person (name) VALUES ($1)")
+            .bind(name)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let names = async |text, count| -> Vec<String> {
+        let text = SearchText::parse(text).unwrap();
+        let people = repository.people(&text, count).await.unwrap();
+        people.into_iter().map(|person| person.name).collect()
+    };
+    assert_eq!(names("newton", 20).await, ["Newton", "Ann Newton", "John Newton"]);
+    assert_eq!(names("newton", 1).await, ["Newton"]);
+    assert_eq!(names("牛頓", 20).await, ["約翰牛頓"]);
+}
+
 #[sqlx::test]
 async fn a_closed_pool_is_unavailable(pool: PgPool) {
     pool.close().await;
     let text = SearchText::parse("a").unwrap();
-    let error = PgSearchRepository::new(pool).search(&text, None, 1).await.unwrap_err();
+    let repository = PgSearchRepository::new(pool);
+    let error = repository.search(&text, None, 1).await.unwrap_err();
+    assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
+    let error = repository.people(&text, 1).await.unwrap_err();
     assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
 }

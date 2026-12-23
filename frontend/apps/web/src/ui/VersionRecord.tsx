@@ -6,7 +6,8 @@ import { Button } from "@selah/ui/Button";
 import { Link } from "@selah/ui/Link";
 import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
+import { creditsTitle } from "./creditLabels";
 import { LyricsSection } from "./Lyrics";
 import { useRecordLink } from "./recordLink";
 import { noText, Prose, RecordTitle, Section } from "./RecordParts";
@@ -138,10 +139,13 @@ function Lyrics({
 /** The record of a version. */
 export function VersionRecord({
   found: { work, version },
+  credits,
   read,
   takesFocus,
 }: Readonly<{
   found: VersionOfWork;
+  /** Null when only the copy on the device is at hand, which has no credits. */
+  credits: Readonly<ReactElement> | null;
   read: ReadScoreFile;
   /** True after an edit, whose form had the focus. */
   takesFocus: boolean;
@@ -166,6 +170,13 @@ export function VersionRecord({
           />
         </dl>
       </header>
+      {credits ?? (
+        <Prose
+          label={creditsTitle}
+          text={null}
+          empty={noText.needsConnection}
+        />
+      )}
       <Lyrics version={version} />
       <Section title={_(messages.scores)}>
         <Scores files={version.scoreFiles} read={read} />

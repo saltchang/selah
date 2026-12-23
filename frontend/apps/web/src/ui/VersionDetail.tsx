@@ -1,3 +1,4 @@
+import { Credits } from "./Credits";
 import type { LibraryActions } from "./MusicWorkList";
 import { useVersion, VersionBreadcrumbs, versionStates } from "./FoundVersion";
 import { useCanChangeMusicWorks } from "./queries";
@@ -42,6 +43,16 @@ export default function VersionDetail({
         known && (
           <VersionRecord
             found={known}
+            credits={
+              details && (
+                <Credits
+                  key={id}
+                  target={{ kind: "version", id }}
+                  people={library.people}
+                  canChange={canChange}
+                />
+              )
+            }
             read={scoreFiles.read}
             takesFocus={edit.edited}
           />

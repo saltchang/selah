@@ -75,7 +75,8 @@ async fn lists_every_migration_before_the_first_run(pool: PgPool) {
             "12_version details",
             "13_search",
             "14_totp",
-            "15_lyrics",
+            "15_person",
+            "16_lyrics",
         ]
         .map(str::to_owned)
     );

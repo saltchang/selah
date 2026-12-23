@@ -57,7 +57,9 @@ export const openNewVersion = async (page: Page, title: string) => {
     .getByRole("link", { name: /^編號 \d+$/u })
     .click();
   const panel = page.getByRole("dialog", { name: `${title}，編號` });
-  await expect(panel.getByRole("button", { name: "編輯" })).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "編輯", exact: true }),
+  ).toBeVisible();
   return panel;
 };
 

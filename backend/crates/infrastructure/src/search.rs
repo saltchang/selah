@@ -1,11 +1,11 @@
 use application::error::{AppError, PortFuture};
 use application::search::SearchRepository;
-use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
-use domain::shared::{MusicWorkId, VersionId};
+use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, VersionHit};
+use domain::shared::{MusicWorkId, PersonId, VersionId};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::postgres::port;
+use crate::postgres::{limit, port};
 
 /// How many characters of the lyrics an excerpt shows on each side of the text.
 const EXCERPT_MARGIN_CHARS: i32 = 30;
@@ -34,15 +34,14 @@ impl PgSearchRepository {
         Self { pool }
     }
 
-    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number,
-    /// and rank 3 the lyrics.
+    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number, rank 3
+    /// the name of a person whom the work or a version credits, and rank 4 the lyrics.
     async fn find(
         &self,
         text: &SearchText,
         after: Option<SearchKey>,
         count: usize,
     ) -> Result<Vec<SearchHit>, AppError> {
-        let count = i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))?;
         let rows = sqlx::query_as!(
             Row,
             r#"
@@ -52,7 +51,13 @@ impl PgSearchRepository {
                 FROM search_document
                 WHERE search_tokens(content) @@ search_query($1) AND strpos(lower(content), lower($1)) > 0
                 UNION ALL
-                SELECT music_work_id, version_id, 3
+                SELECT coalesce(c.music_work_id, v.music_work_id), c.version_id, 3
+                FROM person p
+                JOIN credit c ON c.person_id = p.id
+                LEFT JOIN version v ON v.id = c.version_id
+                WHERE search_tokens(p.name) @@ search_query($1) AND strpos(lower(p.name), lower($1)) > 0
+                UNION ALL
+                SELECT music_work_id, version_id, 4
                 FROM search_document
                 WHERE search_tokens(lyrics) @@ search_query($1) AND strpos(lower(lyrics), lower($1)) > 0
             ), hit AS (
@@ -78,14 +83,14 @@ impl PgSearchRepository {
                 FROM search_document,
                     LATERAL (SELECT strpos(lower(lyrics), lower($1)) AS place) AS found,
                     LATERAL (SELECT greatest(place - $5::integer, 1) AS first, place + length($1) + $5 AS past) AS part
-                WHERE version_id = v.id AND v.id IN (SELECT version_id FROM matched WHERE rank = 3)
+                WHERE version_id = v.id AND v.id IN (SELECT version_id FROM matched WHERE rank = 4)
             ) AS excerpt ON true
             ORDER BY page.rank, w.id, (v.catalog_number::text = $1) DESC, v.catalog_number
             "#,
             text.as_str(),
             after.map(|key| i32::from(key.rank)),
             after.map(|key| key.work.as_uuid()),
-            count,
+            limit(count)?,
             EXCERPT_MARGIN_CHARS,
         )
         .fetch_all(&self.pool)
@@ -94,6 +99,24 @@ impl PgSearchRepository {
             .chunk_by(|one, next| one.music_work_id == next.music_work_id)
             .map(hit)
             .collect()
+    }
+
+    async fn find_people(&self, text: &SearchText, count: usize) -> Result<Vec<PersonHit>, AppError> {
+        let rows = sqlx::query!(
+            "SELECT id, name FROM person
+             WHERE search_tokens(name) @@ search_query($1) AND strpos(lower(name), lower($1)) > 0
+             ORDER BY lower(name) <> lower($1), name, id
+             LIMIT $2",
+            text.as_str(),
+            limit(count)?,
+        )
+        .fetch_all(&self.pool)
+        .await;
+        let people = port(rows)?.into_iter().map(|row| PersonHit {
+            id: PersonId::new(row.id),
+            name: row.name,
+        });
+        Ok(people.collect())
     }
 }
 
@@ -131,6 +154,10 @@ impl SearchRepository for PgSearchRepository {
         count: usize,
     ) -> PortFuture<'a, Vec<SearchHit>> {
         Box::pin(self.find(text, after, count))
+    }
+
+    fn people<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<PersonHit>> {
+        Box::pin(self.find_people(text, count))
     }
 }
 

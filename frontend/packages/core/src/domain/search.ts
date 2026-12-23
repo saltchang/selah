@@ -20,6 +20,29 @@ const searchTextMaxCharacters = 200;
 export const isSearchable = (text: string): boolean =>
   Array.from(text.trim()).length <= searchTextMaxCharacters;
 
+/**
+ * How many of the first hits match by a title, a subtitle or a number. After them, the server lists the hits that
+ * only credit a person whose name matches, and then those with matching lyrics.
+ */
+export const countNamed = (
+  hits: readonly SearchHit[],
+  text: string,
+): number => {
+  const sought = text.trim().toLowerCase();
+  // shortcut: the server matches a Latin word only from its start, so a credited work with the text inside a word counts
+  // too; have the server send how each hit matches when that order matters.
+  const first = hits.findIndex(
+    ({ work, versions }) =>
+      ![work.title, work.subtitle ?? ""].some((name) =>
+        name.toLowerCase().includes(sought),
+      ) &&
+      !versions.some(({ catalogNumber }) =>
+        String(catalogNumber).startsWith(sought),
+      ),
+  );
+  return first === -1 ? hits.length : first;
+};
+
 /** The versions of a hit by their language, in the order in which each language first appears. */
 export const versionsByLanguage = (
   versions: readonly VersionHit[],

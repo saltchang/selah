@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react";
 import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import type { ReactElement } from "react";
+import { creditsTitle } from "./creditLabels";
 import { fieldLabels } from "./musicWorkLabels";
 import { noText, Prose, RecordTitle, Section } from "./RecordParts";
 
@@ -40,12 +41,14 @@ function Header({
 export function MusicWorkRecord({
   work,
   details,
+  credits,
   versions,
   takesFocus,
 }: Readonly<{
   work: MusicWorkSummary;
   /** Null when only the copy on the device is at hand, which has no details. */
   details: MusicWork | null;
+  credits: Readonly<ReactElement>;
   versions: Readonly<ReactElement>;
   /** True after an edit, whose form had the focus. */
   takesFocus: boolean;
@@ -55,6 +58,11 @@ export function MusicWorkRecord({
   return (
     <article className="flex flex-col gap-8 p-6">
       <Header work={work} details={details} takesFocus={takesFocus} />
+      {details === null ? (
+        <Prose label={creditsTitle} text={null} empty={empty} />
+      ) : (
+        credits
+      )}
       <Section title={_(messages.versions)}>{versions}</Section>
       <Prose
         label={fieldLabels.background}

@@ -10,7 +10,7 @@ const messages = {
   label: /*i18n*/ { id: "search.label", message: "Search the library" },
   placeholder: /*i18n*/ {
     id: "search.placeholder",
-    message: "Title, subtitle, number or lyrics",
+    message: "Title, subtitle, name, number or lyrics",
   },
   submit: /*i18n*/ { id: "search.submit", message: "Search" },
   offline: /*i18n*/ {

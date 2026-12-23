@@ -64,7 +64,7 @@ test("adds, moves, changes and deletes sections of the lyrics", async ({
   await expect(panel.getByText("還沒有歌詞。")).toBeVisible();
   await expect(panel.getByRole("link", { name: "只看歌詞" })).toHaveCount(0);
 
-  await panel.getByRole("button", { name: "編輯" }).click();
+  await panel.getByRole("button", { name: "編輯", exact: true }).click();
   await choose(page, panel, "語言", "閩南語");
   const added = [
     { ...verse, type: "主歌" },
@@ -86,7 +86,7 @@ test("adds, moves, changes and deletes sections of the lyrics", async ({
   await expect(panel.locator("[lang=nan]")).toContainText("紙船沿著水溝走");
   await expectAccessible(page);
 
-  await panel.getByRole("button", { name: "編輯" }).click();
+  await panel.getByRole("button", { name: "編輯", exact: true }).click();
   const rows = panel.getByRole("grid", { name: "段落的順序" }).getByRole("row");
   await expect(rows).toHaveText([/^V1/u, /^C/u, /^B/u]);
   // React Aria Components lets the pointer drag the whole row, so the row, not the drag Button, takes the pointer.
@@ -160,7 +160,7 @@ test("finds a version by its lyrics under a work with the words in its title, an
   await expectAccessible(page);
 
   await page.goto(version);
-  await page.getByRole("button", { name: "編輯" }).click();
+  await page.getByRole("button", { name: "編輯", exact: true }).click();
   await page
     .getByRole("group", { name: "V1", exact: true })
     .getByLabel("文字")

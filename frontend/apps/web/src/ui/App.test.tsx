@@ -19,6 +19,7 @@ import type { AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions } from "./MusicWorkList";
 import type { ListMusicWorks } from "./queries";
 import { refusedMembership } from "./testMembership";
+import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
 const work = (n: number): MusicWorkSummary => ({
@@ -79,6 +80,7 @@ const writes: Omit<LibraryActions, "list"> = {
     get: failing("unexpected"),
     update: failing("unexpected"),
   },
+  people: noPeople,
   role: () => Promise.resolve({ ok: true, value: "administrator" }),
   scoreFiles: {
     versions: failing("unexpected"),

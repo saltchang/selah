@@ -16,7 +16,7 @@ import { reasonOf, type Message } from "./errors";
 import { versionsQuery, type ListVersions } from "./queries";
 import { useRecordLink, type RecordLink } from "./recordLink";
 import { versionName } from "./ScoreFiles";
-import { keyName, kindNames, languageName } from "./versionLabels";
+import { aboutVersion, keyName } from "./versionLabels";
 
 const messages = {
   loading: /*i18n*/ {
@@ -72,10 +72,6 @@ export function VersionRow({
   children?: Readonly<ReactElement> | null;
 }>) {
   const { _, i18n } = useLingui();
-  const about = [
-    _(kindNames[kind]),
-    language && languageName(language, i18n),
-  ].filter(Boolean);
   return (
     <li className="flex items-center gap-3 py-3">
       <Thumbnail text={_(kindMarks[kind])} />
@@ -83,7 +79,9 @@ export function VersionRow({
         <Link href={`/versions/${id}`} routerOptions={link}>
           {_({ ...versionName, values: { number: catalogNumber } })}
         </Link>
-        <span className="text-fs-xs text-ink-mute">{about.join(" · ")}</span>
+        <span className="text-fs-xs text-ink-mute">
+          {aboutVersion({ kind, language }, i18n)}
+        </span>
         {children}
       </div>
       {key === null ? null : (

@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
-import { fails, membership, succeeds, totp } from "./page";
+import { fails, membership, noPeople, succeeds, totp } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["version"]["get"]>>;
 type VersionOfWork = Extract<Read, { ok: true }>["value"];
@@ -55,6 +55,7 @@ export const library: LibraryActions = {
   create: fails,
   update: fails,
   version: { get: () => ok({ work, version }), update: fails },
+  people: noPeople,
   role: () => ok("editor" as const),
   scoreFiles: { versions: fails, upload: null, read: fails },
   offline: {

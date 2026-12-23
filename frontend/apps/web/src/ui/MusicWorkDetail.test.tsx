@@ -16,6 +16,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { refusedMembership } from "./testMembership";
+import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
@@ -54,6 +55,7 @@ const readable: LibraryActions = {
     get: failing("unexpected"),
     update: failing("unexpected"),
   },
+  people: noPeople,
   role: () => ok<Role>("editor"),
   scoreFiles: {
     versions: () => ok(versions),

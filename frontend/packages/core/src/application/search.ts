@@ -1,15 +1,21 @@
+import type { PersonSummary } from "../domain/person";
 import type { SearchHit } from "../domain/search";
 import type { Page } from "./library";
 import type { Result } from "./result";
+
+export interface SearchPage extends Page<SearchHit> {
+  /** The people whose name has the text. Only the first page has them. */
+  readonly people: readonly PersonSummary[];
+}
 
 export interface SearchReader {
   readonly search: (
     text: string,
     cursor: string | null,
-  ) => Promise<Result<Page<SearchHit>>>;
+  ) => Promise<Result<SearchPage>>;
 }
 
 export const searchLibrary =
   (reader: SearchReader) =>
-  (text: string, cursor: string | null): Promise<Result<Page<SearchHit>>> =>
+  (text: string, cursor: string | null): Promise<Result<SearchPage>> =>
     reader.search(text, cursor);

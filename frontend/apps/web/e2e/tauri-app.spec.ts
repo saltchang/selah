@@ -166,6 +166,40 @@ const showsSearch = async (app: App) => {
     .toBeGreaterThan(0);
 };
 
+/** Creates a work that credits a person, as the member who is signed in to the page. */
+const createCredit = async (page: Page) => {
+  const post = async (path: string, data: object) => {
+    const created = await page.request.post(path, { data });
+    expect(created.status()).toBe(201);
+    return ((await created.json()) as { readonly id: string }).id;
+  };
+  const work = await post("/api/v1/music-works", { title: "E2E App credit" });
+  const person = await post("/api/v1/people", { name: "E2E App person" });
+  const credit = `/api/v1/music-works/${work}/credits/lyricist/${person}`;
+  expect((await page.request.put(credit)).status()).toBe(204);
+  return { work, person };
+};
+
+const showsPerson = async (
+  app: App,
+  { work, person }: Readonly<{ work: string; person: string }>,
+) => {
+  await app.open(`/people/${person}`);
+  await expect
+    .poll(async () => (await app.find(`main a[href="/works/${work}"]`)).length)
+    .toBe(1);
+  await app.open(`/works/${work}`);
+  await expect
+    .poll(
+      async () => (await app.find(`main a[href="/people/${person}"]`)).length,
+    )
+    .toBe(1);
+  await app.click(`main section:has(a[href="/people/${person}"]) button`);
+  await expect
+    .poll(async () => (await app.find("main input[role=combobox]")).length)
+    .toBe(1);
+};
+
 const allowApp = async (page: Page) =>
   page.getByRole("button", { name: "允許 App 登入" }).click();
 
@@ -221,6 +255,8 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
   const invitation = await invitationPath(page, invited);
   const totp = await enableTotp(page);
 
+  const credited = await createCredit(page);
+
   await openSignInPage();
   await page.goto(lastOpened());
   await signIn(page, email);
@@ -259,6 +295,7 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
       .toBe(0);
     await showsMembers(app);
     await showsSearch(app);
+    await showsPerson(app, credited);
     await app.open(invitation);
     expect(await app.valueOf("input[name=email]")).toBe(invited);
     await app.open("/");

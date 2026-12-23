@@ -15,7 +15,8 @@
 - [totp.md](totp.md)：在個人設定啟用與停用 TOTP、登入時輸入 TOTP 碼或復原碼、重新產生復原碼、次數上限，以及 `selah generate-key`。
 - [membership.md](membership.md)：後台的成員頁、以 email 邀請、接受邀請、撤銷與重新寄出、信沒有寄出時的連結、權限角色與活動紀錄。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
-- [search.md](search.md)：以標題、副標題、歌詞或編號搜尋作品與版本、結果的分頁、網址中的搜尋字串、斷網時的停用，以及 `GET /api/v1/search`。
+- [people.md](people.md)：作品與版本的署名、加入既有或新的人物、移除署名、人物頁、修改人物的名稱、權限角色與活動紀錄。
+- [search.md](search.md)：以標題、副標題、編號、人物的名稱或歌詞搜尋作品與版本、搜尋人物、結果的分頁、網址中的搜尋字串、斷網時的停用，以及 `GET /api/v1/search`。
 - [music-work-detail.md](music-work-detail.md)：作品詳情的 side panel 與全頁、依版本類型分組的版本、修改五個欄位、欄位的錯誤、同時編輯的訊息、離線的畫面，以及權限角色看得到的操作。
 - [version-detail.md](version-detail.md)：版本詳情的 side panel 與全頁、打開樂譜、修改歌詞以外的七個欄位、重複的編號、同時編輯的訊息、離線的畫面，以及權限角色看得到的操作。
 - [lyrics.md](lyrics.md)：版本詳情的歌詞、新增、排序、修改與刪除段落、純歌詞檢視、跳到段落、歌詞的 `lang`、以歌詞搜尋，以及離線的歌詞。

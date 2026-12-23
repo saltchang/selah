@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, spyOn, userEvent } from "storybook/test";
-import { fails, page } from "./page";
+import { fails, page, peopleWith } from "./page";
 import {
   failsAs,
   library,
@@ -38,6 +38,27 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const Panel: Story = { args: { isPanel: true } };
+
+const credited = peopleWith([
+  { role: "translator", person: { id: "p1", name: "示範作者一" } },
+  { role: "translator", person: { id: "p2", name: "示範作者二" } },
+  { role: "arranger", person: { id: "p3", name: "Sample Author" } },
+]);
+const editCredits = async () =>
+  userEvent.click(
+    await screen.findByRole("button", { name: /^(編輯署名|Edit credits)$/u }),
+  );
+
+export const Credits: Story = { args: { actions: { people: credited } } };
+export const CreditsViewer: Story = {
+  args: {
+    actions: { people: credited, role: () => ok("viewer" as const) },
+  },
+};
+export const CreditsEditing: Story = {
+  args: { actions: { people: credited } },
+  play: editCredits,
+};
 export const Viewer: Story = {
   args: { actions: { role: () => ok("viewer" as const) } },
 };
