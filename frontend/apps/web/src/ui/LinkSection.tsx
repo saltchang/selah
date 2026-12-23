@@ -120,6 +120,17 @@ function ChangeProgress({ progress }: Readonly<{ progress: Progress }>) {
   );
 }
 
+export function LoadingRow({ section }: Readonly<{ section: string }>) {
+  const { _ } = useLingui();
+  return (
+    <StateView
+      state="loading"
+      variant="row"
+      title={_({ ...messages.loading, values: { section } })}
+    />
+  );
+}
+
 /** What a section shows in place of its items: it loads, it failed, or it is empty. */
 function NoItems({
   section,
@@ -141,14 +152,7 @@ function NoItems({
         title={_({ ...noText.missing, values: { field: section } })}
       />
     );
-  if (error === null)
-    return (
-      <StateView
-        state="loading"
-        variant="row"
-        title={_({ ...messages.loading, values: { section } })}
-      />
-    );
+  if (error === null) return <LoadingRow section={section} />;
   return (
     <StateView
       state="error"

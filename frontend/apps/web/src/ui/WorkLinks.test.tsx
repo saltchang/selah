@@ -242,6 +242,7 @@ test("adds a new theme and removes one", async () => {
   await show({ themesOf: () => ok(themes), addTheme, removeTheme });
 
   await press("編輯主題");
+  await screen.findByRole("combobox", { name: /^新增主題/u });
   type("新增主題", " 救恩 ");
   await press("新增");
   expect(await screen.findByRole("link", { name: "救恩" })).toBeDefined();
@@ -270,6 +271,24 @@ test("offers the themes that the work does not have", async () => {
 
   expect(await screen.findByRole("option", { name: "讚美" })).toBeDefined();
   expect(screen.queryByRole("option", { name: "恩典" })).toBeNull();
+});
+
+test("lets the member type a new theme when the themes do not load", async () => {
+  let fail = (): void => undefined;
+  const themes = () =>
+    new Promise<Awaited<ReturnType<Links["themes"]>>>((resolve) => {
+      fail = () => resolve({ ok: false, error: { kind: "unexpected" } });
+    });
+  await show({ themes });
+
+  await press("編輯主題");
+  expect(await screen.findByText("正在載入主題…")).toBeDefined();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  fail();
+
+  expect(
+    await screen.findByRole("combobox", { name: /^新增主題/u }),
+  ).toBeDefined();
 });
 
 test("refuses a theme without a name beside its field", async () => {
@@ -335,6 +354,18 @@ test("adds a scripture reference and removes one", async () => {
   expect(removeReference).toHaveBeenCalledWith("w1", "r1");
 });
 
+test("offers only the books that match the typed text", async () => {
+  await show();
+
+  await press("編輯經文出處");
+  const input = screen.getByRole("combobox", { name: "書卷" });
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: "以弗" } });
+
+  expect(await screen.findByRole("option", { name: "以弗所書" })).toBeDefined();
+  expect(screen.queryByRole("option", { name: "創世記" })).toBeNull();
+});
+
 test("shows the error of a passage beside its field", async () => {
   const addReference = vi.fn(linked.addReference);
   await show({ addReference });
@@ -342,6 +373,11 @@ test("shows the error of a passage beside its field", async () => {
   await press("編輯經文出處");
   await press("新增經文出處");
   expect(await screen.findByText("請選一卷書。")).toBeDefined();
+  // An error that hides while the member types moves the page, which closes the list of books.
+  fireEvent.input(screen.getByRole("combobox", { name: "書卷" }), {
+    target: { value: "以" },
+  });
+  expect(screen.getByText("請選一卷書。")).toBeDefined();
 
   await chooseBook("以弗所書");
   type("開始的章", "2");

@@ -147,9 +147,7 @@ function ReferenceForm({
       ? numbers[name].unknown
       : messages[problem.reason];
   return (
-    // A number field reports its value when it loses the focus. An error that hides only then moves the button away from
-    // the pointer that presses it.
-    <div ref={form} onInput={() => setProblem(null)}>
+    <div ref={form}>
       <Form
         validationBehavior="aria"
         onSubmit={(event: Readonly<{ preventDefault: () => void }>) => {
@@ -167,7 +165,12 @@ function ReferenceForm({
         >
           {({ id }) => <Option id={id}>{_(bookNames[id])}</Option>}
         </ComboBox>
-        <div className="grid grid-cols-2 gap-3">
+        {/* A number field reports its value when it loses the focus. An error that hides only then moves the button away
+            from the pointer that presses it. */}
+        <div
+          className="grid grid-cols-2 gap-3"
+          onInput={() => setProblem(null)}
+        >
           {numberNames.map((name) => (
             <NumberField
               key={name}

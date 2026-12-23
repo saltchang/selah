@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   LinkSection,
+  LoadingRow,
   RemoveButton,
   useFocusOnRefusal,
   type LinkEdit,
@@ -63,7 +64,7 @@ function ThemeForm({
   const [refusals, setRefusals] = useState(0);
   const form = useFocusOnRefusal(refusals);
   // Without the themes, such as after an error, the member still types the name of one.
-  const { data: themes = [] } = useQuery({
+  const { data: themes = [], isPending } = useQuery({
     queryKey: [...workLinksKey, "allThemes"],
     queryFn: () => loaded(links.themes()),
   });
@@ -80,6 +81,8 @@ function ThemeForm({
     if (await edit.add(name, () => links.addTheme(workId, name)))
       setTyped((latest) => (latest === typed ? "" : latest));
   };
+  // The list of a ComboBox without options does not open.
+  if (isPending) return <LoadingRow section={_(linkLabels.themes)} />;
   return (
     <div ref={form}>
       <Form
