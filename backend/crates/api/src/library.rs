@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use application::library::link::list_works_with_theme;
 use application::library::{create_music_work, get_music_work, list_music_works, update_music_work};
 use application::page::Page;
 use axum::extract::{Path, Query, State};
@@ -8,7 +9,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use domain::library::{
-    FieldChange, LibraryError, MusicWork, MusicWorkSummary, Prose, Revision, Subtitle, WorkChange, WorkTitle, Year,
+    FieldChange, LibraryError, MusicWork, MusicWorkSummary, Prose, Revision, Subtitle, ThemeName, WorkChange,
+    WorkTitle, Year,
 };
 use domain::shared::{Actor, MusicWorkId};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -117,9 +119,27 @@ pub async fn list(
     State(state): State<Arc<AppState>>,
     Query(parameters): Query<Vec<(String, String)>>,
 ) -> Result<Json<MusicWorkPage>, Problem> {
-    let request = page_request(parameters, MusicWorkId::new)?;
-    let page = list_music_works(state.music_works.as_ref(), request).await?;
+    let (themes, paging): (Vec<_>, Vec<_>) = parameters.into_iter().partition(|(name, _)| name == "theme");
+    let theme = theme(&themes)?;
+    let request = page_request(paging, MusicWorkId::new)?;
+    let page = match theme {
+        Some(theme) => list_works_with_theme(state.links.as_ref(), &theme, request).await?,
+        None => list_music_works(state.music_works.as_ref(), request).await?,
+    };
     Ok(Json(page.into()))
+}
+
+fn theme(parameters: &[(String, String)]) -> Result<Option<ThemeName>, Problem> {
+    match parameters {
+        [] => Ok(None),
+        [(_, name)] => ThemeName::parse(&nfc(name))
+            .map(Some)
+            .map_err(|_| Problem::validation(vec![FieldError::invalid("/theme")])),
+        _ => Err(Problem::validation(vec![FieldError {
+            pointer: "/theme".to_owned(),
+            code: "duplicate",
+        }])),
+    }
 }
 
 pub async fn get(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Result<impl IntoResponse, Problem> {
@@ -174,7 +194,7 @@ pub async fn update(
     Ok(with_etag(work.summary.revision, MusicWorkBody::from(work)))
 }
 
-fn music_work_id(id: &str) -> Result<MusicWorkId, Problem> {
+pub(crate) fn music_work_id(id: &str) -> Result<MusicWorkId, Problem> {
     Uuid::parse_str(id)
         .map(MusicWorkId::new)
         .map_err(|_| Problem::not_found())

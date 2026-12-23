@@ -18,8 +18,8 @@ export const isSearchable = (text: string): boolean =>
   Array.from(text.trim()).length <= searchTextMaxCharacters;
 
 /**
- * How many of the first hits match by a title, a subtitle or a number. The server lists the hits that only credit a
- * person whose name matches after them.
+ * How many of the first hits match by a title, a subtitle or a number. After them, the server lists the hits
+ * that match only by a credited person, a theme or a book.
  */
 export const countNamed = (
   hits: readonly SearchHit[],

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 import MusicWorkList from "web/ui/MusicWorkList";
+import { noLinks } from "web/ui/testLinks";
 import {
   fails,
   noPeople,
@@ -47,6 +48,7 @@ const meta = {
       create: fails,
       update: fails,
       version: { get: fails, update: fails },
+      links: noLinks,
       people: noPeople,
       role: () => Promise.resolve({ ok: true, value: "editor" }),
       scoreFiles: { versions: fails, upload: fails, read: fails },

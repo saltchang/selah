@@ -19,6 +19,7 @@ import type { AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions } from "./MusicWorkList";
 import type { ListMusicWorks } from "./queries";
 import { refusedMembership } from "./testMembership";
+import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
@@ -80,6 +81,7 @@ const writes: Omit<LibraryActions, "list"> = {
     get: failing("unexpected"),
     update: failing("unexpected"),
   },
+  links: noLinks,
   people: noPeople,
   role: () => Promise.resolve({ ok: true, value: "administrator" }),
   scoreFiles: {

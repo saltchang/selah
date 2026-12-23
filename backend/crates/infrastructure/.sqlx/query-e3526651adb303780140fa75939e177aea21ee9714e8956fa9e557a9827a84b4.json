@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE music_work SET title = 'Renamed'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "e3526651adb303780140fa75939e177aea21ee9714e8956fa9e557a9827a84b4"
+}

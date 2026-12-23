@@ -1,5 +1,9 @@
 import type { currentRole } from "@selah/core/application/identity";
 import type {
+  WorkLinkReader,
+  WorkLinkWriter,
+} from "@selah/core/application/link";
+import type {
   getMusicWork,
   listMusicWorks,
 } from "@selah/core/application/library";
@@ -25,6 +29,14 @@ export type GetVersion = ReturnType<typeof getVersion>;
 export type CurrentRole = ReturnType<typeof currentRole>;
 export type SearchLibrary = ReturnType<typeof searchLibrary>;
 export type ListVersions = ReturnType<typeof listVersions>;
+export type WorkLinkActions = WorkLinkReader & WorkLinkWriter;
+
+/** What a section of a work needs to show and change its links. */
+export type LinksOfWork = Readonly<{
+  workId: string;
+  links: WorkLinkActions;
+  canChange: boolean;
+}>;
 
 /** The value of a result. It throws a `LoadError`, which a query keeps as its error. */
 export const loaded = async <T>(
@@ -38,6 +50,11 @@ export const loaded = async <T>(
 export const musicWorksKey = ["music-works"];
 
 export const searchKey = ["search"];
+
+export const themeWorksKey = [...musicWorksKey, "theme"];
+
+/** The themes, scripture references and related works of every work, which one change can touch at once. */
+export const workLinksKey = ["work-links"];
 
 export const musicWorkKey = (id: string) => ["music-work", id];
 

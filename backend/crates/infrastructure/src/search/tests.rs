@@ -199,21 +199,31 @@ async fn credit(pool: &PgPool, name: &str, work: MusicWorkId, catalog_number: Op
 }
 
 #[sqlx::test]
-async fn the_works_that_credit_a_matching_person_come_last(pool: PgPool) {
+async fn the_works_that_credit_a_matching_person_come_after_the_titles_and_before_the_themes(pool: PgPool) {
     let of_work = insert(&pool, "Amazing Grace", None, &[1, 2]).await;
     let of_version = insert(&pool, "Glorious Things", None, &[3, 4]).await;
     let both = insert(&pool, "Newton's Hymn", None, &[5]).await;
     credit(&pool, "John Newton", of_work, None).await;
     credit(&pool, "Newton Smith", of_version, Some(4)).await;
     credit(&pool, "Newton Jones", both, None).await;
+    let of_theme = insert(&pool, "One", None, &[6]).await;
+    sqlx::query(
+        "WITH added AS (INSERT INTO theme (name) VALUES ('Newton') RETURNING id)
+         INSERT INTO music_work_theme (music_work_id, theme_id) SELECT $1, id FROM added",
+    )
+    .bind(of_theme.as_uuid())
+    .execute(&pool)
+    .await
+    .unwrap();
     let expected = [
         ("Newton's Hymn".to_owned(), vec![5]),
         ("Amazing Grace".to_owned(), vec![1, 2]),
         ("Glorious Things".to_owned(), vec![4]),
+        ("One".to_owned(), vec![6]),
     ];
     assert_eq!(found(&pool, "newton").await, expected);
     let ranks: Vec<u8> = hits(&pool, "newton").await.iter().map(|hit| hit.key.rank).collect();
-    assert_eq!(ranks, [1, 3, 3]);
+    assert_eq!(ranks, [1, 3, 3, 4]);
 }
 
 #[sqlx::test]
@@ -245,4 +255,30 @@ async fn a_closed_pool_is_unavailable(pool: PgPool) {
     assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
     let error = repository.people(&text, 1).await.unwrap_err();
     assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
+}
+
+#[sqlx::test]
+async fn finds_a_theme_that_a_work_has_and_its_works_after_those_with_the_text_in_the_title(pool: PgPool) {
+    let one = insert(&pool, "One", None, &[1]).await;
+    insert(&pool, "Amazing Grace", None, &[2]).await;
+    let ids: Vec<Uuid> = sqlx::query_scalar("INSERT INTO theme (name) VALUES ('Grace'), ('Gratitude') RETURNING id")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO music_work_theme (music_work_id, theme_id) VALUES ($1, $2)")
+        .bind(one.as_uuid())
+        .bind(ids[0])
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(titles(&pool, "grace").await, ["Amazing Grace", "One"]);
+    let themes = PgSearchRepository::new(pool)
+        .themes(&SearchText::parse("GRA").unwrap(), 50)
+        .await;
+    let grace = ThemeHit {
+        id: ThemeId::new(ids[0]),
+        name: "Grace".to_owned(),
+    };
+    assert_eq!(themes, Ok(vec![grace]));
 }

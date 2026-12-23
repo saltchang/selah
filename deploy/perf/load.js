@@ -25,6 +25,11 @@ const reads = [
   { name: "totp-status", path: "/api/v1/totp", p95: 100, p99: 250 },
   { name: "get-music-work", p95: 100, p99: 250 },
   { name: "get-version", p95: 100, p99: 250 },
+  { name: "list-themes", path: "/api/v1/themes", p95: 150, p99: 300 },
+  { name: "list-works-with-theme", p95: 150, p99: 300 },
+  { name: "list-themes-of-work", p95: 150, p99: 300 },
+  { name: "list-scripture-references", p95: 150, p99: 300 },
+  { name: "list-related-works", p95: 150, p99: 300 },
   { name: "list-music-work-credits", p95: 150, p99: 300 },
   { name: "get-person", p95: 100, p99: 250 },
   { name: "list-person-credits", p95: 150, p99: 300 },
@@ -69,6 +74,7 @@ const reads = [
 ];
 const update = { name: "update-music-work", p95: 200, p99: 400 };
 const updateVersion = { name: "update-version", p95: 200, p99: 400 };
+const changeLinks = { name: "change-work-links", p95: 200, p99: 400 };
 const updatePerson = { name: "update-person", p95: 200, p99: 400 };
 const addCredit = { name: "add-credit", p95: 200, p99: 400 };
 const resend = { name: "resend-invitation", p95: 200, p99: 400 };
@@ -88,9 +94,10 @@ const atRate = (rate, run, timeUnit = "1s") => ({
 
 export const options = {
   scenarios: {
-    reads: atRate(34, "read"),
+    reads: atRate(30, "read"),
     updates: atRate(4, "updateOwnWork"),
     versionUpdates: atRate(4, "updateOwnVersion"),
+    linkChanges: atRate(4, "changeOwnLinks"),
     personUpdates: atRate(2, "updateOwnPerson"),
     credits: atRate(2, "creditOwnPerson"),
     resends: atRate(4, "resendOwnInvitation"),
@@ -103,6 +110,7 @@ export const options = {
       ...reads,
       update,
       updateVersion,
+      changeLinks,
       updatePerson,
       addCredit,
       resend,
@@ -132,6 +140,15 @@ export function setup() {
   return { cookie, paths: setupPaths(cookie) };
 }
 
+const perfTheme = "perf theme";
+const perfReference = {
+  book: "PSA",
+  start_chapter: 23,
+  start_verse: 1,
+  end_chapter: 23,
+  end_verse: 6,
+};
+
 const createPerson = (cookie, name) => {
   const created = http.post(
     `${baseUrl}/api/v1/people`,
@@ -152,12 +169,12 @@ const credit = (cookie, work, person, operation) =>
     { headers: { Cookie: cookie }, tags: { operation } },
   );
 
-// Uploads the test score to the first version of the first work, and credits a person on that work. Returns the paths
-// that read the work, the score and the person.
+// Uploads the test score to the first version of the first work, and gives the work a theme, a scripture reference, a
+// related work and a credit. Returns the paths that read them.
 const setupPaths = (cookie) => {
   const headers = { Cookie: cookie };
-  const [work] = http
-    .get(`${baseUrl}/api/v1/music-works?limit=1`, { headers })
+  const [work, other] = http
+    .get(`${baseUrl}/api/v1/music-works?limit=2`, { headers })
     .json("items");
   const [version] = http
     .get(`${baseUrl}/api/v1/music-works/${work.id}/versions`, { headers })
@@ -168,11 +185,29 @@ const setupPaths = (cookie) => {
     { headers: { ...headers, "Content-Type": "application/pdf" } },
   );
   if (uploaded.status !== 200) fail(`upload answered ${uploaded.status}`);
+  const workPath = `/api/v1/music-works/${work.id}`;
+  const links = {
+    themes: { name: perfTheme },
+    "scripture-references": perfReference,
+    "related-works": { music_work_id: other.id },
+  };
+  for (const [kind, body] of Object.entries(links)) {
+    const added = http.post(
+      `${baseUrl}${workPath}/${kind}`,
+      JSON.stringify(body),
+      { headers: { ...json.headers, ...headers } },
+    );
+    if (added.status >= 300) fail(`${kind} answered ${added.status}`);
+  }
   const person = createPerson(cookie, "perf reads");
   const credited = credit(cookie, work, person, "setup-credit");
   if (credited.status !== 204) fail(`credit answered ${credited.status}`);
   return {
-    "get-music-work": `/api/v1/music-works/${work.id}`,
+    "get-music-work": workPath,
+    "list-works-with-theme": `/api/v1/music-works?limit=50&theme=${encodeURIComponent(perfTheme)}`,
+    "list-themes-of-work": `${workPath}/themes`,
+    "list-scripture-references": `${workPath}/scripture-references`,
+    "list-related-works": `${workPath}/related-works`,
     "get-version": `/api/v1/versions/${version.id}`,
     "list-music-work-credits": `/api/v1/music-works/${work.id}/credits`,
     "get-person": `/api/v1/people/${person.id}`,
@@ -263,6 +298,42 @@ export function updateOwnVersion({ cookie }) {
     bpm: 60 + (exec.scenario.iterationInTest % 60),
     copyright: background,
   });
+}
+
+let ownLinks = null;
+
+const createOwnLinks = (cookie) => {
+  const { id } = createOwnWork(cookie);
+  return {
+    path: `/api/v1/music-works/${id}`,
+    bodies: [
+      ["themes", { name: `perf theme ${exec.vu.idInTest}` }],
+      ["scripture-references", perfReference],
+      ["related-works", { music_work_id: createOwnWork(cookie).id }],
+    ],
+    next: 0,
+    added: null,
+  };
+};
+
+// Adds a link and removes it in the next iteration of the VU, for each of the three kinds in turn.
+export function changeOwnLinks({ cookie }) {
+  ownLinks ??= createOwnLinks(cookie);
+  const { path, bodies, next, added } = ownLinks;
+  const [kind, body] = bodies[next];
+  const params = {
+    headers: { ...json.headers, Cookie: cookie },
+    tags: { operation: changeLinks.name },
+  };
+  const url = `${baseUrl}${path}/${kind}`;
+  if (added === null) {
+    const response = http.post(url, JSON.stringify(body), params);
+    if (response.status < 300) ownLinks.added = response.json("id");
+    return;
+  }
+  http.del(`${url}/${added}`, null, params);
+  ownLinks.added = null;
+  ownLinks.next = (next + 1) % bodies.length;
 }
 
 let ownPerson = null;

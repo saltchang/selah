@@ -38,7 +38,7 @@ import type { CopyText } from "./Invitations";
 import type { LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { useRole, type CurrentRole } from "./queries";
-import type { PanelState, RecordLink } from "./recordLink";
+import type { Listed, PanelState, RecordLink } from "./recordLink";
 import { Shell } from "./Shell";
 import {
   googleSignIn,
@@ -150,6 +150,16 @@ const useStartSession = () => {
   }, [queryClient, signedIn]);
 };
 
+type HistoryState = Readonly<{ panel?: number; __TSR_index: number }>;
+
+// The side panel takes the focus when it opens, and gives it back to the link when it closes. A link in the panel that
+// leads to another page goes forward instead.
+const isPanelMove = (from?: HistoryState, to?: HistoryState): boolean => {
+  if (from === undefined || to === undefined) return false;
+  const closes = from.panel !== undefined && to.__TSR_index < from.__TSR_index;
+  return to.panel !== undefined || closes;
+};
+
 // Moves the focus to the new screen's heading after a navigation, so a screen reader reads where the member is.
 function FocusOnNavigation() {
   const router = useRouter();
@@ -164,10 +174,9 @@ function FocusOnNavigation() {
       waiting.disconnect();
       const next = router.state.resolvedLocation;
       const opened = shown === undefined || next?.href === shown.href;
-      // The side panel takes the focus when it opens, and gives it back to the link when it closes.
-      const panel = shown?.state.panel ?? next?.state.panel;
+      const isPanel = isPanelMove(shown?.state, next?.state);
       shown = next;
-      if (opened || panel !== undefined || focusHeading()) return;
+      if (opened || isPanel || focusHeading()) return;
       waiting.observe(document.body, { childList: true, subtree: true });
     });
     return () => {
@@ -310,11 +319,9 @@ function Root() {
       <DesignSystemRouter
         navigate={(to, options: LinkOptions | undefined) => {
           if (leavesClient(to)) window.location.assign(to);
-          else void router.navigate({ to, ...options });
+          // Unlike `to`, `href` may have a query.
+          else void router.navigate({ href: to, ...options });
         }}
-        useHref={(to) =>
-          leavesClient(to) ? to : router.buildLocation({ to }).href
-        }
       >
         <Shell
           onUnauthenticated={() => session.showSignIn(null)}
@@ -348,6 +355,7 @@ function Root() {
 const NotFound = lazy(() => import("./NotFound"));
 const MusicWorkList = lazy(() => import("./MusicWorkList"));
 const SearchResults = lazy(() => import("./SearchResults"));
+const ThemeWorks = lazy(() => import("./ThemeWorks"));
 const Settings = lazy(() => import("./Settings"));
 const TotpStep = lazy(() => import("./TotpStep"));
 const AdminMembers = lazy(() => import("./AdminMembers"));
@@ -385,29 +393,35 @@ function useOpenedRecord(): "panel" | "page" | null {
   return record.context.panel > 0 ? "panel" : "page";
 }
 
-/** The text of the search whose results the URL shows, also under the side panel. Undefined for the list. */
-function useSearched(): string | undefined {
+/** What the URL lists, also under the side panel. Undefined for all the works. */
+function useListed(): Listed | undefined {
   const search = useMatch({ from: searchRoute.id, shouldThrow: false });
   const record = useMatch({ from: recordRoute.id, shouldThrow: false });
-  return search?.search.q ?? record?.context.searched;
+  return search?.search ?? record?.context.under;
 }
 
-/** The list, or the results of a search. */
+/** The list, the results of a search, or the works with a theme. */
 function Records(): ReactElement {
   const { library } = libraryRoute.useRouteContext();
   const navigate = useNavigate();
-  const searched = useSearched();
+  const listed = useListed();
   const search = (q: string) => void navigate({ to: "/search", search: { q } });
-  // Both share a route, so without a boundary of its own a screen whose code loads leaves the other in view, and the
+  // They share a route, so without a boundary of its own a screen whose code loads leaves the other in view, and the
   // focus moves to the heading that then goes away.
-  return searched === undefined ? (
-    <Suspense key="list">
-      <MusicWorkList library={library} onSearch={search} />
+  if (listed === undefined)
+    return (
+      <Suspense key="list">
+        <MusicWorkList library={library} onSearch={search} />
+      </Suspense>
+    );
+  return "theme" in listed ? (
+    <Suspense key="theme">
+      <ThemeWorks name={listed.theme} library={library} onSearch={search} />
     </Suspense>
   ) : (
     <Suspense key="search">
       <SearchResults
-        text={searched}
+        text={listed.q}
         search={library.search}
         onSearch={search}
       />
@@ -437,9 +451,12 @@ const homeRoute = createRoute({
   path: "/",
 });
 
-const searchParams = v.object({
-  q: v.optional(v.fallback(v.pipe(v.string(), v.transform(cleaned)), ""), ""),
-});
+const searchParams = v.union([
+  v.object({ theme: v.pipe(v.string(), v.transform(cleaned), v.nonEmpty()) }),
+  v.object({
+    q: v.optional(v.fallback(v.pipe(v.string(), v.transform(cleaned)), ""), ""),
+  }),
+]);
 
 const searchRoute = createRoute({
   getParentRoute: () => libraryRoute,
@@ -460,7 +477,7 @@ const recordRoute = createRoute({
     readonly location: Readonly<{ state: PanelState }>;
   }) => ({
     panel: location.state.panel ?? 0,
-    searched: location.state.searched,
+    under: location.state.under,
   }),
 });
 

@@ -6,6 +6,7 @@ import { hydrate } from "./hydrate";
 import { renderSignInPage } from "./prerender";
 import { webApp } from "./App";
 import { refusedMembership } from "./testMembership";
+import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
@@ -24,6 +25,7 @@ const client = (offer: SignInPage) =>
       create: failing,
       update: failing,
       version: { get: failing, update: failing },
+      links: noLinks,
       people: noPeople,
       role: failing,
       scoreFiles: { versions: failing, upload: failing, read: failing },

@@ -46,6 +46,29 @@ pub(crate) async fn insert(
     Ok(())
 }
 
+/// Writes one record like `insert`, with `value` as its detail `name`: what the change added to or removed from the
+/// target.
+pub(crate) async fn insert_with_detail(
+    executor: impl PgExecutor<'_>,
+    event: AuditEvent,
+    target: Uuid,
+    (name, value): (&str, &str),
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO audit_event (member_id, action, occurred_at, target_id, detail)
+         VALUES ($1, $2, $3, $4, jsonb_build_object($5::text, $6::text))",
+        event.member.map(domain::shared::MemberId::as_uuid),
+        event.action.as_str(),
+        OffsetDateTime::from(event.occurred_at),
+        target,
+        name,
+        value,
+    )
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
 pub struct PgAuditLog {
     pool: PgPool,
 }
