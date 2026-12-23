@@ -1,6 +1,8 @@
 // Compares the stories of the PR head with the same stories of the base, the merge-base of the head and main:
 // docs/architecture/conventions/git.md#ci-的檢查
 // test-results/base/ keeps the base's story list and screenshots, and CI keeps that folder in the Actions cache.
+// CI runs the step compare in several jobs, each with a shard of the stories, and the step merge in ui-check. Without a
+// step, both run.
 // Vitest's module graph decides which story files the change affects, as in `pnpm stories`.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -34,11 +36,14 @@ export type Result = Readonly<{
   deleted: readonly string[];
   errors: readonly string[];
 }>;
+type Shard = Readonly<{ index: number; total: number }>;
+type Part = Result & Readonly<{ shards: number }>;
 
 const STORYBOOK_DIR = new URL("..", import.meta.url).pathname;
 const REPO_DIR = resolve(STORYBOOK_DIR, "../../..");
 const RESULTS = join(STORYBOOK_DIR, "test-results");
 const BASE_DIR = join(RESULTS, "base");
+const PARTS = join(RESULTS, "parts");
 const BASE_STORIES = join(BASE_DIR, "stories.json");
 const LABEL = "ui-change";
 const ACTUAL = "-actual.png";
@@ -50,6 +55,16 @@ export const storiesToCheck = (
   affected: readonly string[],
 ): readonly string[] =>
   stories.filter(({ file }) => affected.includes(file)).map(({ id }) => id);
+
+// The place in the list of every story, not of the affected ones, picks the shard, so a story keeps its shard, and with
+// it the cache of its base screenshots, when a later commit affects other stories.
+export const shardOf = (
+  stories: readonly Story[],
+  { index, total }: Shard,
+): readonly string[] =>
+  stories
+    .filter((_, position) => position % total === index - 1)
+    .map(({ id }) => id);
 
 const unique = (ids: readonly string[]): readonly string[] => [...new Set(ids)];
 
@@ -84,6 +99,24 @@ export const resultOf = ({
     ...failed.filter(({ shots }) => shots.length === 0).map(({ id }) => id),
   ]),
 });
+
+/** One result from the results of every shard. A missing shard is an error, so its stories never count as checked. */
+export const mergeResults = (parts: readonly Part[]): Result => {
+  const [first] = parts;
+  if (first === undefined || parts.length !== first.shards)
+    throw new Error(
+      `${parts.length} of ${first?.shards ?? "the"} shards have a result`,
+    );
+  return {
+    base: first.base,
+    checked: parts.reduce((sum, { checked }) => sum + checked, 0),
+    total: first.total,
+    changed: parts.flatMap(({ changed }) => changed).sort(),
+    added: first.added,
+    deleted: first.deleted,
+    errors: parts.flatMap(({ errors }) => errors).sort(),
+  };
+};
 
 export const problemsOf = (result: Result, labeled: boolean): string[] => [
   ...result.errors.map((id) => `the story could not be screenshotted: ${id}`),
@@ -146,6 +179,8 @@ const affectedStoryFiles = (base: string): readonly string[] => {
 };
 
 type Report = Readonly<{
+  /** The errors outside a test, such as a web server that did not start. */
+  errors: readonly Readonly<{ message?: string }>[];
   suites: readonly Readonly<{
     specs: readonly Readonly<{
       title: string;
@@ -173,8 +208,12 @@ const isComparison = ({ errors, attachments }: Run): boolean => {
 };
 
 /** The failed stories of a run. A story that could not be compared at every size has no shots. */
-export const outcomesOf = (report: Report): readonly Outcome[] =>
-  report.suites
+export const outcomesOf = (report: Report): readonly Outcome[] => {
+  if (report.errors.length > 0)
+    throw new Error(
+      report.errors.map(({ message = "" }) => message).join("\n"),
+    );
+  return report.suites
     .flatMap(({ specs }) => specs)
     .filter(({ ok }) => !ok)
     .map(({ title, tests }) => {
@@ -190,6 +229,7 @@ export const outcomesOf = (report: Report): readonly Outcome[] =>
           })),
       };
     });
+};
 
 // Takes a screenshot of each story into the folder of expected screenshots that has none, and returns the failed ones.
 const screenshot = (
@@ -241,13 +281,12 @@ const shotFiles = (id: string): readonly string[] =>
 
 const hasBase = (id: string): boolean => shotFiles(id).every(existsSync);
 
-// The Board of the built Storybook shows these images: src/board/StoryFrame.tsx.
 const publishChanges = (
   failed: readonly Outcome[],
-  storybookStatic: string,
   expected: string,
+  part: string,
 ): void => {
-  const images = join(storybookStatic, "ui-changes");
+  const images = join(part, "ui-changes");
   const shots = failed.flatMap((outcome) => outcome.shots);
   mkdirSync(images, { recursive: true });
   shots.forEach(({ name, actual }) => {
@@ -255,7 +294,7 @@ const publishChanges = (
     cpSync(actual, join(images, `${name}-after.png`));
   });
   writeFileSync(
-    join(storybookStatic, "ui-changes.json"),
+    join(part, "ui-changes.json"),
     JSON.stringify(shots.map(({ name }) => name)),
   );
 };
@@ -306,23 +345,28 @@ const appendOutput = (name: string, value: string): void => {
   if (file !== undefined) appendFileSync(file, `${name}=${value}\n`);
 };
 
-if (import.meta.main) {
-  const base = process.env["MERGE_BASE"] ?? "";
-  if (base === "") {
-    console.error("usage: MERGE_BASE=<commit> pnpm visual");
-    process.exit(2);
-  }
-  const labeled = process.env["UI_CHANGE"] === "true";
+const readJson = <T>(file: string): T => JSON.parse(readFileSync(file, "utf8"));
+
+const compare = (base: string, shard: Shard): void => {
   const stories = readStories(STORYBOOK_DIR);
-  const ids = storiesToCheck(stories, affectedStoryFiles(base));
-  console.log(`checking ${ids.length} of ${stories.length} stories`);
+  const all = storiesToCheck(stories, affectedStoryFiles(base));
+  const inShard = shardOf(stories, shard);
+  const ids = all.filter((id) => inShard.includes(id));
+  console.log(`checking ${all.length} of ${stories.length} stories`);
+  console.log(`shard ${shard.index} of ${shard.total}: ${ids.length} stories`);
   const before = existsSync(BASE_DIR) ? readdirSync(BASE_DIR).length : 0;
   fillBase(base, ids);
-  const baseIds: readonly string[] = JSON.parse(
-    readFileSync(BASE_STORIES, "utf8"),
-  );
+  if (readdirSync(BASE_DIR).length !== before)
+    appendOutput(
+      "cache-key",
+      cacheKeyOf(process.env["CACHE_PREFIX"] ?? "ui-base"),
+    );
+  const baseIds = readJson<readonly string[]>(BASE_STORIES);
   const expected = join(RESULTS, "expected");
-  rmSync(expected, { recursive: true, force: true });
+  const part = join(PARTS, `${shard.index}`);
+  [expected, PARTS].forEach((folder) =>
+    rmSync(folder, { recursive: true, force: true }),
+  );
   mkdirSync(expected, { recursive: true });
   const baseFailed = ids.filter((id) => baseIds.includes(id) && !hasBase(id));
   ids
@@ -333,9 +377,9 @@ if (import.meta.main) {
     ids.filter((id) => !baseFailed.includes(id)),
     join(STORYBOOK_DIR, "storybook-static"),
     expected,
-    join(RESULTS, "head"),
+    join(part, "head"),
   );
-  publishChanges(failed, join(STORYBOOK_DIR, "storybook-static"), expected);
+  publishChanges(failed, expected, part);
   const result = resultOf({
     base,
     head: stories.map(({ id }) => id),
@@ -344,13 +388,58 @@ if (import.meta.main) {
     failed,
     baseFailed,
   });
+  writeFileSync(
+    join(part, "result.json"),
+    JSON.stringify({ ...result, shards: shard.total }),
+  );
+};
+
+// The Board of the built Storybook shows the images of ui-changes/: src/board/StoryFrame.tsx.
+const merge = (labeled: boolean): readonly string[] => {
+  const parts = (existsSync(PARTS) ? readdirSync(PARTS) : []).map((name) =>
+    join(PARTS, name),
+  );
+  const result = mergeResults(
+    parts.map((part) => readJson<Part>(join(part, "result.json"))),
+  );
+  const storybookStatic = join(STORYBOOK_DIR, "storybook-static");
+  const head = join(RESULTS, "head");
+  rmSync(head, { recursive: true, force: true });
+  // A shard without a story to compare has no head/, and an artifact leaves out an empty ui-changes/.
+  const copy = (from: string, to: string): void => {
+    if (existsSync(from)) cpSync(from, to, { recursive: true });
+  };
+  parts.forEach((part) => {
+    copy(join(part, "head"), head);
+    copy(join(part, "ui-changes"), join(storybookStatic, "ui-changes"));
+  });
+  writeFileSync(
+    join(storybookStatic, "ui-changes.json"),
+    JSON.stringify(
+      parts.flatMap((part) =>
+        readJson<readonly string[]>(join(part, "ui-changes.json")),
+      ),
+    ),
+  );
   writeFileSync(join(RESULTS, "ui-result.json"), JSON.stringify(result));
-  if (readdirSync(BASE_DIR).length !== before)
-    appendOutput(
-      "cache-key",
-      cacheKeyOf(process.env["CACHE_PREFIX"] ?? "ui-base"),
-    );
-  const problems = [...problemsOf(result, labeled), ...plainHtmlProblems()];
-  problems.forEach((problem) => console.error(problem));
-  process.exitCode = problems.length === 0 ? 0 : 1;
+  return [...problemsOf(result, labeled), ...plainHtmlProblems()];
+};
+
+if (import.meta.main) {
+  const base = process.env["MERGE_BASE"] ?? "";
+  const step = process.argv[2];
+  if (step !== "merge" && base === "") {
+    console.error("usage: MERGE_BASE=<commit> pnpm visual [compare | merge]");
+    process.exit(2);
+  }
+  if (step !== "merge")
+    compare(base, {
+      index: Number(process.env["SHARD_INDEX"] ?? 1),
+      total: Number(process.env["SHARD_TOTAL"] ?? 1),
+    });
+  if (step !== "compare") {
+    const problems = merge(process.env["UI_CHANGE"] === "true");
+    problems.forEach((problem) => console.error(problem));
+    process.exitCode = problems.length === 0 ? 0 : 1;
+  }
 }

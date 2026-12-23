@@ -8,6 +8,7 @@ import { Option } from "./Option";
 import { Select } from "./Select";
 import { tabTo } from "./storyChecks";
 import { TextField } from "./TextField";
+import { text } from "./storyText";
 
 const submit = fn();
 
@@ -19,40 +20,43 @@ const meta = {
       <TextField
         key="title"
         name="title"
-        label="作品名稱"
+        label={text("作品名稱", "Name of the work")}
         isRequired
-        errorMessage="輸入作品名稱"
+        errorMessage={text("輸入作品名稱", "Type the name of the work")}
       />,
       <NumberField
         key="year"
         name="year"
-        label="年份"
+        label={text("年份", "Year")}
         minValue={1500}
         maxValue={2100}
-        errorMessage="年份介於 1500 與 2100 之間"
+        errorMessage={text(
+          "年份介於 1500 與 2100 之間",
+          "The year is between 1500 and 2100",
+        )}
       />,
       <Select
         key="key"
         name="key"
-        label="調性"
+        label={text("調性", "Key")}
         isRequired
-        errorMessage="選一個調性"
+        errorMessage={text("選一個調性", "Pick a key")}
       >
-        <Option id="C">C 大調</Option>
-        <Option id="D">D 大調</Option>
+        <Option id="C">{text("C 大調", "C major")}</Option>
+        <Option id="D">{text("D 大調", "D major")}</Option>
       </Select>,
       <CheckboxGroup
         key="roles"
         name="roles"
-        label="服事角色"
+        label={text("服事角色", "Roles")}
         isRequired
-        errorMessage="至少選一個角色"
+        errorMessage={text("至少選一個角色", "Pick at least one role")}
       >
-        <Checkbox value="vocal">主領</Checkbox>
-        <Checkbox value="keys">鍵盤</Checkbox>
+        <Checkbox value="vocal">{text("主領", "Worship leader")}</Checkbox>
+        <Checkbox value="keys">{text("鍵盤", "Keyboard")}</Checkbox>
       </CheckboxGroup>,
       <Button key="submit" type="submit">
-        儲存
+        {text("儲存", "Save")}
       </Button>,
     ],
   },
@@ -68,15 +72,29 @@ export const DefaultDark: Story = { globals: { theme: "dark" } };
 export const SubmitWithErrors: Story = {
   play: async () => {
     submit.mockClear();
-    const save = () => screen.getByRole("button", { name: "儲存" });
+    const save = () =>
+      screen.getByRole("button", { name: text("儲存", "Save") });
     await tabTo(save);
     await userEvent.keyboard("{Enter}");
     await expect(submit).not.toHaveBeenCalled();
-    const title = () => screen.getByRole("textbox", { name: "作品名稱" });
+    const title = () =>
+      screen.getByRole("textbox", {
+        name: text("作品名稱", "Name of the work"),
+      });
     await expect(title()).toHaveFocus();
-    await expect(title()).toHaveAccessibleDescription("輸入作品名稱");
-    await expect(screen.getByText("選一個調性")).toBeVisible();
-    await expect(screen.getByText("至少選一個角色")).toBeVisible();
-    await expect(screen.queryByText("年份介於 1500 與 2100 之間")).toBeNull();
+    await expect(title()).toHaveAccessibleDescription(
+      text("輸入作品名稱", "Type the name of the work"),
+    );
+    await expect(
+      screen.getByText(text("選一個調性", "Pick a key")),
+    ).toBeVisible();
+    await expect(
+      screen.getByText(text("至少選一個角色", "Pick at least one role")),
+    ).toBeVisible();
+    await expect(
+      screen.queryByText(
+        text("年份介於 1500 與 2100 之間", "The year is between 1500 and 2100"),
+      ),
+    ).toBeNull();
   },
 };

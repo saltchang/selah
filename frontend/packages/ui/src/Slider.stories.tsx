@@ -11,11 +11,12 @@ import {
   tabTo,
   visiblePartOf,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: Slider,
   args: {
-    label: "縮放",
+    label: text("縮放", "Zoom"),
     defaultValue: 100,
     minValue: 50,
     maxValue: 200,
@@ -34,6 +35,7 @@ export const Default: Story = {};
 export const DefaultDark: Story = { ...Default, ...dark };
 
 export const Compact: Story = {
+  tags: ["untranslated"],
   args: {
     variant: "compact",
     defaultValue: 1.2,
@@ -43,7 +45,11 @@ export const Compact: Story = {
     formatOptions: { style: "percent" },
   },
 };
-export const CompactDark: Story = { ...Compact, ...dark };
+export const CompactDark: Story = {
+  tags: ["untranslated"],
+  ...Compact,
+  ...dark,
+};
 
 export const Hover: Story = {
   play: () => hover(thumbOf(() => screen.getByRole("slider"))),
@@ -56,6 +62,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const input = () => screen.getByRole("slider");
     await tabTo(input);

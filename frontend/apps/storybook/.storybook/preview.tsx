@@ -1,6 +1,7 @@
 import type { Preview } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { I18nProvider } from "@selah/ui/I18nProvider";
+import { textLocale } from "@selah/ui/storyText";
 import "./preview.css";
 
 type Context = Readonly<{ globals: Readonly<Record<string, unknown>> }>;
@@ -35,7 +36,32 @@ const withLocale = (Story: () => ReactNode, { globals }: Context) => {
   );
 };
 
+type Loaded = Context &
+  Readonly<{
+    storyGlobals: Readonly<Record<string, unknown>>;
+    tags: readonly string[];
+  }>;
+
+// A component story reads its sample text while its module loads, so the page loads again with the toolbar's locale in
+// its URL. The Board, tagged `!test`, stays open and gives the locale to its frames. A story that sets its own locale
+// tests the built-in text only.
+const loadInLocale = async ({ globals, storyGlobals, tags }: Loaded) => {
+  const locale = String(globals["locale"]);
+  const fixed = "locale" in storyGlobals || !tags.includes("test");
+  // storyText reads every locale other than "en" as Chinese.
+  if (fixed || (locale === "en") === (textLocale === "en")) return {};
+  const url = new URL(window.location.href);
+  const kept = (url.searchParams.get("globals") ?? "")
+    .split(";")
+    .filter((entry) => entry !== "" && !entry.startsWith("locale:"));
+  url.searchParams.set("globals", [...kept, `locale:${locale}`].join(";"));
+  window.location.replace(url);
+  // The story must not render in the old language before the page leaves.
+  return new Promise<never>(() => undefined);
+};
+
 export default {
+  loaders: [loadInLocale],
   decorators: [withTheme, withLocale],
   globalTypes: {
     theme: {
@@ -51,7 +77,8 @@ export default {
       },
     },
     locale: {
-      description: "Locale of the built-in text of React Aria Components",
+      description:
+        "Language of the sample text and of the built-in text of React Aria Components",
       toolbar: {
         title: "Locale",
         icon: "globe",

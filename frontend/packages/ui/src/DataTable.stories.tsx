@@ -14,6 +14,7 @@ import {
   expectMeasures,
   type Measures,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 type Member = Readonly<{
   id: string;
@@ -28,21 +29,21 @@ const members: readonly Member[] = [
     id: "m1",
     name: "Grace Lin",
     email: "grace@example.org",
-    role: "Editor",
+    role: text("編輯者", "Editor"),
     lastActive: "2026-12-14",
   },
   {
     id: "m2",
     name: "Aaron Wu",
     email: "aaron@example.org",
-    role: "Admin",
+    role: text("管理員", "Admin"),
     lastActive: "2026-12-16",
   },
   {
     id: "m3",
     name: "Esther Chen",
     email: "esther@example.org",
-    role: "Member",
+    role: text("成員", "Member"),
     lastActive: "2026-11-30",
   },
 ];
@@ -50,16 +51,21 @@ const members: readonly Member[] = [
 const columns: readonly DataTableColumn<Member>[] = [
   {
     id: "name",
-    name: "Name",
+    name: text("姓名", "Name"),
     isRowHeader: true,
     allowsSorting: true,
     cell: (row) => row.name,
   },
-  { id: "email", name: "Email", cell: (row) => row.email },
-  { id: "role", name: "Role", allowsSorting: true, cell: (row) => row.role },
+  { id: "email", name: text("電子郵件", "Email"), cell: (row) => row.email },
+  {
+    id: "role",
+    name: text("角色", "Role"),
+    allowsSorting: true,
+    cell: (row) => row.role,
+  },
   {
     id: "lastActive",
-    name: "Last active",
+    name: text("上次使用", "Last active"),
     allowsSorting: true,
     align: "end",
     cell: (row) => <time dateTime={row.lastActive}>{row.lastActive}</time>,
@@ -96,7 +102,7 @@ function SortedTable(props: Readonly<DataTableProps<Member>>) {
 
 const meta = {
   component: DataTable<Member>,
-  args: { "aria-label": "Members", columns, rows: members },
+  args: { "aria-label": text("成員名單", "Members"), columns, rows: members },
   render: (args: Readonly<DataTableProps<Member>>) => (
     <div className="p-1">
       <SortedTable {...args} />
@@ -115,7 +121,7 @@ export const Dark: Story = dark;
 
 export const Hovered: Story = {
   play: async () => {
-    await userEvent.hover(await header("Name"));
+    await userEvent.hover(await header(text("姓名", "Name")));
   },
 };
 
@@ -123,7 +129,7 @@ export const Pressed: Story = {
   play: async () => {
     await userEvent.pointer({
       keys: "[MouseLeft>]",
-      target: await header("Name"),
+      target: await header(text("姓名", "Name")),
     });
   },
 };
@@ -133,15 +139,20 @@ export const Disabled: Story = { args: { disabledKeys: ["m2"] } };
 export const Empty: Story = {
   args: {
     rows: [],
-    empty: <p className="p-4 text-fs-sm text-ink-mute">No members match.</p>,
+    empty: (
+      <p className="p-4 text-fs-sm text-ink-mute">
+        {text("沒有符合的成員。", "No members match.")}
+      </p>
+    ),
   },
 };
 export const EmptyDark: Story = { ...Empty, ...dark };
 
 // Only the keyboard moves between the cells and sorts by a column.
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
-    await header("Name");
+    await header(text("姓名", "Name"));
     await userEvent.tab();
     const first = screen.getByRole("row", { name: "Grace Lin" });
     await expect(first).toHaveFocus();
@@ -157,14 +168,17 @@ export const Keyboard: Story = {
       within(next).getByRole("gridcell", { name: /aaron@example.org/ }),
     ).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowLeft}");
-    const name = await header("Name");
+    const name = await header(text("姓名", "Name"));
     await expect(name).toHaveFocus();
     await expectFocusTarget();
     await userEvent.keyboard("{Enter}");
     await expect(name).toHaveAttribute("aria-sort", "ascending");
     await waitFor(() =>
       expect(document.querySelector("[data-live-announcer]")).toHaveTextContent(
-        "已依據「Name」欄遞增排序",
+        text(
+          "已依據「姓名」欄遞增排序",
+          "sorted by column Name in ascending order",
+        ),
       ),
     );
     await expect(screen.getAllByRole("row")[1]).toHaveAccessibleName(
@@ -184,7 +198,9 @@ export const Narrow: Story = {
   play: async () => {
     const row = await screen.findByRole("row", { name: "Grace Lin" });
     await expect(getComputedStyle(row).display).toBe("flex");
-    await expect(within(row).getByText("Email")).toBeVisible();
+    await expect(
+      within(row).getByText(text("電子郵件", "Email")),
+    ).toBeVisible();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
       document.documentElement.clientWidth,
     );
@@ -197,28 +213,51 @@ export const NarrowDark: Story = {
 
 // React Aria Components describe a sortable column for screen readers in the locale of the Storybook toolbar.
 export const English: Story = {
+  tags: ["!dev"],
   globals: { locale: "en" },
   play: async () => {
-    await expect(await header("Name")).toHaveAccessibleDescription(
-      "sortable column",
-    );
+    await expect(
+      await header(text("姓名", "Name")),
+    ).toHaveAccessibleDescription("sortable column");
   },
 };
 
 export const TraditionalChinese: Story = {
+  tags: ["!dev"],
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
-    await expect(await header("Name")).toHaveAccessibleDescription(
-      "可排序的欄",
-    );
+    await expect(
+      await header(text("姓名", "Name")),
+    ).toHaveAccessibleDescription("可排序的欄");
   },
 };
 
+const expectHeaderAndCells = async (
+  measures: Readonly<{ header: Measures; cell: Measures }>,
+): Promise<void> => {
+  const email = await header(text("電子郵件", "Email"));
+  await expectMeasures(() => email, {
+    fontSize: 12,
+    fontWeight: 500,
+    letterSpacing: 1.68,
+    color: "ink-mute",
+    ...measures.header,
+  });
+  await expect(getComputedStyle(email).textTransform).toBe("uppercase");
+  const cell = screen.getByRole("gridcell", { name: /grace@example.org/ });
+  await expectMeasures(() => cell, { fontSize: 14, ...measures.cell });
+};
+
+// Regression for issue #159: the header had 15 px text, and a table could not share a card with its title.
 // Regression for issue #159: a column without align was centered, and no row drew a line under it.
-export const Issue159StartAlignAndRowLines: Story = {
+export const Wide: Story = {
   ...viewport(1200),
   play: async () => {
-    const email = await header("Email");
+    await expectHeaderAndCells({
+      header: { paddingInline: 18 },
+      cell: { paddingInline: 18 },
+    });
+    const email = await header(text("電子郵件", "Email"));
     await expectMeasures(() => email, { textAlign: "start" });
     const [, first, second, last] = screen.getAllByRole("row");
     for (const row of [first, second]) {
@@ -233,38 +272,13 @@ export const Issue159StartAlignAndRowLines: Story = {
     });
   },
 };
-
-const expectHeaderAndCells = async (
-  measures: Readonly<{ header: Measures; cell: Measures }>,
-): Promise<void> => {
-  const email = await header("Email");
-  await expectMeasures(() => email, {
-    fontSize: 12,
-    fontWeight: 500,
-    letterSpacing: 1.68,
-    color: "ink-mute",
-    ...measures.header,
-  });
-  await expect(getComputedStyle(email).textTransform).toBe("uppercase");
-  const cell = screen.getByRole("gridcell", { name: /grace@example.org/ });
-  await expectMeasures(() => cell, { fontSize: 14, ...measures.cell });
+export const WideDark: Story = {
+  ...Wide,
+  globals: { ...Wide.globals, ...dark.globals },
 };
 
-// Regression for issue #159: the header had 15 px text, and a table could not share a card with its title.
-export const Issue159Header: Story = {
-  ...viewport(1200),
-  play: () =>
-    expectHeaderAndCells({
-      header: { paddingInline: 18 },
-      cell: { paddingInline: 18 },
-    }),
-};
-export const Issue159HeaderDark: Story = {
-  ...Issue159Header,
-  globals: { ...Issue159Header.globals, ...dark.globals },
-};
-
-export const Issue159PlainInCard: Story = {
+// Issue #159: a table in a card has no frame of its own, and its text lines up with the text of the card.
+export const PlainInCard: Story = {
   ...viewport(1200),
   args: { variant: "plain" },
   render: (args: Readonly<DataTableProps<Member>>) => (
@@ -288,7 +302,7 @@ export const Issue159PlainInCard: Story = {
     });
   },
 };
-export const Issue159PlainInCardDark: Story = {
-  ...Issue159PlainInCard,
-  globals: { ...Issue159PlainInCard.globals, ...dark.globals },
+export const PlainInCardDark: Story = {
+  ...PlainInCard,
+  globals: { ...PlainInCard.globals, ...dark.globals },
 };

@@ -3,10 +3,13 @@ import { Card, type CardProps } from "./Card";
 import { dark } from "./play";
 import { expectFocusTarget, expectMeasures } from "./storyChecks";
 import { expect, screen, userEvent } from "storybook/test";
+import { text } from "./storyText";
 
 const meta = {
   component: Card,
-  args: { children: "Amazing Grace · 3 versions" },
+  args: {
+    children: text("Amazing Grace · 3 個版本", "Amazing Grace · 3 versions"),
+  },
 } satisfies Meta<typeof Card>;
 
 export default meta;
@@ -40,6 +43,7 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { ...pressable, isDisabled: true } };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   args: pressable,
   // The padding keeps the focus outline, drawn outside the card, inside the screenshot.
   render: (args: Readonly<CardProps>) => (
@@ -50,7 +54,7 @@ export const Keyboard: Story = {
   play: async () => {
     await userEvent.tab();
     const card = screen.getByRole("link", {
-      name: "Amazing Grace · 3 versions",
+      name: text("Amazing Grace · 3 個版本", "Amazing Grace · 3 versions"),
     });
     await expect(card).toHaveFocus();
     await expectFocusTarget();
@@ -59,16 +63,21 @@ export const Keyboard: Story = {
 
 // Issue #159: rows of the prototype reach the edges of their card, and the cards of a version page have the color of
 // the page.
-export const Issue159FlushPaper: Story = {
+export const FlushPaper: Story = {
   args: {
     padding: "none",
     tone: "paper",
-    children: <p className="p-4">Amazing Grace · 3 versions</p>,
+    children: (
+      <p className="p-4">
+        {text("Amazing Grace · 3 個版本", "Amazing Grace · 3 versions")}
+      </p>
+    ),
   },
   play: async () => {
     const card = () =>
-      screen.getByText("Amazing Grace · 3 versions").parentElement ??
-      document.body;
+      screen.getByText(
+        text("Amazing Grace · 3 個版本", "Amazing Grace · 3 versions"),
+      ).parentElement ?? document.body;
     await expectMeasures(card, {
       paddingInline: 0,
       backgroundColor: "paper",
@@ -77,7 +86,7 @@ export const Issue159FlushPaper: Story = {
     });
   },
 };
-export const Issue159FlushPaperDark: Story = {
-  ...Issue159FlushPaper,
+export const FlushPaperDark: Story = {
+  ...FlushPaper,
   ...dark,
 };

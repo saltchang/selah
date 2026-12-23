@@ -3,10 +3,14 @@ import { screen } from "storybook/test";
 import { dark } from "./play";
 import { SectionHeading } from "./SectionHeading";
 import { expectMeasures } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: SectionHeading,
-  args: { title: "Recently opened", eyebrow: "Library" },
+  args: {
+    title: text("最近開啟", "Recently opened"),
+    eyebrow: text("曲庫", "Library"),
+  },
 } satisfies Meta<typeof SectionHeading>;
 
 export default meta;
@@ -17,14 +21,20 @@ export const WithEyebrowDark: Story = dark;
 
 export const TitleOnly: Story = { args: { eyebrow: undefined } };
 
-export const Level3: Story = { args: { level: 3, title: "Versions" } };
+export const Level3: Story = {
+  args: { level: 3, title: text("版本", "Versions") },
+};
 
 // Regression for issue #159: a heading was 19 to 22 px, so it stood out more than the content of its section.
-export const Issue159LabelSize: Story = {
-  args: { size: "label", title: "Recently opened", eyebrow: undefined },
+export const LabelSize: Story = {
+  args: {
+    size: "label",
+    title: text("最近開啟", "Recently opened"),
+    eyebrow: undefined,
+  },
   play: async () => {
     const heading = await screen.findByRole("heading", {
-      name: "Recently opened",
+      name: text("最近開啟", "Recently opened"),
       level: 2,
     });
     await expectMeasures(() => heading, {
@@ -36,4 +46,4 @@ export const Issue159LabelSize: Story = {
     });
   },
 };
-export const Issue159LabelSizeDark: Story = { ...Issue159LabelSize, ...dark };
+export const LabelSizeDark: Story = { ...LabelSize, ...dark };

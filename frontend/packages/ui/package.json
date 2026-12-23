@@ -6,6 +6,7 @@
     "./content": "./src/content.ts",
     "./play": "./src/play.ts",
     "./storyChecks": "./src/storyChecks.ts",
+    "./storyText": "./src/storyText.ts",
     "./*": "./src/*.tsx"
   },
   "scripts": {

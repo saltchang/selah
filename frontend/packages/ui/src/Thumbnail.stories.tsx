@@ -4,6 +4,7 @@ import { dark, viewport } from "./play";
 import { Disc3, Mail, Music, Sparkles, User } from "lucide-react";
 import { closest, expectMeasures, type Find } from "./storyChecks";
 import { Thumbnail } from "./Thumbnail";
+import { text } from "./storyText";
 
 const meta = {
   component: Thumbnail,
@@ -13,23 +14,33 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Work: Story = { args: { shape: "circle", tone: "ink" } };
-export const WorkDark: Story = { ...Work, ...dark };
+export const Work: Story = {
+  tags: ["untranslated"],
+  args: { shape: "circle", tone: "ink" },
+};
+export const WorkDark: Story = { tags: ["untranslated"], ...Work, ...dark };
 
 export const Album: Story = {
-  args: { icon: Disc3, shape: "square", tone: "neutral", label: "Album" },
+  args: {
+    icon: Disc3,
+    shape: "square",
+    tone: "neutral",
+    label: text("專輯", "Album"),
+  },
 };
 export const AlbumDark: Story = { ...Album, ...dark };
 
 export const Person: Story = {
+  tags: ["untranslated"],
   args: { icon: User, shape: "circle", tone: "neutral" },
 };
-export const PersonDark: Story = { ...Person, ...dark };
+export const PersonDark: Story = { tags: ["untranslated"], ...Person, ...dark };
 
 export const Theme: Story = {
+  tags: ["untranslated"],
   args: { icon: Sparkles, shape: "circle", tone: "gold" },
 };
-export const ThemeDark: Story = { ...Theme, ...dark };
+export const ThemeDark: Story = { tags: ["untranslated"], ...Theme, ...dark };
 
 const thumbnail =
   (name: string): Find =>
@@ -41,44 +52,68 @@ const iconOf =
     thumbnail(name)().querySelector("svg") ?? document.body;
 
 // Issue #159: the sizes of the prototype's shortcuts, versions, albums and pending invitations.
-export const Issue159Sizes: Story = {
+export const Sizes: Story = {
+  tags: ["untranslated"],
   ...viewport(1200),
   render: () => (
     <div className="flex items-start gap-4">
-      <Thumbnail icon={Music} size="xs" label="Shortcut" />
-      <Thumbnail icon={Music} size="sm" label="Version" />
-      <Thumbnail icon={Disc3} label="Album row" tone="neutral" />
-      <Thumbnail icon={Disc3} size="lg" label="Preview" tone="neutral" />
-      <Thumbnail icon={Disc3} size="xl" label="Cover" tone="neutral" />
+      <Thumbnail icon={Music} size="xs" label={text("捷徑", "Shortcut")} />
+      <Thumbnail icon={Music} size="sm" label={text("版本", "Version")} />
+      <Thumbnail
+        icon={Disc3}
+        label={text("專輯列", "Album row")}
+        tone="neutral"
+      />
+      <Thumbnail
+        icon={Disc3}
+        size="lg"
+        label={text("預覽", "Preview")}
+        tone="neutral"
+      />
+      <Thumbnail
+        icon={Disc3}
+        size="xl"
+        label={text("封面", "Cover")}
+        tone="neutral"
+      />
       <Thumbnail
         icon={Mail}
         size="sm"
         shape="circle"
         tone="dashed"
-        label="Invitation"
+        label={text("邀請", "Invitation")}
       />
       <Thumbnail text="S" tone="neutral" label="Songs of Praise" />
     </div>
   ),
   play: async () => {
-    await expectMeasures(thumbnail("Shortcut"), {
+    await expectMeasures(thumbnail(text("捷徑", "Shortcut")), {
       width: 32,
       height: 32,
       borderRadius: 8,
       color: "ink-soft",
     });
-    await expectMeasures(thumbnail("Version"), { width: 36, height: 36 });
-    await expectMeasures(thumbnail("Album row"), {
+    await expectMeasures(thumbnail(text("版本", "Version")), {
+      width: 36,
+      height: 36,
+    });
+    await expectMeasures(thumbnail(text("專輯列", "Album row")), {
       width: 44,
       height: 44,
       color: "ink-soft",
       backgroundColor: "paper-soft",
     });
-    await expectMeasures(thumbnail("Preview"), { width: 76, height: 76 });
-    await expectMeasures(iconOf("Preview"), { width: 36 });
-    await expectMeasures(thumbnail("Cover"), { width: 180, height: 180 });
-    await expectMeasures(iconOf("Cover"), { width: 52 });
-    await expectMeasures(thumbnail("Invitation"), {
+    await expectMeasures(thumbnail(text("預覽", "Preview")), {
+      width: 76,
+      height: 76,
+    });
+    await expectMeasures(iconOf(text("預覽", "Preview")), { width: 36 });
+    await expectMeasures(thumbnail(text("封面", "Cover")), {
+      width: 180,
+      height: 180,
+    });
+    await expectMeasures(iconOf(text("封面", "Cover")), { width: 52 });
+    await expectMeasures(thumbnail(text("邀請", "Invitation")), {
       width: 36,
       borderStyle: "dashed",
       borderColor: "line",
@@ -91,23 +126,37 @@ export const Issue159Sizes: Story = {
     });
   },
 };
-export const Issue159SizesDark: Story = {
-  ...Issue159Sizes,
-  globals: { ...Issue159Sizes.globals, ...dark.globals },
+export const SizesDark: Story = {
+  tags: ["untranslated"],
+  ...Sizes,
+  globals: { ...Sizes.globals, ...dark.globals },
 };
 
-export const Issue159CoverNarrow: Story = {
+// Issue #159: the prototype's cover is 132 px wide below the sm breakpoint.
+export const CoverNarrow: Story = {
   ...viewport(639),
-  args: { icon: Disc3, size: "xl", label: "Cover", tone: "neutral" },
+  args: {
+    icon: Disc3,
+    size: "xl",
+    label: text("封面", "Cover"),
+    tone: "neutral",
+  },
   play: async () => {
-    await expectMeasures(thumbnail("Cover"), { width: 132, height: 132 });
+    await expectMeasures(thumbnail(text("封面", "Cover")), {
+      width: 132,
+      height: 132,
+    });
   },
 };
 
-export const Issue159CoverMedium: Story = {
-  ...Issue159CoverNarrow,
+// Issue #159: the prototype's cover is 156 px wide below the md breakpoint.
+export const CoverMedium: Story = {
+  ...CoverNarrow,
   ...viewport(767),
   play: async () => {
-    await expectMeasures(thumbnail("Cover"), { width: 156, height: 156 });
+    await expectMeasures(thumbnail(text("封面", "Cover")), {
+      width: 156,
+      height: 156,
+    });
   },
 };

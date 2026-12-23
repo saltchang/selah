@@ -50,7 +50,7 @@ test("shows every page on the six screens and every component story", async ({
   await openBoard(page);
   const index: Index = await (await request.get("/index.json")).json();
   const stories = Object.values(index.entries)
-    .filter(({ tags }) => tags.includes("test"))
+    .filter(({ tags }) => tags.includes("test") && tags.includes("dev"))
     .map(({ id }) => id);
   const shown = await page.evaluate(() =>
     Array.from(

@@ -6,6 +6,7 @@ import { expectMeasures } from "./storyChecks";
 
 const meta = {
   component: Separator,
+  tags: ["untranslated"],
   render: (args) => (
     <div className="flex h-12 w-80 items-center">
       <Separator {...args} />
@@ -23,12 +24,9 @@ export const Vertical: Story = {
   args: { variant: "line", orientation: "vertical" },
 };
 
-export const Ornament: Story = { args: { variant: "ornament" } };
-export const OrnamentDark: Story = { ...Ornament, ...dark };
-
 // Regression for issue #159: the ornament was a dot between two lines as light as those of a card.
-export const Issue159Ornament: Story = {
-  ...Ornament,
+export const Ornament: Story = {
+  args: { variant: "ornament" },
   play: async () => {
     const line = await screen.findByRole("separator");
     await expectMeasures(() => line, {
@@ -41,4 +39,4 @@ export const Issue159Ornament: Story = {
     await expectMeasures(() => flower, { height: 18, color: "ink-faint" });
   },
 };
-export const Issue159OrnamentDark: Story = { ...Issue159Ornament, ...dark };
+export const OrnamentDark: Story = { ...Ornament, ...dark };

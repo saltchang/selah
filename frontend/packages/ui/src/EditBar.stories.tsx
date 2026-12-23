@@ -9,6 +9,7 @@ import {
   hover,
   tabTo,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const onCancel = fn();
 const onDone = fn();
@@ -16,9 +17,9 @@ const onDone = fn();
 const meta = {
   component: EditBar,
   args: {
-    status: "3 項修改尚未儲存",
-    cancelLabel: "取消",
-    doneLabel: "完成",
+    status: text("3 項修改尚未儲存", "3 changes are not saved"),
+    cancelLabel: text("取消", "Cancel"),
+    doneLabel: text("完成", "Done"),
     onCancel,
     onDone,
   },
@@ -30,23 +31,36 @@ type Story = StoryObj<typeof meta>;
 const dark = { globals: { theme: "dark" } } as const;
 
 export const Default: Story = {};
-export const DefaultDark: Story = { ...Default, ...dark };
+// Issue #159: a shadow of the dark theme is black.
+export const DefaultDark: Story = {
+  ...Default,
+  ...dark,
+  play: async () => {
+    const status = screen.getByRole("status");
+    await expect(
+      getComputedStyle(status.parentElement ?? status).boxShadow,
+    ).toContain("rgba(0, 0, 0, 0.5)");
+  },
+};
 
 export const Hover: Story = {
-  play: () => hover(() => screen.getByRole("button", { name: "完成" })),
+  play: () =>
+    hover(() => screen.getByRole("button", { name: text("完成", "Done") })),
 };
 
 export const Pressed: Story = {
-  play: () => holdPress(() => screen.getByRole("button", { name: "完成" })),
+  play: () =>
+    holdPress(() => screen.getByRole("button", { name: text("完成", "Done") })),
 };
 
 export const DoneDisabled: Story = {
-  args: { status: "儲存中", isSaving: true },
+  args: { status: text("儲存中", "Saving"), isSaving: true },
 };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
-    const buttons = ["取消", "完成"].map(
+    const buttons = [text("取消", "Cancel"), text("完成", "Done")].map(
       (name) => () => screen.getByRole("button", { name }),
     );
     for (const button of buttons) {
@@ -60,10 +74,13 @@ export const Keyboard: Story = {
   },
 };
 
-const titled = [<b key="title">奇異恩典</b>, " 有 3 項修改尚未儲存"] as const;
+const titled = [
+  <b key="title">{text("奇異恩典", "Amazing Grace")}</b>,
+  text(" 有 3 項修改尚未儲存", "has 3 changes that are not saved"),
+] as const;
 
 // Issue #159: a gold dot comes before the state, and the title in the state has the color of the text.
-export const Issue159Status: Story = {
+export const WithTitle: Story = {
   args: { status: titled },
   play: async () => {
     const status = () => screen.getByRole("status");
@@ -73,16 +90,19 @@ export const Issue159Status: Story = {
       backgroundColor: "gold",
     });
     await expectMeasures(status, { fontSize: "fs-xs", color: "ink-mute" });
-    await expectMeasures(() => screen.getByText("奇異恩典"), {
-      color: "ink",
-      fontWeight: 500,
-    });
+    await expectMeasures(
+      () => screen.getByText(text("奇異恩典", "Amazing Grace")),
+      {
+        color: "ink",
+        fontWeight: 500,
+      },
+    );
   },
 };
-export const Issue159StatusDark: Story = { ...Issue159Status, ...dark };
+export const WithTitleDark: Story = { ...WithTitle, ...dark };
 
 // Issue #159: at the end of a page, the bar has the padding of the page and no shadow.
-export const Issue159Inline: Story = {
+export const Inline: Story = {
   args: { variant: "inline" },
   play: async () => {
     const bar = () =>
@@ -94,15 +114,4 @@ export const Issue159Inline: Story = {
       position: "static",
     });
   },
-};
-
-// Issue #159: a shadow of the dark theme is black.
-export const Issue159DarkShadow: Story = {
-  play: async () => {
-    const status = screen.getByRole("status");
-    await expect(
-      getComputedStyle(status.parentElement ?? status).boxShadow,
-    ).toContain("rgba(0, 0, 0, 0.5)");
-  },
-  ...dark,
 };

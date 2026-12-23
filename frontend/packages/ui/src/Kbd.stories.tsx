@@ -4,6 +4,7 @@ import { Kbd } from "./Kbd";
 
 const meta = {
   component: Kbd,
+  tags: ["untranslated"],
   args: { children: "/" },
 } satisfies Meta<typeof Kbd>;
 
