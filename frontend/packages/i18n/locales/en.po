@@ -524,6 +524,90 @@ msgid "library.createMusicWork.title"
 msgstr "New music work"
 
 #. js-lingui-explicit-id
+msgid "library.credit.arranger"
+msgstr "Arrangement"
+
+#. js-lingui-explicit-id
+msgid "library.credit.composer"
+msgstr "Music"
+
+#. js-lingui-explicit-id
+msgid "library.credit.lyricist"
+msgstr "Lyrics"
+
+#. js-lingui-explicit-id
+msgid "library.credit.translator"
+msgstr "Translation"
+
+#. js-lingui-explicit-id
+msgid "library.credits.add"
+msgstr "Add"
+
+#. js-lingui-explicit-id
+msgid "library.credits.added"
+msgstr "Added {role}: {name}."
+
+#. js-lingui-explicit-id
+msgid "library.credits.choose"
+msgstr "Type a name, then choose a person from the list."
+
+#. js-lingui-explicit-id
+msgid "library.credits.create"
+msgstr "Create “{name}”"
+
+#. js-lingui-explicit-id
+msgid "library.credits.done"
+msgstr "Done"
+
+#. js-lingui-explicit-id
+msgid "library.credits.edit"
+msgstr "Edit credits"
+
+#. js-lingui-explicit-id
+msgid "library.credits.finding"
+msgstr "Looking for people…"
+
+#. js-lingui-explicit-id
+msgid "library.credits.form"
+msgstr "Add a credit"
+
+#. js-lingui-explicit-id
+msgid "library.credits.hint"
+msgstr "Type a name to find a person."
+
+#. js-lingui-explicit-id
+msgid "library.credits.loading"
+msgstr "Loading credits…"
+
+#. js-lingui-explicit-id
+msgid "library.credits.none"
+msgstr "No credits yet."
+
+#. js-lingui-explicit-id
+msgid "library.credits.person"
+msgstr "Person"
+
+#. js-lingui-explicit-id
+msgid "library.credits.remove"
+msgstr "Remove"
+
+#. js-lingui-explicit-id
+msgid "library.credits.removeCredit"
+msgstr "Remove {role}: {name}"
+
+#. js-lingui-explicit-id
+msgid "library.credits.removed"
+msgstr "Removed {role}: {name}."
+
+#. js-lingui-explicit-id
+msgid "library.credits.role"
+msgstr "Role"
+
+#. js-lingui-explicit-id
+msgid "library.credits.title"
+msgstr "Credits"
+
+#. js-lingui-explicit-id
 msgid "library.language.hak"
 msgstr "Hakka Chinese"
 
@@ -622,6 +706,38 @@ msgstr "Music works"
 #. js-lingui-explicit-id
 msgid "library.musicWorks.versions"
 msgstr "{count, plural, one {# version} other {# versions}}"
+
+#. js-lingui-explicit-id
+msgid "library.person.credits"
+msgstr "Credited works"
+
+#. js-lingui-explicit-id
+msgid "library.person.invalidName"
+msgstr "Enter a name of 1 to 200 characters."
+
+#. js-lingui-explicit-id
+msgid "library.person.loading"
+msgstr "Loading the person…"
+
+#. js-lingui-explicit-id
+msgid "library.person.loadingCredits"
+msgstr "Loading the credited works…"
+
+#. js-lingui-explicit-id
+msgid "library.person.name"
+msgstr "Person"
+
+#. js-lingui-explicit-id
+msgid "library.person.nameField"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+msgid "library.person.noCredits"
+msgstr "No credited works yet."
+
+#. js-lingui-explicit-id
+msgid "library.person.notFound"
+msgstr "selah cannot find this person."
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.choose"
@@ -742,6 +858,10 @@ msgstr "No changes yet"
 #. js-lingui-explicit-id
 msgid "library.updateMusicWork.unsaved"
 msgstr "Changes not saved"
+
+#. js-lingui-explicit-id
+msgid "library.updatePerson.stale"
+msgstr "Someone changed this person, and your changes are not saved. Reload shows the latest name and discards your changes."
 
 #. js-lingui-explicit-id
 msgid "library.version.bpm"
@@ -897,7 +1017,7 @@ msgstr "Nothing found for “{text}”"
 
 #. js-lingui-explicit-id
 msgid "search.emptyHint"
-msgstr "Try other words of the title, or a number."
+msgstr "Try other words of the title, a name, or a number."
 
 #. js-lingui-explicit-id
 msgid "search.label"
@@ -920,8 +1040,12 @@ msgid "search.offline"
 msgstr "Searching needs a connection."
 
 #. js-lingui-explicit-id
+msgid "search.people"
+msgstr "People"
+
+#. js-lingui-explicit-id
 msgid "search.placeholder"
-msgstr "Title, subtitle or number"
+msgstr "Title, subtitle, name or number"
 
 #. js-lingui-explicit-id
 msgid "search.results"

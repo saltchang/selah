@@ -1,4 +1,4 @@
-import { cleaned, isProse } from "./fields";
+import { cleaned, isLine, isProse } from "./fields";
 
 export interface MusicWorkSummary {
   readonly id: string;
@@ -20,11 +20,6 @@ export type MusicWorkField = keyof MusicWorkFields;
 
 /** A music work with its details. */
 export interface MusicWork extends MusicWorkSummary, MusicWorkFields {}
-
-const lineMaxCharacters = 200;
-
-const isLine = (text: string): boolean =>
-  Array.from(text).length <= lineMaxCharacters && !/\p{Cc}/u.test(text);
 
 const isYear = (text: string): boolean =>
   /^\d{1,4}$/.test(text) && Number(text) > 0;

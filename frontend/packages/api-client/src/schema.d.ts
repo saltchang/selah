@@ -571,6 +571,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/music-works/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: components["parameters"]["MusicWorkId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the credits of a music work
+         * @description Returns every credit of the music work, by role in the order `lyricist`, `composer`, and by name in each role.
+         */
+        get: operations["listMusicWorkCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/music-works/{id}/credits/{role}/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: components["parameters"]["MusicWorkId"];
+                role: components["schemas"]["MusicWorkCreditRole"];
+                /** @description The ID of the person. */
+                person_id: components["parameters"]["CreditedPersonId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Credit a person on a music work
+         * @description Credits the person on the music work in the role. A credit that exists stays as it is. Only an administrator or an editor adds a credit.
+         */
+        put: operations["addMusicWorkCredit"];
+        post?: never;
+        /**
+         * Remove a credit from a music work
+         * @description Removes the credit of the person in the role from the music work. The person stays. A credit that does not exist gives the same response. Only an administrator or an editor removes a credit.
+         */
+        delete: operations["removeMusicWorkCredit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/versions/{id}": {
         parameters: {
             query?: never;
@@ -595,6 +648,59 @@ export interface paths {
          * @description Changes the version by a JSON Merge Patch (RFC 7396): an absent field keeps its value and `null` removes it. `catalog_number` and `kind` cannot be removed. Only an administrator or an editor changes a version. `If-Match` holds the `ETag` that the client read last. The code `taken` at `/catalog_number` in a `422` says that another version has the catalog number.
          */
         patch: operations["updateVersion"];
+        trace?: never;
+    };
+    "/api/v1/versions/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the credits of a version
+         * @description Returns every credit of the version, by role in the order `translator`, `arranger`, and by name in each role.
+         */
+        get: operations["listVersionCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/versions/{id}/credits/{role}/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: components["parameters"]["VersionId"];
+                role: components["schemas"]["VersionCreditRole"];
+                /** @description The ID of the person. */
+                person_id: components["parameters"]["CreditedPersonId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Credit a person on a version
+         * @description Credits the person on the version in the role. A credit that exists stays as it is. Only an administrator or an editor adds a credit.
+         */
+        put: operations["addVersionCredit"];
+        post?: never;
+        /**
+         * Remove a credit from a version
+         * @description Removes the credit of the person in the role from the version. The person stays. A credit that does not exist gives the same response. Only an administrator or an editor removes a credit.
+         */
+        delete: operations["removeVersionCredit"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/versions/{id}/score-files/{score_type}": {
@@ -644,6 +750,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find people by name
+         * @description Returns at most 20 people whose name contains `q` in any letter case. The people whose whole name is `q` come first. The people whose name starts with `q` come next. A client uses it to suggest the people that already exist.
+         */
+        get: operations["listPeople"];
+        put?: never;
+        /**
+         * Create a person
+         * @description Creates a person. Two people can have the same name. Only an administrator or an editor creates a person. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the person of the first request for 24 hours.
+         */
+        post: operations["createPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the person. */
+                id: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a person
+         * @description Returns one person. A client that receives `412` from `updatePerson` reads the person again for the current name and `ETag`.
+         */
+        get: operations["getPerson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a person
+         * @description Changes the person by a JSON Merge Patch (RFC 7396): an absent field keeps its value. `name` cannot be removed. Only an administrator or an editor changes a person. `If-Match` holds the `ETag` that the client read last.
+         */
+        patch: operations["updatePerson"];
+        trace?: never;
+    };
+    "/api/v1/people/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the person. */
+                id: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the credits of a person
+         * @description Returns one page of the music works and the versions that credit the person. The credits of one role are next to each other. The roles come in the order `lyricist`, `composer`, `translator`, `arranger`. To read the next page, send the page's `next_cursor` as `cursor`.
+         */
+        get: operations["listPersonCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search": {
         parameters: {
             query?: never;
@@ -653,7 +833,7 @@ export interface paths {
         };
         /**
          * Search the library
-         * @description Returns one page of the music works that `q` matches. `q` matches a title, a subtitle or a catalog number when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.
+         * @description Returns one page of the music works that `q` matches. `q` matches a title, a subtitle or a catalog number when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches come last, also when only a version credits the person. The first page also has the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.
          */
         get: operations["search"];
         put?: never;
@@ -919,6 +1099,29 @@ export interface components {
         VersionList: {
             items: components["schemas"]["Version"][];
         };
+        /**
+         * @description What the person did. `lyricist` and `composer` belong to a music work. `translator` and `arranger` belong to a version.
+         * @enum {string}
+         */
+        CreditRole: "lyricist" | "composer" | "translator" | "arranger";
+        PersonName: string;
+        PersonItem: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["PersonName"];
+        };
+        Credit: {
+            role: components["schemas"]["CreditRole"];
+            person: components["schemas"]["PersonItem"];
+        };
+        CreditList: {
+            items: components["schemas"]["Credit"][];
+        };
+        /**
+         * @description What a person did for a music work.
+         * @enum {string}
+         */
+        MusicWorkCreditRole: "lyricist" | "composer";
         VersionRecord: {
             /** Format: uuid */
             id: string;
@@ -943,6 +1146,50 @@ export interface components {
             bpm?: components["schemas"]["Bpm"];
             copyright?: components["schemas"]["Copyright"];
         };
+        /**
+         * @description What a person did for a version.
+         * @enum {string}
+         */
+        VersionCreditRole: "translator" | "arranger";
+        PersonList: {
+            items: components["schemas"]["PersonItem"][];
+        };
+        NewPerson: {
+            name: components["schemas"]["PersonName"];
+        };
+        Person: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["PersonName"];
+            /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
+            revision: number;
+        };
+        PersonChange: {
+            name?: components["schemas"]["PersonName"];
+        };
+        CreditedMusicWork: {
+            /** Format: uuid */
+            id: string;
+            title: components["schemas"]["Title"];
+        };
+        CreditedVersion: {
+            /** Format: uuid */
+            id: string;
+            catalog_number: components["schemas"]["CatalogNumber"];
+            kind: components["schemas"]["VersionKind"];
+            language: components["schemas"]["Language"];
+        };
+        PersonCredit: {
+            role: components["schemas"]["CreditRole"];
+            music_work: components["schemas"]["CreditedMusicWork"];
+            /** @description The version that credits the person, or `null` when the music work itself does. */
+            version: components["schemas"]["CreditedVersion"] | null;
+        };
+        PersonCreditPage: {
+            items: components["schemas"]["PersonCredit"][];
+            /** @description The cursor of the next page, or `null` on the last page. */
+            next_cursor: string | null;
+        };
         MusicWorkHit: {
             /** Format: uuid */
             id: string;
@@ -959,10 +1206,12 @@ export interface components {
         };
         SearchHit: {
             music_work: components["schemas"]["MusicWorkHit"];
-            /** @description Every version of the music work when its title or subtitle matches. Otherwise, the versions whose catalog number matches. */
+            /** @description Every version of the music work when its title, its subtitle or a person that it credits matches. Otherwise, the versions whose catalog number matches, or the versions that credit a person who matches. */
             versions: components["schemas"]["VersionHit"][];
         };
         SearchPage: {
+            /** @description The people whose name matches, at most 20. The people whose whole name is `q` come first. A page after the first has none. */
+            people: components["schemas"]["PersonItem"][];
             items: components["schemas"]["SearchHit"][];
             /** @description The cursor of the next page, or `null` on the last page. */
             next_cursor: string | null;
@@ -1116,6 +1365,33 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description No music work or version has the ID, or no person has the person ID. */
+        CreditTargetNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The role is not valid here, with the code `invalid` at `/role`. */
+        InvalidRole: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The ID or the person ID is not a UUID. */
+        InvalidCreditId: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description No version has the ID. */
         VersionNotFound: {
             headers: {
@@ -1134,6 +1410,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description No person has the ID. */
+        PersonNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description The most items the page holds. */
@@ -1142,6 +1427,14 @@ export interface components {
         Cursor: string;
         /** @description The ID of the invitation. */
         InvitationId: string;
+        /** @description The ID of the music work. */
+        MusicWorkId: string;
+        /** @description The ID of the person. */
+        CreditedPersonId: string;
+        /** @description The ID of the version. */
+        VersionId: string;
+        /** @description The ID of the person. */
+        PersonId: string;
     };
     requestBodies: never;
     headers: {
@@ -1153,6 +1446,8 @@ export interface components {
         AcceptRanges: string;
         /** @description Always `private, no-cache`. */
         ScoreFileCacheControl: string;
+        /** @description The revision of the person, such as `"3"`. Each change adds 1. */
+        PersonETag: string;
     };
     pathItems: never;
 }
@@ -2202,6 +2497,99 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    listMusicWorkCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: components["parameters"]["MusicWorkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credits of the music work. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    addMusicWorkCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: components["parameters"]["MusicWorkId"];
+                role: components["schemas"]["MusicWorkCreditRole"];
+                /** @description The ID of the person. */
+                person_id: components["parameters"]["CreditedPersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The music work credits the person in the role. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["CreditTargetNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["InvalidRole"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeMusicWorkCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: components["parameters"]["MusicWorkId"];
+                role: components["schemas"]["MusicWorkCreditRole"];
+                /** @description The ID of the person. */
+                person_id: components["parameters"]["CreditedPersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The music work does not credit the person in the role. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["InvalidCreditId"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["InvalidRole"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     getVersion: {
         parameters: {
             query?: never;
@@ -2268,6 +2656,99 @@ export interface operations {
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
             428: components["responses"]["PreconditionRequired"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listVersionCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credits of the version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["VersionNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    addVersionCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: components["parameters"]["VersionId"];
+                role: components["schemas"]["VersionCreditRole"];
+                /** @description The ID of the person. */
+                person_id: components["parameters"]["CreditedPersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version credits the person in the role. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["CreditTargetNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["InvalidRole"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeVersionCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: components["parameters"]["VersionId"];
+                role: components["schemas"]["VersionCreditRole"];
+                /** @description The ID of the person. */
+                person_id: components["parameters"]["CreditedPersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version does not credit the person in the role. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["InvalidCreditId"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["InvalidRole"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
@@ -2391,6 +2872,180 @@ export interface operations {
             };
             500: components["responses"]["Internal"];
             503: components["responses"]["StorageUnavailable"];
+        };
+    };
+    listPeople: {
+        parameters: {
+            query: {
+                /** @description The text to find in the names. The server ignores the spaces around it. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The people that match best. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createPerson: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key the client creates for each new person, such as a UUID. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPerson"];
+            };
+        };
+        responses: {
+            /** @description The person is created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["PersonETag"];
+                    /** @description The path of the person. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the person. */
+                id: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["PersonETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["PersonNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updatePerson: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `ETag` of the person, such as `"3"`. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The ID of the person. */
+                id: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["PersonChange"];
+            };
+        };
+        responses: {
+            /** @description The person after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["PersonETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["PersonNotFound"];
+            408: components["responses"]["Timeout"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            428: components["responses"]["PreconditionRequired"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listPersonCredits: {
+        parameters: {
+            query?: {
+                /** @description The most credits the page holds. */
+                limit?: number;
+                /** @description The `next_cursor` of the page before. Clients treat it as an opaque string. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The ID of the person. */
+                id: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of credits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonCreditPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["PersonNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
         };
     };
     search: {

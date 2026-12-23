@@ -21,11 +21,11 @@
   "tags": [
     {
       "name": "library",
-      "description": "Music works and their versions."
+      "description": "Music works, their versions, and the people they credit."
     },
     {
       "name": "search",
-      "description": "Finding music works and versions."
+      "description": "Finding music works, versions and people."
     },
     {
       "name": "identity",
@@ -1797,6 +1797,143 @@
         }
       }
     },
+    "/api/v1/music-works/{id}/credits": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/MusicWorkId"
+        }
+      ],
+      "get": {
+        "operationId": "listMusicWorkCredits",
+        "tags": [
+          "library"
+        ],
+        "summary": "List the credits of a music work",
+        "description": "Returns every credit of the music work, by role in the order `lyricist`, `composer`, and by name in each role.",
+        "responses": {
+          "200": {
+            "description": "The credits of the music work.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}/credits/{role}/{person_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/MusicWorkId"
+        },
+        {
+          "name": "role",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MusicWorkCreditRole"
+          }
+        },
+        {
+          "$ref": "#/components/parameters/CreditedPersonId"
+        }
+      ],
+      "put": {
+        "operationId": "addMusicWorkCredit",
+        "tags": [
+          "library"
+        ],
+        "summary": "Credit a person on a music work",
+        "description": "Credits the person on the music work in the role. A credit that exists stays as it is. Only an administrator or an editor adds a credit.",
+        "responses": {
+          "204": {
+            "description": "The music work credits the person in the role."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreditTargetNotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRole"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeMusicWorkCredit",
+        "tags": [
+          "library"
+        ],
+        "summary": "Remove a credit from a music work",
+        "description": "Removes the credit of the person in the role from the music work. The person stays. A credit that does not exist gives the same response. Only an administrator or an editor removes a credit.",
+        "responses": {
+          "204": {
+            "description": "The music work does not credit the person in the role."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/InvalidCreditId"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRole"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/versions/{id}": {
       "parameters": [
         {
@@ -1922,6 +2059,143 @@
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/versions/{id}/credits": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/VersionId"
+        }
+      ],
+      "get": {
+        "operationId": "listVersionCredits",
+        "tags": [
+          "library"
+        ],
+        "summary": "List the credits of a version",
+        "description": "Returns every credit of the version, by role in the order `translator`, `arranger`, and by name in each role.",
+        "responses": {
+          "200": {
+            "description": "The credits of the version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/VersionNotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/versions/{id}/credits/{role}/{person_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/VersionId"
+        },
+        {
+          "name": "role",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/VersionCreditRole"
+          }
+        },
+        {
+          "$ref": "#/components/parameters/CreditedPersonId"
+        }
+      ],
+      "put": {
+        "operationId": "addVersionCredit",
+        "tags": [
+          "library"
+        ],
+        "summary": "Credit a person on a version",
+        "description": "Credits the person on the version in the role. A credit that exists stays as it is. Only an administrator or an editor adds a credit.",
+        "responses": {
+          "204": {
+            "description": "The version credits the person in the role."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreditTargetNotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRole"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeVersionCredit",
+        "tags": [
+          "library"
+        ],
+        "summary": "Remove a credit from a version",
+        "description": "Removes the credit of the person in the role from the version. The person stays. A credit that does not exist gives the same response. Only an administrator or an editor removes a credit.",
+        "responses": {
+          "204": {
+            "description": "The version does not credit the person in the role."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/InvalidCreditId"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRole"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -2156,6 +2430,334 @@
         }
       }
     },
+    "/api/v1/people": {
+      "get": {
+        "operationId": "listPeople",
+        "tags": [
+          "library"
+        ],
+        "summary": "Find people by name",
+        "description": "Returns at most 20 people whose name contains `q` in any letter case. The people whose whole name is `q` come first. The people whose name starts with `q` come next. A client uses it to suggest the people that already exist.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "The text to find in the names. The server ignores the spaces around it.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The people that match best.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createPerson",
+        "tags": [
+          "library"
+        ],
+        "summary": "Create a person",
+        "description": "Creates a person. Two people can have the same name. Only an administrator or an editor creates a person. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the person of the first request for 24 hours.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A key the client creates for each new person, such as a UUID.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPerson"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The person is created.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/PersonETag"
+              },
+              "Location": {
+                "description": "The path of the person.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/people/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PersonId"
+        }
+      ],
+      "get": {
+        "operationId": "getPerson",
+        "tags": [
+          "library"
+        ],
+        "summary": "Get a person",
+        "description": "Returns one person. A client that receives `412` from `updatePerson` reads the person again for the current name and `ETag`.",
+        "responses": {
+          "200": {
+            "description": "The person.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/PersonETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/PersonNotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updatePerson",
+        "tags": [
+          "library"
+        ],
+        "summary": "Change a person",
+        "description": "Changes the person by a JSON Merge Patch (RFC 7396): an absent field keeps its value. `name` cannot be removed. Only an administrator or an editor changes a person. `If-Match` holds the `ETag` that the client read last.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "The `ETag` of the person, such as `\"3\"`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The person after the change.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/PersonETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/PersonNotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/people/{id}/credits": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PersonId"
+        }
+      ],
+      "get": {
+        "operationId": "listPersonCredits",
+        "tags": [
+          "library"
+        ],
+        "summary": "List the credits of a person",
+        "description": "Returns one page of the music works and the versions that credit the person. The credits of one role are next to each other. The roles come in the order `lyricist`, `composer`, `translator`, `arranger`. To read the next page, send the page's `next_cursor` as `cursor`.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The most credits the page holds.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next_cursor` of the page before. Clients treat it as an opaque string.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonCreditPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/PersonNotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/search": {
       "get": {
         "operationId": "search",
@@ -2163,7 +2765,7 @@
           "search"
         ],
         "summary": "Search the library",
-        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle or a catalog number when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
+        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle or a catalog number when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches come last, also when only a version credits the person. The first page also has the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
         "parameters": [
           {
             "name": "q",
@@ -3161,6 +3763,77 @@
           }
         }
       },
+      "CreditRole": {
+        "description": "What the person did. `lyricist` and `composer` belong to a music work. `translator` and `arranger` belong to a version.",
+        "type": "string",
+        "enum": [
+          "lyricist",
+          "composer",
+          "translator",
+          "arranger"
+        ]
+      },
+      "PersonName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "PersonItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/PersonName"
+          }
+        }
+      },
+      "Credit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "person"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/CreditRole"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonItem"
+          }
+        }
+      },
+      "CreditList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            }
+          }
+        }
+      },
+      "MusicWorkCreditRole": {
+        "description": "What a person did for a music work.",
+        "type": "string",
+        "enum": [
+          "lyricist",
+          "composer"
+        ]
+      },
       "VersionRecord": {
         "type": "object",
         "additionalProperties": false,
@@ -3246,6 +3919,168 @@
           }
         }
       },
+      "VersionCreditRole": {
+        "description": "What a person did for a version.",
+        "type": "string",
+        "enum": [
+          "translator",
+          "arranger"
+        ]
+      },
+      "PersonList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/PersonItem"
+            }
+          }
+        }
+      },
+      "NewPerson": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/PersonName"
+          }
+        }
+      },
+      "Person": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "revision"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/PersonName"
+          },
+          "revision": {
+            "description": "The revision that `If-Match` sends back. It is the number in `ETag`.",
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "PersonChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/PersonName"
+          }
+        }
+      },
+      "CreditedMusicWork": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          }
+        }
+      },
+      "CreditedVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "catalog_number",
+          "kind",
+          "language"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalog_number": {
+            "$ref": "#/components/schemas/CatalogNumber"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VersionKind"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          }
+        }
+      },
+      "PersonCredit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "music_work",
+          "version"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/CreditRole"
+          },
+          "music_work": {
+            "$ref": "#/components/schemas/CreditedMusicWork"
+          },
+          "version": {
+            "description": "The version that credits the person, or `null` when the music work itself does.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CreditedVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PersonCreditPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/PersonCredit"
+            }
+          },
+          "next_cursor": {
+            "description": "The cursor of the next page, or `null` on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "MusicWorkHit": {
         "type": "object",
         "additionalProperties": false,
@@ -3308,7 +4143,7 @@
             "$ref": "#/components/schemas/MusicWorkHit"
           },
           "versions": {
-            "description": "Every version of the music work when its title or subtitle matches. Otherwise, the versions whose catalog number matches.",
+            "description": "Every version of the music work when its title, its subtitle or a person that it credits matches. Otherwise, the versions whose catalog number matches, or the versions that credit a person who matches.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VersionHit"
@@ -3320,10 +4155,19 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "people",
           "items",
           "next_cursor"
         ],
         "properties": {
+          "people": {
+            "description": "The people whose name matches, at most 20. The people whose whole name is `q` come first. A page after the first has none.",
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/PersonItem"
+            }
+          },
           "items": {
             "type": "array",
             "items": {
@@ -3516,6 +4360,36 @@
           }
         }
       },
+      "CreditTargetNotFound": {
+        "description": "No music work or version has the ID, or no person has the person ID.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "InvalidRole": {
+        "description": "The role is not valid here, with the code `invalid` at `/role`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "InvalidCreditId": {
+        "description": "The ID or the person ID is not a UUID.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
       "VersionNotFound": {
         "description": "No version has the ID.",
         "content": {
@@ -3528,6 +4402,16 @@
       },
       "StorageUnavailable": {
         "description": "The score file storage or the database is unavailable.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "PersonNotFound": {
+        "description": "No person has the ID.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -3566,6 +4450,46 @@
           "type": "string",
           "format": "uuid"
         }
+      },
+      "MusicWorkId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "The ID of the music work.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "CreditedPersonId": {
+        "name": "person_id",
+        "in": "path",
+        "required": true,
+        "description": "The ID of the person.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "VersionId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "The ID of the version.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "PersonId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "The ID of the person.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
       }
     },
     "headers": {
@@ -3589,6 +4513,12 @@
       },
       "ScoreFileCacheControl": {
         "description": "Always `private, no-cache`.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "PersonETag": {
+        "description": "The revision of the person, such as `\"3\"`. Each change adds 1.",
         "schema": {
           "type": "string"
         }

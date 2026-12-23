@@ -18,6 +18,7 @@ use application::identity::{
     Credential, FirstFactor, Identity, IdentityStore, Mailer, NewSecret, PasswordHasher, Proof, SignInLinkStore,
     SignInLinks, TokenSource, Totp, TotpSecrets, TotpStatus, TotpStore,
 };
+use application::library::person::PersonRepository;
 use application::library::score_file::{
     ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
 };
@@ -29,11 +30,12 @@ use domain::identity::{
     Password, Provider, RecoveryCode, Token, TokenHash, TotpCode,
 };
 use domain::library::{
-    CatalogNumber, ContentHash, Revision, ScoreFile, ScoreFormat, Version, VersionDetails, VersionKind,
+    CatalogNumber, ContentHash, Credit, CreditRole, CreditTarget, CreditedVersion, Person, PersonCredit,
+    PersonCreditKey, PersonName, Revision, ScoreFile, ScoreFormat, Version, VersionDetails, VersionKind, WorkTitle,
 };
-use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
+use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, VersionHit};
 use domain::shared::{
-    Actor, InvitationId, Locale, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId,
+    Actor, InvitationId, Locale, MemberId, MusicWorkId, PersonId, Role, ScoreFileId, SignInAttemptId, VersionId,
 };
 use uuid::Uuid;
 
@@ -955,5 +957,138 @@ impl SearchRepository for Found {
                 .collect()),
         };
         Box::pin(async { result })
+    }
+
+    fn people<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<PersonHit>> {
+        let person = PersonHit {
+            id: PERSON,
+            name: "John Newton".to_owned(),
+        };
+        Box::pin(async { Ok(vec![person]) })
+    }
+}
+
+pub const PERSON: PersonId = PersonId::new(Uuid::from_u128(5));
+
+/// The person `PERSON`, whom works 1 to 51 credit as the lyricist and `VERSION` as the arranger. A text or a name of
+/// `down` or `broken` fails.
+pub struct People;
+
+fn person(name: &str, revision: Revision) -> Person {
+    Person {
+        id: PERSON,
+        name: PersonName::parse(name).unwrap(),
+        revision,
+    }
+}
+
+fn answer<T>(text: &PersonName, value: T) -> Result<T, AppError> {
+    match text.as_str() {
+        "down" => Err(AppError::Unavailable("connection refused".to_owned())),
+        "broken" => Err(AppError::Unexpected("invalid row".to_owned())),
+        _ => Ok(value),
+    }
+}
+
+fn person_exists(id: PersonId) -> Result<(), AppError> {
+    (id == PERSON).then_some(()).ok_or(AppError::NotFound)
+}
+
+fn target_exists(target: CreditTarget) -> Result<(), AppError> {
+    let known = [
+        CreditTarget::MusicWork(MusicWorkId::new(Uuid::from_u128(1))),
+        CreditTarget::Version(VERSION),
+    ];
+    known.contains(&target).then_some(()).ok_or(AppError::NotFound)
+}
+
+fn person_credits() -> impl Iterator<Item = PersonCredit> {
+    let credit = |n: u128| PersonCredit {
+        role: CreditRole::Lyricist,
+        work: MusicWorkId::new(Uuid::from_u128(n)),
+        title: WorkTitle::parse(&format!("Work {n}")).unwrap(),
+        version: None,
+    };
+    let of_version = PersonCredit {
+        role: CreditRole::Arranger,
+        version: Some(CreditedVersion {
+            id: VERSION,
+            catalog_number: CatalogNumber::new(1).unwrap(),
+            kind: VersionKind::Arrangement,
+            language: None,
+        }),
+        ..credit(1)
+    };
+    (1..=51).map(credit).chain([of_version])
+}
+
+impl PersonRepository for People {
+    fn matching<'a>(&'a self, text: &'a PersonName, _: usize) -> PortFuture<'a, Vec<Person>> {
+        let result = answer(text, vec![person("John Newton", Revision(1))]);
+        Box::pin(async { result })
+    }
+
+    fn find(&self, id: PersonId) -> PortFuture<'_, Person> {
+        let result = person_exists(id).map(|()| person("John Newton", Revision(1)));
+        Box::pin(async { result })
+    }
+
+    fn create<'a>(
+        &'a self,
+        name: &'a PersonName,
+        _: Option<&'a IdempotencyKey>,
+        _: AuditEvent,
+    ) -> PortFuture<'a, Person> {
+        let result = answer(name, person(name.as_str(), Revision(1)));
+        Box::pin(async { result })
+    }
+
+    fn update<'a>(
+        &'a self,
+        _: PersonId,
+        revision: Revision,
+        name: &'a PersonName,
+        _: AuditEvent,
+    ) -> PortFuture<'a, Person> {
+        let result = answer(name, person(name.as_str(), Revision(revision.0 + 1)));
+        Box::pin(async { result })
+    }
+
+    fn credits_of(&self, target: CreditTarget) -> PortFuture<'_, Vec<Credit>> {
+        let role = match target {
+            CreditTarget::MusicWork(_) => CreditRole::Lyricist,
+            CreditTarget::Version(_) => CreditRole::Arranger,
+        };
+        let result = target_exists(target).map(|()| {
+            vec![Credit {
+                role,
+                person: person("John Newton", Revision(1)),
+            }]
+        });
+        Box::pin(async { result })
+    }
+
+    fn credits_by(
+        &self,
+        person: PersonId,
+        after: Option<PersonCreditKey>,
+        count: usize,
+    ) -> PortFuture<'_, Vec<PersonCredit>> {
+        let result = person_exists(person).map(|()| {
+            person_credits()
+                .filter(|credit| after.is_none_or(|after| credit.key() > after))
+                .take(count)
+                .collect()
+        });
+        Box::pin(async { result })
+    }
+
+    fn add_credit(&self, target: CreditTarget, _: CreditRole, person: PersonId, _: AuditEvent) -> PortFuture<'_, ()> {
+        let result = target_exists(target).and_then(|()| person_exists(person));
+        Box::pin(async { result })
+    }
+
+    fn remove_credit(&self, _: CreditTarget, _: CreditRole, _: PersonId, _: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
     }
 }

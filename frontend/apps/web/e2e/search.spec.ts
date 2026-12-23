@@ -94,7 +94,7 @@ test("finds a work by its new title at once, and no longer by the old one", asyn
   await page.goto(`/search?q=${before}`);
   await page.getByRole("link", { name: before }).click();
   const panel = page.getByRole("dialog", { name: before });
-  await panel.getByRole("button", { name: "編輯" }).click();
+  await panel.getByRole("button", { name: "編輯", exact: true }).click();
   await panel.getByRole("textbox", { name: "標題", exact: true }).fill(after);
   await panel.getByRole("button", { name: "儲存" }).click();
   const renamed = page.getByRole("dialog", { name: after });

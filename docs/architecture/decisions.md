@@ -65,6 +65,7 @@ Spike 放在各自的 tag，不合併進 `main`；README 寫明執行指令與�
 | 資料庫 | PostgreSQL 19（參考部署與 CI 使用）；最低支援 18 | 只支援 18；PostgreSQL 17；SQLite | 需求方：教會只需要一台能跑 Docker 的主機；評估能否用 19。本設計：設計不用 extension，也不依賴特定平台的 PostgreSQL，所以能用最新的主要版本；新的部署從 19 開始，少做一次主要版本升級；最低是 18，因為設計用內建的 `uuidv7()`，已有 PostgreSQL 18 的維運者不必先升級。 | [chinese-search](https://github.com/saltchang/selah/tree/spike-chinese-search/spikes/chinese-search) |
 | Redis | 不用 | 用 Redis 存登入工作階段、rate limit 與背景工作；只用 Redis 存 rate limit，以支援多個 replica | 需求方：需要時才加 Redis。本設計：在此規模下，登入工作階段與背景工作放 PostgreSQL，rate limit 放記憶體（[發行與部署](operations.md#發行與部署)規則 5），參考部署只需要兩個 container。 | — |
 | 中文全文搜尋 | GIN index 建在 `search_tokens(text)`（CJK 單字與雙字、小寫拉丁字），再用 `strpos` 精確複查 | `pg_trgm` 加 `ilike`（`C` 或 `C.UTF-8` locale）；zhparser、pg_jieba、PGroonga；Meilisearch | spike 在 PostgreSQL 18.7 與 19.0 中，只有這個做法讓每個中文查詢都用到 index；最差 p95 是 90.2 ms（18.7）與 136.0 ms（19.0），數值隨機器負載變動，都低於[搜尋目標](README.md#後端回應時間)，且不需要 extension 或額外 server；`pg_trgm` 在 19 的 `C.UTF-8` locale 能索引中文，在 18 不能。 | [chinese-search](https://github.com/saltchang/selah/tree/spike-chinese-search/spikes/chinese-search) |
+| 以人物名稱搜尋 | GIN index 建在人物的名稱，搜尋時以署名找到作品與版本 | 每位人物一份搜尋文件；把人物的名稱寫進作品與版本的搜尋文件 | 名稱只存一份，所以修改名稱時不必更新該人物署名的每份搜尋文件。 | — |
 | 備份 | 參考部署：每日 `pg_dump` 加樂譜檔增量複製 | 參考部署內建 pgBackRest 的 WAL 封存；volume snapshot | `pg_dump` 與檔案複製不需要額外 server，維運者能在任何受支援的 PostgreSQL 還原；Docker volume 的 snapshot 不保證一致；需要更短 RPO 的維運者在自己的 PostgreSQL 加 WAL 封存。 | — |
 
 ## 前端

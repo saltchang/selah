@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react";
 import type { SavedMusicWork } from "@selah/core/application/offline";
 import { Breadcrumb, Breadcrumbs } from "@selah/ui/Breadcrumbs";
 import { useQuery } from "@tanstack/react-query";
+import { Credits } from "./Credits";
 import { MusicWorkFields, musicWorkEdit } from "./MusicWorkFields";
 import type { LibraryActions } from "./MusicWorkList";
 import { MusicWorkRecord } from "./MusicWorkRecord";
@@ -83,6 +84,14 @@ export default function MusicWorkDetail({
             work={work}
             details={details}
             takesFocus={edit.edited}
+            credits={
+              <Credits
+                key={id}
+                target={{ kind: "musicWork", id }}
+                people={library.people}
+                canChange={canChange}
+              />
+            }
             versions={
               <Versions
                 id={id}

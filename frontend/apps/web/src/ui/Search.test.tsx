@@ -16,6 +16,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import type { SearchLibrary } from "./queries";
 import { refusedMembership } from "./testMembership";
+import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
@@ -54,7 +55,7 @@ const grace: MusicWork = {
 const finds =
   (...items: readonly SearchHit[]): SearchLibrary =>
   () =>
-    ok({ items, nextCursor: null });
+    ok({ people: [], items, nextCursor: null });
 
 const show = async (library: Partial<LibraryActions>, path: string) => {
   window.history.replaceState(null, "", path);
@@ -71,6 +72,7 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
           get: failing("unexpected"),
           update: failing("unexpected"),
         },
+        people: noPeople,
         role: () => ok("editor" as const),
         scoreFiles: {
           versions: () => ok([]),
@@ -179,6 +181,59 @@ test("searches from the list, groups the versions by language and marks the text
   expect(within(unnamed).getByRole("link", { name: "編號 101" })).toBeDefined();
 });
 
+test("shows the people after the works whose title, subtitle or number matches, and before the works they are credited on", async () => {
+  const person = { id: "p1", name: "Choir 12" };
+  const titled = hit(1, "Psalm 12");
+  const subtitled = {
+    ...hit(2),
+    work: { id: "w2", title: "Work 2", subtitle: "CHOIR 12" },
+  };
+  const orderOf = async (text: string, items: readonly SearchHit[]) => {
+    await show(
+      { search: () => ok({ people: [person], items, nextCursor: null }) },
+      `/search?q=${text}`,
+    );
+    await screen.findByRole("region", { name: "人物" });
+    const order = within(screen.getByRole("main"))
+      .getAllByRole("link")
+      .map((link: Readonly<Pick<Element, "getAttribute">>) =>
+        link.getAttribute("href"),
+      )
+      .filter((href) => !href?.startsWith("/versions/"));
+    cleanup();
+    return order;
+  };
+
+  expect(await orderOf("12", [hit(12), titled, hit(3)])).toEqual([
+    "/works/w12",
+    "/works/w1",
+    "/people/p1",
+    "/works/w3",
+  ]);
+  expect(await orderOf("choir", [subtitled, hit(3)])).toEqual([
+    "/works/w2",
+    "/people/p1",
+    "/works/w3",
+  ]);
+  expect(await orderOf("12", [titled])).toEqual(["/works/w1", "/people/p1"]);
+});
+
+test("links to a person with the searched text marked, and shows only a person without works", async () => {
+  const john = { id: "p1", name: "John Newton" };
+  const found = { people: [john], items: [hit(1)], nextCursor: null };
+  await show({ search: () => ok(found) }, "/search?q=John");
+
+  const people = await screen.findByRole("region", { name: "人物" });
+  const person = within(people).getByRole("link", { name: "John Newton" });
+  expect(person.getAttribute("href")).toBe("/people/p1");
+  expect(within(person).getByText("John").className).toBe("selah-highlight");
+  cleanup();
+
+  await show({ search: () => ok({ ...found, items: [] }) }, "/search?q=John");
+  await screen.findByRole("link", { name: "John Newton" });
+  expect(screen.queryByText("找不到「John」")).toBeNull();
+});
+
 test("opens a search at its URL and reads a number as text", async () => {
   const search = vi.fn(finds(hit(216)));
   await show({ search }, "/search?q=216");
@@ -211,8 +266,8 @@ test("shows only the search box without a text, and does not search for spaces",
 test("loads the next page once the member scrolls to the end", async () => {
   const search = vi.fn<SearchLibrary>((_text, cursor) =>
     cursor === null
-      ? ok({ items: [hit(1)], nextCursor: "c2" })
-      : ok({ items: [hit(2)], nextCursor: null }),
+      ? ok({ people: [], items: [hit(1)], nextCursor: "c2" })
+      : ok({ people: [], items: [hit(2)], nextCursor: null }),
   );
   await show({ search }, "/search?q=work");
   await screen.findByRole("link", { name: "Work 1" });
@@ -229,9 +284,9 @@ test("loads the next page once the member scrolls to the end", async () => {
 test("keeps the results when the next page fails, and tries that page again", async () => {
   const search = vi
     .fn<SearchLibrary>()
-    .mockReturnValueOnce(ok({ items: [hit(1)], nextCursor: "c2" }))
+    .mockReturnValueOnce(ok({ people: [], items: [hit(1)], nextCursor: "c2" }))
     .mockImplementationOnce(failing("unavailable"))
-    .mockReturnValueOnce(ok({ items: [hit(2)], nextCursor: null }));
+    .mockReturnValueOnce(ok({ people: [], items: [hit(2)], nextCursor: null }));
   await show({ search }, "/search?q=work");
   await scrollToEnd();
 
@@ -245,7 +300,7 @@ test("shows that it searches, that it finds nothing, and why it fails", async ()
   const search = vi
     .fn<SearchLibrary>()
     .mockImplementationOnce(failing("unavailable"))
-    .mockReturnValueOnce(ok({ items: [], nextCursor: null }));
+    .mockReturnValueOnce(ok({ people: [], items: [], nextCursor: null }));
   await show({ search }, "/search?q=none");
 
   expect(await screen.findByText(/無法連上 selah/u)).toBeDefined();

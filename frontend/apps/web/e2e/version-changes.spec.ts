@@ -24,7 +24,9 @@ const openNewVersion = async (page: Page, title: string) => {
     .getByRole("link", { name: /^編號 \d+$/u })
     .click();
   const panel = page.getByRole("dialog", { name: `${title}，編號` });
-  await expect(panel.getByRole("button", { name: "編輯" })).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "編輯", exact: true }),
+  ).toBeVisible();
   return panel;
 };
 
@@ -44,7 +46,7 @@ test("opens a version from its work, changes each field and shows it as a full p
   await panel.getByRole("button", { name: "打開樂譜：五線譜" }).click();
   await expect(panel.getByRole("img", { name: "第 1 頁" })).toBeVisible();
 
-  await panel.getByRole("button", { name: "編輯" }).click();
+  await panel.getByRole("button", { name: "編輯", exact: true }).click();
   await expect(panel.getByLabel("編號")).toBeFocused();
   await panel.getByLabel("編號").fill(String(number));
   await choose(page, panel, "版本類型", "編曲版本");
@@ -109,7 +111,7 @@ test("refuses a number of another version and invalid values beside the fields",
   readonly page: Page;
 }) => {
   const panel = await openNewVersion(page, `E2E version refused ${Date.now()}`);
-  await panel.getByRole("button", { name: "編輯" }).click();
+  await panel.getByRole("button", { name: "編輯", exact: true }).click();
   await panel.getByLabel("編號").fill("1");
   await panel.getByLabel("BPM").fill("19");
   await panel.getByRole("button", { name: "儲存" }).click();
@@ -128,12 +130,12 @@ test("asks the member to reload a version that another tab saved first", async (
   readonly page: Page;
 }) => {
   const panel = await openNewVersion(page, `E2E version stale ${Date.now()}`);
-  await panel.getByRole("button", { name: "編輯" }).click();
+  await panel.getByRole("button", { name: "編輯", exact: true }).click();
   await panel.getByLabel("BPM").fill("80");
 
   const other = await page.context().newPage();
   await other.goto(new URL(page.url()).pathname);
-  await other.getByRole("button", { name: "編輯" }).click();
+  await other.getByRole("button", { name: "編輯", exact: true }).click();
   await other.getByLabel("BPM").fill("99");
   await other.getByRole("button", { name: "儲存" }).click();
   await expect(
