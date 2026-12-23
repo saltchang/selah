@@ -45,6 +45,9 @@ export const totp = {
   regenerateRecoveryCodes: fails,
 };
 
+/** The passkey actions of a page that does not use them. */
+export const passkeys = { list: fails, register: fails, remove: fails };
+
 const withShell = (Story: () => ReactNode) => (
   <Shell onUnauthenticated={nothing} actions={null}>
     <>{Story()}</>

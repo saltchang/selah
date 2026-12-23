@@ -14,6 +14,7 @@ export interface AppSignInRequest {
 /** The sign-in methods besides the password that the deployment offers. */
 export interface SignInMethods {
   readonly signInLink: boolean;
+  readonly passkey: boolean;
 }
 
 /** What follows a right password, sign-in link or provider sign-in. `needsCode` means that `finishSignIn` signs the member in. */
@@ -49,6 +50,8 @@ export interface IdentityGateway {
     app: AppSignInRequest | null,
   ) => Promise<Result<null>>;
   readonly signInWithLink: (token: string) => Promise<Result<LinkSignIn>>;
+  /** Asks the device for a passkey. The sign-in needs no TOTP code, because the device verifies the member. */
+  readonly signInWithPasskey: () => Promise<Result<null>>;
 }
 
 export const setPassword =
@@ -110,3 +113,8 @@ export const signInWithLink =
   (gateway: IdentityGateway) =>
   (token: string): Promise<Result<LinkSignIn>> =>
     gateway.signInWithLink(token);
+
+export const signInWithPasskey =
+  (gateway: Pick<IdentityGateway, "signInWithPasskey">) =>
+  (): Promise<Result<null>> =>
+    gateway.signInWithPasskey();

@@ -248,6 +248,10 @@ msgid "error.alreadyExists"
 msgstr "selah 已有這筆資料。"
 
 #. js-lingui-explicit-id
+msgid "error.cancelled"
+msgstr "裝置沒有完成 passkey 的操作。請再試一次。"
+
+#. js-lingui-explicit-id
 msgid "error.catalogNumberTaken"
 msgstr "另一個版本已使用這個編號。"
 
@@ -290,6 +294,10 @@ msgstr "無法連上 selah。請檢查網路連線後再試一次。"
 #. js-lingui-explicit-id
 msgid "error.unexpected"
 msgstr "伺服器發生錯誤。"
+
+#. js-lingui-explicit-id
+msgid "error.unsupported"
+msgstr "這個瀏覽器不支援 passkey。請改用較新的瀏覽器。"
 
 #. js-lingui-explicit-id
 msgid "identity.appSignIn.allow"
@@ -446,6 +454,18 @@ msgstr "這個登入連結已使用過、已超過 10 分鐘、不是這個瀏�
 #. js-lingui-explicit-id
 msgid "identity.signIn.mismatch"
 msgstr "Email 與密碼不相符。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.passkey"
+msgstr "以 passkey 登入"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.passkeyRefused"
+msgstr "selah 不接受這個 passkey。它可能已被移除。請改用另一個 passkey，或以其他方法登入。"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.passkeyWaiting"
+msgstr "正在等候你的 passkey…"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.passwordSet"
@@ -942,6 +962,90 @@ msgstr "搜尋的文字最多 200 個字元。"
 #. js-lingui-explicit-id
 msgid "settings.locale"
 msgstr "語言"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.about"
+msgstr "有了 passkey，你以指紋、臉部或裝置的 PIN 登入，不必輸入密碼與 TOTP 碼。"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.actions"
+msgstr "操作"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.add"
+msgstr "新增 passkey"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.alreadyAdded"
+msgstr "這個裝置已經有你的 passkey。"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.createdAt"
+msgstr "建立時間"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.empty"
+msgstr "你還沒有 passkey。"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.inBrowser"
+msgstr "要新增 passkey，請在瀏覽器開啟 selah。"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.invalidName"
+msgstr "請輸入 1 到 100 個字的名稱。"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.last"
+msgstr "這個 passkey 是你唯一的登入方法，所以 selah 保留它。請先新增另一個 passkey。"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.lastUsedAt"
+msgstr "最後使用的時間"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.loading"
+msgstr "正在載入你的 passkey…"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.name"
+msgstr "名稱"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.name.hint"
+msgstr "以保存這個 passkey 的裝置或 App 命名。"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.neverUsed"
+msgstr "還沒有使用"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.notOffered"
+msgstr "這個 selah server 沒有提供 passkey。"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.notOffered.hint"
+msgstr "維運者要把 server 的公開網址設為網域。"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.remove"
+msgstr "移除"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.remove.body"
+msgstr "移除後，你不能再以它登入。請也在你的裝置上刪除它。"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.remove.title"
+msgstr "要移除 passkey「{name}」嗎？"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.title"
+msgstr "Passkey"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.waiting"
+msgstr "正在等候你的裝置…"
 
 #. js-lingui-explicit-id
 msgid "settings.title"

@@ -20,6 +20,10 @@ export const errors: Record<AppErrorKind, Message> = {
     id: "error.alreadyExists",
     message: "selah already has this.",
   },
+  cancelled: /*i18n*/ {
+    id: "error.cancelled",
+    message: "The device did not finish with the passkey. Try again.",
+  },
   catalogNumberTaken: /*i18n*/ {
     id: "error.catalogNumberTaken",
     message: "Another version already has this number.",
@@ -64,6 +68,10 @@ export const errors: Record<AppErrorKind, Message> = {
   unexpected: /*i18n*/ {
     id: "error.unexpected",
     message: "Something went wrong on the server.",
+  },
+  unsupported: /*i18n*/ {
+    id: "error.unsupported",
+    message: "This browser does not support passkeys. Use a newer browser.",
   },
 };
 
