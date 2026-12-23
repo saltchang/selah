@@ -23,6 +23,7 @@ import {
 import { RouterProvider as DesignSystemRouter } from "react-aria-components";
 import * as v from "valibot";
 import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
+import type { Message } from "./errors";
 import type { LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { Shell } from "./Shell";
@@ -37,6 +38,7 @@ import {
 } from "./SignIn";
 import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
 import { SignOut, type SignOutAction } from "./SignOut";
+import { useOnline } from "./useOnline";
 
 export interface SignInScreenProps {
   readonly notice: SignInNotice;
@@ -74,6 +76,29 @@ export interface Client {
   readonly web: WebPages | null;
 }
 
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /** True when the member opened the record from a list, which shows it in the side panel. */
+    readonly panel?: boolean;
+  }
+}
+
+interface LinkOptions {
+  readonly state?: { readonly panel: boolean };
+  readonly resetScroll?: boolean;
+}
+
+declare module "react-aria-components" {
+  interface RouterConfig {
+    readonly routerOptions: LinkOptions;
+  }
+}
+
+const offlineMessage: Message = /*i18n*/ {
+  id: "offline.status",
+  message: "You are offline. Connect to change music works.",
+};
+
 interface Session {
   /** Null while the client shows a member's screens. */
   readonly signIn: { readonly notice: SignInNotice } | null;
@@ -102,17 +127,19 @@ function FocusOnNavigation() {
   const router = useRouter();
   useEffect(() => {
     // The page the client opens with keeps the focus where it is.
-    let shown = router.state.resolvedLocation?.href;
+    let shown = router.state.resolvedLocation;
     // A screen that loads on its own shows its heading after the navigation resolves.
     const waiting = new MutationObserver(() => {
       if (focusHeading()) waiting.disconnect();
     });
     const unsubscribe = router.subscribe("onResolved", () => {
       waiting.disconnect();
-      const href = router.state.resolvedLocation?.href;
-      const opened = shown === undefined || href === shown;
-      shown = href;
-      if (opened || focusHeading()) return;
+      const next = router.state.resolvedLocation;
+      const opened = shown === undefined || next?.href === shown.href;
+      // The side panel takes the focus when it opens, and gives it back to the link when it closes.
+      const panel = shown?.state.panel ?? next?.state.panel ?? false;
+      shown = next;
+      if (opened || panel || focusHeading()) return;
       waiting.observe(document.body, { childList: true, subtree: true });
     });
     return () => {
@@ -124,11 +151,12 @@ function FocusOnNavigation() {
 }
 
 // The router restores the scroll position before a screen's data arrives when the client opens on a back navigation,
-// so this scrolls there once the page is tall enough, unless the member scrolls or types first.
+// so this scrolls there once the page is tall enough, unless the member scrolls, presses or types first. It leaves the
+// page as it is under the side panel, which a scroll of the page closes.
 function RestoreScrollOnOpen() {
-  const [savedOnOpen] = useState(
-    useElementScrollRestoration({ getElement: () => window }),
-  );
+  const saved = useElementScrollRestoration({ getElement: () => window });
+  const isPanel = useOpenedWork() === "panel";
+  const [savedOnOpen] = useState(isPanel ? undefined : saved);
   useEffect(() => {
     if (savedOnOpen === undefined || savedOnOpen.scrollY === 0) return;
     const observer = new ResizeObserver(() => {
@@ -140,13 +168,22 @@ function RestoreScrollOnOpen() {
       stop();
       scrollTo(savedOnOpen.scrollX, savedOnOpen.scrollY);
     });
-    const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    // Assistive technology may send only a click.
+    const inputs = [
+      "wheel",
+      "touchstart",
+      "keydown",
+      "pointerdown",
+      "click",
+    ] as const;
+    // React Aria stops the presses on its buttons and links, so this listens before they do.
+    const first = { capture: true };
     const stop = () => {
       observer.disconnect();
-      for (const input of inputs) removeEventListener(input, stop);
+      for (const input of inputs) removeEventListener(input, stop, first);
     };
     observer.observe(document.body);
-    for (const input of inputs) addEventListener(input, stop, { once: true });
+    for (const input of inputs) addEventListener(input, stop, first);
     return stop;
   }, [savedOnOpen]);
   return null;
@@ -167,14 +204,18 @@ function Root() {
     signedIn: () => setSignIn(null),
   }));
   const session: Session = { signIn, ...change };
-  const home = useMatch({ from: homeRoute.id, shouldThrow: false });
+  const online = useOnline();
+  const isMember =
+    useMatch({ from: libraryRoute.id, shouldThrow: false }) !== undefined &&
+    signIn === null;
+  const isRecordPage = useOpenedWork() === "page" && isMember;
 
   return (
     <SessionContext value={session}>
       <DesignSystemRouter
-        navigate={(to) => {
+        navigate={(to, options: LinkOptions | undefined) => {
           if (leavesClient(to)) window.location.assign(to);
-          else void router.navigate({ to });
+          else void router.navigate({ to, ...options });
         }}
         useHref={(to) =>
           leavesClient(to) ? to : router.buildLocation({ to }).href
@@ -182,8 +223,10 @@ function Root() {
       >
         <Shell
           onUnauthenticated={() => session.showSignIn(null)}
+          offlineMessage={isMember && !online ? offlineMessage : undefined}
+          isRecordPage={isRecordPage}
           actions={
-            home !== undefined && signIn === null ? (
+            isMember ? (
               <SignOut
                 signOut={signOut}
                 onSignedOut={() => session.showSignIn(null)}
@@ -205,6 +248,7 @@ function Root() {
 // A visitor's first page is the sign-in screen, so the pages it does not show load on their own.
 const NotFound = lazy(() => import("./NotFound"));
 const MusicWorkList = lazy(() => import("./MusicWorkList"));
+const MusicWorkDetail = lazy(() => import("./MusicWorkDetail"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
   component: Root,
@@ -227,11 +271,66 @@ const memberRoute = createRoute({
   },
 });
 
-const homeRoute = createRoute({
+/** How the URL shows a work: in the side panel over the list, as a full page, or not at all. */
+function useOpenedWork(): "panel" | "page" | null {
+  const work = useMatch({ from: workRoute.id, shouldThrow: false });
+  if (work === undefined) return null;
+  return work.context.isPanel ? "panel" : "page";
+}
+
+// The list and a work share this route, so the list stays as it is under the side panel.
+function Library(): ReactElement {
+  const { library } = libraryRoute.useRouteContext();
+  return (
+    <>
+      {useOpenedWork() === "page" ? null : <MusicWorkList library={library} />}
+      <Outlet />
+    </>
+  );
+}
+
+const libraryRoute = createRoute({
   getParentRoute: () => memberRoute,
+  id: "library",
+  component: Library,
+});
+
+const homeRoute = createRoute({
+  getParentRoute: () => libraryRoute,
   path: "/",
-  component: function Home() {
-    return <MusicWorkList library={homeRoute.useRouteContext().library} />;
+});
+
+const workRoute = createRoute({
+  getParentRoute: () => libraryRoute,
+  path: "/works/$workId",
+  // While the code of the detail loads, the list stays in view and keeps the focus, which returns to it on close.
+  wrapInSuspense: true,
+  // The router changes its location before its matches, so a screen that read the location would show the panel as a
+  // page while it closes, and lose the list under it.
+  beforeLoad: ({
+    location,
+  }: {
+    readonly location: { readonly state: { readonly panel?: boolean } };
+  }) => ({ isPanel: location.state.panel === true }),
+  component: function Work(): ReactElement {
+    const { library } = workRoute.useRouteContext();
+    const { workId } = workRoute.useParams();
+    const router = useRouter();
+    const isPanel = useOpenedWork() === "panel";
+    return (
+      <MusicWorkDetail
+        key={workId}
+        id={workId}
+        library={library}
+        presentation={isPanel ? "panel" : "page"}
+        // DetailLayout asks about unsaved changes before it closes the panel, so the blocker does not ask again.
+        onClose={() =>
+          isPanel
+            ? router.history.back({ ignoreBlocker: true })
+            : void router.navigate({ to: "/" })
+        }
+      />
+    );
   },
 });
 
@@ -404,7 +503,10 @@ const signInFailedRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  memberRoute.addChildren([homeRoute, appSignInRoute]),
+  memberRoute.addChildren([
+    libraryRoute.addChildren([homeRoute, workRoute]),
+    appSignInRoute,
+  ]),
   setupPasswordRoute,
   signInLinkRoute,
   signInFailedRoute,
@@ -412,7 +514,17 @@ const routeTree = rootRoute.addChildren([
 
 /** The router of a client's screens. The web client and the Tauri App share these routes. */
 export const clientRouter = (client: Client) =>
-  createRouter({ routeTree, context: client, scrollRestoration: true });
+  createRouter({
+    routeTree,
+    context: client,
+    // The side panel opens by scrolling itself into view and takes the focus once that scroll ends. Restoring its scroll
+    // position would skip the scroll, and the panel would never take the focus.
+    scrollRestoration: ({
+      location,
+    }: {
+      readonly location: { readonly state: { readonly panel?: boolean } };
+    }) => location.state.panel !== true,
+  });
 
 export type ClientRouter = ReturnType<typeof clientRouter>;
 

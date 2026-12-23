@@ -44,7 +44,19 @@ test("returns the reader's error", async () => {
   });
 });
 
-const work = { id: "w1", title: "Amazing Grace", versionCount: 1, revision: 1 };
+const details = {
+  subtitle: null,
+  year: 1779,
+  background: null,
+  interpretation: null,
+};
+const work = {
+  id: "w1",
+  title: "Amazing Grace",
+  versionCount: 1,
+  revision: 1,
+  ...details,
+};
 
 test("reads one work by its ID from the reader", async () => {
   const ids: string[] = [];
@@ -67,8 +79,8 @@ const recording = () => {
       calls.push(["create", title, key]);
       return Promise.resolve({ ok: true, value: work });
     },
-    update: (target, title) => {
-      calls.push(["update", target, title]);
+    update: (target, change) => {
+      calls.push(["update", target, change]);
       return Promise.resolve({
         ok: false,
         error: { kind: "conflict", requestId: "r2" },
@@ -92,12 +104,14 @@ test("updates a work at its revision and returns the writer's error", async () =
 
   const result = await updateMusicWork(writer)(
     { id: "w1", revision: 3 },
-    "Grace",
+    { title: "Grace", ...details },
   );
 
   expect(result).toEqual({
     ok: false,
     error: { kind: "conflict", requestId: "r2" },
   });
-  expect(calls).toEqual([["update", { id: "w1", revision: 3 }, "Grace"]]);
+  expect(calls).toEqual([
+    ["update", { id: "w1", revision: 3 }, { title: "Grace", ...details }],
+  ]);
 });

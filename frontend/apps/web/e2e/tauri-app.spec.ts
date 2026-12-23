@@ -117,7 +117,7 @@ test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs in to the Tauri App in the system browser after the App's process ended, and signs out", async ({
+test("signs in to the Tauri App in the system browser after the App's process ended, opens a work, and signs out", async ({
   page,
 }: {
   readonly page: Page;
@@ -158,6 +158,15 @@ test("signs in to the Tauri App in the system browser after the App's process en
 
     expect(handOver.status).toBe(0);
     await expect.poll(async () => (await app.find("main li")).length).toBe(50);
+
+    await app.click("main li a");
+    await expect
+      .poll(async () => (await app.find("[role=dialog] article li")).length)
+      .toBe(4);
+    await app.click("[role=dialog] .selah-page-bar-actions button:last-child");
+    await expect
+      .poll(async () => (await app.find("[role=dialog]")).length)
+      .toBe(0);
 
     await app.click("header form button");
     await atSignIn(app);

@@ -60,8 +60,16 @@ msgid "app.signIn.title"
 msgstr "登入"
 
 #. js-lingui-explicit-id
+msgid "common.back"
+msgstr "返回"
+
+#. js-lingui-explicit-id
 msgid "common.cancel"
 msgstr "取消"
+
+#. js-lingui-explicit-id
+msgid "common.close"
+msgstr "關閉"
 
 #. js-lingui-explicit-id
 msgid "common.retry"
@@ -220,16 +228,72 @@ msgid "library.createMusicWork.title"
 msgstr "新增作品"
 
 #. js-lingui-explicit-id
+msgid "library.musicWork.background"
+msgstr "背景說明"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.interpretation"
+msgstr "詮釋說明"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.invalidProse"
+msgstr "請輸入最多 10,000 個字元。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.invalidSubtitle"
+msgstr "請輸入最多 200 個字元的副標題。"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.invalidTitle"
 msgstr "請輸入 1 到 200 個字元的標題。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.invalidYear"
+msgstr "請輸入 1 到 9999 的整數。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.missing"
+msgstr "還沒有{field}。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.name"
+msgstr "作品"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.needsConnection"
+msgstr "{field}需要連線。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.notFound"
+msgstr "找不到這件作品。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.noVersions"
+msgstr "還沒有版本。"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.paragraphs"
+msgstr "空一行可以分段。"
 
 #. js-lingui-explicit-id
 msgid "library.musicWork.scores"
 msgstr "「{title}」的樂譜"
 
 #. js-lingui-explicit-id
+msgid "library.musicWork.subtitle"
+msgstr "副標題"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.title"
 msgstr "標題"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.versions"
+msgstr "版本"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.year"
+msgstr "年份"
 
 #. js-lingui-explicit-id
 msgid "library.musicWorks.created"
@@ -328,12 +392,52 @@ msgid "library.scoreType.staff"
 msgstr "五線譜"
 
 #. js-lingui-explicit-id
+msgid "library.title"
+msgstr "曲庫"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.discard"
+msgstr "放棄"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.discardMessage"
+msgstr "尚未儲存的修改會消失。"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.discardTitle"
+msgstr "放棄修改？"
+
+#. js-lingui-explicit-id
 msgid "library.updateMusicWork.edit"
-msgstr "修改「{title}」"
+msgstr "編輯"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.keep"
+msgstr "繼續編輯"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.reload"
+msgstr "重新載入"
 
 #. js-lingui-explicit-id
 msgid "library.updateMusicWork.save"
 msgstr "儲存"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.saving"
+msgstr "正在儲存…"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.stale"
+msgstr "這件作品已被修改，你的修改沒有儲存。重新載入會顯示最新的內容，並捨棄你的修改。"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.unchanged"
+msgstr "還沒有修改"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.unsaved"
+msgstr "有尚未儲存的修改"
 
 #. js-lingui-explicit-id
 msgid "offline.notSaved"
@@ -350,6 +454,10 @@ msgstr "已把「{title}」存到裝置。"
 #. js-lingui-explicit-id
 msgid "offline.scores"
 msgstr "「{title}」已存的樂譜"
+
+#. js-lingui-explicit-id
+msgid "offline.status"
+msgstr "目前離線。連線後才能修改作品。"
 
 #. js-lingui-explicit-id
 msgid "offline.title"

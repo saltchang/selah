@@ -1,14 +1,13 @@
 import { useLingui } from "@lingui/react";
-import type {
-  getMusicWork,
-  listMusicWorks,
-} from "@selah/core/application/library";
-import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { Button } from "@selah/ui/Button";
 import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQueries,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { errors, LoadError } from "./errors";
 import {
@@ -19,21 +18,28 @@ import {
 } from "./MusicWork";
 import { SavedMusicWorks, type OfflineActions } from "./Offline";
 import { PageTitle } from "./PageTitle";
+import {
+  loaded,
+  musicWorkQuery,
+  musicWorksKey,
+  useCanChangeMusicWorks,
+  useRetry,
+  type CurrentRole,
+  type GetMusicWork,
+  type ListMusicWorks,
+} from "./queries";
 import type { ScoreFileActions } from "./ScoreFiles";
-
-export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
-export type GetMusicWork = ReturnType<typeof getMusicWork>;
 
 export interface LibraryActions {
   readonly list: ListMusicWorks;
   readonly get: GetMusicWork;
   readonly create: CreateMusicWork;
   readonly update: UpdateMusicWork;
+  /** The role of the signed-in member. */
+  readonly role: CurrentRole;
   readonly scoreFiles: ScoreFileActions;
   readonly offline: OfflineActions;
 }
-
-const queryKey = ["music-works"];
 
 const messages = {
   title: /*i18n*/ { id: "library.musicWorks.title", message: "Music works" },
@@ -55,11 +61,6 @@ const messages = {
   },
   retry: /*i18n*/ { id: "common.retry", message: "Try again" },
 };
-
-const replace =
-  (changed: MusicWorkSummary) =>
-  (works: readonly MusicWorkSummary[]): readonly MusicWorkSummary[] =>
-    works.map((work) => (work.id === changed.id ? changed : work));
 
 type Item = (work: MusicWorkSummary) => ReactNode;
 
@@ -116,41 +117,31 @@ export default function MusicWorkList({
   const queryClient = useQueryClient();
   // The list is in creation order, so a new work is on its last page; this keeps the works created here in sight.
   const [created, setCreated] = useState<readonly MusicWorkSummary[]>([]);
+  // A work that the member opened since then has its latest title and version count in the cache of its detail page.
+  const latest = useQueries({
+    queries: created.map((work) => ({
+      ...musicWorkQuery(library.get, work.id),
+      enabled: false,
+    })),
+  });
+  const canChange = useCanChangeMusicWorks(library.role);
   const query = useInfiniteQuery({
-    queryKey,
-    queryFn: async ({ pageParam }: Readonly<{ pageParam: string | null }>) => {
-      const result = await library.list(pageParam);
-      if (!result.ok) throw new LoadError(result.error);
-      return result.value;
-    },
+    queryKey: musicWorksKey,
+    queryFn: ({ pageParam }: Readonly<{ pageParam: string | null }>) =>
+      loaded(library.list(pageParam)),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });
+  const retry = useRetry();
   const works = query.data?.pages.flatMap((page) => page.items);
   const canRetry = query.isError && !works;
   const canLoadMore = query.hasNextPage || canRetry;
-  const refresh = () => void queryClient.invalidateQueries({ queryKey });
-  const onChanged = (work: MusicWorkSummary) => {
-    setCreated(replace(work));
-    refresh();
-  };
-  const onStale = async (id: string): Promise<AppErrorKind | null> => {
-    refresh();
-    if (!created.some((work) => work.id === id)) return null;
-    const result = await library.get(id);
-    if (!result.ok) return result.error.kind;
-    setCreated(replace(result.value));
-    return null;
-  };
   const item: Item = (work) => (
     <MusicWorkItem
       key={work.id}
       work={work}
-      update={library.update}
       scoreFiles={library.scoreFiles}
-      save={library.offline.save}
-      onChanged={onChanged}
-      onStale={() => onStale(work.id)}
+      offline={library.offline}
     />
   );
 
@@ -158,14 +149,19 @@ export default function MusicWorkList({
     <>
       <PageTitle>{_(messages.title)}</PageTitle>
       <SavedMusicWorks offline={library.offline} />
-      <CreateMusicWorkForm
-        create={library.create}
-        onCreated={(work) => {
-          setCreated((works) => [work, ...works]);
-          refresh();
-        }}
+      {canChange && (
+        <CreateMusicWorkForm
+          create={library.create}
+          onCreated={(work) => {
+            setCreated((works) => [work, ...works]);
+            void queryClient.invalidateQueries({ queryKey: musicWorksKey });
+          }}
+        />
+      )}
+      <CreatedWorks
+        works={created.map((work, index) => latest[index]?.data ?? work)}
+        item={item}
       />
-      <CreatedWorks works={created} item={item} />
       {query.isLoading && (
         <StateView state="loading" title={_(messages.loading)} />
       )}
@@ -177,9 +173,7 @@ export default function MusicWorkList({
         <LoadMore
           label={_(canRetry ? messages.retry : messages.loadMore)}
           isPending={query.isFetching}
-          onPress={() =>
-            void (canRetry ? query.refetch() : query.fetchNextPage())
-          }
+          onPress={() => (canRetry ? retry() : void query.fetchNextPage())}
         />
       )}
     </>

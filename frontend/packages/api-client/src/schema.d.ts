@@ -208,6 +208,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in member
+         * @description Returns the role of the member. A client hides the operations that the role does not allow; the server checks the role of each request again.
+         */
+        get: operations["getCurrentMember"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/music-works": {
         parameters: {
             query?: never;
@@ -243,7 +263,7 @@ export interface paths {
         };
         /**
          * Get a music work
-         * @description Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current title and `ETag`.
+         * @description Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current fields and `ETag`.
          */
         get: operations["getMusicWork"];
         put?: never;
@@ -252,8 +272,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change the title of a music work
-         * @description Changes the music work by a JSON Merge Patch (RFC 7396). Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.
+         * Change a music work
+         * @description Changes the music work by a JSON Merge Patch (RFC 7396): an absent field keeps its value and `null` removes it. Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.
          */
         patch: operations["updateMusicWork"];
         trace?: never;
@@ -400,10 +420,15 @@ export interface components {
             /** @description The token after `#token=` in the sign-in link. */
             token: string;
         };
+        CurrentMember: {
+            /** @enum {string} */
+            role: "administrator" | "editor" | "contributor" | "viewer";
+        };
+        Title: string;
         MusicWorkItem: {
             /** Format: uuid */
             id: string;
-            title: string;
+            title: components["schemas"]["Title"];
             version_count: number;
             /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
             revision: number;
@@ -413,8 +438,35 @@ export interface components {
             /** @description The cursor of the next page, or `null` on the last page. */
             next_cursor: string | null;
         };
+        NewMusicWork: {
+            title: components["schemas"]["Title"];
+        };
+        /** @description The subtitle, such as the title in another language, or `null` without one. */
+        Subtitle: string | null;
+        /** @description The year that the music work was written in, or `null` when it is not known. */
+        Year: number | null;
+        /** @description How the music work came about, as plain text, or `null` without one. A client shows a tag as text and keeps the line breaks. */
+        Background: string | null;
+        /** @description What the music work expresses, as plain text with the rules of `background`, or `null` without one. */
+        Interpretation: string | null;
+        MusicWork: {
+            /** Format: uuid */
+            id: string;
+            title: components["schemas"]["Title"];
+            version_count: number;
+            /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
+            revision: number;
+            subtitle: components["schemas"]["Subtitle"];
+            year: components["schemas"]["Year"];
+            background: components["schemas"]["Background"];
+            interpretation: components["schemas"]["Interpretation"];
+        };
         MusicWorkChange: {
-            title: string;
+            title?: components["schemas"]["Title"];
+            subtitle?: components["schemas"]["Subtitle"];
+            year?: components["schemas"]["Year"];
+            background?: components["schemas"]["Background"];
+            interpretation?: components["schemas"]["Interpretation"];
         };
         /**
          * @description The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).
@@ -951,6 +1003,31 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    getCurrentMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed-in member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentMember"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listMusicWorks: {
         parameters: {
             query?: {
@@ -996,7 +1073,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MusicWorkChange"];
+                "application/json": components["schemas"]["NewMusicWork"];
             };
         };
         responses: {
@@ -1040,7 +1117,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MusicWorkItem"];
+                    "application/json": components["schemas"]["MusicWork"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -1076,7 +1153,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MusicWorkItem"];
+                    "application/json": components["schemas"]["MusicWork"];
                 };
             };
             400: components["responses"]["BadRequest"];

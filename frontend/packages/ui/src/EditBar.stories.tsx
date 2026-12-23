@@ -41,7 +41,7 @@ export const Pressed: Story = {
 };
 
 export const DoneDisabled: Story = {
-  args: { status: "儲存中", isDoneDisabled: true },
+  args: { status: "儲存中", isSaving: true },
 };
 
 export const Keyboard: Story = {

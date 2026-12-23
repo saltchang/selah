@@ -80,6 +80,10 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         )
         .route("/api/v1/app-authorizations", post(identity::authorize_app))
         .route("/api/v1/app-sessions", post(identity::create_app_session))
+        .route(
+            "/api/v1/me",
+            get(identity::current_member).route_layer(require_session.clone()),
+        )
         .route("/api/v1/sign-in-providers", get(identity::providers))
         .route(
             "/api/v1/sign-in/google",

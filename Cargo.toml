@@ -38,6 +38,7 @@ tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["catch-panic", "fs", "limit", "request-id", "set-header", "timeout", "util"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["time"] }
+unicode-normalization = "0.1.26"
 uuid = "1.29.3"
 
 [workspace.lints.rust]

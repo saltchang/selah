@@ -5,6 +5,7 @@ type RoutePath = Exclude<keyof ClientRouter["routesByPath"], "">;
 /** The story of the page that each route of the client shows. A route without a story fails the type check. */
 export const routeStories: Readonly<Record<RoutePath, string>> = {
   "/": "pages-musicworklist--default",
+  "/works/$workId": "pages-musicworkdetail--default",
   "/app-sign-in": "pages-appsignin--default",
   "/setup-password": "pages-setpassword--default",
   "/sign-in-link": "pages-signinwithlink--default",

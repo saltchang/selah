@@ -55,6 +55,7 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
         get: failing("unexpected"),
         create: failing("unexpected"),
         update: failing("unexpected"),
+        role: () => Promise.resolve({ ok: true, value: "viewer" }),
         scoreFiles: {
           versions: listed([version([pdf])]),
           upload: failing("unexpected"),

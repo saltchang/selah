@@ -97,6 +97,8 @@ export function DetailLayout(props: DetailLayoutProps) {
   const panel = props.presentation === "panel" ? props : undefined;
   const close = () => panel?.onOpenChange(false);
   const leave = (then: "cancel" | "close") => {
+    // The changes on their way to the server cannot be discarded.
+    if (edit?.isSaving === true) return;
     if (edit?.hasChanges === true) {
       setPendingLeave(then);
       return;
@@ -114,6 +116,7 @@ export function DetailLayout(props: DetailLayoutProps) {
       <Button
         variant="icon"
         aria-label={panel.closeLabel}
+        isDisabled={edit?.isSaving === true}
         onPress={() => leave("close")}
       >
         <Icon icon={X} />

@@ -1,4 +1,8 @@
-import type { MusicWorkSummary } from "../domain/library";
+import type {
+  MusicWork,
+  MusicWorkFields,
+  MusicWorkSummary,
+} from "../domain/library";
 import type { Result } from "./result";
 
 export interface Page<T> {
@@ -11,7 +15,7 @@ export interface MusicWorkReader {
     cursor: string | null,
   ) => Promise<Result<Page<MusicWorkSummary>>>;
   /** Fails with `notFound` when no work has the ID. */
-  readonly get: (id: string) => Promise<Result<MusicWorkSummary>>;
+  readonly get: (id: string) => Promise<Result<MusicWork>>;
 }
 
 export interface MusicWorkWriter {
@@ -20,11 +24,11 @@ export interface MusicWorkWriter {
     title: string,
     idempotencyKey: string,
   ) => Promise<Result<MusicWorkSummary>>;
-  /** Fails with `conflict` when `revision` is not the work's current revision. */
+  /** Keeps each field that `change` leaves out. Fails with `conflict` when `revision` is not the work's current revision. */
   readonly update: (
     work: Readonly<Pick<MusicWorkSummary, "id" | "revision">>,
-    title: string,
-  ) => Promise<Result<MusicWorkSummary>>;
+    change: Readonly<Partial<MusicWorkFields>>,
+  ) => Promise<Result<MusicWork>>;
 }
 
 export const listMusicWorks =
@@ -34,7 +38,7 @@ export const listMusicWorks =
 
 export const getMusicWork =
   (reader: MusicWorkReader) =>
-  (id: string): Promise<Result<MusicWorkSummary>> =>
+  (id: string): Promise<Result<MusicWork>> =>
     reader.get(id);
 
 export const createMusicWork =
@@ -46,6 +50,6 @@ export const updateMusicWork =
   (writer: MusicWorkWriter) =>
   (
     work: Readonly<Pick<MusicWorkSummary, "id" | "revision">>,
-    title: string,
-  ): Promise<Result<MusicWorkSummary>> =>
-    writer.update(work, title);
+    change: Readonly<Partial<MusicWorkFields>>,
+  ): Promise<Result<MusicWork>> =>
+    writer.update(work, change);

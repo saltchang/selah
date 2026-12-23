@@ -58,3 +58,15 @@ export const errors: Record<AppErrorKind, Message> = {
     message: "Something went wrong on the server.",
   },
 };
+
+export const kindOf = (error: Readonly<Error> | null): AppErrorKind | null =>
+  error instanceof LoadError ? error.appError.kind : null;
+
+export const isKind = (
+  error: Readonly<Error> | null,
+  kind: AppErrorKind,
+): boolean => kindOf(error) === kind;
+
+/** Why a query failed. */
+export const reasonOf = (error: Readonly<Error>): Message =>
+  errors[kindOf(error) ?? "unexpected"];

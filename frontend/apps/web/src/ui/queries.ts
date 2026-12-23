@@ -1,0 +1,78 @@
+import type { currentRole } from "@selah/core/application/identity";
+import type {
+  getMusicWork,
+  listMusicWorks,
+} from "@selah/core/application/library";
+import type { SavedMusicWork } from "@selah/core/application/offline";
+import type { Result } from "@selah/core/application/result";
+import type { listVersions } from "@selah/core/application/scoreFile";
+import { canChangeMusicWorks } from "@selah/core/domain/role";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isKind, LoadError } from "./errors";
+
+export type ListMusicWorks = ReturnType<typeof listMusicWorks>;
+export type GetMusicWork = ReturnType<typeof getMusicWork>;
+export type CurrentRole = ReturnType<typeof currentRole>;
+export type ListVersions = ReturnType<typeof listVersions>;
+
+/** The value of a result. It throws a `LoadError`, which a query keeps as its error. */
+export const loaded = async <T>(
+  result: Readonly<Promise<Result<T>>>,
+): Promise<T> => {
+  const settled = await result;
+  if (!settled.ok) throw new LoadError(settled.error);
+  return settled.value;
+};
+
+export const musicWorksKey = ["music-works"];
+
+export const musicWorkKey = (id: string) => ["music-work", id];
+
+export const musicWorkQuery = (get: GetMusicWork, id: string) =>
+  queryOptions({
+    queryKey: musicWorkKey(id),
+    queryFn: () => loaded(get(id)),
+  });
+
+export const versionsQuery = (
+  versions: ListVersions,
+  musicWorkId: string,
+  source: "server" | "device" = "server",
+) =>
+  queryOptions({
+    queryKey: ["versions", source, musicWorkId],
+    queryFn: () => loaded(versions(musicWorkId)),
+  });
+
+export const savedMusicWorksQuery = (
+  works: () => Promise<Result<readonly SavedMusicWork[]>>,
+) =>
+  queryOptions({
+    queryKey: ["saved-music-works"],
+    // Drops the list once no screen shows it, so it never shows works that sign-out deleted from the device.
+    gcTime: 0,
+    queryFn: () => loaded(works()),
+  });
+
+/** Whether the member may create and change works. False until the server answers. */
+export const useCanChangeMusicWorks = (role: CurrentRole): boolean => {
+  const { data, error } = useQuery({
+    queryKey: ["role"],
+    queryFn: () => loaded(role()),
+  });
+  // A server that is older than the App has no operation for the role, and refuses a change that the role forbids.
+  if (isKind(error, "notFound")) return true;
+  return data !== undefined && canChangeMusicWorks(data);
+};
+
+/** Reads everything again that failed, such as the work and the role after the server could not be reached. */
+export const useRetry = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    void queryClient.refetchQueries({
+      predicate: ({
+        state,
+      }: Readonly<{ state: Readonly<{ status: string }> }>) =>
+        state.status === "error",
+    });
+};

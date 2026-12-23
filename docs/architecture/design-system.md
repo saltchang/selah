@@ -78,13 +78,13 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | Link | 文字連結。Variant：`inline`、`plain`、`chip`。`plain` 沒有底線，單獨放在區塊的標題旁。`chip` 以 `aria-current` 標示目前的項目 | `selah-staff-pdf-foot a`、`selah-adm-card__link`、`selah-results__see-more`、`selah-version-page__crumb-link`、`selah-lyric-nav__chip`、`selah-pld__version-pill`、`selah-alb__version-pill` | starter | #103 |
 | ToggleButton | 開或關一個狀態，如收藏與服事模式的明暗。Variant：`outlined`、`plain`、`square` | `FavoriteButton`、`selah-pls-svc__chrome-toggle` | starter | #103 |
 | Form | 表單與欄位的標籤、說明、必填標示與錯誤訊息 | `selah-ans__form`、`selah-ans__field`、`selah-ans__label`、`selah-ans__hint`、`selah-ans__req`、`selah-ans__optional`、`selah-ans__row`、`selah-ans__grid`、`selah-ans__quad`、`selah-am-invite__field`、`selah-am-invite__hint`、`selah-ar-confirm__label` | starter（Form 與 Field） | #103 |
-| TextField | 單行與多行的文字欄位 | `selah-sd__edit-input`、`selah-sd__hero-title-input`、`selah-sd__hero-sub-input`、`selah-vd__edit-input`、`selah-vd__lyric-edit-body`、`selah-vd__res-edit-url`、`selah-alb__edit-input`、`selah-ans__input`、`selah-plc__input`、`selah-am-invite__field input`、`selah-ar-confirm__input`、`selah-ar-d__compose-input`、`selah-sd__comment-compose-input` | starter | #103 |
+| TextField | 單行與多行的文字欄位。年份也用它，因為不合法的輸入要留在欄位中並顯示錯誤 | `selah-sd__edit-input`、`selah-sd__hero-title-input`、`selah-sd__hero-sub-input`、`selah-vd__edit-input`、`selah-vd__lyric-edit-body`、`selah-vd__res-edit-url`、`selah-alb__edit-input`、`selah-ans__input`、`selah-plc__input`、`selah-am-invite__field input`、`selah-ar-confirm__input`、`selah-ar-d__compose-input`、`selah-sd__comment-compose-input` | starter | #103 |
 | SearchField | 篩選目前列表的搜尋欄位 | `selah-am__search-input`、`selah-ar__search*`、`selah-libp__search`、`selah-libp__input`、`selah-libp__clear` | starter | #103 |
 | ComboBox | 輸入時列出建議並選取一項。Variant：`default`、`hero`（搜尋的大型輸入框） | `selah-search-pill*`、`selah-pill-wrap`、`selah-pill-kbd`、`selah-search-dropdown*`、`selah-suggest-list`、`selah-suggest-row*` | starter | #103 |
 | Select | 從固定的選項選一項 | `selah-vd__edit-select`、`selah-ans__select`、`selah-am__role-select` | starter | #103 |
 | RadioGroup | 從少數選項選一項。Variant：`list`、`segmented` | `selah-ans__seg*`、`selah-vd__report-kind*`、`selah-svc__settings-grp`、`selah-pls__tab*` 以外的分段按鈕 | starter | #103 |
 | CheckboxGroup | 從一組選項選多項 | `selah-fbar__opt*`、`selah-am-invite` 的服事角色 | starter（Checkbox 與 CheckboxGroup） | #103 |
-| NumberField | 輸入一個數字，如編號、BPM 與年份 | `selah-ans__input` 的數字欄位、`selah-vd__edit-input` 的 BPM 欄位 | starter | #103 |
+| NumberField | 輸入一個數字，如編號與 BPM | `selah-ans__input` 的數字欄位、`selah-vd__edit-input` 的 BPM 欄位 | starter | #103 |
 | Slider | 以拖曳選一個值或範圍，如 BPM 範圍與樂譜的縮放。Variant：`default`、`compact`（放在工具列，標籤只給螢幕閱讀器） | `selah-fbar__bpm*`、`selah-pdf-toolbar__slider` | starter | #103 |
 | TagField | 加入與移除一組標籤，如作品的主題 | `selah-sd__themes`、`selah-sd__theme*`、`selah-ans__themes`、`selah-ans__theme*` | starter（TokenField） | #103 |
 | DropZone | 以拖放或選檔加入檔案，並列出與移除選到的檔案。Variant：`block`、`inline` | `selah-drop*`、`selah-drop--inline`、`selah-ans__drop*`、`selah-ans__file*` | starter | #103 |
