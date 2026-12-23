@@ -9,9 +9,9 @@ servers:
   - url: /
 tags:
   - name: library
-    description: Music works and their versions.
+    description: Music works, their versions, and the people they credit.
   - name: search
-    description: Finding music works and versions.
+    description: Finding music works, versions and people.
   - name: identity
     description: Members and how they sign in.
 security:
@@ -82,12 +82,26 @@ paths:
     $ref: library.yaml#/paths/music-work
   /api/v1/music-works/{id}/versions:
     $ref: library.yaml#/paths/versions
+  /api/v1/music-works/{id}/credits:
+    $ref: person.yaml#/paths/music-work-credits
+  /api/v1/music-works/{id}/credits/{role}/{person_id}:
+    $ref: person.yaml#/paths/music-work-credit
   /api/v1/versions/{id}:
     $ref: library.yaml#/paths/version
+  /api/v1/versions/{id}/credits:
+    $ref: person.yaml#/paths/version-credits
+  /api/v1/versions/{id}/credits/{role}/{person_id}:
+    $ref: person.yaml#/paths/version-credit
   /api/v1/versions/{id}/score-files/{score_type}:
     $ref: library.yaml#/paths/score-file-upload
   /api/v1/score-files/{id}/content:
     $ref: library.yaml#/paths/score-file-content
+  /api/v1/people:
+    $ref: person.yaml#/paths/people
+  /api/v1/people/{id}:
+    $ref: person.yaml#/paths/person
+  /api/v1/people/{id}/credits:
+    $ref: person.yaml#/paths/person-credits
   /api/v1/search:
     $ref: search.yaml#/paths/search
 components:

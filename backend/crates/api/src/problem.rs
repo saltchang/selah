@@ -36,6 +36,19 @@ impl FieldError {
             code: "invalid",
         }
     }
+
+    /// The error of a query parameter that the operation does not have.
+    pub fn unknown(name: &str) -> Self {
+        Self {
+            pointer: parameter_pointer(name),
+            code: "unknown",
+        }
+    }
+}
+
+/// The JSON pointer of the query parameter with the name.
+pub fn parameter_pointer(name: &str) -> String {
+    format!("/{}", name.replace('~', "~0").replace('/', "~1"))
 }
 
 #[derive(Serialize)]

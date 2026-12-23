@@ -1,7 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 import MusicWorkList from "web/ui/MusicWorkList";
-import { fails, nothing, page, succeeds, withMemberShell } from "./page";
+import {
+  fails,
+  noPeople,
+  nothing,
+  page,
+  succeeds,
+  withMemberShell,
+} from "./page";
 
 const savedWork = {
   id: "w1",
@@ -40,6 +47,7 @@ const meta = {
       create: fails,
       update: fails,
       version: { get: fails, update: fails },
+      people: noPeople,
       role: () => Promise.resolve({ ok: true, value: "editor" }),
       scoreFiles: { versions: fails, upload: fails, read: fails },
       offline: {

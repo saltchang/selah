@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO audit_event (member_id, action, occurred_at, target_id, detail)\n         VALUES ($1, $2, $3, $4, CASE\n             WHEN $5::bigint IS NOT NULL\n                 THEN jsonb_build_object('catalog_number', jsonb_build_object('old', $5::bigint, 'new', $6::bigint))\n             WHEN $7::text IS NOT NULL THEN jsonb_build_object('role', $7::text, 'person_id', $8::uuid) END)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Uuid",
+        "Int8",
+        "Int8",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "189d6f59c22fa77e8da348bbdd8c25b6a9bcdc53e87a55e3de6c7d90e2ade25a"
+}

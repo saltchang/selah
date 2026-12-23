@@ -93,16 +93,20 @@ test("opens the detail of a saved work offline, without its background and witho
     .getByRole("link", { name: title })
     .click();
   const panel = page.getByRole("dialog", { name: title, exact: true });
-  await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
+  await expect(
+    panel.getByRole("button", { name: "編輯", exact: true }),
+  ).toBeEnabled();
 
   await page.context().setOffline(true);
-  await expect(panel.getByRole("button", { name: "編輯" })).toBeDisabled();
+  await expect(
+    panel.getByRole("button", { name: "編輯", exact: true }),
+  ).toBeDisabled();
   await page.reload();
 
   await expect(panel.getByText("背景說明需要連線。")).toBeVisible();
   await expect(panel.getByText("詮釋說明需要連線。")).toBeVisible();
   await expect(
-    panel.getByRole("button", { name: "編輯", disabled: false }),
+    panel.getByRole("button", { name: "編輯", exact: true, disabled: false }),
   ).toHaveCount(0);
 
   await panel.getByRole("link", { name: /^編號 \d+$/u }).click();
@@ -112,7 +116,7 @@ test("opens the detail of a saved work offline, without its background and witho
     version.getByRole("button", { name: "打開樂譜：五線譜" }),
   ).toBeVisible();
   await expect(
-    version.getByRole("button", { name: "編輯", disabled: false }),
+    version.getByRole("button", { name: "編輯", exact: true, disabled: false }),
   ).toHaveCount(0);
   await expect(
     page.getByText("目前離線。連線後才能修改作品與版本。"),
@@ -121,7 +125,9 @@ test("opens the detail of a saved work offline, without its background and witho
   await expect(panel.getByText("背景說明需要連線。")).toBeVisible();
   await page.context().setOffline(false);
 
-  await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
+  await expect(
+    panel.getByRole("button", { name: "編輯", exact: true }),
+  ).toBeEnabled();
   await expect(panel.getByText("背景說明需要連線。")).toHaveCount(0);
 });
 
@@ -144,7 +150,9 @@ test("keeps the side panel open when the connection returns after the member had
   const scrolled = await page.evaluate(() => scrollY);
   await page.context().setOffline(false);
 
-  await expect(panel.getByRole("button", { name: "編輯" })).toBeEnabled();
+  await expect(
+    panel.getByRole("button", { name: "編輯", exact: true }),
+  ).toBeEnabled();
   // The list under the panel is long again. A scroll of the page now would close the panel once it has finished opening.
   await expect(
     page.getByRole("button", { name: "載入更多", includeHidden: true }),
