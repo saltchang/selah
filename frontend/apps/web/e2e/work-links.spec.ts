@@ -1,5 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Route,
+} from "@playwright/test";
 import { runSql, setPassword, setupLink, signIn } from "./admin";
 import { choose } from "./fields";
 
@@ -25,6 +31,15 @@ const add = async (page: Page, id: string, kind: string, data: object) => {
 
 const section = (page: Page, name: string) =>
   page.getByRole("region", { name, exact: true });
+
+// `fill` scrolls to the field and types at once, and the scroll then closes the options and clears the text.
+const typeInView = async (
+  field: Readonly<Pick<Locator, "click" | "fill">>,
+  text: string,
+) => {
+  await field.click();
+  await field.fill(text);
+};
 
 const search = async (page: Page, text: string) => {
   await page.goto(`/search?q=${encodeURIComponent(text)}`);
@@ -60,7 +75,7 @@ test("adds themes to a work, finds the work by them, and removes one", async ({
   await themes.getByRole("button", { name: "編輯主題" }).click();
 
   const field = themes.getByRole("combobox", { name: "新增主題" });
-  await field.fill(existing);
+  await typeInView(field, existing);
   await page.getByRole("option", { name: existing }).click();
   await themes.getByRole("button", { name: "新增", exact: true }).click();
   await expect(themes.getByText(`已新增「${existing}」。`)).toBeVisible();
@@ -100,7 +115,7 @@ test("adds a scripture reference, refuses an end before the start, and removes i
   await page.goto(`/works/${id}`);
   const references = section(page, "經文出處");
   await references.getByRole("button", { name: "編輯經文出處" }).click();
-  await references.getByRole("combobox", { name: "書卷" }).fill("俄巴");
+  await typeInView(references.getByRole("combobox", { name: "書卷" }), "俄巴");
   await page.getByRole("option", { name: "俄巴底亞書" }).click();
   await references.getByLabel("開始的章").fill("1");
   await references.getByLabel("開始的節").fill("9");
