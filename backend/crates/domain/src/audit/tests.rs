@@ -12,6 +12,7 @@ fn each_action_has_its_own_name() {
         AuditAction::MusicWorkCreated,
         AuditAction::MusicWorkUpdated,
         AuditAction::ScoreFileUploaded,
+        AuditAction::VersionUpdated { renumbered: None },
     ]
     .map(AuditAction::as_str);
     assert_eq!(
@@ -25,7 +26,8 @@ fn each_action_has_its_own_name() {
             "external_identity.linked",
             "music_work.created",
             "music_work.updated",
-            "score_file.uploaded"
+            "score_file.uploaded",
+            "version.updated"
         ]
     );
 }

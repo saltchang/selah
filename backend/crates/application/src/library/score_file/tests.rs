@@ -160,16 +160,6 @@ impl ScoreFileRepository for Recorder {
         Box::pin(async move { found.ok_or(AppError::NotFound) })
     }
 
-    fn versions(&self, work: MusicWorkId) -> PortFuture<'_, Vec<VersionSummary>> {
-        let versions = vec![VersionSummary {
-            id: version(),
-            catalog_number: 1,
-            score_files: vec![score_file(version(), ScoreFormat::Pdf)],
-        }];
-        let known = work == MusicWorkId::new(Uuid::from_u128(3));
-        Box::pin(async move { known.then_some(versions).ok_or(AppError::NotFound) })
-    }
-
     fn sweep<'a>(
         &'a self,
         now: SystemTime,
@@ -282,17 +272,6 @@ fn reads_the_range_of_the_score_files_hash() {
     assert_eq!(recorder.calls(), vec![Call::Read(hash(1), 2..5)]);
     assert_eq!(
         block_on(get_score_file(&recorder, ScoreFileId::new(Uuid::nil()))),
-        Err(AppError::NotFound)
-    );
-}
-
-#[test]
-fn lists_the_versions_of_a_known_work() {
-    let recorder = Recorder::default();
-    let versions = block_on(list_versions(&recorder, MusicWorkId::new(Uuid::from_u128(3)))).unwrap();
-    assert_eq!(versions.len(), 1);
-    assert_eq!(
-        block_on(list_versions(&recorder, MusicWorkId::new(Uuid::nil()))),
         Err(AppError::NotFound)
     );
 }

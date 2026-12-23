@@ -19,6 +19,7 @@ use infrastructure::job::PgJobQueue;
 use infrastructure::library::PgMusicWorkRepository;
 use infrastructure::library::file_store::FsScoreFileStore;
 use infrastructure::library::score_file::PgScoreFileRepository;
+use infrastructure::library::version::PgVersionRepository;
 use infrastructure::mail::{SmtpMailer, SmtpSettings, SmtpTls};
 use infrastructure::postgres::{PgPool, PostgresProbe, lazy_pool, pending_migrations};
 use secrecy::ExposeSecret;
@@ -224,6 +225,7 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
         google: google(config, &pool)?,
+        versions: Arc::new(PgVersionRepository::new(pool.clone())),
         score_files: Arc::new(PgScoreFileRepository::new(pool.clone())),
         score_store: store(config),
         sign_in_links: sign_in_links(config, &pool)?,

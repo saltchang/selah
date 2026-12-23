@@ -8,6 +8,7 @@ mod library;
 mod problem;
 mod score_file;
 mod security_headers;
+mod version;
 mod web_client;
 
 use std::net::IpAddr;
@@ -20,6 +21,7 @@ use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks};
 use application::library::MusicWorkRepository;
 use application::library::score_file::{ScoreFileRepository, ScoreFileStore};
+use application::library::version::VersionRepository;
 use application::readiness::DependencyProbe;
 use axum::Router;
 use axum::http::StatusCode;
@@ -45,6 +47,7 @@ const CLIENT_LIMIT: usize = 20;
 pub struct AppState {
     pub probes: Vec<Arc<dyn DependencyProbe>>,
     pub music_works: Arc<dyn MusicWorkRepository>,
+    pub versions: Arc<dyn VersionRepository>,
     pub score_files: Arc<dyn ScoreFileRepository>,
     pub score_store: Arc<dyn ScoreFileStore>,
     pub identity: Arc<Identity>,
@@ -110,7 +113,13 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         )
         .route(
             "/api/v1/music-works/{id}/versions",
-            get(score_file::versions).route_layer(require_session.clone()),
+            get(version::list).route_layer(require_session.clone()),
+        )
+        .route(
+            "/api/v1/versions/{id}",
+            get(version::get)
+                .patch(version::update)
+                .route_layer(require_session.clone()),
         )
         .route(
             "/api/v1/score-files/{id}/content",

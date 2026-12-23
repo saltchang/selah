@@ -1,6 +1,5 @@
 use std::time::SystemTime;
 
-use domain::audit::AuditAction;
 use sqlx::PgPool;
 
 use super::*;

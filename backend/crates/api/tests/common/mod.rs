@@ -18,9 +18,12 @@ use application::identity::{
 use application::library::score_file::{
     ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
 };
+use application::library::version::VersionRepository;
 use domain::audit::AuditEvent;
 use domain::identity::{Client, CodeChallenge, CodeVerifier, Email, Password, Provider, Token, TokenHash};
-use domain::library::{ContentHash, ScoreFile, ScoreFormat, VersionSummary};
+use domain::library::{
+    CatalogNumber, ContentHash, Revision, ScoreFile, ScoreFormat, Version, VersionDetails, VersionKind,
+};
 use domain::shared::{Actor, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId};
 use uuid::Uuid;
 
@@ -379,10 +382,12 @@ pub struct Scores {
     files: Mutex<Vec<ScoreFile>>,
     stored: Mutex<Vec<(ContentHash, Vec<u8>)>>,
     staged: Mutex<Vec<(String, Vec<u8>)>>,
+    details: Mutex<Option<(Revision, VersionDetails)>>,
     pub store_down: AtomicBool,
 }
 
 pub const VERSION: VersionId = VersionId::new(Uuid::from_u128(7));
+pub const TAKEN_NUMBER: u32 = 2;
 
 /// A small file that starts with the PDF signature.
 pub const PDF: &[u8] = b"%PDF-1.7\n0123456789abcdefghijklmnopqrstuvwxyz\n%%EOF\n";
@@ -513,24 +518,66 @@ impl ScoreFileRepository for Scores {
         Box::pin(async move { found.ok_or(AppError::NotFound) })
     }
 
-    fn versions(&self, work: MusicWorkId) -> PortFuture<'_, Vec<VersionSummary>> {
-        let result = (work == MusicWorkId::new(Uuid::from_u128(1)))
-            .then(|| {
-                vec![VersionSummary {
-                    id: VERSION,
-                    catalog_number: 1,
-                    score_files: self.files.lock().unwrap().clone(),
-                }]
-            })
-            .ok_or(AppError::NotFound);
-        Box::pin(async move { result })
-    }
-
     fn sweep<'a>(&'a self, _: SystemTime, _: SystemTime, _: &'a dyn ScoreFileStore) -> PortFuture<'a, usize> {
         Box::pin(async { Ok(0) })
     }
 
     fn stored(&self) -> PortFuture<'_, Vec<ContentHash>> {
         Box::pin(async { Ok(Vec::new()) })
+    }
+}
+
+impl Scores {
+    /// The version `VERSION` with the uploaded score files, as the last update left it.
+    fn version(&self) -> Version {
+        let (revision, details) = self.details.lock().unwrap().clone().unwrap_or_else(|| {
+            let details = VersionDetails {
+                catalog_number: CatalogNumber::new(1).unwrap(),
+                kind: VersionKind::Translation,
+                language: None,
+                key: None,
+                time_signature: None,
+                bpm: None,
+                copyright: None,
+            };
+            (Revision(1), details)
+        });
+        Version {
+            id: VERSION,
+            work: MusicWorkId::new(Uuid::from_u128(1)),
+            revision,
+            details,
+            score_files: self.files.lock().unwrap().clone(),
+        }
+    }
+}
+
+/// `VERSION` of work 1. Another version has the catalog number `TAKEN_NUMBER`.
+impl VersionRepository for Scores {
+    fn of_work(&self, work: MusicWorkId) -> PortFuture<'_, Vec<Version>> {
+        let version = self.version();
+        let result = (version.work == work).then(|| vec![version]).ok_or(AppError::NotFound);
+        Box::pin(async move { result })
+    }
+
+    fn find(&self, id: VersionId) -> PortFuture<'_, Version> {
+        let result = (id == VERSION).then(|| self.version()).ok_or(AppError::NotFound);
+        Box::pin(async move { result })
+    }
+
+    fn update<'a>(
+        &'a self,
+        _: VersionId,
+        revision: Revision,
+        details: &'a VersionDetails,
+        _: AuditEvent,
+    ) -> PortFuture<'a, Version> {
+        Box::pin(async move {
+            if details.catalog_number.get() == TAKEN_NUMBER {
+                return Err(AppError::CatalogNumberTaken);
+            }
+            *self.details.lock().unwrap() = Some((Revision(revision.0 + 1), details.clone()));
+            Ok(self.version())
+        })
     }
 }

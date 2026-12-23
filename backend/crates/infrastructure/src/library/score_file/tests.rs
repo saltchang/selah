@@ -46,7 +46,6 @@ impl ByteStream for Once {
 
 struct Library {
     member: MemberId,
-    work: MusicWorkId,
     version: VersionId,
 }
 
@@ -69,7 +68,6 @@ async fn library(pool: &PgPool) -> Library {
     .unwrap();
     Library {
         member: MemberId::new(member),
-        work: MusicWorkId::new(work),
         version: VersionId::new(version),
     }
 }
@@ -111,15 +109,6 @@ async fn attach_keeps_the_file_and_records_it_with_an_activity_record(pool: PgPo
     assert_eq!((file.version, file.size), (library.version, 8));
     assert_eq!(repository.find(file.id).await, Ok(file.clone()));
     assert_eq!(test.store.check(file.hash).await, Ok(StoredState::Intact));
-    let versions = repository.versions(library.work).await.unwrap();
-    assert_eq!(
-        versions,
-        vec![VersionSummary {
-            id: library.version,
-            catalog_number: 1,
-            score_files: vec![file.clone()],
-        }]
-    );
     let record = sqlx::query!("SELECT action, target_id FROM audit_event")
         .fetch_one(&pool)
         .await
@@ -211,15 +200,9 @@ async fn uploading_an_unused_files_content_again_keeps_it(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn versions_of_a_missing_work_are_not_found(pool: PgPool) {
-    let library = library(&pool).await;
-    let repository = PgScoreFileRepository::new(pool);
-    let versions = repository.versions(library.work).await.unwrap();
-    assert_eq!(versions[0].score_files, vec![]);
-    let missing = repository.versions(MusicWorkId::new(Uuid::nil())).await;
+async fn a_missing_score_file_is_not_found(pool: PgPool) {
+    let missing = PgScoreFileRepository::new(pool)
+        .find(ScoreFileId::new(Uuid::nil()))
+        .await;
     assert_eq!(missing, Err(AppError::NotFound));
-    assert_eq!(
-        repository.find(ScoreFileId::new(Uuid::nil())).await,
-        Err(AppError::NotFound)
-    );
 }

@@ -135,6 +135,7 @@ async fn signed_in_as(
     let state = AppState {
         probes,
         music_works,
+        versions: scores.clone(),
         score_files: scores.clone(),
         score_store: scores,
         identity,
@@ -499,6 +500,7 @@ async fn score_store_down() -> (axum::Router, String) {
     let state = AppState {
         probes: Vec::new(),
         music_works: Arc::new(NoWorks),
+        versions: scores.clone(),
         score_files: scores.clone(),
         score_store: scores,
         identity,

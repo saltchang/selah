@@ -37,6 +37,7 @@ pub trait MusicWorkRepository: Send + Sync {
 }
 
 pub mod score_file;
+pub mod version;
 
 /// Whether the actor may add and change music works and versions (docs/architecture/security.md#角色與權限).
 pub(crate) const fn may_edit_library(actor: &Actor) -> bool {

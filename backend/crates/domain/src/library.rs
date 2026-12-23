@@ -11,6 +11,12 @@ pub enum LibraryError {
     InvalidSubtitle,
     InvalidYear,
     InvalidProse,
+    InvalidCatalogNumber,
+    InvalidKind,
+    InvalidLanguage,
+    InvalidKey,
+    InvalidTimeSignature,
+    InvalidBpm,
 }
 
 /// The text without the spaces around it, when it then holds 1 to `max_chars` characters and `is_allowed` accepts
@@ -113,7 +119,7 @@ impl Prose {
     }
 }
 
-/// The number of a music work's state. Each change adds 1, so a client that sends an older revision has not seen
+/// The number of the state of a music work or a version. Each change adds 1, so a client that sends an older revision has not seen
 /// the latest change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Revision(pub u32);
@@ -186,6 +192,11 @@ impl WorkChange {
         (self.title.unwrap_or(work.summary.title), details)
     }
 }
+
+mod version;
+pub use version::{
+    Bpm, CatalogNumber, Language, MusicalKey, TimeSignature, Version, VersionChange, VersionDetails, VersionKind,
+};
 
 /// The largest score file that a member may upload: 50 MB (docs/architecture/README.md#規模上限).
 pub const SCORE_FILE_MAX_BYTES: u64 = 50 * 1024 * 1024;
@@ -289,14 +300,6 @@ pub struct ScoreFile {
     pub format: ScoreFormat,
     pub hash: ContentHash,
     pub size: u64,
-}
-
-/// A version of a music work with its score files.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct VersionSummary {
-    pub id: VersionId,
-    pub catalog_number: u32,
-    pub score_files: Vec<ScoreFile>,
 }
 
 #[cfg(test)]

@@ -160,6 +160,7 @@ fn app(
     let state = AppState {
         probes: Vec::new(),
         music_works: Arc::new(works),
+        versions: scores.clone(),
         score_files: scores.clone(),
         score_store: scores.clone(),
         identity: identity.clone(),
@@ -753,6 +754,106 @@ async fn lists_versions(checker: &mut Checker) {
     assert_eq!(checker.get(Works::Count(0), versions, &work(2)).await.0, 404);
 }
 
+/// Calls `getVersion` and `updateVersion` with each status they return.
+async fn reads_and_changes_a_version(checker: &mut Checker) {
+    let one = "/api/v1/versions/{id}";
+    let path = format!("/api/v1/versions/{}", common::VERSION.as_uuid());
+    let update = ("PATCH", one, path.as_str());
+    let headers = |revision| [("content-type", "application/merge-patch+json"), ("if-match", revision)];
+    let (status, read) = checker.get(Works::Count(1), one, &path).await;
+    assert_eq!(
+        (status, &read["kind"], &read["bpm"], &read["music_work"]["title"]),
+        (200, &json!("translation"), &Value::Null, &json!("Work 1"))
+    );
+    for missing in [Uuid::from_u128(8).to_string(), "x".to_owned()] {
+        let path = format!("/api/v1/versions/{missing}");
+        assert_eq!(checker.get(Works::Count(1), one, &path).await.0, 404);
+        let update = ("PATCH", one, path.as_str());
+        assert_eq!(
+            checker.write(Works::Count(1), update, &headers("\"1\""), "{}").await.0,
+            404
+        );
+    }
+
+    let details = json!({
+        "catalog_number": 9, "kind": "arrangement", "language": "zh-Hant", "key": "Bb", "time_signature": "6/8",
+        "bpm": 72, "copyright": "Cafe\u{301}",
+    });
+    let (status, updated, answered) = checker
+        .write(Works::Count(1), update, &headers("\"1\""), &details.to_string())
+        .await;
+    assert_eq!((status, &updated["revision"]), (200, &json!(2)));
+    assert_eq!(answered[header::ETAG], "\"2\"");
+    assert_eq!(updated["copyright"], json!("Caf\u{e9}"));
+    for field in ["catalog_number", "kind", "language", "key", "time_signature", "bpm"] {
+        assert_eq!(updated[field], details[field], "{field}");
+    }
+    let (status, cleared, _) = checker
+        .write(Works::Count(1), update, &headers("\"2\""), r#"{"bpm":null}"#)
+        .await;
+    assert_eq!(
+        (status, &cleared["bpm"], &cleared["key"]),
+        (200, &Value::Null, &json!("Bb"))
+    );
+
+    let taken = json!({ "catalog_number": common::TAKEN_NUMBER }).to_string();
+    let (status, problem, _) = checker.write(Works::Count(1), update, &headers("\"3\""), &taken).await;
+    assert_eq!(
+        (status, &problem["errors"]),
+        (422, &json!([{ "pointer": "/catalog_number", "code": "taken" }]))
+    );
+    refuses_an_invalid_change_of_a_version(checker, update).await;
+}
+
+/// Calls `updateVersion` with invalid fields, without the current revision, and as a viewer.
+async fn refuses_an_invalid_change_of_a_version(checker: &mut Checker, update: (&str, &str, &str)) {
+    let merge_patch = ("content-type", "application/merge-patch+json");
+    let invalid = [
+        json!({
+            "catalog_number": 0, "kind": "x", "language": "?", "key": "H", "time_signature": "4/5", "bpm": 401,
+            "copyright": "恩".repeat(10_001),
+        }),
+        json!({ "catalog_number": null, "kind": null }),
+    ];
+    for body in invalid {
+        let (status, problem, _) = checker
+            .write(
+                Works::Count(1),
+                update,
+                &[merge_patch, ("if-match", "\"3\"")],
+                &body.to_string(),
+            )
+            .await;
+        let named: BTreeSet<_> = problem["errors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|error| error["pointer"].as_str().unwrap()[1..].to_owned())
+            .collect();
+        let sent: BTreeSet<_> = body.as_object().unwrap().keys().cloned().collect();
+        assert_eq!((status, named), (422, sent));
+    }
+    for (if_match, expected) in [(None, 428), (Some("\"1\""), 412)] {
+        let headers: Vec<_> = [Some(merge_patch), if_match.map(|value| ("if-match", value))]
+            .into_iter()
+            .flatten()
+            .collect();
+        let (status, ..) = checker.write(Works::Count(1), update, &headers, r#"{"bpm":80}"#).await;
+        assert_eq!(status, expected, "{if_match:?}");
+    }
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    let (status, ..) = checker
+        .write(
+            Works::Count(1),
+            update,
+            &[merge_patch, ("if-match", "\"3\"")],
+            r#"{"bpm":80}"#,
+        )
+        .await;
+    assert_eq!(status, 403);
+    checker.members.viewer.store(false, Ordering::Relaxed);
+}
+
 /// Calls `uploadScoreFile` with each status that only it returns, and resolves to the path of the uploaded file's
 /// content.
 async fn uploads_a_score_file(checker: &mut Checker) -> String {
@@ -843,6 +944,7 @@ async fn every_operation_conforms_to_the_contract() {
     signs_in_with_a_link(&mut checker).await;
     creates_and_updates_a_music_work(&mut checker).await;
     lists_versions(&mut checker).await;
+    reads_and_changes_a_version(&mut checker).await;
     let content = uploads_a_score_file(&mut checker).await;
     downloads_a_score_file(&mut checker, &content).await;
 

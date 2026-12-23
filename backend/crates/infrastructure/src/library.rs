@@ -15,6 +15,7 @@ use crate::postgres::to_app_error;
 
 pub mod file_store;
 pub mod score_file;
+pub mod version;
 
 const IDEMPOTENCY_KEY_LIFETIME: Duration = Duration::from_hours(24);
 /// The advisory lock that orders the transactions that pick a catalog number, so two never pick the same one.

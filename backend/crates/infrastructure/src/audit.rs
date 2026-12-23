@@ -1,6 +1,6 @@
 use application::audit::AuditLog;
 use application::error::PortFuture;
-use domain::audit::AuditEvent;
+use domain::audit::{AuditAction, AuditEvent};
 use sqlx::{PgExecutor, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -14,12 +14,22 @@ pub(crate) async fn insert(
     event: AuditEvent,
     target: Option<Uuid>,
 ) -> Result<(), sqlx::Error> {
+    let (old_number, new_number) = match event.action {
+        AuditAction::VersionUpdated {
+            renumbered: Some((old, new)),
+        } => (Some(i64::from(old)), Some(i64::from(new))),
+        _ => (None, None),
+    };
     sqlx::query!(
-        "INSERT INTO audit_event (member_id, action, occurred_at, target_id) VALUES ($1, $2, $3, $4)",
+        "INSERT INTO audit_event (member_id, action, occurred_at, target_id, detail)
+         VALUES ($1, $2, $3, $4, CASE WHEN $5::bigint IS NOT NULL
+             THEN jsonb_build_object('catalog_number', jsonb_build_object('old', $5::bigint, 'new', $6::bigint)) END)",
         event.member.map(domain::shared::MemberId::as_uuid),
         event.action.as_str(),
         OffsetDateTime::from(event.occurred_at),
         target,
+        old_number,
+        new_number,
     )
     .execute(executor)
     .await?;
