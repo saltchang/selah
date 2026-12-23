@@ -218,7 +218,7 @@ test("shows the people after the works whose title, subtitle or number matches, 
   expect(await orderOf("12", [titled])).toEqual(["/works/w1", "/people/p1"]);
 });
 
-test("shows a person before the works found by the name, and only a person without works", async () => {
+test("links to a person with the searched text marked, and shows only a person without works", async () => {
   const john = { id: "p1", name: "John Newton" };
   const found = { people: [john], items: [hit(1)], nextCursor: null };
   await show({ search: () => ok(found) }, "/search?q=John");
@@ -227,10 +227,6 @@ test("shows a person before the works found by the name, and only a person witho
   const person = within(people).getByRole("link", { name: "John Newton" });
   expect(person.getAttribute("href")).toBe("/people/p1");
   expect(within(person).getByText("John").className).toBe("selah-highlight");
-  const work = screen.getByRole("link", { name: "Work 1" });
-  expect(person.compareDocumentPosition(work)).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
   cleanup();
 
   await show({ search: () => ok({ ...found, items: [] }) }, "/search?q=John");

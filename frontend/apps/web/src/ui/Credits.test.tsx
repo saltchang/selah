@@ -325,6 +325,8 @@ test("shows no credits from a server that has none", async () => {
 test("turns the changes of the credits off while the device is offline", async () => {
   await show(peopleWith([{ role: "lyricist", person: john }]));
   await press("編輯署名");
+  await typeName("John");
+  await screen.findByRole("option", { name: "John Newton" });
   const isDisabled = (name: string) =>
     screen.getByRole<HTMLButtonElement>("button", { name }).disabled;
   const network = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
@@ -332,7 +334,10 @@ test("turns the changes of the credits off while the device is offline", async (
 
   expect(isDisabled("加入")).toBe(true);
   expect(isDisabled("移除作詞：John Newton")).toBe(true);
-  expect((await personField()).hasAttribute("disabled")).toBe(true);
+  expect(screen.queryByRole("option")).toBeNull();
+  const field = await personField();
+  expect(field.hasAttribute("disabled")).toBe(true);
+  expect(field.getAttribute("aria-invalid")).toBeNull();
   await press("完成");
   expect(isDisabled("編輯署名")).toBe(true);
 

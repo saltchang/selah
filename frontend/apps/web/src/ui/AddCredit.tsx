@@ -189,8 +189,8 @@ export function AddCredit({
           ))}
         </Select>
         <div className="min-w-0 flex-1">
-          {/* A new field has its list closed. The old one would open the list when its text is cleared. */}
-          <PersonComboBox key={field.round} field={field} />
+          {/* A new field has its list closed. The old one would open the list when its text is cleared, and keep it open offline. */}
+          <PersonComboBox key={`${field.round}-${online}`} field={field} />
         </div>
         <Button type="submit" isDisabled={!online}>
           {_(messages.add)}
