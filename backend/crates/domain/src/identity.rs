@@ -9,6 +9,8 @@ pub use second_factor::{RECOVERY_CODE_COUNT, RecoveryCode, SecondFactorCode, Tot
 
 pub const SETUP_LINK_LIFETIME: Duration = Duration::from_mins(30);
 pub const SIGN_IN_ATTEMPT_LIFETIME: Duration = Duration::from_mins(10);
+/// How long a browser can answer a passkey challenge. The browser stops waiting for the authenticator at the same time.
+pub const PASSKEY_CHALLENGE_LIFETIME: Duration = Duration::from_mins(5);
 /// How long the server waits for the TOTP code after the first factor.
 pub const PENDING_SIGN_IN_LIFETIME: Duration = Duration::from_mins(10);
 pub const INVITATION_LIFETIME: Duration = Duration::from_hours(7 * 24);

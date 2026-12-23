@@ -25,6 +25,8 @@ pub enum AppError {
     UnsupportedFormat,
     /// The TOTP code or the recovery code is wrong or used.
     WrongCode,
+    /// The browser waits for no new passkey, or the authenticator's answer fails a check.
+    PasskeyRefused,
     /// The caller must wait this long before the next try.
     RateLimited(Duration),
     /// A port's dependency, such as the database, did not answer.
