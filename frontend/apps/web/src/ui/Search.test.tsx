@@ -70,6 +70,11 @@ const options: FilterOptions = {
   themes: ["恩典"],
   scoreTypes: ["staff"],
 };
+const noScoreFiles: LibraryActions["scoreFiles"] = {
+  versions: failing("unexpected"),
+  upload: null,
+  read: failing("unexpected"),
+};
 const nothingToFilter: FilterOptions = { ...noFilters, bpm: null };
 const finds =
   (...items: readonly SearchHit[]): SearchLibrary =>
@@ -481,6 +486,28 @@ test("sets the range of beats per minute from the slider, and no range from end 
   await waitFor(() => expect(searched().has("bpm")).toBe(false));
 });
 
+test("keeps a range from the slider away after a member clears it or goes back (#120)", async () => {
+  await show({}, "/search?q=work");
+  fireEvent.click(await chip(/^BPM/u));
+  const slowest = await screen.findByRole("slider", { name: /最慢/u });
+  const staysAway = async () => {
+    await waitFor(() => expect(window.location.search).toBe("?q=work"));
+    // Longer than the thumbs rest before the URL gets their range.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+    expect(window.location.search).toBe("?q=work");
+  };
+
+  fireEvent.change(slowest, { target: { value: "70" } });
+  await waitFor(() => expect(searched().get("bpm")).toBe("70-120"));
+  await press("清除");
+  await staysAway();
+
+  fireEvent.change(slowest, { target: { value: "80" } });
+  await waitFor(() => expect(searched().get("bpm")).toBe("80-120"));
+  window.history.back();
+  await staysAway();
+});
+
 test("shows only one type of result, and keeps it with the filters for another text", async () => {
   const search = vi.fn(finds(hit(1)));
   await show({ search }, "/search?q=work&key=D");
@@ -500,6 +527,26 @@ test("shows only one type of result, and keeps it with the filters for another t
 
   fireEvent.click(await screen.findByRole("row", { name: "全部" }));
   await waitFor(() => expect(searched().has("type")).toBe(false));
+});
+
+test("saves a work to the device and shows its scores from the works with a theme", async () => {
+  const save = vi.fn(() => ok(null));
+  const versions = vi.fn(() => ok([]));
+  await show(
+    {
+      offline: { save, works: () => ok([]), scoreFiles: noScoreFiles },
+      scoreFiles: { ...noScoreFiles, versions },
+    },
+    `/search?theme=${encodeURIComponent("恩典")}`,
+  );
+
+  await press("把「奇異恩典」存到裝置");
+  expect(await screen.findByText("已把「奇異恩典」存到裝置。")).toBeDefined();
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "w1", title: "奇異恩典" }),
+  );
+  await press("「奇異恩典」的樂譜");
+  await waitFor(() => expect(versions).toHaveBeenCalledWith("w1"));
 });
 
 test("offers to clear the filters when nothing matches them", async () => {
