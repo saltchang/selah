@@ -1115,9 +1115,29 @@ export interface paths {
         };
         /**
          * Search the library
-         * @description Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come after them. Those that match only in lyrics come last. The first page also has the themes and the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.
+         * @description Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come after them. Those that match only in lyrics come last. The first page also has the themes and the people whose name matches. The filters narrow the results. A parameter that repeats, such as `key`, accepts any of its values, and a result meets the conditions of every parameter. `theme` is a condition on a music work, and the other filters are conditions on a version. With a condition on a version, the results have only the versions that meet it and their music works. With any filter, the results have no themes and no people. Without `q`, the results have every music work that meets the filters, and a request without `q` and without a filter is not valid. To read the next page, send the same parameters and the page's `next_cursor` as `cursor`.
          */
         get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the values to filter a search by
+         * @description Returns the values that the versions and the music works of the library have. A value that none has is absent.
+         */
+        get: operations["getSearchFilters"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1578,6 +1598,14 @@ export interface components {
             /** @description The cursor of the next page, or `null` on the last page. */
             next_cursor: string | null;
         };
+        /** @enum {string} */
+        ResultType: "work" | "person" | "theme" | "lyrics";
+        /** @description A key such as `Bb` or `F#m`. */
+        KeyFilter: string;
+        /** @description A time signature such as `6/8`. */
+        TimeSignatureFilter: string;
+        /** @description The BCP 47 tag of a language, such as `zh-Hant`. */
+        LanguageFilter: string;
         MusicWorkHit: {
             /** Format: uuid */
             id: string;
@@ -1596,7 +1624,7 @@ export interface components {
         };
         SearchHit: {
             music_work: components["schemas"]["MusicWorkHit"];
-            /** @description Every version of the music work when its title, its subtitle, a person that it credits, its theme or its scripture reference matches. Otherwise, the versions whose catalog number or lyrics match, and the versions that credit a person who matches. */
+            /** @description Every version of the music work when its title, its subtitle, a person that it credits, its theme or its scripture reference matches. Otherwise, the versions whose catalog number or lyrics match, and the versions that credit a person who matches. With a condition on a version, only those that meet it. */
             versions: components["schemas"]["VersionHit"][];
         };
         SearchPage: {
@@ -1607,6 +1635,20 @@ export interface components {
             items: components["schemas"]["SearchHit"][];
             /** @description The cursor of the next page, or `null` on the last page. */
             next_cursor: string | null;
+        };
+        BpmBounds: {
+            min: number;
+            max: number;
+        };
+        SearchFilters: {
+            keys: components["schemas"]["KeyFilter"][];
+            /** @description The least and the most beats per minute, or `null` when no version has them. */
+            bpm: components["schemas"]["BpmBounds"] | null;
+            time_signatures: components["schemas"]["TimeSignatureFilter"][];
+            languages: components["schemas"]["LanguageFilter"][];
+            /** @description The names of the themes in their order. */
+            themes: components["schemas"]["ThemeName"][];
+            score_types: components["schemas"]["ScoreType"][];
         };
     };
     responses: {
@@ -4018,9 +4060,25 @@ export interface operations {
     };
     search: {
         parameters: {
-            query: {
-                /** @description The text to search for. The server ignores the spaces around it. */
-                q: string;
+            query?: {
+                /** @description The text to search for. The server ignores the spaces around it. It is required without a filter. */
+                q?: string;
+                /** @description The only type of result to return: `work` (music works that match by anything but the lyrics), `person`, `theme` or `lyrics` (versions whose lyrics match). It is not a filter, so it needs `q` or a filter. */
+                type?: components["schemas"]["ResultType"];
+                /** @description The keys that a version may have. */
+                key?: components["schemas"]["KeyFilter"][];
+                /** @description The least beats per minute of a version. */
+                min_bpm?: number;
+                /** @description The most beats per minute of a version. It is not less than `min_bpm`. */
+                max_bpm?: number;
+                /** @description The time signatures that a version may have. */
+                time_signature?: components["schemas"]["TimeSignatureFilter"][];
+                /** @description The languages that a version may have. `zh` does not match `zh-Hant`. */
+                language?: components["schemas"]["LanguageFilter"][];
+                /** @description The names of the themes that a music work may have, in any letter case. */
+                theme?: components["schemas"]["ThemeName"][];
+                /** @description The kinds of notation of which a version may have a score file. */
+                score_type?: components["schemas"]["ScoreType"][];
                 /** @description The most music works the page holds. */
                 limit?: number;
                 /** @description The `next_cursor` of the page before. Clients treat it as an opaque string. */
@@ -4046,6 +4104,32 @@ export interface operations {
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getSearchFilters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values to filter by. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchFilters"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };

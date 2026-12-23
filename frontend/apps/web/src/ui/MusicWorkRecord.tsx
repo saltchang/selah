@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react";
-import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
+import type { MusicWork, MusicWorkName } from "@selah/core/domain/library";
 import type { ReactElement } from "react";
 import { linkLabels } from "./linkLabels";
 import { creditsTitle } from "./creditLabels";
@@ -15,7 +15,7 @@ function Header({
   details,
   takesFocus,
 }: Readonly<{
-  work: MusicWorkSummary;
+  work: MusicWorkName;
   details: MusicWork | null;
   takesFocus: boolean;
 }>) {
@@ -47,7 +47,7 @@ export function MusicWorkRecord({
   links,
   takesFocus,
 }: Readonly<{
-  work: MusicWorkSummary;
+  work: MusicWorkName;
   /** Null when only the copy on the device is at hand, which has no details. */
   details: MusicWork | null;
   credits: Readonly<ReactElement>;

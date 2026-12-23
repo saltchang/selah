@@ -7,6 +7,9 @@ export interface MusicWorkSummary {
   readonly revision: number;
 }
 
+/** What names a music work and opens it. */
+export type MusicWorkName = Readonly<Pick<MusicWorkSummary, "id" | "title">>;
+
 /** What members write about a music work. Each field besides the title may be absent. */
 export interface MusicWorkFields {
   readonly title: string;

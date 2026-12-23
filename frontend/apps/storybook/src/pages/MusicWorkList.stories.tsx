@@ -45,6 +45,7 @@ const meta = {
         }),
       get: fails,
       search: fails,
+      searchFilters: fails,
       create: fails,
       update: fails,
       version: { get: fails, update: fails },

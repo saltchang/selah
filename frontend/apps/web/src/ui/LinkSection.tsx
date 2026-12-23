@@ -7,7 +7,7 @@ import { StateView } from "@selah/ui/StateView";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { errors, isKind, reasonOf, type Message } from "./errors";
-import { loaded, searchKey, themeWorksKey, workLinksKey } from "./queries";
+import { loaded, searchKey, workLinksKey } from "./queries";
 import { noText } from "./RecordParts";
 
 const messages = {
@@ -85,7 +85,6 @@ const useLinkEdit = (onRemoved: () => void) => {
       return false;
     }
     void queryClient.invalidateQueries({ queryKey: searchKey });
-    void queryClient.invalidateQueries({ queryKey: themeWorksKey });
     await queryClient.invalidateQueries({ queryKey: workLinksKey });
     setProgress({ status: done });
     return true;

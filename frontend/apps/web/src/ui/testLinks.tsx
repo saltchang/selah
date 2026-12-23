@@ -10,8 +10,6 @@ const refused = () =>
 /** The links of a library without themes, scripture references and related works. */
 export const noLinks: LibraryActions["links"] = {
   themes: none,
-  worksWithTheme: () =>
-    Promise.resolve({ ok: true, value: { items: [], nextCursor: null } }),
   themesOf: none,
   referencesOf: none,
   relatedTo: none,

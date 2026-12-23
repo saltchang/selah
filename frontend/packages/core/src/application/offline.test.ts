@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { MusicWorkSummary } from "../domain/library";
+import type { MusicWorkName } from "../domain/library";
 import { undescribedVersion } from "../domain/undescribedVersion";
 import type { Version } from "../domain/version";
 import type { OfflineStorage } from "./offline";
@@ -7,11 +7,9 @@ import { saveMusicWork, savedVersions } from "./offline";
 import type { Result } from "./result";
 import type { ScoreFileReader } from "./scoreFile";
 
-const work: MusicWorkSummary = {
+const work: MusicWorkName = {
   id: "w1",
   title: "Amazing Grace",
-  versionCount: 1,
-  revision: 1,
 };
 const pdf = { id: "f1", scoreType: "staff", format: "pdf", size: 3 } as const;
 const musicXml = { ...pdf, id: "f2", format: "musicxml" };

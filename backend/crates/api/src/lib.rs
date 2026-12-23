@@ -1,6 +1,7 @@
 mod access_log;
 mod client_limit;
 mod cross_site;
+mod filter;
 mod health;
 mod identity;
 mod json;
@@ -249,6 +250,7 @@ fn music_library() -> Router<Arc<AppState>> {
         .route("/api/v1/people/{id}/credits", get(person::credits))
         .route("/api/v1/score-files/{id}/content", get(score_file::download))
         .route("/api/v1/search", get(search::search))
+        .route("/api/v1/search/filters", get(search::filters))
 }
 
 fn timeout(limit: Duration) -> TimeoutLayer {

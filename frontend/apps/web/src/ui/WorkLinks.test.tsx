@@ -6,6 +6,7 @@ import type {
   Theme,
 } from "@selah/core/domain/link";
 import type { Role } from "@selah/core/domain/role";
+import { noFilters, searchFor } from "@selah/core/domain/search";
 import { activate } from "@selah/i18n";
 import {
   act,
@@ -23,6 +24,7 @@ import type { LibraryActions } from "./MusicWorkList";
 import { noLinks } from "./testLinks";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
+import { matchMediaAt } from "./testScreen";
 import { refusedPasskeys } from "./testPasskeys";
 import { refusedTotp } from "./testTotp";
 
@@ -86,6 +88,7 @@ const show = async (
             })),
             nextCursor: null,
           }),
+        searchFilters: () => ok({ ...noFilters, bpm: null }),
         create: failing("unexpected"),
         update: failing("unexpected"),
         version: { get: failing("unexpected"), update: failing("unexpected") },
@@ -157,12 +160,6 @@ class NoIntersections {
   readonly unobserve = () => undefined;
   readonly disconnect = () => undefined;
 }
-const wideScreen = () => ({
-  matches: true,
-  addEventListener: () => undefined,
-  removeEventListener: () => undefined,
-});
-
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
 beforeAll(() =>
   Promise.all([
@@ -173,7 +170,7 @@ beforeAll(() =>
 );
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", NoIntersections);
-  vi.stubGlobal("matchMedia", wideScreen);
+  vi.stubGlobal("matchMedia", matchMediaAt(1280));
   return activate("zh-Hant-TW");
 });
 afterEach(() => {
@@ -485,11 +482,19 @@ test("relates a work of the library, without offering the work itself", async ()
   expect(unrelate).toHaveBeenCalledWith("w1", "w2");
 });
 
-test("lists the works of a theme that the member presses, and focuses the heading", async () => {
-  const worksWithTheme = vi.fn<Links["worksWithTheme"]>(() =>
-    ok({ items: [{ ...hymn, id: "w2", title: "Work 2" }], nextCursor: null }),
-  );
-  await show({ worksWithTheme }, {}, "/");
+const foundWork2 = () =>
+  ok({
+    themes: [],
+    people: [],
+    items: [
+      { work: { id: "w2", title: "Work 2", subtitle: null }, versions: [] },
+    ],
+    nextCursor: null,
+  });
+
+test("filters the search by a theme that the member presses, and focuses the heading", async () => {
+  const search = vi.fn<LibraryActions["search"]>(foundWork2);
+  await show({}, { search }, "/");
   fireEvent.click(await screen.findByRole("link", { name: "Work 1" }));
   const panel = within(await screen.findByRole("dialog", { name: "Work 1" }));
 
@@ -497,32 +502,31 @@ test("lists the works of a theme that the member presses, and focuses the headin
 
   const heading = await screen.findByRole("heading", {
     level: 1,
-    name: "主題「恩典」的作品",
+    name: "搜尋",
   });
   expect(window.location.pathname + window.location.search).toBe(
     `/search?theme=${encodeURIComponent("恩典")}`,
   );
-  expect(worksWithTheme).toHaveBeenCalledWith("恩典", null);
+  expect(search).toHaveBeenCalledWith(
+    { ...searchFor(""), filters: { ...noFilters, themes: ["恩典"] } },
+    null,
+  );
   expect(await screen.findByRole("link", { name: "Work 2" })).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(heading));
 });
 
 test("keeps the works of a theme under the side panel", async () => {
   await show(
-    { worksWithTheme: () => ok({ items: [hymn], nextCursor: null }) },
     {},
+    { search: foundWork2 },
     `/search?theme=${encodeURIComponent("恩典")}`,
   );
 
-  fireEvent.click(await screen.findByRole("link", { name: "Work 1" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Work 2" }));
   await screen.findByRole("dialog", { name: "Work 1" });
 
   expect(
-    screen.getByRole("heading", {
-      level: 1,
-      name: "主題「恩典」的作品",
-      hidden: true,
-    }),
+    screen.getByRole("link", { name: "Work 2", hidden: true }),
   ).toBeDefined();
 });
 
