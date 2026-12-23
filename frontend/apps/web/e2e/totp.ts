@@ -61,7 +61,10 @@ export const enterCode = async (page: Page, code: string): Promise<void> => {
   await expect(
     page.getByRole("heading", { level: 1, name: "輸入 TOTP 碼" }),
   ).toBeVisible();
-  const list = await page.request.get("/api/v1/music-works");
+  // The server of the page, not of baseURL: the App's sign-in page is on another host, with its own session.
+  const list = await page.request.get(
+    new URL("/api/v1/music-works", page.url()).href,
+  );
   expect(list.status()).toBe(401);
   await page.getByRole("textbox", { name: "TOTP 碼" }).fill(code);
   await page.getByRole("button", { name: "完成登入" }).click();

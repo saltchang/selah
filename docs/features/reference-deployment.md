@@ -26,7 +26,7 @@ Preconditions:
 - 主機有 Docker 與 Docker Compose 2，port 80、443、8080 與 9090 沒有被占用。
 - `selah:dev` 是這個 commit 建置的 image：`docker build --tag selah:dev --file deploy/Dockerfile .`。
 - 環境變數 `SELAH_IMAGE` 是 `selah:dev`。
-- `deploy/.env` 是 `deploy/.env.example` 的複本，`SELAH_DOMAIN` 是 `localhost`，`POSTGRES_PASSWORD`、`SELAH_MIGRATOR_PASSWORD` 與 `SELAH_APP_PASSWORD` 各是一次 `openssl rand -hex 32` 的輸出。
+- `deploy/.env` 是 `deploy/.env.example` 的複本，`SELAH_DOMAIN` 是 `localhost`，`POSTGRES_PASSWORD`、`SELAH_MIGRATOR_PASSWORD` 與 `SELAH_APP_PASSWORD` 各是一次 `openssl rand -hex 32` 的輸出。`SELAH_TOTP_KEY` 是 `docker run --rm selah:dev generate-key` 的輸出。
 - 沒有名為 `selah_postgres` 的舊 volume。有時先執行 `docker compose --file deploy/compose.yaml down --volumes`。
 
 Scenario：
