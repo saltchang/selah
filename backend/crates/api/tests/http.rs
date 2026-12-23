@@ -102,9 +102,16 @@ fn web_dir() -> PathBuf {
         write("index.html", "<!doctype html><title>selah</title>");
         std::fs::create_dir_all(dir.join("sign-in")).unwrap();
         let pages = ["zh-Hant-TW", "en"].into_iter().flat_map(|locale| {
-            ["", "-link", "-google", "-link-google"]
-                .into_iter()
-                .flat_map(move |methods| ["", "-app"].map(|page| format!("sign-in/{locale}{methods}{page}.html")))
+            [
+                "",
+                "-link",
+                "-google",
+                "-link-google",
+                "-passkey",
+                "-link-passkey-google",
+            ]
+            .into_iter()
+            .flat_map(move |methods| ["", "-app"].map(|page| format!("sign-in/{locale}{methods}{page}.html")))
         });
         for name in pages {
             write(&name, &name);
@@ -150,6 +157,7 @@ async fn signed_in_as(
         membership: common::membership(members),
         google: None,
         sign_in_links: None,
+        passkeys: None,
         clock: members.clone(),
         trusted_proxies: Arc::new([]),
     };
@@ -524,6 +532,7 @@ async fn score_store_down() -> (axum::Router, String) {
         membership: common::membership(&members),
         google: None,
         sign_in_links: None,
+        passkeys: None,
         clock: members,
         trusted_proxies: Arc::new([]),
     };
@@ -654,6 +663,7 @@ async fn counting_clients(members: &Arc<common::Members>, trusted_proxies: &[[u8
     let (mut state, _) = signed_in_as(members, Vec::new(), Arc::new(NoWorks)).await;
     state.google = Some(common::google(members));
     state.sign_in_links = Some(common::sign_in_links(members));
+    state.passkeys = Some(common::passkeys(members));
     state.trusted_proxies = trusted_proxies.iter().map(|proxy| IpAddr::from(*proxy)).collect();
     router(state, &web_dir(), &SecurityHeaders::default())
 }
@@ -725,6 +735,13 @@ async fn the_21st_google_sign_in_of_a_client_in_a_minute_is_rate_limited_and_sta
     let (statuses, members) = from_one_client_then_another("/api/v1/sign-in/google").await;
     assert_eq!(statuses, twenty_then(303));
     assert_eq!(members.started_attempts().0, 21);
+}
+
+#[tokio::test]
+async fn the_21st_passkey_sign_in_of_a_client_in_a_minute_is_rate_limited_and_starts_no_attempt() {
+    let (statuses, members) = from_one_client_then_another("/api/v1/sign-in/passkey").await;
+    assert_eq!(statuses, twenty_then(200));
+    assert_eq!(members.started_passkey_attempts(), 21);
 }
 
 #[tokio::test]
@@ -806,15 +823,18 @@ async fn a_visitor_gets_the_sign_in_page_of_the_deployment_in_the_locale_of_the_
 async fn the_sign_in_page_offers_the_methods_of_the_deployment() {
     let members = Arc::default();
     let cases = [
-        (false, false, "sign-in/en.html"),
-        (true, false, "sign-in/en-link.html"),
-        (false, true, "sign-in/en-google.html"),
-        (true, true, "sign-in/en-link-google.html"),
+        (false, false, false, "sign-in/en.html"),
+        (true, false, false, "sign-in/en-link.html"),
+        (false, true, false, "sign-in/en-passkey.html"),
+        (false, false, true, "sign-in/en-google.html"),
+        (true, false, true, "sign-in/en-link-google.html"),
+        (true, true, true, "sign-in/en-link-passkey-google.html"),
     ];
-    for (link, google, page) in cases {
+    for (link, passkey, google, page) in cases {
         let (state, _) = signed_in_as(&members, vec![], Arc::new(NoWorks)).await;
         let state = AppState {
             sign_in_links: link.then(|| common::sign_in_links(&members)),
+            passkeys: passkey.then(|| common::passkeys(&members)),
             google: google.then(|| common::google(&members)),
             ..state
         };

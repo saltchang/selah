@@ -356,7 +356,7 @@ async fn an_idempotency_key_with_other_content_creates_nothing(pool: PgPool) {
         create("one", NOW + DAY + DAY).await,
         Err(AppError::IdempotencyKeyReused)
     );
-    // The release before migration 0018 stored no content.
+    // The release before migration 0019 stored no content.
     pool.execute("UPDATE idempotency_key SET content_hash = NULL")
         .await
         .unwrap();

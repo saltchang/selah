@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react";
+import type { PasskeyGateway } from "@selah/core/application/passkey";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
 import type {
   TotpEnrolment,
@@ -19,6 +20,7 @@ import { CodeForm, codesLeftMessage } from "./CodeForm";
 import { endsSession, errors, LoadError } from "./errors";
 import { focusHeading } from "./focusHeading";
 import { PageTitle } from "./PageTitle";
+import { Passkeys } from "./Passkeys";
 
 const queryKey = ["totp"];
 
@@ -368,7 +370,13 @@ function Totp({ totp }: { readonly totp: TotpGateway }) {
   return <StateView state="loading" title={_(messages.loading)} />;
 }
 
-export default function Settings({ totp }: { readonly totp: TotpGateway }) {
+export default function Settings({
+  totp,
+  passkeys,
+}: {
+  readonly totp: TotpGateway;
+  readonly passkeys: PasskeyGateway;
+}) {
   const { _ } = useLingui();
   return (
     <>
@@ -381,6 +389,7 @@ export default function Settings({ totp }: { readonly totp: TotpGateway }) {
         <p className="text-fs-sm text-ink-soft">{_(messages.about)}</p>
         <Totp totp={totp} />
       </section>
+      <Passkeys passkeys={passkeys} />
     </>
   );
 }

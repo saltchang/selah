@@ -30,7 +30,7 @@ Use a device that stays in one place, connected to a charger and a Wi-Fi network
    ```
 
    - `-R 5037` gives the device's adb server to `adb` on the development machine.
-   - `-L 18080` lets the App on the device reach selah at `http://127.0.0.1:18080`. The App accepts `http` only for a server on its own device.
+   - `-L 18080` lets the App on the device reach selah at `http://localhost:18080`. The App accepts `http` only for a server on its own device.
 
 Give the device a key that can only forward these two ports, because a stolen key then opens no shell. Put it in `~/.ssh/authorized_keys` on the development machine as:
 
@@ -78,7 +78,7 @@ The environment is ready when `adb devices` on the development machine lists the
 `frontend/apps/web/e2e/android-app.spec.ts` runs the four sign-in flows of `tauri-app.process-ended` one after another: the App's process keeps running; 「不保留活動」 is on; Android ends the App's process while the App stays in recents; the member swipes the App away from recents. Each flow signs the App out, presses 「在瀏覽器登入」, signs in and allows the App in the device's browser, does to the App what its flow names, and opens the 「開啟 selah App」 link. The test passes when the App then shows 50 music works.
 
 ```sh
-SELAH_ANDROID=1 SELAH_URL=http://127.0.0.1:18080 SELAH_APP_SERVER=http://127.0.0.1:18080 \
+SELAH_ANDROID=1 SELAH_URL=http://localhost:18080 SELAH_APP_SERVER=http://localhost:18080 \
   SELAH_CREATE_ADMIN="$STATE/create-admin" systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -- \
   pnpm --filter web exec playwright test --project member --no-deps e2e/android-app.spec.ts
 ```

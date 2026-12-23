@@ -20,17 +20,19 @@ const DEFAULT_LOCALE: &str = "zh-Hant-TW";
 pub struct FirstPage {
     web_dir: PathBuf,
     /// The methods part of the sign-in page's file name, from `fileOf` in `frontend/apps/web/scripts/sign-in-pages.ts`.
-    methods: &'static str,
+    methods: String,
 }
 
 impl FirstPage {
     pub fn new(web_dir: &Path, state: &AppState) -> Self {
-        let methods = match (state.sign_in_links.is_some(), state.google.is_some()) {
-            (false, false) => "",
-            (true, false) => "-link",
-            (false, true) => "-google",
-            (true, true) => "-link-google",
-        };
+        let methods = [
+            (state.sign_in_links.is_some(), "-link"),
+            (state.passkeys.is_some(), "-passkey"),
+            (state.google.is_some(), "-google"),
+        ]
+        .into_iter()
+        .filter_map(|(is_offered, part)| is_offered.then_some(part))
+        .collect();
         Self {
             web_dir: web_dir.to_owned(),
             methods,

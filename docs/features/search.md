@@ -18,7 +18,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://127.0.0.1:18080/` 並登入，在「搜尋曲庫」輸入文字，再按「搜尋」或 Enter。也可以直接開啟 `http://127.0.0.1:18080/search?q=<文字>`。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，在「搜尋曲庫」輸入文字，再按「搜尋」或 Enter。也可以直接開啟 `http://localhost:18080/search?q=<文字>`。
 
 ## Driving it with verify-selah
 
@@ -31,7 +31,7 @@ Preconditions:
 
 Scenario：
 
-- **成員搜尋的流程**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e -- e2e/search.spec.ts`。每個測試都通過：
+- **成員搜尋的流程**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e e2e/search.spec.ts`。每個測試都通過：
   - 搜尋「異恩」列出標題含「奇異恩典」的作品，「異恩」有標示。新分頁開啟同一個網址時，結果相同。
   - 搜尋 `12` 時，第一件作品有編號 `12` 的版本。
   - 以大寫搜尋英文標題中的一個單字，列出這件作品。
@@ -39,8 +39,8 @@ Scenario：
   - 捲到底時，結果超過 50 件。
   - 斷網時，搜尋欄位停用。
   - 畫面在 640、768 與 1,200 px 寬沒有水平溢出。
-- **以人物的名稱搜尋**：執行 `curl -sS -G -H "Cookie: $(cat "$STATE/cookie")" --data-urlencode 'q=示範作者12' http://127.0.0.1:18080/api/v1/search`。`people` 的每個 `name` 含「示範作者12」，`items` 有這些人物署名的作品。`people.spec.ts` 檢查畫面的順序，見 [people.md](people.md)。
-- **特殊字元與長度上限**：執行 `curl -sS -w '\n%{http_code}\n' -G -H "Cookie: $(cat "$STATE/cookie")" --data-urlencode 'q=%' http://127.0.0.1:18080/api/v1/search`。回應是 `200`，`items` 只有原文含 `%` 的作品。把 `q` 改成 201 個 `a` 時，回應是 `422`，`content-type` 是 `application/problem+json`。
+- **以人物的名稱搜尋**：執行 `curl -sS -G -H "Cookie: $(cat "$STATE/cookie")" --data-urlencode 'q=示範作者12' http://localhost:18080/api/v1/search`。`people` 的每個 `name` 含「示範作者12」，`items` 有這些人物署名的作品。`people.spec.ts` 檢查畫面的順序，見 [people.md](people.md)。
+- **特殊字元與長度上限**：執行 `curl -sS -w '\n%{http_code}\n' -G -H "Cookie: $(cat "$STATE/cookie")" --data-urlencode 'q=%' http://localhost:18080/api/v1/search`。回應是 `200`，`items` 只有原文含 `%` 的作品。把 `q` 改成 201 個 `a` 時，回應是 `422`，`content-type` 是 `application/problem+json`。
 - **升級既有的資料庫**：以 `$PG_BIN` 的工具建立一個資料庫，套用 `0013` 之前的 migration 並寫入作品，再執行 `selah migrate`。每件作品與每個版本在 `search_document` 各有一列。再以 `psql` 修改一件作品的標題，它的列有新的標題。`cargo test -p infrastructure search` 有同一個檢查。
 
 ## Gotchas

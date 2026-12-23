@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM passkey_attempt WHERE browser_hash IN\n             (SELECT browser_hash FROM passkey_attempt WHERE expires_at <= $1 FOR UPDATE SKIP LOCKED)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c25a53e0d2347f83127dc344c25313ebe0ff9c9c653e5f0dcef86ec20d230f7b"
+}

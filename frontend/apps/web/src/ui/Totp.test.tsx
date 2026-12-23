@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { IdentityActions } from "./routes";
 import { noLinks } from "./testLinks";
+import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
 
@@ -71,6 +72,7 @@ const show = async ({
         },
       },
       totp: { ...gateway, ...totp },
+      passkeys: { ...refusedPasskeys, list: () => ok([]) },
       membership: refusedMembership,
       identity: {
         setPassword: unexpected,
@@ -78,15 +80,18 @@ const show = async ({
         finishSignIn: () => ok(8),
         signOut: () => ok(null),
         listSignInProviders: () => ok([]),
-        signInMethods: () => ok({ signInLink: false }),
+        signInMethods: () => ok({ signInLink: false, passkey: false }),
         requestSignInLink: unexpected,
         signInWithLink: unexpected,
+        signInWithPasskey: unexpected,
         ...identity,
       },
       setupToken: null,
       signInLinkToken: "t1",
       authorizeApp: unexpected,
-      offer: guest ? { signInLink: false, providers: [] } : null,
+      offer: guest
+        ? { signInLink: false, passkey: false, providers: [] }
+        : null,
     }),
   );
 };

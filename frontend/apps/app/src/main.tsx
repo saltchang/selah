@@ -27,6 +27,7 @@ import { identityGateway } from "web/infrastructure/identity";
 import { workLinkReader, workLinkWriter } from "web/infrastructure/link";
 import { memberGateway } from "web/infrastructure/member";
 import { forgettingRevokedSession } from "web/infrastructure/problem";
+import { passkeyGateway } from "web/infrastructure/passkey";
 import { personGateway } from "web/infrastructure/person";
 import { searchReader } from "web/infrastructure/search";
 import { totpGateway } from "web/infrastructure/totp";
@@ -90,6 +91,8 @@ if (root) {
           },
         }}
         totp={totpGateway(origin, fetch)}
+        // The webview cannot create a passkey for the domain of the server.
+        passkeys={{ ...passkeyGateway(origin, fetch), register: null }}
         membership={{
           members: memberGateway(origin, serverUrl, fetch),
           copy: copyText,

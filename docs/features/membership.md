@@ -19,7 +19,7 @@
 
 ## How to get to it (user POV)
 
-管理者登入 `http://127.0.0.1:18080/`，按下「後台」，再按下「邀請成員」。受邀者開啟邀請信中的連結。
+管理者登入 `http://localhost:18080/`，按下「後台」，再按下「邀請成員」。受邀者開啟邀請信中的連結。
 
 ## Driving it with verify-selah
 
@@ -29,11 +29,10 @@ Preconditions:
 - verify-selah 的 Launch 以 `MAILPIT_BIN` 啟動了 Mailpit。
 - Playwright 的 Chromium 已安裝。
 - [README](README.md#所有-scenario-需要的狀態) 的登入的測試成員已建立，cookie 存在 `$STATE/cookie`。它是管理者。
-- `SELAH_PSQL` 是以 superuser 連到 Launch 的 PostgreSQL 的 `psql` 指令，見 [offline.md](offline.md#driving-it-with-verify-selah)。
 
 Scenario：
 
-- **邀請、接受、過期、重新寄出、撤銷與產生連結**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e membership.spec.ts`。4 個測試都通過。它們依序檢查：
+- **邀請、接受、過期、重新寄出、撤銷與產生連結**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e membership.spec.ts`。4 個測試都通過。它們依序檢查：
   - `membership.members`、`membership.invite`、`membership.accept` 與 `membership.permissions`。
   - `membership.closed-link`、`membership.resend` 與 `membership.revoke`。
   - `membership.not-sent` 的「信沒有寄出」與「產生連結」。
@@ -42,12 +41,11 @@ Scenario：
 - **沒有 SMTP 設定**：以 [sign-in-link.md](sign-in-link.md) 的「沒有 SMTP 設定」在 port `18081` 啟動 `selah serve`，再執行 `curl -sS -H "Cookie: $(cat "$STATE/cookie")" -H 'Content-Type: application/json' -d '{"email":"no-smtp@selah.test","role":"viewer"}' http://127.0.0.1:18081/api/v1/invitations`。回應的 `mail` 是 `not_sent`。以回應的 `id` 執行 `curl -sS -X POST -H "Cookie: $(cat "$STATE/cookie")" http://127.0.0.1:18081/api/v1/invitations/<id>/link`。回應有 `token`。
 - **活動紀錄與 token 的 hash**：邀請一個 email，產生連結，重新寄出，再撤銷。執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT action FROM audit_event WHERE target_id = '<id>' ORDER BY id" --command "SELECT * FROM invitation WHERE id = '<id>'"`。第一個結果依序是 `invitation.created`、`invitation.link_created`、`invitation.resent` 與 `invitation.revoked`。第二個結果的 `token_hash` 是 32 bytes 的 hash 或空值，沒有 token。
 - **斷網時的成員頁**：在成員頁邀請一個 email，再在瀏覽器的開發者工具把網路設為離線。頁面顯示「目前離線。連線後才能管理成員與邀請。」。「邀請成員」、「重新寄出」與「撤銷」不能按。把網路恢復後，訊息消失，三個按鈕可以按。
-- **每個 client IP 的上限**：等待 1 分鐘。執行 21 次 `curl -sS -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d "{\"token\":\"$(printf '0%.0s' {1..64})\"}" http://127.0.0.1:18080/api/v1/held-invitation`。前 20 次輸出 `404`，第 21 次輸出 `429`。
+- **每個 client IP 的上限**：等待 1 分鐘。執行 21 次 `curl -sS -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d "{\"token\":\"$(printf '0%.0s' {1..64})\"}" http://localhost:18080/api/v1/held-invitation`。前 20 次輸出 `404`，第 21 次輸出 `429`。
 
 ## Gotchas
 
 - 沒有以 `MAILPIT_BIN` 啟動時，`membership.spec.ts` 等不到邀請信而失敗，原因不在 feature。
-- 沒有設定 `SELAH_PSQL` 時，測試以 `deploy/compose.yaml` 的 PostgreSQL 執行 SQL；verify-selah 的 Launch 沒有那個 container，測試失敗，原因不在 feature。
 - 每個 client IP 的次數存在 `selah serve` 的記憶體。所有 scenario 從 `127.0.0.1` 送出，所以 1 分鐘內重跑 `membership.spec.ts` 數次時，接受邀請頁可能顯示次數過多的錯誤，原因不在 feature。
 - 寄信工作第一次失敗後 30 秒才重試。Mailpit 停止超過 30 秒時，下一次重試的間隔是 60 秒，「SMTP 服務失敗」等待 40 秒後還沒有信。
 - E2E 以 `UPDATE invitation` 建立逾期與沒有寄出的狀態，所以 `membership.spec.ts` 通過不代表寄信失敗的處理正確。「SMTP 服務失敗」檢查它。
