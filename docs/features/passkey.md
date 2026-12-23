@@ -35,7 +35,7 @@ Scenario：
 - **資料庫只存公鑰、credential ID 與使用次數**：在第一個 scenario 之後執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT column_name FROM information_schema.columns WHERE table_name = 'passkey' ORDER BY ordinal_position" --command "SELECT octet_length(credential_id), public_key, uses FROM passkey LIMIT 1"`。`passkey` 的資料行是 `id`、`member_id`、`credential_id`、`public_key`、`uses`、`name`、`created_at` 與 `last_used_at`。`public_key` 只有演算法與公鑰的座標，沒有私鑰。
 - **活動紀錄**：在第一個 scenario 之後執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT action, count(*) FROM audit_event WHERE action LIKE 'passkey.%' GROUP BY action ORDER BY action"`。結果有 `passkey.registered` 與 `passkey.removed`。
 - **保留唯一的登入方法**：依下列步驟執行：
-  1. 以 verify-selah 的「Run `selah serve` with other configuration」在 port `18081` 啟動 `selah serve`。`SELAH_HTTP__PUBLIC_URL` 用 `http://localhost:18081`，`SELAH_DATABASE__URL` 用 `postgres://selah_app@127.0.0.1:15432/selah`，`SELAH_WEB__DIR` 用 `frontend/apps/web/dist`。不設定 SMTP 與 Google。
+  1. 以 verify-selah 的「Run `selah serve` with other configuration」在 port `18081` 啟動 `selah serve`。`SELAH_HTTP__PUBLIC_URL` 用 `http://localhost:18081`，`SELAH_DATABASE__URL` 用 `postgres://selah_app@127.0.0.1:15432/selah`，`SELAH_WEB__DIR` 用 `frontend/apps/web/dist`，`SELAH_AUTH__REQUIRE_MFA` 用 `false`。不設定 SMTP 與 Google。
   2. 成員在 `http://localhost:18081/settings` 登錄一個 passkey。
   3. 執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "UPDATE member SET password_hash = NULL WHERE email = '<成員的 email>'"`。
   4. 成員移除這個 passkey。頁面寫 `這個 passkey 是你唯一的登入方法，所以 selah 保留它。請先新增另一個 passkey。`，列表仍有這個 passkey。

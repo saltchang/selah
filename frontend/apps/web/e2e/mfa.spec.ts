@@ -55,7 +55,7 @@ test("lets an editor without MFA only set it up, and then use selah", async ({
   await signIn(page, await newMember(page, "editor"));
   await expect(title(page, "設定 MFA")).toBeVisible();
   await expectAccessible(page);
-  await page.goto("/people");
+  await page.goto("/search?q=0001");
   await expect(title(page, "設定 MFA")).toBeVisible();
   const refused = await page.request.get("/api/v1/music-works");
   expect(refused.status()).toBe(403);
@@ -121,7 +121,7 @@ test("keeps the last MFA of an administrator", async ({
   };
   const refused = await disable();
   await expect(refused.getByRole("alert")).toHaveText(lastMfa);
-  await page.keyboard.press("Escape");
+  await refused.getByRole("button", { name: "取消" }).click();
 
   await addDevice(await webauthn(page));
   await addPasskey(page, "手機");

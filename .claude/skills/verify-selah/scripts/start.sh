@@ -11,6 +11,9 @@ pg_port=${4:-15432}
 smtp_port=${5:-11025}
 mailpit_port=${6:-18025}
 oidc_port=${7:-18090}
+require_mfa=${SELAH_REQUIRE_MFA:-false}
+# selah refuses a SELAH_ variable that is not a configuration key.
+unset SELAH_REQUIRE_MFA
 : "${PG_BIN:?set PG_BIN to the directory holding initdb and pg_ctl}"
 
 mkdir -p "$state"
@@ -50,7 +53,7 @@ env "${smtp[@]}" SELAH_DATABASE__URL="$app_url" \
   SELAH_HTTP__ADDR="127.0.0.1:$http_port" \
   SELAH_HTTP__PUBLIC_URL="http://localhost:$http_port" \
   SELAH_AUTH__TOTP_KEY="$(target/release/selah generate-key)" \
-  SELAH_AUTH__REQUIRE_MFA="${SELAH_REQUIRE_MFA:-false}" \
+  SELAH_AUTH__REQUIRE_MFA="$require_mfa" \
   SELAH_AUTH__GOOGLE__CLIENT_ID=selah-e2e \
   SELAH_AUTH__GOOGLE__CLIENT_SECRET=selah-e2e-secret \
   SELAH_AUTH__GOOGLE__ISSUER="http://127.0.0.1:$oidc_port" \

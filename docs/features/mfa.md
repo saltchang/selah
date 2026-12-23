@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `mfa.set-up`：沒有 passkey 也沒有啟用 TOTP 的管理者或編輯者登入後，每個成員的網址都顯示「設定 MFA」的畫面與「登出」。設定 passkey 與 TOTP 的 API 以外，需要登入的 API 回 `403` 與 `/problems/mfa-required`。設定完成後，client 顯示原本網址的頁面。
+- `mfa.set-up`：沒有 passkey 也沒有啟用 TOTP 的管理者或編輯者登入後，`/settings` 以外的每個成員的網址都顯示「設定 MFA」的畫面與「登出」。`/settings` 顯示「個人設定」，它只有 passkey 與 TOTP 的設定。設定 passkey 與 TOTP 的 API 以外，需要登入的 API 回 `403` 與 `/problems/mfa-required`。設定完成後，client 顯示原本網址的頁面。
 - `mfa.passkey-only`：有 passkey 但沒有啟用 TOTP 的管理者或編輯者以密碼、登入連結或 Google 登入時，server 不建立登入工作階段，登入頁請他以 passkey 登入。密碼登入的 API 回 `403` 與 `/problems/passkey-required`。
 - `mfa.optional-roles`：沒有 MFA 的 `contributor` 與 `viewer` 照常登入並使用 selah。
 - `mfa.last`：管理者或編輯者移除最後一個 passkey 或停用 TOTP，而且沒有另一種 MFA 時，API 回 `409` 與 `/problems/last-mfa`。頁面說明原因，並保留這種 MFA。
@@ -27,7 +27,7 @@ Preconditions:
 Scenario：
 
 - **設定 MFA、只有 passkey 的管理者、其他權限角色、最後一種 MFA 與 App 的登入頁**：執行 `SELAH_REQUIRE_MFA=true SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e`。Playwright 只執行 `mfa.spec.ts`，6 個測試都通過：
-  - 編輯者登入後看到「設定 MFA」，開啟 `/people` 也一樣，讀作品的 API 回 `403`；新增 passkey 後，頁面顯示作品，API 回 `200`。
+  - 編輯者登入後看到「設定 MFA」，開啟 `/search?q=0001` 也一樣，讀作品的 API 回 `403`；新增 passkey 後，頁面顯示作品，API 回 `200`。
   - 只有 passkey 的管理者以密碼登入後，頁面寫 `管理者與編輯者需要 MFA，而你的 MFA 是 passkey。請以 passkey 登入。`；以 passkey 登入後，頁面有「登出」。
   - `contributor` 與 `viewer` 登入後，列表有 50 筆。
   - 管理者停用唯一的 TOTP，或移除唯一的 passkey 時，頁面寫 `管理者與編輯者需要 MFA，所以 selah 保留你最後一種 MFA。請先設定另一種。`。
