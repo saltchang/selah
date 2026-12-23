@@ -1,7 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { setPassword, setupLink, signIn } from "./admin";
+import { setPassword, setupLink, signIn, signOut } from "./admin";
+import {
+  addDevice,
+  addPasskey,
+  openSettings,
+  signInWithPasskey,
+  webauthn,
+} from "./passkey";
 import { enableTotp, enterCode } from "./totp";
 import { invitationPath } from "./membership";
 
@@ -186,8 +193,24 @@ const showsPerson = async (
     .toBe(1);
 };
 
-const allowApp = async (page: Page) =>
-  page.getByRole("button", { name: "允許 App 登入" }).click();
+/** Allows the App in the system browser, and returns the link that opens the App. */
+const allowApp = async (page: Page): Promise<string> => {
+  await page.getByRole("button", { name: "允許 App 登入" }).click();
+  return (
+    (await page
+      .getByRole("link", { name: "開啟 selah App" })
+      .getAttribute("href")) ?? ""
+  );
+};
+
+/** Opens the link as the system browser does: a second process of the App hands it to the first. */
+const handOver = async (app: App, link: string) => {
+  await atSignIn(app);
+  expect(spawnSync(application ?? "", [link], { timeout: 30_000 }).status).toBe(
+    0,
+  );
+  await expect.poll(async () => (await app.find("main li")).length).toBe(50);
+};
 
 /** Asks for a sign-in in a new App, and ends its process as Android does while the member uses the browser. */
 const openSignInPage = async () => {
@@ -247,20 +270,11 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
   await page.goto(lastOpened());
   await signIn(page, email);
   await enterCode(page, await totp.nextCode());
-  await allowApp(page);
-  const link =
-    (await page
-      .getByRole("link", { name: "開啟 selah App" })
-      .getAttribute("href")) ?? "";
+  const link = await allowApp(page);
 
   const app = await startApp();
   try {
-    await atSignIn(app);
-    // The system browser opens a selah link as a second process of the App, which hands the link to the first.
-    const handOver = spawnSync(application ?? "", [link], { timeout: 30_000 });
-
-    expect(handOver.status).toBe(0);
-    await expect.poll(async () => (await app.find("main li")).length).toBe(50);
+    await handOver(app, link);
 
     await app.click("main li a");
     await expect
@@ -296,4 +310,40 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
   }
 
   await opensSignedOut();
+});
+
+test("signs a member in to the Tauri App with a passkey in the system browser", async ({
+  page,
+  baseURL,
+}: {
+  readonly page: Page;
+  readonly baseURL: string | undefined;
+}) => {
+  test.skip(
+    server !== baseURL,
+    "A passkey works only at the public URL, so SELAH_APP_SERVER must be SELAH_URL",
+  );
+  test.setTimeout(240_000);
+  const member = `e2e-app-passkey-${Date.now()}@selah.test`;
+  await setPassword(page, setupLink(member));
+  await signIn(page, member);
+  await addDevice(await webauthn(page));
+  await openSettings(page);
+  await addPasskey(page, "手機");
+  await signOut(page);
+
+  await openSignInPage();
+  await page.goto(lastOpened());
+  await signInWithPasskey(page);
+  const link = await allowApp(page);
+
+  const app = await startApp();
+  try {
+    await handOver(app, link);
+  } catch (error) {
+    await app.attachScreen();
+    throw error;
+  } finally {
+    await app.quit();
+  }
 });
