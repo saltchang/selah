@@ -40,7 +40,7 @@ docker compose --file deploy/compose.yaml exec -T postgres psql --username postg
 docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-admin --email <管理者的 email>
 ```
 
-這個指令印出一個設定連結。設定連結只能用一次，30 分鐘後失效。在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。對同一個 email 再執行一次時，selah 移除這位管理者的密碼與登入工作階段，再印出新的設定連結。
+這個指令印出一個設定連結。設定連結只能用一次，30 分鐘後失效。在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。對同一個 email 再執行一次時，selah 移除這位管理者的密碼、TOTP、復原碼與登入工作階段，再印出新的設定連結。
 
 設定連結的開頭是設定 `http.public_url` 的值。沒有 `deploy/.env` 時，`deploy/compose.yaml` 把它設為 `http://127.0.0.1:8080`。
 
