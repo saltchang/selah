@@ -56,10 +56,16 @@ export type SearchBoxProps = FieldProps &
 type KeyPress = Readonly<{
   key: string;
   keyCode: number;
+  target: unknown;
   nativeEvent: Readonly<{ isComposing: boolean }>;
   preventDefault: () => void;
   stopPropagation: () => void;
 }>;
+
+const opensSuggestion = ({ key, target }: KeyPress): boolean =>
+  key === "Enter" &&
+  target instanceof Element &&
+  target.hasAttribute("aria-activedescendant");
 
 type Shortcut = Readonly<{
   key: string;
@@ -132,6 +138,8 @@ export function SearchBox({
     submitLabel,
     text,
     onKeyDown: (event: KeyPress) => {
+      // Autocomplete opens the chosen suggestion on key up, so the browser must not submit the form before that.
+      if (opensSuggestion(event)) event.preventDefault();
       if (event.key === "Escape" && isOpen && (hasSuggestions || !isWide)) {
         event.stopPropagation();
         close();
