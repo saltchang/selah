@@ -228,11 +228,12 @@ function BpmFacet({
   const { _ } = useLingui();
   const applied = nameOfRange(filters.bpm);
   // Where the member moves a thumb to, until the URL has another range.
-  const [moved, setMoved] = useState<
-    Readonly<{ over: string | undefined; ends: number[] }> | undefined
-  >();
-  const pending =
-    moved !== undefined && moved.over === applied ? moved.ends : undefined;
+  const [pending, setPending] = useState<number[] | undefined>();
+  const [over, setOver] = useState(applied);
+  if (over !== applied) {
+    setOver(applied);
+    setPending(undefined);
+  }
 
   // The slider reports the end of a move only for a pointer and the keyboard, not for assistive technology, so a move
   // ends when the thumbs rest.
@@ -255,9 +256,7 @@ function BpmFacet({
         minValue={scale.min}
         maxValue={scale.max}
         value={pending ?? endsOf(filters.bpm, scale)}
-        onChange={(values: Readonly<number[]>) =>
-          setMoved({ over: applied, ends: [...values] })
-        }
+        onChange={(values: Readonly<number[]>) => setPending([...values])}
         thumbLabels={[_(messages.slowest), _(messages.fastest)]}
       />
     </Facet>
