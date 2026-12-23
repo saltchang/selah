@@ -7,6 +7,7 @@ pub mod job;
 pub mod library;
 pub mod page;
 pub mod readiness;
+pub mod search;
 
 #[cfg(test)]
 mod tests;

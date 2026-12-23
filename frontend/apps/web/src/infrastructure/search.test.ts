@@ -1,0 +1,77 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { searchReader } from "./search";
+
+const respond = (status: number, body: unknown) =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    ),
+  );
+
+afterEach(() => vi.unstubAllGlobals());
+
+const sentUrl = () =>
+  new URL((vi.mocked(fetch).mock.calls[0]![0] as Request).url);
+
+test("reads a page of hits with the text as it is", async () => {
+  respond(200, {
+    items: [
+      {
+        music_work: { id: "w1", title: "Grace", subtitle: null },
+        versions: [
+          {
+            id: "v1",
+            catalog_number: 7,
+            kind: "recording",
+            language: "en",
+            key: "Bb",
+          },
+        ],
+      },
+    ],
+    next_cursor: "c2",
+  });
+
+  expect(
+    await searchReader("http://selah.test").search(`100% "a_b" \\ &`, "c1"),
+  ).toEqual({
+    ok: true,
+    value: {
+      items: [
+        {
+          work: { id: "w1", title: "Grace", subtitle: null },
+          versions: [
+            {
+              id: "v1",
+              catalogNumber: 7,
+              kind: "recording",
+              language: "en",
+              key: "Bb",
+            },
+          ],
+        },
+      ],
+      nextCursor: "c2",
+    },
+  });
+  expect(sentUrl().pathname).toBe("/api/v1/search");
+  expect(Object.fromEntries(sentUrl().searchParams)).toEqual({
+    q: `100% "a_b" \\ &`,
+    cursor: "c1",
+  });
+});
+
+test("sends no cursor for the first page, and reports a text that is too long", async () => {
+  respond(422, { request_id: "r1" });
+
+  expect(
+    await searchReader("http://selah.test").search("a".repeat(201), null),
+  ).toEqual({ ok: false, error: { kind: "invalid", requestId: "r1" } });
+  expect(sentUrl().searchParams.has("cursor")).toBe(false);
+});

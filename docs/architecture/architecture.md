@@ -105,7 +105,7 @@ flowchart TB
 
 每個 crate 在 `src/` 正下方為每個 [bounded context](README.md#bounded-context) 建一個模組：`library`、`planning`、`feedback`、`identity`、`search`、`audit`、`analytics`，另有只放 ID 型別的 `shared`。
 
-1. 一個 context 模組只匯入 `shared` 的 ID 型別，以及 `search` 與 `audit` 的 port。
+1. 一個 context 模組只匯入 `shared` 的 ID 型別，以及 `audit` 的 port。
 2. use case 需要其他 context 的資料時呼叫自己 context 定義的 port；adapter 以唯讀查詢實作它。例：`planning` 透過一個 port 確認版本存在。
 3. CI 以架構測試檢查規則 1。
 
@@ -271,7 +271,7 @@ selah/
 | 用途 | 寫法 | 例子 |
 | --- | --- | --- |
 | domain 的值與規則 | 不可變的值與純函式。value object 只能由回傳 `Result` 的解析函式建立，所以不合法的值不存在。 | `WorkTitle::parse` |
-| 狀態改變 | 方法取得 entity 的所有權，回傳新的 entity 與 domain event。use case 儲存 entity，並把 domain event 交給活動紀錄與搜尋的 port。 | `playlist.add_item(...) -> (Playlist, PlaylistItemAdded)` |
+| 狀態改變 | 方法取得 entity 的所有權，回傳新的 entity 與 domain event。use case 儲存 entity，並把 domain event 交給活動紀錄的 port。 | `playlist.add_item(...) -> (Playlist, PlaylistItemAdded)` |
 | 對外的邊界 | port 用 trait，每種技術一個 adapter；用組合，不用繼承。 | `MusicWorkRepository`、`ScoreFileStore`、`Mailer`、`Clock` |
 | 集合處理 | iterator 與 `Option`、`Result` 的 combinator | 搜尋結果依語言分組版本 |
 
@@ -308,8 +308,9 @@ selah/
 搜尋在 PostgreSQL 中執行，不用 extension，也沒有另一個搜尋服務。
 
 1. 每件作品、每個版本、每張專輯與每位人物各有一份搜尋文件，內容是標題、副標題、名稱、編號、主題、經文出處與歌詞。
-2. 修改曲庫的 use case 在同一個 transaction 更新搜尋文件（[bounded context](README.md#bounded-context) 規則 5），所以搜尋結果不落後於資料。
+2. 曲庫資料表的 trigger 在寫入曲庫的同一個 transaction 更新搜尋文件（[bounded context](README.md#bounded-context) 規則 5），所以搜尋結果不落後於資料。上一個發行版的 server 在新的 schema 上寫入時，trigger 也更新搜尋文件。
 3. Server 把 CJK 文字切成單字與相鄰兩字、把拉丁文字切成小寫單字，建立 GIN index；查詢用同樣的切法，再以原文精確複查每個候選。
+   中文從任何一個字開始比對，拉丁單字與數字從單字的開頭比對，因為 GIN index 只支援詞的開頭。
 4. 排序：標題高於人物，人物高於歌詞。搜尋字串全是數字時，編號完全相同的版本排在最前面。
 5. 第 1 版依原字搜尋，不做簡繁轉換。
 
@@ -478,7 +479,7 @@ Phase 0 還沒有歌單，所以 #20 的切片存一件作品：成員按「存�
 | 服事模式的翻頁與切換 | 樂譜閱讀器先渲染下一頁；樂譜檔來自離線儲存，不經網路。 | 實作服事模式的 issue（Phase 0 之後）以 E2E 測試量測。 |
 | 離線開啟服事模式 | App shell 來自 service worker 的 precache 或 App 本身；歌單與樂譜檔來自離線儲存，不等網路逾時。 | 同服事模式的翻頁與切換。 |
 | API 回應時間 | 每個列表查詢都用 cursor 分頁並有對應的 index；一個請求的查詢次數不隨結果筆數增加；資料庫連線池有上限。 | 排程的 k6 量測（見下方規則）。「讀一筆資源」的目標目前用在 health 端點。#13 加入「讀一頁列表」，#15 加入「修改一筆資源」，#122 加入成員與邀請的列表以及重新寄出邀請，#19 加入「樂譜檔的第一個 byte」。 |
-| 搜尋回應時間 | GIN index（[搜尋](#搜尋)）。 | 實作搜尋的 issue（Phase 0 之後）加進排程的 k6 量測。 |
+| 搜尋回應時間 | GIN index（[搜尋](#搜尋)）。 | 排程的 k6 量測搜尋一個英文單字與一個中文詞，兩者都符合每一件作品。 |
 | 登入回應時間 | Argon2id 在 blocking thread 執行，並限制同時計算的數量，所以登入尖峰不佔滿 async runtime。 | #14 加進排程的 k6 量測。 |
 | API server 記憶體 | 同登入回應時間，所以記憶體也不超過上限。 | 排程的 k6 量測：開始前檢查閒置的記憶體；API server 的 container 記憶體上限是 256 MiB，超過時 container 被終止，請求失敗。 |
 | 樂譜檔的第一個 byte | 串流與 `Range`（[樂譜檔儲存](#樂譜檔儲存)規則 5）。 | #19 加進排程的 k6 量測。 |

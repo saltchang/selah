@@ -10,6 +10,7 @@ import {
   listVersions,
   uploadScoreFile,
 } from "@selah/core/application/scoreFile";
+import { searchLibrary } from "@selah/core/application/search";
 import { getVersion, updateVersion } from "@selah/core/application/version";
 import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
@@ -25,6 +26,7 @@ import {
 import { identityGateway } from "web/infrastructure/identity";
 import { memberGateway } from "web/infrastructure/member";
 import { forgettingRevokedSession } from "web/infrastructure/problem";
+import { searchReader } from "web/infrastructure/search";
 import { totpGateway } from "web/infrastructure/totp";
 import { versionReader, versionWriter } from "web/infrastructure/version";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
@@ -56,6 +58,7 @@ if (root) {
       <App
         library={{
           list: listMusicWorks(reader),
+          search: searchLibrary(searchReader(origin, fetch)),
           get: getMusicWork(reader),
           create: createMusicWork(writer),
           update: updateMusicWork(writer),

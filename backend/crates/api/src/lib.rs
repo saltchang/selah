@@ -8,6 +8,7 @@ mod library;
 mod problem;
 mod request;
 mod score_file;
+mod search;
 mod security_headers;
 mod totp;
 mod version;
@@ -26,6 +27,7 @@ use application::library::MusicWorkRepository;
 use application::library::score_file::{ScoreFileRepository, ScoreFileStore};
 use application::library::version::VersionRepository;
 use application::readiness::DependencyProbe;
+use application::search::SearchRepository;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
@@ -53,6 +55,7 @@ pub struct AppState {
     pub music_works: Arc<dyn MusicWorkRepository>,
     pub versions: Arc<dyn VersionRepository>,
     pub score_files: Arc<dyn ScoreFileRepository>,
+    pub search: Arc<dyn SearchRepository>,
     pub score_store: Arc<dyn ScoreFileStore>,
     pub identity: Arc<Identity>,
     pub totp: Arc<Totp>,
@@ -181,6 +184,7 @@ fn music_library() -> Router<Arc<AppState>> {
         .route("/api/v1/music-works/{id}/versions", get(version::list))
         .route("/api/v1/versions/{id}", get(version::get).patch(version::update))
         .route("/api/v1/score-files/{id}/content", get(score_file::download))
+        .route("/api/v1/search", get(search::search))
 }
 
 fn timeout(limit: Duration) -> TimeoutLayer {

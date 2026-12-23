@@ -73,7 +73,8 @@ async fn lists_every_migration_before_the_first_run(pool: PgPool) {
             "10_music work details",
             "11_invitation",
             "12_version details",
-            "13_totp",
+            "13_search",
+            "14_totp",
         ]
         .map(str::to_owned)
     );
@@ -112,6 +113,31 @@ async fn the_app_role_reads_and_writes_rows(options: PgPoolOptions, connect: PgC
         .await
         .unwrap();
     app.execute("DELETE FROM music_work").await.unwrap();
+}
+
+/// The writes that waited for the migration run before the app role has its rights on the new table.
+#[sqlx::test(migrations = false)]
+async fn the_app_role_writes_the_library_before_it_has_rights_on_the_search_documents(
+    options: PgPoolOptions,
+    connect: PgConnectOptions,
+) {
+    let (migration, app) = as_deployed(options, &connect).await;
+    migrate(&migration, APP_ROLE).await.unwrap();
+    migration
+        .execute("REVOKE ALL ON search_document, search_source FROM selah_test_app")
+        .await
+        .unwrap();
+    app.execute("INSERT INTO music_work (title) VALUES ('Amazing Grace')")
+        .await
+        .unwrap();
+    app.execute("INSERT INTO version (music_work_id, catalog_number) SELECT id, 1 FROM music_work")
+        .await
+        .unwrap();
+    let documents: i64 = sqlx::query_scalar("SELECT count(*) FROM search_document")
+        .fetch_one(&migration)
+        .await
+        .unwrap();
+    assert_eq!(documents, 2);
 }
 
 #[sqlx::test(migrations = false)]

@@ -22,6 +22,7 @@ use application::library::score_file::{
     ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
 };
 use application::library::version::VersionRepository;
+use application::search::SearchRepository;
 use domain::audit::AuditEvent;
 use domain::identity::{
     Client, CodeChallenge, CodeVerifier, DisplayName, Email, Invitation, InvitationStatus, MailStatus, Member,
@@ -30,6 +31,7 @@ use domain::identity::{
 use domain::library::{
     CatalogNumber, ContentHash, Revision, ScoreFile, ScoreFormat, Version, VersionDetails, VersionKind,
 };
+use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
 use domain::shared::{
     Actor, InvitationId, Locale, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId,
 };
@@ -910,5 +912,48 @@ impl VersionRepository for Scores {
             *self.details.lock().unwrap() = Some((Revision(revision.0 + 1), details.clone()));
             Ok(self.version())
         })
+    }
+}
+
+/// Finds works 1 to 51 for every text. The text is the catalog number of the first one. The texts `down` and `broken`
+/// fail.
+pub struct Found;
+
+fn found(n: u32) -> SearchHit {
+    let version = VersionHit {
+        id: VERSION,
+        catalog_number: 7,
+        kind: "translation".to_owned(),
+        language: Some("zh-Hant".to_owned()),
+        key: None,
+    };
+    SearchHit {
+        key: SearchKey {
+            rank: u8::from(n > 1),
+            work: MusicWorkId::new(Uuid::from_u128(u128::from(n))),
+        },
+        title: format!("Work {n}"),
+        subtitle: None,
+        versions: vec![version],
+    }
+}
+
+impl SearchRepository for Found {
+    fn search<'a>(
+        &'a self,
+        text: &'a SearchText,
+        after: Option<SearchKey>,
+        count: usize,
+    ) -> PortFuture<'a, Vec<SearchHit>> {
+        let hits = (1..=51).map(found);
+        let result = match text.as_str() {
+            "down" => Err(AppError::Unavailable("connection refused".to_owned())),
+            "broken" => Err(AppError::Unexpected("invalid row".to_owned())),
+            _ => Ok(hits
+                .filter(|hit| after.is_none_or(|after| hit.key > after))
+                .take(count)
+                .collect()),
+        };
+        Box::pin(async { result })
     }
 }

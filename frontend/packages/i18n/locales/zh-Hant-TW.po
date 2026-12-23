@@ -892,6 +892,54 @@ msgid "route.notFound.title"
 msgstr "找不到頁面"
 
 #. js-lingui-explicit-id
+msgid "search.empty"
+msgstr "找不到「{text}」"
+
+#. js-lingui-explicit-id
+msgid "search.emptyHint"
+msgstr "試試標題中的其他文字，或輸入編號。"
+
+#. js-lingui-explicit-id
+msgid "search.label"
+msgstr "搜尋曲庫"
+
+#. js-lingui-explicit-id
+msgid "search.loading"
+msgstr "搜尋中…"
+
+#. js-lingui-explicit-id
+msgid "search.loadingMore"
+msgstr "正在載入更多結果…"
+
+#. js-lingui-explicit-id
+msgid "search.noLanguage"
+msgstr "未填寫語言"
+
+#. js-lingui-explicit-id
+msgid "search.offline"
+msgstr "搜尋需要連線。"
+
+#. js-lingui-explicit-id
+msgid "search.placeholder"
+msgstr "標題、副標題或編號"
+
+#. js-lingui-explicit-id
+msgid "search.results"
+msgstr "「{text}」的搜尋結果"
+
+#. js-lingui-explicit-id
+msgid "search.submit"
+msgstr "搜尋"
+
+#. js-lingui-explicit-id
+msgid "search.title"
+msgstr "搜尋"
+
+#. js-lingui-explicit-id
+msgid "search.tooLong"
+msgstr "搜尋的文字最多 200 個字元。"
+
+#. js-lingui-explicit-id
 msgid "settings.locale"
 msgstr "語言"
 

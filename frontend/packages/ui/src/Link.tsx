@@ -1,5 +1,6 @@
 // Based on starters/tailwind/src/Link.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
 // Changed: the `inline`, `plain` and `chip` variants with design tokens only; no className or style.
+import type { ReactElement } from "react";
 import {
   Link as AriaLink,
   type LinkProps as AriaLinkProps,
@@ -15,7 +16,8 @@ export type LinkProps = Pick<
   | "aria-current"
 > &
   Readonly<{
-    children: string;
+    /** The text, or an element that shows only text, such as Highlight. */
+    children: string | Readonly<ReactElement>;
     /**
      * - `inline`: an underlined link in a sentence. Like other links in text, it keeps the line's height
      *   (WCAG 2.5.8 exempts it from the target size).

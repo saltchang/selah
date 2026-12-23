@@ -49,6 +49,7 @@ const show = async ({
     await webApp({
       library: {
         list: () => ok({ items: [], nextCursor: null }),
+        search: unexpected,
         get: unexpected,
         create: unexpected,
         update: unexpected,
