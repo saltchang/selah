@@ -186,8 +186,14 @@ fn member_administration() -> Router<Arc<AppState>> {
 fn music_library() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/v1/music-works", get(library::list).post(library::create))
-        .route("/api/v1/music-works/{id}", get(library::get).patch(library::update))
-        .route("/api/v1/music-works/{id}/versions", get(version::list))
+        .route(
+            "/api/v1/music-works/{id}",
+            get(library::get).patch(library::update).delete(library::remove),
+        )
+        .route(
+            "/api/v1/music-works/{id}/versions",
+            get(version::list).post(version::create),
+        )
         .route("/api/v1/themes", get(link::themes))
         .route(
             "/api/v1/music-works/{id}/themes",
@@ -215,7 +221,10 @@ fn music_library() -> Router<Arc<AppState>> {
             "/api/v1/music-works/{id}/credits/{role}/{person_id}",
             put(person::add_work_credit).delete(person::remove_work_credit),
         )
-        .route("/api/v1/versions/{id}", get(version::get).patch(version::update))
+        .route(
+            "/api/v1/versions/{id}",
+            get(version::get).patch(version::update).delete(version::remove),
+        )
         .route("/api/v1/versions/{id}/credits", get(person::version_credits))
         .route(
             "/api/v1/versions/{id}/credits/{role}/{person_id}",

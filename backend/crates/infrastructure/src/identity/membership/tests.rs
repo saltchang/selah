@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use application::identity::IdentityStore;
 use application::job::{Job, JobQueue};
 

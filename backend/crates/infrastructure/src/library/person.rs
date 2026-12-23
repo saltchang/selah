@@ -1,5 +1,3 @@
-use std::time::SystemTime;
-
 use application::error::{AppError, PortFuture};
 use application::idempotency::IdempotencyKey;
 use application::library::person::PersonRepository;
@@ -13,8 +11,8 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::IDEMPOTENCY_KEY_LIFETIME;
 use crate::audit;
+use crate::idempotency::expired_at;
 use crate::postgres::{limit, port, to_app_error};
 
 pub struct PgPersonRepository {
@@ -73,8 +71,7 @@ impl PgPersonRepository {
         event: AuditEvent,
     ) -> Result<Person, AppError> {
         let member = event.member.map(MemberId::as_uuid);
-        let since = event.occurred_at.checked_sub(IDEMPOTENCY_KEY_LIFETIME);
-        let since = OffsetDateTime::from(since.unwrap_or(SystemTime::UNIX_EPOCH));
+        let since = expired_at(event.occurred_at);
         if let Some(existing) = self.created_with(member, key, since).await? {
             return Ok(existing);
         }

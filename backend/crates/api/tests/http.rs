@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use api::{AppState, SecurityHeaders, router};
 use application::error::{AppError, PortFuture};
-use application::idempotency::IdempotencyKey;
+use application::idempotency::IdempotentRequest;
 use application::library::MusicWorkRepository;
 use application::readiness::{DependencyProbe, ProbeFuture};
 use axum::Router;
@@ -18,7 +18,7 @@ use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use domain::audit::AuditEvent;
-use domain::library::{MusicWork, MusicWorkSummary, Revision, WorkDetails, WorkTitle};
+use domain::library::{MusicWork, MusicWorkSummary, NewMusicWork, Revision, WorkDetails, WorkTitle};
 use domain::shared::MusicWorkId;
 use futures_util::StreamExt;
 use http_body_util::BodyExt;
@@ -64,11 +64,15 @@ impl MusicWorkRepository for NoWorks {
 
     fn create<'a>(
         &'a self,
-        _: &'a WorkTitle,
-        _: Option<&'a IdempotencyKey>,
+        _: &'a NewMusicWork,
+        _: Option<&'a IdempotentRequest>,
         _: AuditEvent,
     ) -> PortFuture<'a, MusicWorkSummary> {
         Box::pin(async { Err(AppError::Unexpected("create ran".to_owned())) })
+    }
+
+    fn delete(&self, _: MusicWorkId, _: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(async { Err(AppError::Unexpected("delete ran".to_owned())) })
     }
 
     fn update<'a>(
@@ -352,10 +356,14 @@ impl MusicWorkRepository for Stuck {
 
     fn create<'a>(
         &'a self,
-        _: &'a WorkTitle,
-        _: Option<&'a IdempotencyKey>,
+        _: &'a NewMusicWork,
+        _: Option<&'a IdempotentRequest>,
         _: AuditEvent,
     ) -> PortFuture<'a, MusicWorkSummary> {
+        Box::pin(std::future::pending())
+    }
+
+    fn delete(&self, _: MusicWorkId, _: AuditEvent) -> PortFuture<'_, ()> {
         Box::pin(std::future::pending())
     }
 

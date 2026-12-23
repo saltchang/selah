@@ -1,17 +1,21 @@
 use std::sync::Mutex;
 
-use domain::library::{Bpm, CatalogNumber, FieldChange, Lyrics, VersionKind};
+use domain::library::{Bpm, CatalogNumber, FieldChange, VersionKind};
 use domain::shared::Role;
 use uuid::Uuid;
 
 use super::*;
-use crate::library::tests::{Fixed, actor, event, library, work};
+use crate::library::tests::{Fixed, actor, event, library, request, work};
 use crate::tests::block_on;
 
-/// One version of work 1, and the updates that the use cases asked for.
+type Created = (MusicWorkId, VersionChange, Option<IdempotentRequest>, AuditEvent);
+
+/// One version of work 1, and the changes that the use cases asked for.
 #[derive(Default)]
 struct OneVersion {
     updates: Mutex<Vec<(VersionId, Revision, VersionDetails, AuditEvent)>>,
+    created: Mutex<Vec<Created>>,
+    deleted: Mutex<Vec<(VersionId, AuditEvent)>>,
 }
 
 fn version() -> Version {
@@ -20,14 +24,8 @@ fn version() -> Version {
         work: work(1).id,
         revision: Revision(3),
         details: VersionDetails {
-            catalog_number: number(7),
-            kind: VersionKind::Translation,
-            language: None,
-            key: None,
-            time_signature: None,
-            bpm: None,
-            copyright: None,
-            lyrics: Lyrics::default(),
+            kind: VersionKind::Arrangement,
+            ..VersionDetails::empty(number(7))
         },
         score_files: Vec::new(),
     }
@@ -46,6 +44,25 @@ impl VersionRepository for OneVersion {
     fn find(&self, id: VersionId) -> PortFuture<'_, Version> {
         let found = (id == version().id).then(version);
         Box::pin(async move { found.ok_or(AppError::NotFound) })
+    }
+
+    fn create<'a>(
+        &'a self,
+        work: MusicWorkId,
+        change: &'a VersionChange,
+        request: Option<&'a IdempotentRequest>,
+        event: AuditEvent,
+    ) -> PortFuture<'a, Version> {
+        self.created
+            .lock()
+            .unwrap()
+            .push((work, change.clone(), request.cloned(), event));
+        Box::pin(async { Ok(version()) })
+    }
+
+    fn delete(&self, id: VersionId, event: AuditEvent) -> PortFuture<'_, ()> {
+        self.deleted.lock().unwrap().push((id, event));
+        Box::pin(async { Ok(()) })
     }
 
     fn update<'a>(
@@ -165,4 +182,50 @@ fn an_update_without_the_role_the_revision_or_the_version_changes_nothing() {
         assert_eq!(update(&versions, role, id, revision, change()), Err(error));
     }
     assert!(versions.updates.lock().unwrap().is_empty());
+}
+
+#[test]
+fn only_administrators_and_editors_create_a_version() {
+    let versions = OneVersion::default();
+    let change = VersionChange {
+        kind: Some(VersionKind::Arrangement),
+        ..VersionChange::default()
+    };
+    let create = |role| {
+        block_on(create_version(
+            &versions,
+            &library(1),
+            &Fixed,
+            &actor(role),
+            work(1).id,
+            &change,
+            Some(&request()),
+        ))
+    };
+    assert_eq!(create(Role::Contributor), Err(AppError::Forbidden));
+    assert_eq!(create(Role::Viewer), Err(AppError::Forbidden));
+    assert_eq!(create(Role::Editor), Ok((version(), work(1))));
+    assert_eq!(
+        *versions.created.lock().unwrap(),
+        vec![(
+            work(1).id,
+            change.clone(),
+            Some(request()),
+            event(AuditAction::VersionCreated)
+        )]
+    );
+}
+
+#[test]
+fn only_an_administrator_deletes_a_version() {
+    let versions = OneVersion::default();
+    let delete = |role| block_on(delete_version(&versions, &Fixed, &actor(role), version().id));
+    for role in [Role::Editor, Role::Contributor, Role::Viewer] {
+        assert_eq!(delete(role), Err(AppError::Forbidden));
+    }
+    assert_eq!(delete(Role::Administrator), Ok(()));
+    assert_eq!(
+        *versions.deleted.lock().unwrap(),
+        vec![(version().id, event(AuditAction::VersionDeleted))]
+    );
 }

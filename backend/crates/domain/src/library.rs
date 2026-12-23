@@ -174,6 +174,14 @@ pub struct WorkChange {
     pub interpretation: FieldChange<Prose>,
 }
 
+/// A music work to create with its first version.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewMusicWork {
+    pub title: WorkTitle,
+    pub details: WorkDetails,
+    pub version: VersionChange,
+}
+
 impl WorkChange {
     /// The title and the details of `work` after the change.
     #[must_use]

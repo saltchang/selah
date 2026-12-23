@@ -1,4 +1,4 @@
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use application::error::{AppError, PortFuture};
 use application::idempotency::IdempotencyKey;
@@ -10,10 +10,10 @@ use sqlx::{PgExecutor, PgPool, PgTransaction};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::idempotency::expired_at;
 use crate::postgres::{limit, port};
 use crate::{audit, job};
 
-const IDEMPOTENCY_KEY_LIFETIME: Duration = Duration::from_hours(24);
 /// The advisory lock that orders the transactions that create or accept an invitation, so an email never has two
 /// pending invitations, or both a member and a new invitation.
 const INVITATION_LOCK: i64 = 2;
@@ -264,10 +264,6 @@ async fn created_with(
     event: AuditEvent,
 ) -> Result<Option<InvitationRow>, sqlx::Error> {
     let Some(key) = key else { return Ok(None) };
-    let since = event
-        .occurred_at
-        .checked_sub(IDEMPOTENCY_KEY_LIFETIME)
-        .unwrap_or(SystemTime::UNIX_EPOCH);
     sqlx::query_as!(
         InvitationRow,
         "SELECT id, email, role, status, expires_at, mail
@@ -275,7 +271,7 @@ async fn created_with(
          WHERE member_id = $1 AND key = $2 AND created_at > $3",
         event.member.map(MemberId::as_uuid),
         key.as_str(),
-        OffsetDateTime::from(since),
+        expired_at(event.occurred_at),
     )
     .fetch_optional(executor)
     .await

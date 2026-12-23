@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH library AS (DELETE FROM idempotency_key WHERE created_at <= $1 RETURNING 1),\n                person AS (DELETE FROM person_idempotency_key WHERE created_at <= $1 RETURNING 1),\n                invitation AS (DELETE FROM invitation_idempotency_key WHERE created_at <= $1 RETURNING 1)\n           SELECT (SELECT count(*) FROM library) + (SELECT count(*) FROM person)\n                + (SELECT count(*) FROM invitation) AS \"deleted!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "deleted!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fc3b9a4f599f1cf47070748c718ffcd9fb472e0cf968f21f67c5e02b37dcfcde"
+}
