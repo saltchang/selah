@@ -6,7 +6,7 @@
 
 - `music-work-changes.create`：作品列表頁的「新增作品」表單建立一件作品。頁面寫出「已新增「<標題>」。」，並把作品列在「在這個頁面新增的作品」。
 - `music-work-changes.edit`：成員在作品詳情改標題並按「儲存」後，作品列表與「在這個頁面新增的作品」顯示新的標題。
-- `music-work-changes.first-version`：`POST /api/v1/music-works` 回 `201`、`ETag` 與 `Location`，並建立作品的第一個版本。版本的編號是建立前最大的編號加 1。
+- `music-work-changes.first-version`：`POST /api/v1/music-works` 回 `201`、`ETag` 與 `Location`，並建立作品的第一個版本。版本的編號是建立前最大的編號加 1。編號 2,147,483,647 已被使用時，版本的編號是較小的未使用編號。
 - `music-work-changes.read`：`GET /api/v1/music-works/<id>` 回 `200`、`ETag` 與這件作品。沒有作品有這個 ID 時回 `404`。`Location` 指向這個網址。
 - `music-work-changes.concurrency`：`PATCH /api/v1/music-works/<id>` 沒有 `If-Match` 時回 `428`；`If-Match` 不是目前的 revision 時回 `412`。Web client 收到 `412` 時請成員重新載入。重新載入後，作品詳情與「在這個頁面新增的作品」顯示其他人的修改，成員可以再修改並儲存。
 - `music-work-changes.idempotency`：同一位成員在 24 小時內以同一個 `Idempotency-Key` 重送建立的請求時，server 回同一件作品，不建立第二件。

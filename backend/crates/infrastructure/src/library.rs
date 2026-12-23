@@ -225,9 +225,16 @@ async fn insert_work(
     sqlx::query!("SELECT pg_advisory_xact_lock($1)", CATALOG_NUMBER_LOCK)
         .execute(&mut **transaction)
         .await?;
+    // The largest number plus 1. An editor may have used the largest `integer`, so then the next lower free number.
     sqlx::query!(
         "INSERT INTO version (music_work_id, catalog_number)
-         SELECT $1, coalesce(max(catalog_number), 0) + 1 FROM version",
+         SELECT $1, coalesce(
+             (SELECT v.catalog_number + 1 FROM version v
+              WHERE v.catalog_number < 2147483647
+                  AND NOT EXISTS (SELECT 1 FROM version n WHERE n.catalog_number = v.catalog_number + 1)
+              ORDER BY v.catalog_number DESC
+              LIMIT 1),
+             1)",
         id,
     )
     .execute(&mut **transaction)

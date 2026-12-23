@@ -396,7 +396,7 @@ export interface paths {
         put?: never;
         /**
          * Create a music work
-         * @description Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.
+         * @description Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. When 2147483647 is taken, the catalog number is a lower free number. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.
          */
         post: operations["createMusicWork"];
         delete?: never;
