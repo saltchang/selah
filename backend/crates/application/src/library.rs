@@ -1,5 +1,5 @@
 use domain::audit::{AuditAction, AuditEvent};
-use domain::library::{MusicWorkSummary, Revision, WorkTitle};
+use domain::library::{MusicWork, MusicWorkSummary, Revision, WorkChange, WorkDetails, WorkTitle};
 use domain::shared::{Actor, MusicWorkId, Role};
 
 use crate::clock::Clock;
@@ -13,7 +13,7 @@ pub trait MusicWorkRepository: Send + Sync {
     /// Up to `count` works in ID order, starting after the work `after`.
     fn list(&self, after: Option<MusicWorkId>, count: usize) -> PortFuture<'_, Vec<MusicWorkSummary>>;
     /// The work with the ID. Fails with `AppError::NotFound` when no work has the ID.
-    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary>;
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWork>;
     /// Stores a work with the title and its first version, whose catalog number is the largest one plus 1. When the
     /// event's member created a work with `key` in the last 24 hours, stores nothing and resolves to that work.
     fn create<'a>(
@@ -22,7 +22,7 @@ pub trait MusicWorkRepository: Send + Sync {
         key: Option<&'a IdempotencyKey>,
         event: AuditEvent,
     ) -> PortFuture<'a, MusicWorkSummary>;
-    /// Sets the title of the work and adds 1 to its revision, when `revision` is its current revision.
+    /// Sets the title and the details of the work and adds 1 to its revision, when `revision` is its current revision.
     ///
     /// Fails with `AppError::NotFound` when no work has the ID, and `AppError::PreconditionFailed` when the revision
     /// is not the current one.
@@ -31,8 +31,9 @@ pub trait MusicWorkRepository: Send + Sync {
         id: MusicWorkId,
         revision: Revision,
         title: &'a WorkTitle,
+        details: &'a WorkDetails,
         event: AuditEvent,
-    ) -> PortFuture<'a, MusicWorkSummary>;
+    ) -> PortFuture<'a, MusicWork>;
 }
 
 pub mod score_file;
@@ -60,10 +61,7 @@ pub async fn list_music_works(
 /// # Errors
 ///
 /// Returns `AppError::NotFound` when no work has the ID, or the repository's error.
-pub async fn get_music_work(
-    repository: &dyn MusicWorkRepository,
-    id: MusicWorkId,
-) -> Result<MusicWorkSummary, AppError> {
+pub async fn get_music_work(repository: &dyn MusicWorkRepository, id: MusicWorkId) -> Result<MusicWork, AppError> {
     repository.find(id).await
 }
 
@@ -83,7 +81,7 @@ pub async fn create_music_work(
     repository.create(title, key, event).await
 }
 
-/// Changes the title of the music work at `revision`.
+/// Changes the fields that `change` names in the music work at `revision`.
 ///
 /// # Errors
 ///
@@ -95,10 +93,15 @@ pub async fn update_music_work(
     actor: &Actor,
     id: MusicWorkId,
     revision: Revision,
-    title: &WorkTitle,
-) -> Result<MusicWorkSummary, AppError> {
+    change: WorkChange,
+) -> Result<MusicWork, AppError> {
     let event = edit(actor, AuditAction::MusicWorkUpdated, clock)?;
-    repository.update(id, revision, title, event).await
+    let current = repository.find(id).await?;
+    if current.summary.revision != revision {
+        return Err(AppError::PreconditionFailed);
+    }
+    let (title, details) = change.apply(current);
+    repository.update(id, revision, &title, &details, event).await
 }
 
 fn edit(actor: &Actor, action: AuditAction, clock: &dyn Clock) -> Result<AuditEvent, AppError> {

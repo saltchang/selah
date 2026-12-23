@@ -18,7 +18,7 @@ use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use domain::audit::AuditEvent;
-use domain::library::{MusicWorkSummary, Revision, WorkTitle};
+use domain::library::{MusicWork, MusicWorkSummary, Revision, WorkDetails, WorkTitle};
 use domain::shared::MusicWorkId;
 use futures_util::StreamExt;
 use http_body_util::BodyExt;
@@ -58,7 +58,7 @@ impl MusicWorkRepository for NoWorks {
         Box::pin(async { Ok(Vec::new()) })
     }
 
-    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWork> {
         Box::pin(async { Err(AppError::NotFound) })
     }
 
@@ -76,8 +76,9 @@ impl MusicWorkRepository for NoWorks {
         _: MusicWorkId,
         _: Revision,
         _: &'a WorkTitle,
+        _: &'a WorkDetails,
         _: AuditEvent,
-    ) -> PortFuture<'a, MusicWorkSummary> {
+    ) -> PortFuture<'a, MusicWork> {
         Box::pin(async { Err(AppError::Unexpected("update ran".to_owned())) })
     }
 }
@@ -137,6 +138,7 @@ async fn signed_in_as(
         score_files: scores.clone(),
         score_store: scores,
         identity,
+        membership: common::membership(members),
         google: None,
         sign_in_links: None,
         clock: members.clone(),
@@ -339,7 +341,7 @@ impl MusicWorkRepository for Stuck {
         Box::pin(std::future::pending())
     }
 
-    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWork> {
         Box::pin(std::future::pending())
     }
 
@@ -357,8 +359,9 @@ impl MusicWorkRepository for Stuck {
         _: MusicWorkId,
         _: Revision,
         _: &'a WorkTitle,
+        _: &'a WorkDetails,
         _: AuditEvent,
-    ) -> PortFuture<'a, MusicWorkSummary> {
+    ) -> PortFuture<'a, MusicWork> {
         Box::pin(std::future::pending())
     }
 }
@@ -500,6 +503,7 @@ async fn score_store_down() -> (axum::Router, String) {
         score_files: scores.clone(),
         score_store: scores,
         identity,
+        membership: common::membership(&members),
         google: None,
         sign_in_links: None,
         clock: members,
@@ -646,6 +650,11 @@ fn request_from(peer: [u8; 4], forwarded: &str, path: &str, n: usize) -> Request
             r#"{{"email":"member{n}@example.org","password":"{}"}}"#,
             common::PASSWORD
         ),
+        "/api/v1/held-invitation" => format!(r#"{{"token":"{n:064x}"}}"#),
+        "/api/v1/invitation-acceptances" => format!(
+            r#"{{"token":"{n:064x}","display_name":"Member","password":"{}"}}"#,
+            common::PASSWORD
+        ),
         _ => format!(r#"{{"email":"member{n}@example.org"}}"#),
     };
     let request = builder
@@ -705,6 +714,18 @@ async fn the_21st_sign_in_link_request_of_a_client_in_an_hour_is_rate_limited_an
     let (statuses, members) = from_one_client_then_another("/api/v1/sign-in-links").await;
     assert_eq!(statuses, twenty_then(202));
     assert_eq!(members.started_attempts().1, 21);
+}
+
+#[tokio::test]
+async fn the_21st_request_of_a_client_in_a_minute_for_the_invitation_of_a_link_is_rate_limited() {
+    let (statuses, _) = from_one_client_then_another("/api/v1/held-invitation").await;
+    assert_eq!(statuses, twenty_then(404));
+}
+
+#[tokio::test]
+async fn the_21st_acceptance_of_a_client_in_a_minute_is_rate_limited() {
+    let (statuses, _) = from_one_client_then_another("/api/v1/invitation-acceptances").await;
+    assert_eq!(statuses, twenty_then(404));
 }
 
 #[tokio::test]

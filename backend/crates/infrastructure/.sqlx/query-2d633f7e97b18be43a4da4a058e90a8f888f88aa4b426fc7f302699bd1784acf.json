@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE job SET tries = tries + 1, run_at = $2\n             WHERE id = (\n                 SELECT id FROM job WHERE status = 'pending' AND run_at <= $1\n                 ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED\n             )\n             RETURNING id, kind, sign_in_attempt_id, tries",
+  "query": "UPDATE job SET tries = tries + 1, run_at = $2\n             WHERE id = (\n                 SELECT id FROM job WHERE status = 'pending' AND run_at <= $1\n                 ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED\n             )\n             RETURNING id, kind, sign_in_attempt_id, invitation_id, tries",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "invitation_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "invitation_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "tries",
         "type_info": "Int4",
         "origin": {
@@ -58,8 +69,9 @@
       false,
       false,
       true,
+      true,
       false
     ]
   },
-  "hash": "2fdfd682db353f566e42a0afd511f304fb8dbeb7737b65b91bb2a26e57261f5d"
+  "hash": "2d633f7e97b18be43a4da4a058e90a8f888f88aa4b426fc7f302699bd1784acf"
 }

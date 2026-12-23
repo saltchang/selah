@@ -1,6 +1,11 @@
 use std::sync::Mutex;
 
+use domain::audit::AuditEvent;
+use domain::identity::{INVITATION_LIFETIME, MailStatus};
+use domain::shared::Role;
+
 use super::*;
+use crate::identity::membership::NewInvitation;
 use crate::identity::tests::{InMemory, MINUTE, email, member_id, with_admin};
 use crate::tests::block_on;
 
@@ -25,6 +30,7 @@ impl FakeGoogle {
             subject: SUBJECT.to_owned(),
             email: Some(email.to_owned()),
             email_verified: true,
+            name: Some("Google Name".to_owned()),
             hosted_domain: Some("example.org".to_owned()),
             nonce: None,
         });
@@ -69,6 +75,7 @@ fn sign_in_with(google: FakeGoogle) -> (ProviderSignIn, Arc<InMemory>, Arc<FakeG
     let sign_in = ProviderSignIn::new(
         Provider::Google,
         google.clone(),
+        ports.clone(),
         ports.clone(),
         ports.clone(),
         ports.clone(),
@@ -159,6 +166,78 @@ fn an_unknown_email_signs_in_no_one_and_creates_no_member() {
     assert_eq!(ports.events()[2..], [(None, AuditAction::SignInFailed)]);
 }
 
+fn invite(ports: &InMemory, email: &str) {
+    let email = Email::parse(email).unwrap();
+    let invitation = NewInvitation {
+        email: &email,
+        role: Role::Editor,
+        expires_at: ports.now() + INVITATION_LIFETIME,
+        mail: MailStatus::NotSent,
+    };
+    let event = AuditEvent {
+        member: Some(member_id(0)),
+        action: AuditAction::InvitationCreated,
+        occurred_at: ports.now(),
+    };
+    block_on(ports.invite(invitation, None, event)).unwrap();
+}
+
+#[test]
+fn an_invited_person_who_signs_in_with_google_becomes_a_member_with_the_invited_role() {
+    let (sign_in, ports, _) = sign_in_with(FakeGoogle::answering("guest@example.org"));
+    invite(&ports, "guest@example.org");
+
+    for _ in 0..2 {
+        let session = finish(&sign_in, &block_on(sign_in.start()).unwrap()).unwrap();
+        assert_eq!(member_of(&ports, &session), member_id(1));
+    }
+
+    let name = DisplayName::parse("Google Name").ok();
+    let state = ports.state.lock().unwrap();
+    assert_eq!(state.accepted, [(member_id(1), name, Role::Editor)]);
+    assert_eq!(state.members[1].1, None);
+    drop(state);
+    assert_eq!(
+        ports.events()[3..],
+        [
+            (Some(member_id(1)), AuditAction::InvitationAccepted),
+            (Some(member_id(1)), AuditAction::ExternalIdentityLinked),
+            (Some(member_id(1)), AuditAction::SignInSucceeded),
+            (Some(member_id(1)), AuditAction::SignInSucceeded),
+        ]
+    );
+}
+
+#[test]
+fn an_invited_person_whose_google_name_is_missing_or_invalid_joins_without_a_name() {
+    for name in [None, Some("x".repeat(101))] {
+        let (sign_in, ports, google) = sign_in_with(FakeGoogle::answering("guest@example.org"));
+        invite(&ports, "guest@example.org");
+        google.change(|account| account.name = name);
+
+        finish(&sign_in, &block_on(sign_in.start()).unwrap()).unwrap();
+
+        assert_eq!(ports.state.lock().unwrap().accepted[0].1, None);
+    }
+}
+
+#[test]
+fn a_google_account_with_another_email_or_an_expired_or_unproven_one_accepts_no_invitation() {
+    let cases: [fn(&InMemory, &FakeGoogle); 3] = [
+        |_, google| google.change(|account| account.email = Some("other@example.org".to_owned())),
+        |_, google| google.change(|account| account.hosted_domain = None),
+        |ports, _| ports.advance(INVITATION_LIFETIME),
+    ];
+    for prepare in cases {
+        let (sign_in, ports, google) = sign_in_with(FakeGoogle::answering("guest@example.org"));
+        invite(&ports, "guest@example.org");
+        prepare(&ports, &google);
+        let result = finish(&sign_in, &block_on(sign_in.start()).unwrap());
+        assert_fails_without_a_session(&sign_in, &ports, result);
+        assert_eq!(ports.state.lock().unwrap().accepted.len(), 0);
+    }
+}
+
 #[test]
 fn an_unverified_or_missing_or_invalid_email_signs_in_no_one() {
     let changes: [fn(&mut ProviderAccount); 3] = [
@@ -201,6 +280,7 @@ fn a_recovered_administrator_no_longer_signs_in_with_the_linked_account() {
     let sign_in = ProviderSignIn::new(
         Provider::Google,
         google.clone(),
+        ports.clone(),
         ports.clone(),
         ports.clone(),
         ports.clone(),

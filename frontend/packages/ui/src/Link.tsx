@@ -7,7 +7,12 @@ import {
 
 export type LinkProps = Pick<
   AriaLinkProps,
-  "href" | "download" | "onPress" | "isDisabled" | "aria-current"
+  | "href"
+  | "routerOptions"
+  | "download"
+  | "onPress"
+  | "isDisabled"
+  | "aria-current"
 > &
   Readonly<{
     children: string;

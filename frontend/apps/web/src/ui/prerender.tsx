@@ -20,12 +20,27 @@ export const renderSignInPage = async (
       get: unused,
       create: unused,
       update: unused,
+      role: unused,
       scoreFiles: { versions: unused, upload: unused, read: unused },
       offline: {
         save: unused,
         works: unused,
         scoreFiles: { versions: unused, upload: null, read: unused },
       },
+    },
+    membership: {
+      members: {
+        members: unused,
+        invitations: unused,
+        invite: unused,
+        revoke: unused,
+        resend: unused,
+        createLink: unused,
+        heldInvitation: unused,
+        accept: unused,
+      },
+      copy: unused,
+      invitationToken: null,
     },
     identity: {
       setPassword: unused,

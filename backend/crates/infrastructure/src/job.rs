@@ -2,7 +2,7 @@ use std::time::SystemTime;
 
 use application::error::{AppError, PortFuture};
 use application::job::{ClaimedJob, Job, JobQueue};
-use domain::shared::{JobId, SignInAttemptId};
+use domain::shared::{InvitationId, JobId, SignInAttemptId};
 use sqlx::{PgExecutor, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -10,6 +10,7 @@ use uuid::Uuid;
 use crate::postgres::{port, to_app_error};
 
 const SEND_SIGN_IN_LINK: &str = "send_sign_in_link";
+const SEND_INVITATION: &str = "send_invitation";
 
 /// Queues the job that sends the attempt's sign-in link. A store passes its transaction, so the job commits with
 /// the change.
@@ -21,6 +22,21 @@ pub(crate) async fn queue_sign_in_link(
         "INSERT INTO job (kind, sign_in_attempt_id) VALUES ($1, $2)",
         SEND_SIGN_IN_LINK,
         attempt.as_uuid(),
+    )
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
+/// Queues the job that mails a link of the invitation, in the transaction of the store that calls it.
+pub(crate) async fn queue_invitation(
+    executor: impl PgExecutor<'_>,
+    invitation: InvitationId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO job (kind, invitation_id) VALUES ($1, $2)",
+        SEND_INVITATION,
+        invitation.as_uuid(),
     )
     .execute(executor)
     .await?;
@@ -44,7 +60,7 @@ impl PgJobQueue {
                  SELECT id FROM job WHERE status = 'pending' AND run_at <= $1
                  ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
              )
-             RETURNING id, kind, sign_in_attempt_id, tries",
+             RETURNING id, kind, sign_in_attempt_id, invitation_id, tries",
             OffsetDateTime::from(now),
             OffsetDateTime::from(lease_until),
         )
@@ -52,7 +68,7 @@ impl PgJobQueue {
         .await
         .map_err(|error| to_app_error(&error))?;
         let Some(row) = row else { return Ok(None) };
-        let job = job_of(&row.kind, row.sign_in_attempt_id)?;
+        let job = job_of(&row.kind, row.sign_in_attempt_id, row.invitation_id)?;
         let tries = u32::try_from(row.tries).map_err(|error| AppError::Unexpected(error.to_string()))?;
         Ok(Some(ClaimedJob {
             id: JobId::new(row.id),
@@ -92,9 +108,10 @@ impl PgJobQueue {
     }
 }
 
-fn job_of(kind: &str, sign_in_attempt: Option<Uuid>) -> Result<Job, AppError> {
-    match (kind, sign_in_attempt) {
-        (SEND_SIGN_IN_LINK, Some(attempt)) => Ok(Job::SendSignInLink(SignInAttemptId::new(attempt))),
+fn job_of(kind: &str, sign_in_attempt: Option<Uuid>, invitation: Option<Uuid>) -> Result<Job, AppError> {
+    match (kind, sign_in_attempt, invitation) {
+        (SEND_SIGN_IN_LINK, Some(attempt), None) => Ok(Job::SendSignInLink(SignInAttemptId::new(attempt))),
+        (SEND_INVITATION, None, Some(invitation)) => Ok(Job::SendInvitation(InvitationId::new(invitation))),
         _ => Err(AppError::Unexpected(format!("a job of an unknown kind: {kind}"))),
     }
 }

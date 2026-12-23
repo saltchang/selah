@@ -19,7 +19,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, header};
 use domain::audit::AuditEvent;
-use domain::library::{MusicWorkSummary, Revision, WorkTitle};
+use domain::library::{MusicWork, MusicWorkSummary, Revision, Subtitle, WorkDetails, WorkTitle};
 use domain::shared::MusicWorkId;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -57,16 +57,25 @@ fn work(n: u32) -> MusicWorkSummary {
 }
 
 impl Works {
-    /// Work 1 with `title`, after the change from `revision`, when the works hold work 1 at revision 1.
-    fn change(&self, id: MusicWorkId, revision: Revision, title: &WorkTitle) -> Result<MusicWorkSummary, AppError> {
+    /// Work 1 with `title` and `details`, after the change from `revision`, when the works hold work 1 at revision 1.
+    fn change(
+        &self,
+        id: MusicWorkId,
+        revision: Revision,
+        title: &WorkTitle,
+        details: &WorkDetails,
+    ) -> Result<MusicWork, AppError> {
         match self {
             Self::Failing(error) => Err(error()),
             Self::Count(total) if *total == 0 || id != work(1).id => Err(AppError::NotFound),
             Self::Count(_) if revision != Revision(1) => Err(AppError::PreconditionFailed),
-            Self::Count(_) => Ok(MusicWorkSummary {
-                title: title.clone(),
-                revision: Revision(2),
-                ..work(1)
+            Self::Count(_) => Ok(MusicWork {
+                summary: MusicWorkSummary {
+                    title: title.clone(),
+                    revision: Revision(2),
+                    ..work(1)
+                },
+                details: details.clone(),
             }),
         }
     }
@@ -85,12 +94,19 @@ impl MusicWorkRepository for Works {
         Box::pin(async { result })
     }
 
-    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWork> {
         let result = match self {
             Self::Failing(error) => Err(error()),
             Self::Count(total) => (1..=*total)
                 .map(work)
                 .find(|work| work.id == id)
+                .map(|summary| MusicWork {
+                    summary,
+                    details: WorkDetails {
+                        subtitle: Subtitle::parse("Subtitle").ok(),
+                        ..WorkDetails::default()
+                    },
+                })
                 .ok_or(AppError::NotFound),
         };
         Box::pin(async { result })
@@ -118,9 +134,10 @@ impl MusicWorkRepository for Works {
         id: MusicWorkId,
         revision: Revision,
         title: &'a WorkTitle,
+        details: &'a WorkDetails,
         _: AuditEvent,
-    ) -> PortFuture<'a, MusicWorkSummary> {
-        let result = self.change(id, revision, title);
+    ) -> PortFuture<'a, MusicWork> {
+        let result = self.change(id, revision, title, details);
         Box::pin(async { result })
     }
 }
@@ -146,6 +163,7 @@ fn app(
         score_files: scores.clone(),
         score_store: scores.clone(),
         identity: identity.clone(),
+        membership: common::membership(members),
         google,
         sign_in_links,
         clock: members.clone(),
@@ -637,6 +655,8 @@ async fn creates_and_updates_a_music_work(checker: &mut Checker) {
         (200, &json!("Two"), &json!(2))
     );
     assert_eq!(headers[header::ETAG], "\"2\"");
+    assert_eq!(updated["subtitle"], json!("Subtitle"));
+    changes_the_details_of_a_music_work(checker, update).await;
     for (if_match, expected) in [(None, 428), (Some("\"2\""), 412), (Some("W/\"1\""), 412)] {
         let headers: Vec<_> = [Some(merge_patch), if_match.map(|value| ("if-match", value))]
             .into_iter()
@@ -655,6 +675,200 @@ async fn creates_and_updates_a_music_work(checker: &mut Checker) {
     assert_eq!((status, &read["revision"]), (200, &json!(1)));
     assert_eq!(checker.get(Works::Count(0), one, &path).await.0, 404);
     assert_eq!(checker.get(Works::Count(0), one, &format!("{list}/x")).await.0, 404);
+}
+
+const INVITATIONS: &str = "/api/v1/invitations";
+const HELD: &str = "/api/v1/held-invitation";
+const ACCEPT: &str = "/api/v1/invitation-acceptances";
+
+impl Checker {
+    /// Sends the `POST` of `/api/v1/invitations/{id}/<action>`.
+    async fn change_invitation(&mut self, id: &str, action: &str) -> (u16, Value) {
+        let template = format!("{INVITATIONS}/{{id}}/{action}");
+        let path = format!("{INVITATIONS}/{id}/{action}");
+        let (status, body, _) = self.write(Works::Count(0), ("POST", &template, &path), &[], "").await;
+        (status, body)
+    }
+}
+
+/// Calls the operations of members and invitations as an administrator, with each status that only they return.
+async fn invites_a_member(checker: &mut Checker) {
+    let members = "/api/v1/members";
+    let (status, listed) = checker.get(Works::Count(0), members, members).await;
+    assert_eq!(status, 200);
+    let member = &listed["items"][0];
+    assert_eq!(
+        (&member["email"], &member["role"], &member["status"]),
+        (&json!(common::EMAIL), &json!("administrator"), &json!("active"))
+    );
+    let invalid = format!("{members}?limit=0");
+    assert_eq!(checker.get(Works::Count(0), members, &invalid).await.0, 422);
+
+    let new = json!({ "email": "new@example.org", "role": "editor" });
+    let (status, invited, _) = checker.post(INVITATIONS, &new).await;
+    assert_eq!(status, 201);
+    assert_eq!(
+        invited,
+        json!({
+            "id": Uuid::from_u128(1),
+            "email": "new@example.org",
+            "role": "editor",
+            "status": "pending",
+            "expires_at": "1971-01-08T00:00:00Z",
+            "mail": "queued",
+        })
+    );
+    let taken = json!({ "email": common::EMAIL, "role": "viewer" });
+    let (status, conflict, _) = checker.post(INVITATIONS, &taken).await;
+    assert_eq!((status, &conflict["type"]), (409, &json!("/problems/conflict")));
+    let (status, invalid, _) = checker
+        .post(INVITATIONS, &json!({ "email": "x", "role": "owner" }))
+        .await;
+    assert_eq!(
+        (status, &invalid["errors"]),
+        (
+            422,
+            &json!([
+                { "pointer": "/email", "code": "invalid" },
+                { "pointer": "/role", "code": "invalid" },
+            ])
+        )
+    );
+
+    let other = json!({ "email": "other@example.org", "role": "viewer" });
+    assert_eq!(checker.post(INVITATIONS, &other).await.0, 201);
+    let (status, first) = checker
+        .get(Works::Count(0), INVITATIONS, &format!("{INVITATIONS}?limit=1"))
+        .await;
+    assert_eq!(
+        (status, &first["items"][0]["email"]),
+        (200, &json!("other@example.org"))
+    );
+    let cursor = first["next_cursor"].as_str().unwrap();
+    let (_, second) = checker
+        .get(Works::Count(0), INVITATIONS, &format!("{INVITATIONS}?cursor={cursor}"))
+        .await;
+    assert_eq!(
+        (&second["items"], &second["next_cursor"]),
+        (&json!([invited]), &Value::Null)
+    );
+}
+
+/// Calls the operations of the invitation `1` and of its link until the invitation is accepted.
+async fn accepts_an_invitation(checker: &mut Checker) {
+    let id = Uuid::from_u128(1).to_string();
+    assert_eq!(checker.change_invitation(&id, "mail").await.0, 204);
+    let (status, link) = checker.change_invitation(&id, "link").await;
+    assert_eq!(status, 201);
+
+    let cookie = std::mem::take(&mut checker.cookie);
+    let (status, held, _) = checker.post(HELD, &link).await;
+    assert_eq!(
+        (status, held),
+        (200, json!({ "email": "new@example.org", "status": "pending" }))
+    );
+    assert_eq!(checker.post(HELD, &json!({ "token": "x" })).await.0, 422);
+    assert_eq!(checker.post(HELD, &json!({ "token": "f".repeat(64) })).await.0, 404);
+
+    let acceptance = json!({ "token": link["token"], "display_name": "New", "password": common::PASSWORD });
+    let (status, invalid, _) = checker
+        .post(
+            ACCEPT,
+            &json!({ "token": "x", "display_name": " ", "password": "short" }),
+        )
+        .await;
+    assert_eq!(
+        (status, &invalid["errors"]),
+        (
+            422,
+            &json!([
+                { "pointer": "/token", "code": "invalid" },
+                { "pointer": "/display_name", "code": "invalid" },
+                { "pointer": "/password", "code": "invalid" },
+            ])
+        )
+    );
+    assert_eq!(checker.post(ACCEPT, &acceptance).await.0, 204);
+    assert_eq!(checker.post(ACCEPT, &acceptance).await.0, 404);
+    assert_eq!(checker.post(HELD, &link).await.1["status"], json!("accepted"));
+    checker.cookie = cookie;
+}
+
+/// Revokes the invitation `2`, and then calls each change of it and of an unknown invitation.
+async fn revokes_an_invitation(checker: &mut Checker) {
+    let other = Uuid::from_u128(2).to_string();
+    assert_eq!(checker.change_invitation(&other, "revocation").await.0, 204);
+    for action in ["revocation", "mail", "link"] {
+        assert_eq!(checker.change_invitation(&other, action).await.0, 404, "{action}");
+        assert_eq!(checker.change_invitation("x", action).await.0, 404, "{action}");
+    }
+}
+
+/// Calls the operations of members and invitations as a viewer.
+async fn hides_invitations_from_a_viewer(checker: &mut Checker) {
+    let members = "/api/v1/members";
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    let (status, listed) = checker.get(Works::Count(0), members, members).await;
+    assert_eq!((status, &listed["items"][0]["email"]), (200, &Value::Null));
+    assert_eq!(checker.get(Works::Count(0), INVITATIONS, INVITATIONS).await.0, 404);
+    let new = json!({ "email": "third@example.org", "role": "viewer" });
+    assert_eq!(checker.post(INVITATIONS, &new).await.0, 403);
+    for action in ["revocation", "mail", "link"] {
+        let id = Uuid::from_u128(1).to_string();
+        assert_eq!(checker.change_invitation(&id, action).await.0, 404, "{action}");
+    }
+    checker.members.viewer.store(false, Ordering::Relaxed);
+}
+
+/// Calls `updateMusicWork` with each detail set, cleared and invalid, and as a viewer.
+async fn changes_the_details_of_a_music_work(checker: &mut Checker, update: (&str, &str, &str)) {
+    let headers = [("content-type", "application/merge-patch+json"), ("if-match", "\"1\"")];
+    let details = json!({
+        "subtitle": "Cafe\u{301}", "year": 1779, "background": "<b>One</b>\n\nTwo", "interpretation": "Three",
+    });
+    let (status, updated, _) = checker
+        .write(Works::Count(1), update, &headers, &details.to_string())
+        .await;
+    assert_eq!((status, &updated["title"]), (200, &json!("Work 1")));
+    assert_eq!(updated["subtitle"], json!("Caf\u{e9}"));
+    for field in ["year", "background", "interpretation"] {
+        assert_eq!(updated[field], details[field]);
+    }
+    let (status, cleared, _) = checker
+        .write(Works::Count(1), update, &headers, r#"{"subtitle":null}"#)
+        .await;
+    assert_eq!((status, &cleared["subtitle"]), (200, &Value::Null));
+
+    let long = "恩".repeat(10_001);
+    let invalid = json!({
+        "title": null, "subtitle": "恩".repeat(201), "year": 10_000, "background": long, "interpretation": long,
+    });
+    let (status, problem, _) = checker
+        .write(Works::Count(1), update, &headers, &invalid.to_string())
+        .await;
+    let errors = ["/title", "/subtitle", "/year", "/background", "/interpretation"]
+        .map(|pointer| json!({ "pointer": pointer, "code": "invalid" }));
+    assert_eq!((status, &problem["errors"]), (422, &json!(errors)));
+    let (status, ..) = checker
+        .write(Works::Count(1), update, &headers, r#"{"year":"1779"}"#)
+        .await;
+    assert_eq!(status, 422);
+
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    let (status, ..) = checker
+        .write(Works::Count(1), update, &headers, r#"{"year":1779}"#)
+        .await;
+    assert_eq!(status, 403);
+    let me = "/api/v1/me";
+    assert_eq!(
+        checker.get(Works::Count(0), me, me).await,
+        (200, json!({ "role": "viewer" }))
+    );
+    checker.members.viewer.store(false, Ordering::Relaxed);
+    assert_eq!(
+        checker.get(Works::Count(0), me, me).await,
+        (200, json!({ "role": "administrator" }))
+    );
 }
 
 const UPLOAD: &str = "/api/v1/versions/{id}/score-files/{score_type}";
@@ -772,6 +986,10 @@ async fn every_operation_conforms_to_the_contract() {
     signs_in_to_the_app_with_a_link(&mut checker).await;
     signs_in_with_a_link(&mut checker).await;
     creates_and_updates_a_music_work(&mut checker).await;
+    invites_a_member(&mut checker).await;
+    accepts_an_invitation(&mut checker).await;
+    revokes_an_invitation(&mut checker).await;
+    hides_invitations_from_a_viewer(&mut checker).await;
     lists_versions(&mut checker).await;
     let content = uploads_a_score_file(&mut checker).await;
     downloads_a_score_file(&mut checker, &content).await;

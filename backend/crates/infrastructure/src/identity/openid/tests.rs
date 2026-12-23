@@ -107,7 +107,7 @@ async fn start_fake() -> (OpenIdClient, Arc<Mutex<Answer>>) {
         discovered_issuer: None,
         claims: json!({
             "iss": issuer, "aud": CLIENT_ID, "sub": "subject", "exp": now() + 300, "iat": now(),
-            "email": "member@example.org", "email_verified": true, "hd": "example.org", "nonce": "nonce",
+            "email": "member@example.org", "email_verified": true, "name": "Member", "hd": "example.org", "nonce": "nonce",
         }),
         key: &GOOGLE_KEY,
         token_status: StatusCode::OK,
@@ -150,7 +150,7 @@ async fn the_authorization_url_asks_for_a_code_with_pkce_state_and_nonce() {
             pair("response_type", "code"),
             pair("client_id", CLIENT_ID),
             pair("redirect_uri", REDIRECT_URI),
-            pair("scope", "openid email"),
+            pair("scope", "openid email profile"),
             pair("state", "state"),
             pair("nonce", "nonce"),
             pair("code_challenge", &challenge(&verifier())),
@@ -177,6 +177,7 @@ async fn a_valid_id_token_gives_the_account() {
             subject: "subject".to_owned(),
             email: Some("member@example.org".to_owned()),
             email_verified: true,
+            name: Some("Member".to_owned()),
             hosted_domain: Some("example.org".to_owned()),
             nonce: Some("nonce".to_owned()),
         })

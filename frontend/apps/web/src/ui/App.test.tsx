@@ -15,7 +15,9 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { IdentityActions } from "./routes";
 import type { AuthorizeAppAction } from "./AppSignIn";
-import type { LibraryActions, ListMusicWorks } from "./MusicWorkList";
+import type { LibraryActions } from "./MusicWorkList";
+import type { ListMusicWorks } from "./queries";
+import { refusedMembership } from "./testMembership";
 
 const work = (n: number): MusicWorkSummary => ({
   id: `w${n}`,
@@ -62,6 +64,7 @@ const writes: Omit<LibraryActions, "list"> = {
   get: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
+  role: () => Promise.resolve({ ok: true, value: "administrator" }),
   scoreFiles: {
     versions: failing("unexpected"),
     upload: failing("unexpected"),
@@ -119,6 +122,7 @@ const show = async (
   const view = render(
     await webApp({
       library: { list, ...writes, ...library },
+      membership: refusedMembership,
       identity: { ...signedIn, ...identity },
       setupToken: arrival.setup ?? null,
       signInLinkToken: arrival.signInLink ?? null,
@@ -400,6 +404,7 @@ test("shows only a loading state until it knows whether the member is signed in 
   render(
     await webApp({
       library: { list: () => new Promise(() => {}), ...writes },
+      membership: refusedMembership,
       identity: signedIn,
       setupToken: null,
       signInLinkToken: null,
@@ -685,16 +690,6 @@ test("stays on the sign-in link page and says why when the server cannot be reac
   ).toBeDefined();
 });
 
-const edit = async (title: string, typed: string) => {
-  fireEvent.click(
-    await screen.findByRole("button", { name: `修改「${title}」` }),
-  );
-  const form = screen.getByRole("form", { name: `修改「${title}」` });
-  fireEvent.change(within(form).getByLabelText(/^標題/), {
-    target: { value: typed },
-  });
-};
-
 const created = { id: "w9", title: "New work", versionCount: 1, revision: 1 };
 
 test("creates a work and keeps it in sight", async () => {
@@ -726,28 +721,6 @@ test("creates a work and keeps it in sight", async () => {
   ).toBeDefined();
   await waitFor(() => expect(lists).toHaveLength(0));
   expect(keys).toHaveLength(1);
-});
-
-test("keeps the created title in the message after a rename", async () => {
-  const renamed = { ...created, title: "Grace", revision: 2 };
-  await show(
-    listing(pages),
-    {},
-    {},
-    {
-      create: () => Promise.resolve({ ok: true, value: created }),
-      update: () => Promise.resolve({ ok: true, value: renamed }),
-    },
-  );
-  await screen.findByText(workText("Work 1 · 1 個版本"));
-  fill("標題", "New work");
-  fireEvent.click(screen.getByRole("button", { name: "新增" }));
-
-  await edit("New work", "Grace");
-  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
-
-  expect(await screen.findByText(workText("Grace · 1 個版本"))).toBeDefined();
-  expect(screen.getByRole("status").textContent).toBe("已新增「New work」。");
 });
 
 test("sends the same idempotency key again after a failed create", async () => {
@@ -782,171 +755,6 @@ test("sends the same idempotency key again after a failed create", async () => {
   await screen.findByRole("status");
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
-});
-
-test("changes the title of a work and shows the list again", async () => {
-  const renamed = { ...work(1), title: "Grace", revision: 2 };
-  const lists = [
-    listing(pages),
-    listing({
-      ...pages,
-      first: { ok: true, value: { items: [renamed], nextCursor: null } },
-    }),
-  ];
-  const updates: unknown[] = [];
-  await show(
-    (cursor) => lists.shift()!(cursor),
-    {},
-    {},
-    {
-      update: (target, title) => {
-        updates.push([target, title]);
-        return Promise.resolve({ ok: true, value: renamed });
-      },
-    },
-  );
-
-  await edit("Work 1", "Grace");
-  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
-
-  expect(await screen.findByText(workText("Grace · 1 個版本"))).toBeDefined();
-  expect(screen.queryByRole("button", { name: "儲存" })).toBeNull();
-  expect(updates).toEqual([[work(1), "Grace"]]);
-});
-
-test("reloads the list when someone else changed the work first", async () => {
-  const lists = [listing(pages), listing(pages)];
-  await show(
-    (cursor) => lists.shift()!(cursor),
-    {},
-    {},
-    {
-      update: failing("conflict"),
-    },
-  );
-
-  await edit("Work 1", "Grace");
-  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
-
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "其他人在這段時間修改了它。頁面已顯示他們的修改，請再試一次。",
-  );
-  await waitFor(() => expect(lists).toHaveLength(0));
-  expect(
-    within(
-      screen.getByRole("form", { name: "修改「Work 1」" }),
-    ).getByLabelText<HTMLInputElement>(/^標題/).value,
-  ).toBe("Grace");
-});
-
-test("reads back a created work that someone else changed first (#15)", async () => {
-  const theirs = { ...created, title: "Theirs", revision: 2 };
-  const revisions: number[] = [];
-  await show(
-    listing(pages),
-    {},
-    {},
-    {
-      create: () => Promise.resolve({ ok: true, value: created }),
-      get: (id) =>
-        Promise.resolve(
-          id === created.id
-            ? { ok: true, value: theirs }
-            : { ok: false, error: { kind: "notFound" } },
-        ),
-      update: ({ revision }, title) => {
-        revisions.push(revision);
-        return Promise.resolve(
-          revision === theirs.revision
-            ? { ok: true, value: { ...theirs, title, revision: 3 } }
-            : { ok: false, error: { kind: "conflict" } },
-        );
-      },
-    },
-  );
-  await screen.findByText(workText("Work 1 · 1 個版本"));
-  fill("標題", "New work");
-  fireEvent.click(screen.getByRole("button", { name: "新增" }));
-
-  await edit("New work", "Mine");
-  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
-  const createdWorks = screen.getByRole("region", {
-    name: "在這個頁面新增的作品",
-  });
-  expect(
-    await within(createdWorks).findByText(workText("Theirs · 1 個版本")),
-  ).toBeDefined();
-  await within(createdWorks).findByRole("alert");
-  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
-
-  expect(
-    await within(createdWorks).findByText(workText("Mine · 1 個版本")),
-  ).toBeDefined();
-  expect(revisions).toEqual([1, 2]);
-});
-
-test("says why it could not read back a work that someone else changed first", async () => {
-  const reads: string[] = [];
-  await show(
-    listing(pages),
-    {},
-    {},
-    {
-      create: () => Promise.resolve({ ok: true, value: created }),
-      get: (id) => {
-        reads.push(id);
-        return failing("unavailable")();
-      },
-      update: failing("conflict"),
-    },
-  );
-  await screen.findByText(workText("Work 1 · 1 個版本"));
-  fill("標題", "New work");
-  fireEvent.click(screen.getByRole("button", { name: "新增" }));
-
-  await edit("Work 1", "Grace");
-  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
-  await screen.findByRole("alert");
-  await edit("New work", "Mine");
-  fireEvent.click(
-    within(screen.getByRole("form", { name: "修改「New work」" })).getByRole(
-      "button",
-      { name: "儲存" },
-    ),
-  );
-
-  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
-  const [readBack, conflict] = screen.getAllByRole("alert");
-  expect(readBack?.textContent).toBe(
-    "無法連上 selah。請檢查網路連線後再試一次。",
-  );
-  expect(conflict?.textContent).toBe(
-    "其他人在這段時間修改了它。頁面已顯示他們的修改，請再試一次。",
-  );
-  expect(reads).toEqual([created.id]);
-});
-
-test.each<[AppErrorKind, string]>([
-  ["forbidden", "你的權限角色不能做這件事。"],
-  ["invalid", "請輸入 1 到 200 個字元的標題。"],
-])("says why a %s change failed", async (kind, why) => {
-  await show(listing(pages), {}, {}, { update: failing(kind) });
-
-  await edit("Work 1", "Grace");
-  fireEvent.click(screen.getByRole("button", { name: "儲存" }));
-
-  expect((await screen.findByRole("alert")).textContent).toBe(why);
-});
-
-test("closes the edit form without a change", async () => {
-  await show(listing(pages));
-
-  fireEvent.click(
-    await screen.findByRole("button", { name: "修改「Work 1」" }),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "取消" }));
-
-  expect(screen.queryByRole("button", { name: "儲存" })).toBeNull();
 });
 
 const savedVersion = {

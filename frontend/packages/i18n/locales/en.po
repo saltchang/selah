@@ -8,6 +8,170 @@ msgstr ""
 "Language: en\n"
 
 #. js-lingui-explicit-id
+msgid "admin.back"
+msgstr "Back to selah"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.actions"
+msgstr "Actions"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.createLink"
+msgstr "Create link"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.empty"
+msgstr "No invitations yet."
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.expiresAt"
+msgstr "Link works until"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.link.copied"
+msgstr "Invitation link copied."
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.link.copy"
+msgstr "Copy invitation link"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.link.copyFailed"
+msgstr "The browser did not copy the link. Select it and copy it."
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.link.hint"
+msgstr "Give this link only to the invited person. selah shows it once, and earlier links do not work anymore."
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.link.title"
+msgstr "Invitation link"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.loading"
+msgstr "Loading invitations…"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.notSent"
+msgstr "Mail not sent"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.resend"
+msgstr "Send again"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.resent"
+msgstr "The invitation has a new link. The earlier link does not work."
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.revoke"
+msgstr "Revoke"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.revoke.body"
+msgstr "The link in the mail stops working. You can invite the person again."
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.revoke.keep"
+msgstr "Keep it"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.revoke.title"
+msgstr "Revoke this invitation?"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.status.accepted"
+msgstr "Accepted"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.status.expired"
+msgstr "Expired"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.status.pending"
+msgstr "Waiting for a reply"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.status.revoked"
+msgstr "Revoked"
+
+#. js-lingui-explicit-id
+msgid "admin.invitations.title"
+msgstr "Invitations"
+
+#. js-lingui-explicit-id
+msgid "admin.invite.hint"
+msgstr "The link in the mail works once, for 7 days."
+
+#. js-lingui-explicit-id
+msgid "admin.invite.isMember"
+msgstr "A member already has this email."
+
+#. js-lingui-explicit-id
+msgid "admin.invite.open"
+msgstr "Invite a member"
+
+#. js-lingui-explicit-id
+msgid "admin.invite.submit"
+msgstr "Send invitation"
+
+#. js-lingui-explicit-id
+msgid "admin.invite.title"
+msgstr "Send an invitation"
+
+#. js-lingui-explicit-id
+msgid "admin.members.empty"
+msgstr "No members yet."
+
+#. js-lingui-explicit-id
+msgid "admin.members.list"
+msgstr "Members"
+
+#. js-lingui-explicit-id
+msgid "admin.members.loading"
+msgstr "Loading members…"
+
+#. js-lingui-explicit-id
+msgid "admin.members.noName"
+msgstr "No name yet"
+
+#. js-lingui-explicit-id
+msgid "admin.members.role"
+msgstr "Role"
+
+#. js-lingui-explicit-id
+msgid "admin.members.status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+msgid "admin.members.status.active"
+msgstr "Active"
+
+#. js-lingui-explicit-id
+msgid "admin.members.status.pending"
+msgstr "Waiting for approval"
+
+#. js-lingui-explicit-id
+msgid "admin.members.status.suspended"
+msgstr "Suspended"
+
+#. js-lingui-explicit-id
+msgid "admin.members.title"
+msgstr "Church members"
+
+#. js-lingui-explicit-id
+msgid "admin.menu"
+msgstr "Menu"
+
+#. js-lingui-explicit-id
+msgid "admin.offline"
+msgstr "You are offline. Connect to manage members and invitations."
+
+#. js-lingui-explicit-id
+msgid "admin.title"
+msgstr "Administration"
+
+#. js-lingui-explicit-id
 msgid "app.appOutdated.body"
 msgstr "Your church runs a newer release of selah than this App works with. Update the App from the app store."
 
@@ -60,12 +224,28 @@ msgid "app.signIn.title"
 msgstr "Sign in"
 
 #. js-lingui-explicit-id
+msgid "common.back"
+msgstr "Back"
+
+#. js-lingui-explicit-id
 msgid "common.cancel"
 msgstr "Cancel"
 
 #. js-lingui-explicit-id
+msgid "common.close"
+msgstr "Close"
+
+#. js-lingui-explicit-id
+msgid "common.loadMore"
+msgstr "Load more"
+
+#. js-lingui-explicit-id
 msgid "common.retry"
 msgstr "Try again"
+
+#. js-lingui-explicit-id
+msgid "error.alreadyExists"
+msgstr "selah already has this."
 
 #. js-lingui-explicit-id
 msgid "error.conflict"
@@ -128,8 +308,96 @@ msgid "identity.email"
 msgstr "Email"
 
 #. js-lingui-explicit-id
+msgid "identity.invitation.accepted"
+msgstr "This invitation link was already used."
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.askForNew"
+msgstr "Ask an administrator of your church for a new invitation."
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.expired"
+msgstr "This invitation link has expired."
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.googleHint"
+msgstr "Use the Google account with the email above. If the sign-in fails, set a password instead."
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.invalid"
+msgstr "Enter a name of 1 to 100 characters and a password of 12 to 128 characters."
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.loading"
+msgstr "Loading the invitation…"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.nameHint"
+msgstr "Other members see this name."
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.password"
+msgstr "Password"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.rateLimited"
+msgstr "Too many tries. Try again in a minute."
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.revoked"
+msgstr "This invitation link does not work anymore."
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.signIn"
+msgstr "Go to the sign-in page"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.submit"
+msgstr "Create account"
+
+#. js-lingui-explicit-id
+msgid "identity.invitation.title"
+msgstr "Accept the invitation"
+
+#. js-lingui-explicit-id
 msgid "identity.password"
 msgstr "Password"
+
+#. js-lingui-explicit-id
+msgid "identity.role.administrator"
+msgstr "Administrator"
+
+#. js-lingui-explicit-id
+msgid "identity.role.administrator.hint"
+msgstr "Manages members and everything an editor does"
+
+#. js-lingui-explicit-id
+msgid "identity.role.contributor"
+msgstr "Contributor"
+
+#. js-lingui-explicit-id
+msgid "identity.role.contributor.hint"
+msgstr "Creates playlists, comments and reports"
+
+#. js-lingui-explicit-id
+msgid "identity.role.editor"
+msgstr "Editor"
+
+#. js-lingui-explicit-id
+msgid "identity.role.editor.hint"
+msgstr "Adds and changes music works and score files"
+
+#. js-lingui-explicit-id
+msgid "identity.role.viewer"
+msgstr "Viewer"
+
+#. js-lingui-explicit-id
+msgid "identity.role.viewer.hint"
+msgstr "Reads music works and score files"
 
 #. js-lingui-explicit-id
 msgid "identity.setPassword.linkUnusable"
@@ -220,16 +488,72 @@ msgid "library.createMusicWork.title"
 msgstr "New music work"
 
 #. js-lingui-explicit-id
+msgid "library.musicWork.background"
+msgstr "Background"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.interpretation"
+msgstr "Interpretation"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.invalidProse"
+msgstr "Enter at most 10,000 characters."
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.invalidSubtitle"
+msgstr "Enter a subtitle of at most 200 characters."
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.invalidTitle"
 msgstr "Enter a title of 1 to 200 characters."
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.invalidYear"
+msgstr "Enter a whole number from 1 to 9999."
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.missing"
+msgstr "No {field} yet."
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.name"
+msgstr "Music work"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.needsConnection"
+msgstr "{field} needs a connection."
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.notFound"
+msgstr "selah cannot find this music work."
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.noVersions"
+msgstr "No versions yet."
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.paragraphs"
+msgstr "Leave a blank line between paragraphs."
 
 #. js-lingui-explicit-id
 msgid "library.musicWork.scores"
 msgstr "Scores of “{title}”"
 
 #. js-lingui-explicit-id
+msgid "library.musicWork.subtitle"
+msgstr "Subtitle"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.title"
 msgstr "Title"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.versions"
+msgstr "Versions"
+
+#. js-lingui-explicit-id
+msgid "library.musicWork.year"
+msgstr "Year"
 
 #. js-lingui-explicit-id
 msgid "library.musicWorks.created"
@@ -328,12 +652,52 @@ msgid "library.scoreType.staff"
 msgstr "staff notation"
 
 #. js-lingui-explicit-id
+msgid "library.title"
+msgstr "Library"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.discard"
+msgstr "Discard"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.discardMessage"
+msgstr "The changes that are not saved will be lost."
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.discardTitle"
+msgstr "Discard the changes?"
+
+#. js-lingui-explicit-id
 msgid "library.updateMusicWork.edit"
-msgstr "Edit “{title}”"
+msgstr "Edit"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.keep"
+msgstr "Keep editing"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.reload"
+msgstr "Reload"
 
 #. js-lingui-explicit-id
 msgid "library.updateMusicWork.save"
 msgstr "Save"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.saving"
+msgstr "Saving…"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.stale"
+msgstr "Someone changed this work, and your changes are not saved. Reload shows the latest content and discards your changes."
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.unchanged"
+msgstr "No changes yet"
+
+#. js-lingui-explicit-id
+msgid "library.updateMusicWork.unsaved"
+msgstr "Changes not saved"
 
 #. js-lingui-explicit-id
 msgid "offline.notSaved"
@@ -350,6 +714,10 @@ msgstr "Saved “{title}” to this device."
 #. js-lingui-explicit-id
 msgid "offline.scores"
 msgstr "Saved scores of “{title}”"
+
+#. js-lingui-explicit-id
+msgid "offline.status"
+msgstr "You are offline. Connect to change music works."
 
 #. js-lingui-explicit-id
 msgid "offline.title"

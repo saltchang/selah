@@ -1,4 +1,5 @@
 export type AppErrorKind =
+  | "alreadyExists"
   | "conflict"
   | "forbidden"
   | "invalid"

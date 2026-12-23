@@ -29,6 +29,81 @@ fn a_title_rejects_a_control_character() {
 }
 
 #[test]
+fn a_subtitle_holds_1_to_200_characters_on_one_line() {
+    assert_eq!(Subtitle::parse(" 副標題 ").unwrap().as_str(), "副標題");
+    assert!(Subtitle::parse(&"恩".repeat(200)).is_ok());
+    for invalid in ["", " ", "a\nb", &"恩".repeat(201)] {
+        assert_eq!(Subtitle::parse(invalid), Err(LibraryError::InvalidSubtitle));
+    }
+}
+
+#[test]
+fn a_year_is_from_1_to_9999() {
+    assert_eq!(
+        [1, 1779, 9999].map(|year| Year::new(year).map(Year::get)),
+        [Ok(1), Ok(1779), Ok(9999)]
+    );
+    for invalid in [i64::MIN, -1, 0, 10_000, 65_537, i64::MAX] {
+        assert_eq!(Year::new(invalid), Err(LibraryError::InvalidYear));
+    }
+}
+
+#[test]
+fn prose_keeps_its_paragraphs_and_tags() {
+    let prose = Prose::parse(" <b>One</b>\r\n\r\nTwo\n").unwrap();
+    assert_eq!(prose.as_str(), "<b>One</b>\n\nTwo");
+}
+
+#[test]
+fn prose_holds_1_to_10000_characters_without_control_characters() {
+    assert!(Prose::parse(&"恩".repeat(10_000)).is_ok());
+    for invalid in ["", "\n", "a\u{0}b", "a\rb", &"恩".repeat(10_001)] {
+        assert_eq!(Prose::parse(invalid), Err(LibraryError::InvalidProse));
+    }
+}
+
+fn work() -> MusicWork {
+    MusicWork {
+        summary: MusicWorkSummary {
+            id: MusicWorkId::new(uuid::Uuid::nil()),
+            title: WorkTitle::parse("One").unwrap(),
+            version_count: 1,
+            revision: Revision(1),
+        },
+        details: WorkDetails {
+            subtitle: Subtitle::parse("Subtitle").ok(),
+            year: Year::new(1779).ok(),
+            background: Prose::parse("Background").ok(),
+            interpretation: None,
+        },
+    }
+}
+
+#[test]
+fn an_empty_change_keeps_every_field() {
+    let kept = WorkChange::default().apply(work());
+    assert_eq!(kept, (work().summary.title, work().details));
+}
+
+#[test]
+fn a_change_sets_and_clears_only_its_fields() {
+    let title = WorkTitle::parse("Two").unwrap();
+    let interpretation = Prose::parse("Interpretation").unwrap();
+    let change = WorkChange {
+        title: Some(title.clone()),
+        subtitle: FieldChange::Clear,
+        interpretation: FieldChange::Set(interpretation.clone()),
+        ..WorkChange::default()
+    };
+    let details = WorkDetails {
+        subtitle: None,
+        interpretation: Some(interpretation),
+        ..work().details
+    };
+    assert_eq!(change.apply(work()), (title, details));
+}
+
+#[test]
 fn each_score_type_parses_from_its_name() {
     for kind in ScoreType::ALL {
         assert_eq!(ScoreType::parse(kind.as_str()), Some(kind));

@@ -39,14 +39,33 @@ test("reads a page and sends the cursor", async () => {
   expect(request.url).toBe("http://selah.test/api/v1/music-works?cursor=w0");
 });
 
-test("reads one work by its ID", async () => {
-  respond(200, { id: "w1", title: "Grace", version_count: 1, revision: 3 });
+const details = {
+  subtitle: "奇異恩典",
+  year: 1779,
+  background: "John Newton\n\nOlney",
+  interpretation: null,
+};
+
+test("reads one work with its details by its ID", async () => {
+  respond(200, {
+    id: "w1",
+    title: "Grace",
+    version_count: 1,
+    revision: 3,
+    ...details,
+  });
 
   const result = await musicWorkReader("http://selah.test").get("w1");
 
   expect(result).toEqual({
     ok: true,
-    value: { id: "w1", title: "Grace", versionCount: 1, revision: 3 },
+    value: {
+      id: "w1",
+      title: "Grace",
+      versionCount: 1,
+      revision: 3,
+      ...details,
+    },
   });
   const [request] = vi.mocked(fetch).mock.calls[0] as [Request];
   expect(request.url).toBe("http://selah.test/api/v1/music-works/w1");
@@ -101,20 +120,21 @@ test("creates a work with the idempotency key", async () => {
 });
 
 test("updates a work by a merge patch at its revision", async () => {
-  respond(200, item);
+  respond(200, { ...item, ...details });
 
   const result = await musicWorkWriter("http://selah.test").update(
     { id: "w1", revision: 1 },
-    "Grace",
+    { title: "Grace", ...details },
   );
 
-  expect(result).toEqual({ ok: true, value: work });
+  expect(result).toEqual({ ok: true, value: { ...work, ...details } });
   expect(sent().method).toBe("PATCH");
   expect(sent().url).toBe("http://selah.test/api/v1/music-works/w1");
   expect(sent().headers.get("If-Match")).toBe('"1"');
   expect(sent().headers.get("Content-Type")).toBe(
     "application/merge-patch+json",
   );
+  expect(await sent().json()).toEqual({ title: "Grace", ...details });
 });
 
 test.each([
@@ -130,7 +150,7 @@ test.each([
   expect(
     await musicWorkWriter("http://selah.test").update(
       { id: "w1", revision: 1 },
-      "Grace",
+      { title: "Grace" },
     ),
   ).toEqual({ ok: false, error: { kind, requestId: "r1" } });
 });

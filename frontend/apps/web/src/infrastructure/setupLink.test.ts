@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { setupTokenOf, signInLinkTokenOf } from "./setupLink";
+import {
+  invitationTokenOf,
+  setupTokenOf,
+  signInLinkTokenOf,
+} from "./setupLink";
 
 test("reads the token from the fragment of a setup link", () => {
   expect(
@@ -14,6 +18,12 @@ test("reads the token from the fragment of a sign-in link", () => {
   expect(
     signInLinkTokenOf({ pathname: "/setup-password", hash: "#token=abc123" }),
   ).toBeNull();
+});
+
+test("reads the token from the fragment of an invitation link", () => {
+  expect(
+    invitationTokenOf({ pathname: "/invitation", hash: "#token=abc123" }),
+  ).toBe("abc123");
 });
 
 test.each([

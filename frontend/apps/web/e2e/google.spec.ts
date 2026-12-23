@@ -1,8 +1,9 @@
 import { execSync } from "node:child_process";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { setupLink } from "./admin";
+import { memberSession, setupLink } from "./admin";
 import { allowAndTrade, appSignInRequest, bearer, withoutCookie } from "./app";
 import { clearMail, signInLinkMailedTo } from "./mailpit";
+import { invitationPath } from "./membership";
 
 // e2e/oidc-mock.ts stands in for Google. `selah create-admin` creates the member that the Google account belongs to.
 const email = "e2e-google@selah.test";
@@ -193,6 +194,46 @@ test("a sign-in link and a Google sign-in in one browser leave each other workin
   await page.goto(link);
   await page.getByRole("button", { name: "登入", exact: true }).click();
   await expectSignedIn(page);
+});
+
+test("an invited person joins with the Google account of the invited email", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const invited = `e2e-google-invited-${Date.now()}@selah.test`;
+  const context = await page.context().browser()!.newContext({
+    baseURL: test.info().project.use.baseURL,
+    ignoreHTTPSErrors: true,
+    locale: "zh-Hant-TW",
+    storageState: memberSession,
+  });
+  const admin = await context.newPage();
+  const path = await invitationPath(admin, invited, "contributor");
+
+  await page.goto(path);
+  await page.getByRole("link", { name: "以 Google 登入" }).click();
+  await page.getByLabel("Google email").fill(invited);
+  await page.getByLabel("Workspace domain").fill("selah.test");
+  await continueAtGoogle(page);
+
+  await expectSignedIn(page);
+  const own = await page.request.get("/api/v1/me");
+  expect(await own.json()).toMatchObject({ role: "contributor" });
+  await admin.goto("/admin/members");
+  await expect(
+    admin
+      .getByRole("grid", { name: "成員", exact: true })
+      .getByRole("row")
+      .filter({ hasText: invited }),
+  ).toContainText(`Google ${invited}`);
+  await expect(
+    admin
+      .getByRole("grid", { name: "邀請", exact: true })
+      .getByRole("row")
+      .filter({ hasText: invited }),
+  ).toContainText("已接受");
+  await context.close();
 });
 
 // The default sends the request from Caddy's own network namespace, so Caddy sees the client address 127.0.0.1.

@@ -11,7 +11,8 @@
 - `identity.client-limit`：同一個 client IP 在 1 分鐘內第 21 次密碼登入時，server 回 `429` 與 `Retry-After`，不檢查密碼。Server 以連線對端的位址作為 client IP，IPv6 以 /64 網段計算。只有對端是 `http.trusted_proxies` 列出的反向 proxy 時，server 才取 `X-Forwarded-For` 的最後一個位址。
 - `identity.required`：沒有登入工作階段的請求讀 `GET /api/v1/music-works` 時回 `401`；web client 顯示登入頁。
 - `identity.sign-out`：`DELETE /api/v1/session` 結束登入工作階段。之後帶原本 cookie 的請求回 `401`。
-- `identity.audit`：建立設定連結、設定密碼、登入成功、登入失敗與登出各在活動紀錄寫一筆。App role 修改或刪除活動紀錄時，PostgreSQL 拒絕。
+- `identity.session`：`GET /api/v1/me` 回目前成員的 `role`。Client 依它決定是否顯示後台的入口，以及[修改作品的操作](music-work-detail.md)。登入工作階段失效或成員登出後，另一位成員在同一個分頁登入時，client 先清除前一位成員載入的資料。
+- `identity.audit`：建立設定連結、設定密碼、登入成功、登入失敗與登出各在活動紀錄寫一筆。邀請的活動紀錄見 [`membership.audit`](membership.md)。App role 修改或刪除活動紀錄時，PostgreSQL 拒絕。
 
 ## How to get to it (user POV)
 
@@ -36,6 +37,7 @@ Scenario：
 - **活動紀錄**：以 `curl@selah.test` 登入成功一次，再以錯誤的密碼登入一次。執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT action, count(*) FROM audit_event e JOIN member m ON m.id = e.member_id WHERE m.email = 'curl@selah.test' GROUP BY action ORDER BY action"`。`sign_in.succeeded` 與 `sign_in.failed` 的筆數各比登入之前多 1。
 - **App role 不能改活動紀錄**：執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username selah_app --dbname selah --command "UPDATE audit_event SET action = 'x'"`，再以 `--command 'DELETE FROM audit_event'` 執行一次。PostgreSQL 兩次都回 `permission denied for table audit_event`。
 - **登出後 cookie 失效**：以 `curl@selah.test` 登入並取得新的 cookie。執行 `curl -sS -D - -o /dev/null -X DELETE -H "Cookie: <cookie>" http://127.0.0.1:18080/api/v1/session`，再執行 `curl -sS -D - -o /dev/null -H "Cookie: <cookie>" http://127.0.0.1:18080/api/v1/music-works`。第一個回應是 `204`，第二個是 `401`。
+- **另一位成員在同一個分頁登入**：以[成員與邀請](membership.md)的邀請加入一位 `viewer`，並保留另一筆 `pending` 的邀請。管理者在瀏覽器登入，開啟 `/admin/members`。執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "UPDATE session SET revoked_at = now() WHERE revoked_at IS NULL"`。管理者按下「重新寄出」，client 顯示登入頁。在瀏覽器的開發者工具把網路設為慢速，再以這位 `viewer` 登入。畫面上沒有管理者的 email 與邀請。回應到達後，client 開啟首頁，首頁沒有「後台」的入口。這個 scenario 結束所有登入工作階段，之後的 scenario 要重新登入。
 
 ## Gotchas
 
