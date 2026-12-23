@@ -73,10 +73,16 @@ const reads = [
     p95: 300,
     p99: 600,
   },
-  // The filters match a version of all 5,000 works.
+  // The filters match a version of all 5,000 works. seed.sql has the theme and the score files.
   {
     name: "search-filters",
     path: "/api/v1/search?key=Eb&key=D&language=zh-Hant&time_signature=3%2F4",
+    p95: 300,
+    p99: 600,
+  },
+  {
+    name: "search-every-filter",
+    path: "/api/v1/search?key=Eb&key=D&language=zh-Hant&time_signature=3%2F4&min_bpm=70&max_bpm=90&theme=perf%20filter&score_type=lead",
     p95: 300,
     p99: 600,
   },
