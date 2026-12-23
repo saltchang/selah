@@ -42,7 +42,7 @@ export type ComboBoxProps<T extends object> = Pick<
     /**
      * - `default`: a field in a form.
      * - `hero`: the large round search box. Its label is only for screen readers, its options are as wide as the box,
-     *   and the first option has the virtual focus, so Enter chooses it.
+     *   and the first option has the virtual focus, so Enter chooses it. The caller filters its options.
      * @default 'default'
      */
     variant?: "default" | "hero";
@@ -67,7 +67,12 @@ export function ComboBox<T extends object>({
   const hero = variant === "hero";
   const inputRef = useRef<HTMLInputElement>(null);
   return (
-    <AriaComboBox {...props} items={items} className="selah-field">
+    <AriaComboBox
+      {...props}
+      // React Aria filters `defaultItems` by the typed text. It leaves `items` to the caller, such as a search.
+      {...(hero ? { items } : { defaultItems: items })}
+      className="selah-field"
+    >
       <Label isRequired={props.isRequired} isHidden={hero || isLabelHidden}>
         {label}
       </Label>
