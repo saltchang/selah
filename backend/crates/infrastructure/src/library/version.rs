@@ -62,7 +62,7 @@ impl PgVersionRepository {
     ) -> Result<Version, AppError> {
         let revision = i32::try_from(revision.0).map_err(|_| AppError::PreconditionFailed)?;
         let mut transaction = self.pool.begin().await.map_err(|error| to_app_error(&error))?;
-        // A work created meanwhile picks the largest number plus 1, which may be the new number of this version.
+        // A work created meanwhile picks a free number, which may be the new number of this version.
         sqlx::query!("SELECT pg_advisory_xact_lock($1)", CATALOG_NUMBER_LOCK)
             .execute(&mut *transaction)
             .await
