@@ -1,6 +1,14 @@
 import { useLocation } from "@tanstack/react-router";
 
-type PanelState = Readonly<{ panel?: number; searched?: string }>;
+export type PanelState = Readonly<{
+  /**
+   * How many records the member opened in the side panel, one from another, with this one. Closing the panel leaves
+   * them all. Absent on a page.
+   */
+  panel?: number;
+  /** The text of the search whose results are under the side panel. Absent over the list. */
+  searched?: string;
+}>;
 
 export type RecordLink = Readonly<{
   state: Readonly<{ panel: number; searched?: string }>;

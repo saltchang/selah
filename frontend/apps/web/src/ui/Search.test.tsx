@@ -187,6 +187,14 @@ test("opens a search at its URL and reads a number as text", async () => {
   expect(window.location.search).toBe("?q=216");
 });
 
+test("marks the text when the URL has it in decomposed characters", async () => {
+  const search = vi.fn(finds(hit(1, "Café")));
+  await show({ search }, `/search?q=${encodeURIComponent("Cafe\u0301")}`);
+
+  expect((await screen.findByText("Café")).className).toBe("selah-highlight");
+  expect(search).toHaveBeenCalledWith("Café", null);
+});
+
 test("shows only the search box without a text, and does not search for spaces", async () => {
   const search = vi.fn(finds());
   await show({ search }, "/search?other=1");

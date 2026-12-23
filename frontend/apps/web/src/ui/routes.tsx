@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { MemberGateway } from "@selah/core/application/member";
+import { cleaned } from "@selah/core/domain/fields";
 import { Link } from "@selah/ui/Link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -34,6 +35,7 @@ import type { CopyText } from "./Invitations";
 import type { LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { useRole, type CurrentRole } from "./queries";
+import type { PanelState, RecordLink } from "./recordLink";
 import { Shell } from "./Shell";
 import {
   googleSignIn,
@@ -96,21 +98,10 @@ export interface Client {
 }
 
 declare module "@tanstack/react-router" {
-  interface HistoryState {
-    /**
-     * How many records the member opened in the side panel, one from another, with this one. Closing the panel leaves
-     * them all. Absent on a page.
-     */
-    readonly panel?: number;
-    /** The text of the search whose results are under the side panel. Absent over the list. */
-    readonly searched?: string;
-  }
+  interface HistoryState extends PanelState {}
 }
 
-interface LinkOptions {
-  readonly state?: { readonly panel: number; readonly searched?: string };
-  readonly resetScroll?: boolean;
-}
+type LinkOptions = Partial<RecordLink>;
 
 declare module "react-aria-components" {
   interface RouterConfig {
@@ -443,7 +434,7 @@ const homeRoute = createRoute({
 });
 
 const searchParams = v.object({
-  q: v.optional(v.fallback(v.pipe(v.string(), v.trim()), ""), ""),
+  q: v.optional(v.fallback(v.pipe(v.string(), v.transform(cleaned)), ""), ""),
 });
 
 const searchRoute = createRoute({
@@ -462,9 +453,7 @@ const recordRoute = createRoute({
   beforeLoad: ({
     location,
   }: {
-    readonly location: {
-      readonly state: { readonly panel?: number; readonly searched?: string };
-    };
+    readonly location: Readonly<{ state: PanelState }>;
   }) => ({
     panel: location.state.panel ?? 0,
     searched: location.state.searched,

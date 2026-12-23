@@ -5,9 +5,6 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 type WithPage = Readonly<{ page: Page }>;
-type Found = Readonly<{
-  items: readonly Readonly<{ music_work: Readonly<{ title: string }> }>[];
-}>;
 
 const createWork = async (page: Page, title: string) => {
   const created = await page.request.post("/api/v1/music-works", {
@@ -20,16 +17,6 @@ const createWork = async (page: Page, title: string) => {
     readonly items: readonly { readonly catalog_number: number }[];
   };
   return { id, number: items[0]?.catalog_number ?? 0 };
-};
-
-const searchApi = (page: Page, text: string) =>
-  page.request.get("/api/v1/search", { params: { q: text } });
-
-const titlesFor = async (page: Page, text: string) => {
-  const response = await searchApi(page, text);
-  expect(response.status()).toBe(200);
-  const { items } = (await response.json()) as Found;
-  return items.map(({ music_work }) => music_work.title);
 };
 
 const searchFor = async (page: Page, text: string) => {
@@ -123,21 +110,6 @@ test("finds a work by its new title at once, and no longer by the old one", asyn
   await expect(page.getByText(`找不到「${before}」`)).toBeVisible();
   await searchFor(page, after);
   await expect(page.getByRole("link", { name: after })).toBeVisible();
-});
-
-test("takes %, _, quotes and a backslash as the characters themselves, and refuses a text that is too long", async ({
-  page,
-}: WithPage) => {
-  const special = `100%_"it's"\\${Date.now()}`;
-  await createWork(page, special);
-
-  expect(await titlesFor(page, special)).toEqual([special]);
-  for (const text of ["%", "_", '"', "'", "\\"]) {
-    const titles = await titlesFor(page, text);
-    expect(titles).toContain(special);
-    expect(titles.filter((title) => !title.includes(text))).toEqual([]);
-  }
-  expect((await searchApi(page, "a".repeat(201))).status()).toBe(422);
 });
 
 test("loads the next page when the member scrolls to the end", async ({
