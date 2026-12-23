@@ -1,6 +1,7 @@
 import { createApiClient, type Fetch, type Schemas } from "@selah/api-client";
 import type { SearchReader } from "@selah/core/application/search";
 import type { SearchHit } from "@selah/core/domain/search";
+import { toPersonSummary } from "./person";
 import { answered } from "./problem";
 
 type HitItem = Readonly<{
@@ -24,7 +25,8 @@ const toHit = ({ music_work, versions }: HitItem): SearchHit => ({
 });
 
 type Page = Readonly<{
-  themes: readonly Readonly<Schemas["Theme"]>[];
+  themes?: readonly Readonly<Schemas["Theme"]>[];
+  people?: readonly Readonly<Schemas["PersonItem"]>[];
   items: readonly HitItem[];
   next_cursor: string | null;
 }>;
@@ -40,8 +42,9 @@ export const searchReader = (baseUrl: string, fetch?: Fetch): SearchReader => {
           },
         }),
         (page: Page) => ({
-          // A server that is older than the App sends no themes.
+          // A server that is older than the App sends no themes and no people.
           themes: page.themes ?? [],
+          people: (page.people ?? []).map(toPersonSummary),
           items: page.items.map(toHit),
           nextCursor: page.next_cursor,
         }),

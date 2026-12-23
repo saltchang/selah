@@ -17,6 +17,7 @@ import { webApp } from "./App";
 import type { CurrentRole } from "./queries";
 import type { IdentityActions, Membership } from "./routes";
 import { noLinks } from "./testLinks";
+import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
@@ -91,6 +92,7 @@ const open = async (
         update: refused,
         version: { get: refused, update: refused },
         links: noLinks,
+        people: noPeople,
         role,
         scoreFiles: { versions: refused, upload: refused, read: refused },
         offline: {

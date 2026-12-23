@@ -1,7 +1,10 @@
+use uuid::Uuid;
+
 use super::*;
 
 #[test]
 fn each_action_has_its_own_name() {
+    let (role, person) = ("lyricist", PersonId::new(Uuid::nil()));
     let names = [
         AuditAction::SetupLinkCreated,
         AuditAction::PasswordSet,
@@ -28,6 +31,10 @@ fn each_action_has_its_own_name() {
         AuditAction::RelatedWorkRemoved,
         AuditAction::ScoreFileUploaded,
         AuditAction::VersionUpdated { renumbered: None },
+        AuditAction::PersonCreated,
+        AuditAction::PersonUpdated,
+        AuditAction::CreditAdded { role, person },
+        AuditAction::CreditRemoved { role, person },
     ]
     .map(AuditAction::as_str);
     assert_eq!(
@@ -57,7 +64,11 @@ fn each_action_has_its_own_name() {
             "music_work.related_work_added",
             "music_work.related_work_removed",
             "score_file.uploaded",
-            "version.updated"
+            "version.updated",
+            "person.created",
+            "person.updated",
+            "credit.added",
+            "credit.removed"
         ]
     );
 }

@@ -1,4 +1,4 @@
-use domain::shared::{MusicWorkId, ThemeId};
+use domain::shared::{MusicWorkId, PersonId, ThemeId};
 use uuid::Uuid;
 
 use super::*;
@@ -20,10 +20,10 @@ fn hit(n: u128) -> SearchHit {
     }
 }
 
-fn theme(n: usize) -> ThemeHit {
+fn theme() -> ThemeHit {
     ThemeHit {
-        id: ThemeId::new(Uuid::from_u128(n as u128)),
-        name: format!("Theme {n}"),
+        id: ThemeId::new(Uuid::from_u128(8)),
+        name: "Work".to_owned(),
     }
 }
 
@@ -40,7 +40,20 @@ impl SearchRepository for Three {
     }
 
     fn themes<'a>(&'a self, _: &'a SearchText, count: usize) -> PortFuture<'a, Vec<ThemeHit>> {
-        Box::pin(async move { Ok((0..count).map(theme).collect()) })
+        assert_eq!(count, Limit::MAX.get());
+        Box::pin(async { Ok(vec![theme()]) })
+    }
+
+    fn people<'a>(&'a self, _: &'a SearchText, count: usize) -> PortFuture<'a, Vec<PersonHit>> {
+        assert_eq!(count, PEOPLE_COUNT);
+        Box::pin(async { Ok(vec![person()]) })
+    }
+}
+
+fn person() -> PersonHit {
+    PersonHit {
+        id: PersonId::new(Uuid::from_u128(9)),
+        name: "Worker".to_owned(),
     }
 }
 
@@ -54,9 +67,13 @@ impl SearchRepository for Down {
     fn themes<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<ThemeHit>> {
         Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
     }
+
+    fn people<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<PersonHit>> {
+        Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
+    }
 }
 
-fn page(repository: &dyn SearchRepository, after: Option<SearchKey>) -> Result<Page<SearchHit>, AppError> {
+fn page(repository: &dyn SearchRepository, after: Option<SearchKey>) -> Result<SearchResults, AppError> {
     let limit = Limit::new(2).unwrap();
     let text = SearchText::parse("work").unwrap();
     block_on(search(repository, &text, PageRequest { after, limit }))
@@ -65,26 +82,18 @@ fn page(repository: &dyn SearchRepository, after: Option<SearchKey>) -> Result<P
 #[test]
 fn a_page_holds_the_limit_and_tells_that_more_hits_exist() {
     let first = page(&Three, None).unwrap();
-    assert_eq!((first.items, first.has_more), (vec![hit(1), hit(2)], true));
+    assert_eq!((first.themes, first.people), (vec![theme()], vec![person()]));
+    assert_eq!((first.works.items, first.works.has_more), (vec![hit(1), hit(2)], true));
 }
 
 #[test]
-fn the_next_page_starts_after_the_key() {
+fn the_next_page_starts_after_the_key_and_has_no_themes_and_no_people() {
     let last = page(&Three, Some(hit(2).key)).unwrap();
-    assert_eq!((last.items, last.has_more), (vec![hit(3)], false));
+    assert_eq!((last.themes, last.people), (vec![], vec![]));
+    assert_eq!((last.works.items, last.works.has_more), (vec![hit(3)], false));
 }
 
 #[test]
 fn a_failing_repository_fails_the_search() {
     assert_eq!(page(&Down, None), Err(AppError::Unavailable("database".to_owned())));
-}
-
-#[test]
-fn only_the_first_page_has_themes() {
-    let limit = Limit::new(2).unwrap();
-    let text = SearchText::parse("theme").unwrap();
-    let themes = |repository, after| block_on(search_themes(repository, &text, PageRequest { after, limit }));
-    assert_eq!(themes(&Three, None).unwrap().len(), 50);
-    assert_eq!(themes(&Three, Some(hit(1).key)), Ok(vec![]));
-    assert_eq!(themes(&Down, None), Err(AppError::Unavailable("database".to_owned())));
 }

@@ -98,7 +98,7 @@ function ThemeForm({
           errorMessage={_(messages.invalid)}
           isInvalid={isInvalid}
           allowsCustomValue
-          items={offered}
+          defaultItems={offered}
           inputValue={typed}
           onInputChange={(text) => {
             setTyped(text);

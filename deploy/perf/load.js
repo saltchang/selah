@@ -30,6 +30,16 @@ const reads = [
   { name: "list-themes-of-work", p95: 150, p99: 300 },
   { name: "list-scripture-references", p95: 150, p99: 300 },
   { name: "list-related-works", p95: 150, p99: 300 },
+  { name: "list-music-work-credits", p95: 150, p99: 300 },
+  { name: "get-person", p95: 100, p99: 250 },
+  { name: "list-person-credits", p95: 150, p99: 300 },
+  // The text matches all 5,000 people.
+  {
+    name: "list-people",
+    path: `/api/v1/people?q=${encodeURIComponent("示範作者")}`,
+    p95: 150,
+    p99: 300,
+  },
   {
     name: "list-members",
     path: "/api/v1/members?limit=50",
@@ -65,6 +75,8 @@ const reads = [
 const update = { name: "update-music-work", p95: 200, p99: 400 };
 const updateVersion = { name: "update-version", p95: 200, p99: 400 };
 const changeLinks = { name: "change-work-links", p95: 200, p99: 400 };
+const updatePerson = { name: "update-person", p95: 200, p99: 400 };
+const addCredit = { name: "add-credit", p95: 200, p99: 400 };
 const resend = { name: "resend-invitation", p95: 200, p99: 400 };
 const signIn = { name: "sign-in", p95: 500, p99: 1000 };
 
@@ -82,22 +94,31 @@ const atRate = (rate, run, timeUnit = "1s") => ({
 
 export const options = {
   scenarios: {
-    reads: atRate(34, "read"),
+    reads: atRate(30, "read"),
     updates: atRate(4, "updateOwnWork"),
     versionUpdates: atRate(4, "updateOwnVersion"),
     linkChanges: atRate(4, "changeOwnLinks"),
+    personUpdates: atRate(2, "updateOwnPerson"),
+    credits: atRate(2, "creditOwnPerson"),
     resends: atRate(4, "resendOwnInvitation"),
     signIns: atRate(15, "signInOnce", "1m"),
   },
   thresholds: Object.fromEntries([
     ["http_req_failed", ["rate==0"]],
     ["dropped_iterations", ["count==0"]],
-    ...[...reads, update, updateVersion, changeLinks, resend, signIn].map(
-      ({ name, p95, p99, metric }) => [
-        `${metric ?? "http_req_duration"}{operation:${name}}`,
-        [`p(95)<=${p95}`, `p(99)<=${p99}`],
-      ],
-    ),
+    ...[
+      ...reads,
+      update,
+      updateVersion,
+      changeLinks,
+      updatePerson,
+      addCredit,
+      resend,
+      signIn,
+    ].map(({ name, p95, p99, metric }) => [
+      `${metric ?? "http_req_duration"}{operation:${name}}`,
+      [`p(95)<=${p95}`, `p(99)<=${p99}`],
+    ]),
   ]),
 };
 
@@ -128,8 +149,28 @@ const perfReference = {
   end_verse: 6,
 };
 
-// Uploads the test score to the first version of the first work, and gives the work a theme, a scripture reference and a
-// related work. Returns the paths that read them.
+const createPerson = (cookie, name) => {
+  const created = http.post(
+    `${baseUrl}/api/v1/people`,
+    JSON.stringify({ name }),
+    {
+      headers: { ...json.headers, Cookie: cookie },
+      tags: { operation: "create-person" },
+    },
+  );
+  if (created.status !== 201) fail(`create person answered ${created.status}`);
+  return created.json();
+};
+
+const credit = (cookie, work, person, operation) =>
+  http.put(
+    `${baseUrl}/api/v1/music-works/${work.id}/credits/lyricist/${person.id}`,
+    null,
+    { headers: { Cookie: cookie }, tags: { operation } },
+  );
+
+// Uploads the test score to the first version of the first work, and gives the work a theme, a scripture reference, a
+// related work and a credit. Returns the paths that read them.
 const setupPaths = (cookie) => {
   const headers = { Cookie: cookie };
   const [work, other] = http
@@ -158,6 +199,9 @@ const setupPaths = (cookie) => {
     );
     if (added.status >= 300) fail(`${kind} answered ${added.status}`);
   }
+  const person = createPerson(cookie, "perf reads");
+  const credited = credit(cookie, work, person, "setup-credit");
+  if (credited.status !== 204) fail(`credit answered ${credited.status}`);
   return {
     "get-music-work": workPath,
     "list-works-with-theme": `/api/v1/music-works?limit=50&theme=${encodeURIComponent(perfTheme)}`,
@@ -165,6 +209,9 @@ const setupPaths = (cookie) => {
     "list-scripture-references": `${workPath}/scripture-references`,
     "list-related-works": `${workPath}/related-works`,
     "get-version": `/api/v1/versions/${version.id}`,
+    "list-music-work-credits": `/api/v1/music-works/${work.id}/credits`,
+    "get-person": `/api/v1/people/${person.id}`,
+    "list-person-credits": `/api/v1/people/${person.id}/credits?limit=50`,
     "score-file-first-byte": `/api/v1/score-files/${uploaded.json("id")}/content`,
   };
 };
@@ -287,6 +334,22 @@ export function changeOwnLinks({ cookie }) {
   http.del(`${url}/${added}`, null, params);
   ownLinks.added = null;
   ownLinks.next = (next + 1) % bodies.length;
+}
+
+let ownPerson = null;
+
+export function updateOwnPerson({ cookie }) {
+  ownPerson ??= createPerson(cookie, `perf ${exec.vu.idInTest}`);
+  ownPerson = changed(cookie, updatePerson, "/api/v1/people", ownPerson, {
+    name: `perf ${exec.scenario.iterationInTest}`,
+  });
+}
+
+// Each iteration credits a new person, because a credit that exists changes nothing.
+export function creditOwnPerson({ cookie }) {
+  ownWork ??= createOwnWork(cookie);
+  const person = createPerson(cookie, `perf ${exec.scenario.iterationInTest}`);
+  credit(cookie, ownWork, person, addCredit.name);
 }
 
 let ownInvitation = null;

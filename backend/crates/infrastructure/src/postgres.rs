@@ -92,6 +92,11 @@ pub(crate) fn port<T>(result: Result<T, Error>) -> Result<T, AppError> {
     result.map_err(|error| to_app_error(&error))
 }
 
+/// The count of a `LIMIT` clause.
+pub(crate) fn limit(count: usize) -> Result<i64, AppError> {
+    i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))
+}
+
 pub(crate) fn to_app_error(error: &Error) -> AppError {
     match error {
         Error::PoolTimedOut | Error::PoolClosed | Error::Io(_) | Error::Tls(_) => {

@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react";
+import type { PersonGateway } from "@selah/core/application/person";
 import type { updateVersion } from "@selah/core/application/version";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { Button } from "@selah/ui/Button";
@@ -50,6 +51,7 @@ export interface LibraryActions {
   };
   /** The themes, scripture references and related works. */
   readonly links: WorkLinkActions;
+  readonly people: PersonGateway;
   /** The role of the signed-in member. */
   readonly role: CurrentRole;
   readonly scoreFiles: ScoreFileActions;

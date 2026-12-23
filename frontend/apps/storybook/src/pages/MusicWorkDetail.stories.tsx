@@ -5,7 +5,17 @@ import { expect, screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { noLinks } from "web/ui/testLinks";
-import { fails, membership, page, succeeds, totp } from "./page";
+import {
+  fails,
+  membership,
+  noPeople,
+  peopleFailing,
+  peopleLoading,
+  peopleWith,
+  page,
+  succeeds,
+  totp,
+} from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["get"]>>;
 type MusicWork = Extract<Read, { ok: true }>["value"];
@@ -72,6 +82,7 @@ const library: LibraryActions = {
     relatedTo: () =>
       ok([{ id: "w2", title: "示範詩歌二", subtitle: "Another Sample Hymn" }]),
   },
+  people: noPeople,
   role: () => ok("editor" as const),
   scoreFiles: { versions: () => ok(versions), upload: null, read: fails },
   offline: {
@@ -136,6 +147,52 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const Panel: Story = { args: { isPanel: true } };
+
+const credited = peopleWith([
+  { role: "lyricist", person: { id: "p1", name: "示範作者一" } },
+  { role: "composer", person: { id: "p2", name: "示範作者二" } },
+  { role: "composer", person: { id: "p3", name: "Sample Author" } },
+]);
+const editCredits = async () =>
+  userEvent.click(
+    await screen.findByRole("button", { name: /^(編輯署名|Edit credits)$/u }),
+  );
+
+export const Credits: Story = { args: { actions: { people: credited } } };
+export const CreditsViewer: Story = {
+  args: {
+    actions: { people: credited, role: () => ok("viewer" as const) },
+  },
+};
+export const CreditsEditing: Story = {
+  args: { actions: { people: credited } },
+  play: editCredits,
+};
+export const CreditsOptions: Story = {
+  args: { actions: { people: peopleWith([]) } },
+  parameters: {
+    // React Aria hides the page from screen readers while the list is open. Tab closes the list before it leaves the
+    // field, so the focus never reaches a hidden element.
+    a11y: { options: { rules: { "aria-hidden-focus": { enabled: false } } } },
+  },
+  play: async () => {
+    await editCredits();
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: /^(人物|Person)/u }),
+      "示範",
+    );
+    await screen.findByRole("option", { name: "示範作者二" });
+  },
+};
+export const CreditsNone: Story = {
+  args: { actions: { people: peopleWith([]) } },
+};
+export const CreditsLoading: Story = {
+  args: { actions: { people: peopleLoading } },
+};
+export const CreditsError: Story = {
+  args: { actions: { people: peopleFailing } },
+};
 /** The longest title, without a place to break the line, over a record that is higher than the panel. */
 export const PanelLongTitle: Story = {
   args: {

@@ -20,6 +20,7 @@ import type { LibraryActions } from "./MusicWorkList";
 import type { ListMusicWorks } from "./queries";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
+import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
 const work = (n: number): MusicWorkSummary => ({
@@ -81,6 +82,7 @@ const writes: Omit<LibraryActions, "list"> = {
     update: failing("unexpected"),
   },
   links: noLinks,
+  people: noPeople,
   role: () => Promise.resolve({ ok: true, value: "administrator" }),
   scoreFiles: {
     versions: failing("unexpected"),

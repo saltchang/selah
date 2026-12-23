@@ -20,6 +20,7 @@ pub enum LibraryError {
     InvalidThemeName,
     /// A music work cannot be related to itself.
     RelatedToItself,
+    InvalidName,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,7 +111,7 @@ impl Prose {
     }
 }
 
-/// The number of the state of a music work or a version. Each change adds 1, so a client that sends an older revision
+/// The number of the state of a music work, a version or a person. Each change adds 1, so a client that sends an older revision
 /// has not seen the latest change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Revision(pub u32);
@@ -185,6 +186,11 @@ impl WorkChange {
 }
 
 mod link;
+mod person;
+pub use person::{
+    Credit, CreditRole, CreditTarget, CreditedVersion, Person, PersonCredit, PersonCreditKey, PersonName,
+};
+
 mod version;
 pub use link::{
     PassageField, RelatedPair, RelatedWork, ScriptureBook, ScripturePassage, ScripturePoint, ScriptureReference, Theme,

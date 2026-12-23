@@ -6,7 +6,7 @@ import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { noLinks } from "web/ui/testLinks";
 import type { SignOutAction } from "web/ui/SignOut";
-import { fails, membership, page, succeeds, totp } from "./page";
+import { fails, membership, noPeople, page, succeeds, totp } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["search"]>>;
 type SearchHit = Extract<Read, { ok: true }>["value"]["items"][number];
@@ -61,12 +61,25 @@ const hits: readonly SearchHit[] = [
   },
 ];
 
+type Person = Readonly<{ id: string; name: string }>;
+const people: readonly Person[] = [
+  { id: "p1", name: "示範作者一" },
+  { id: "p2", name: "Sample Author 示範" },
+  {
+    id: "p3",
+    name: "名稱很長的示範人物，用來確認窄的畫面會換行而不會超出畫面的寬度",
+  },
+];
+
 const finds =
-  (items: readonly SearchHit[]): LibraryActions["search"] =>
+  (
+    items: readonly SearchHit[],
+    found: readonly Person[] = [],
+  ): LibraryActions["search"] =>
   () =>
     Promise.resolve({
       ok: true,
-      value: { themes: [], items, nextCursor: null },
+      value: { themes: [], people: found, items, nextCursor: null },
     });
 const unreachable = () =>
   Promise.resolve({
@@ -81,6 +94,7 @@ const library: Omit<LibraryActions, "search" | "role"> = {
   update: fails,
   version: { get: fails, update: fails },
   links: noLinks,
+  people: noPeople,
   scoreFiles: { versions: fails, upload: null, read: fails },
   offline: {
     save: succeeds,
@@ -143,6 +157,7 @@ const showsRetry: Story["play"] = async () => {
 };
 
 export const Default: Story = {};
+export const People: Story = { args: { search: finds(hits, people) } };
 /** The top bar with the most links. Issue #123: it was wider than a page of 320 px in English. */
 export const Administrator: Story = {
   args: { role: "administrator" },

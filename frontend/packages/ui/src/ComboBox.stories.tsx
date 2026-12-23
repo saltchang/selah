@@ -101,6 +101,7 @@ export const Keyboard: Story = {
 
 export const Filter: Story = {
   tags: ["!dev"],
+  args: { items: undefined, defaultItems: works },
   play: async () => {
     const input = screen.getByRole("combobox");
     await userEvent.type(input, text("偉大", "Great"));

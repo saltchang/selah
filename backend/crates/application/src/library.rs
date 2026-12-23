@@ -38,10 +38,11 @@ pub trait MusicWorkRepository: Send + Sync {
 }
 
 pub mod link;
+pub mod person;
 pub mod score_file;
 pub mod version;
 
-/// Whether the actor may add and change music works and versions (docs/architecture/security.md#角色與權限).
+/// Whether the actor may add and change music works, versions, people and credits (docs/architecture/security.md#角色與權限).
 pub(crate) const fn may_edit_library(actor: &Actor) -> bool {
     matches!(actor.role, Role::Administrator | Role::Editor)
 }

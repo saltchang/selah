@@ -3,9 +3,49 @@ import { StrictMode } from "react";
 import { prerender } from "react-dom/static";
 import type { SignInPage } from "./signInPage";
 import { webApp } from "./App";
+import type { LibraryActions } from "./MusicWorkList";
 
 // The sign-in page calls no action before the client takes it over.
 const unused = () => new Promise<never>(() => {});
+
+const library: LibraryActions = {
+  list: unused,
+  get: unused,
+  search: unused,
+  create: unused,
+  update: unused,
+  version: { get: unused, update: unused },
+  links: {
+    themes: unused,
+    worksWithTheme: unused,
+    themesOf: unused,
+    referencesOf: unused,
+    relatedTo: unused,
+    addTheme: unused,
+    removeTheme: unused,
+    addReference: unused,
+    removeReference: unused,
+    relate: unused,
+    unrelate: unused,
+  },
+  people: {
+    find: unused,
+    get: unused,
+    create: unused,
+    update: unused,
+    creditsOf: unused,
+    credits: unused,
+    addCredit: unused,
+    removeCredit: unused,
+  },
+  role: unused,
+  scoreFiles: { versions: unused, upload: unused, read: unused },
+  offline: {
+    save: unused,
+    works: unused,
+    scoreFiles: { versions: unused, upload: null, read: unused },
+  },
+};
 
 /** The HTML of `#root` that the web client renders for a visitor at the path, before any request to the API. */
 export const renderSignInPage = async (
@@ -15,34 +55,7 @@ export const renderSignInPage = async (
   window.history.replaceState(null, "", path);
   await activate(page.locale);
   const app = await webApp({
-    library: {
-      list: unused,
-      get: unused,
-      search: unused,
-      create: unused,
-      update: unused,
-      version: { get: unused, update: unused },
-      links: {
-        themes: unused,
-        worksWithTheme: unused,
-        themesOf: unused,
-        referencesOf: unused,
-        relatedTo: unused,
-        addTheme: unused,
-        removeTheme: unused,
-        addReference: unused,
-        removeReference: unused,
-        relate: unused,
-        unrelate: unused,
-      },
-      role: unused,
-      scoreFiles: { versions: unused, upload: unused, read: unused },
-      offline: {
-        save: unused,
-        works: unused,
-        scoreFiles: { versions: unused, upload: null, read: unused },
-      },
-    },
+    library,
     totp: {
       status: unused,
       enrol: unused,

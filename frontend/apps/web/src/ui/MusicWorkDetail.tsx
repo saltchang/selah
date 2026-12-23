@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react";
 import type { SavedMusicWork } from "@selah/core/application/offline";
 import { Breadcrumb, Breadcrumbs } from "@selah/ui/Breadcrumbs";
 import { useQuery } from "@tanstack/react-query";
+import { Credits } from "./Credits";
 import { MusicWorkFields, musicWorkEdit } from "./MusicWorkFields";
 import type { LibraryActions } from "./MusicWorkList";
 import { MusicWorkRecord } from "./MusicWorkRecord";
@@ -47,6 +48,20 @@ function Versions({
   );
 }
 
+function WorkLinks({
+  library,
+  ...work
+}: Readonly<{ workId: string; library: LibraryActions; canChange: boolean }>) {
+  const section = { ...work, links: library.links };
+  return (
+    <>
+      <Themes {...section} />
+      <ScriptureReferences {...section} />
+      <RelatedWorks {...section} search={library.search} />
+    </>
+  );
+}
+
 /** One work with its versions, which an editor changes in the same place. */
 export default function MusicWorkDetail({
   id,
@@ -64,12 +79,6 @@ export default function MusicWorkDetail({
   const { details, saved } = found;
   const work = details ?? saved?.work;
   const title = work?.title ?? _(messages.work);
-  const linksOfWork = {
-    workId: id,
-    links: library.links,
-    canChange: canChange && !found.isOffline,
-  };
-
   return (
     <RecordDetail
       {...place}
@@ -91,6 +100,14 @@ export default function MusicWorkDetail({
             work={work}
             details={details}
             takesFocus={edit.edited}
+            credits={
+              <Credits
+                key={id}
+                target={{ kind: "musicWork", id }}
+                people={library.people}
+                canChange={canChange}
+              />
+            }
             versions={
               <Versions
                 id={id}
@@ -99,11 +116,11 @@ export default function MusicWorkDetail({
               />
             }
             links={
-              <>
-                <Themes {...linksOfWork} />
-                <ScriptureReferences {...linksOfWork} />
-                <RelatedWorks {...linksOfWork} search={library.search} />
-              </>
+              <WorkLinks
+                workId={id}
+                library={library}
+                canChange={canChange && !found.isOffline}
+              />
             }
           />
         )

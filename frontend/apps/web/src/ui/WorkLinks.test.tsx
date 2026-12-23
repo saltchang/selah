@@ -22,6 +22,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { noLinks } from "./testLinks";
 import { refusedMembership } from "./testMembership";
+import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
 type Links = LibraryActions["links"];
@@ -77,6 +78,7 @@ const show = async (
         search: () =>
           ok({
             themes: [],
+            people: [],
             items: [hymn, other, third].map(({ id, title, subtitle }) => ({
               work: { id, title, subtitle },
               versions: [],
@@ -87,6 +89,7 @@ const show = async (
         update: failing("unexpected"),
         version: { get: failing("unexpected"), update: failing("unexpected") },
         links: { ...linked, ...links },
+        people: noPeople,
         role: () => ok<Role>("editor"),
         scoreFiles: {
           versions: () => ok([]),
@@ -508,7 +511,10 @@ test("keeps the works of a theme under the side panel", async () => {
 test("lists the theme that a search finds", async () => {
   await show(
     {},
-    { search: () => ok({ themes: [grace], items: [], nextCursor: null }) },
+    {
+      search: () =>
+        ok({ themes: [grace], people: [], items: [], nextCursor: null }),
+    },
     `/search?q=${encodeURIComponent("恩典")}`,
   );
 

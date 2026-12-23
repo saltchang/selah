@@ -17,6 +17,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
+import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
@@ -56,6 +57,7 @@ const readable: LibraryActions = {
     update: failing("unexpected"),
   },
   links: noLinks,
+  people: noPeople,
   role: () => ok<Role>("editor"),
   scoreFiles: {
     versions: () => ok(versions),

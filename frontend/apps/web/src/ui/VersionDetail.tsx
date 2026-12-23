@@ -3,6 +3,7 @@ import type { SavedMusicWork } from "@selah/core/application/offline";
 import type { VersionOfWork } from "@selah/core/domain/version";
 import { Breadcrumb, Breadcrumbs } from "@selah/ui/Breadcrumbs";
 import { useQuery } from "@tanstack/react-query";
+import { Credits } from "./Credits";
 import type { LibraryActions } from "./MusicWorkList";
 import { useCanChangeMusicWorks, versionQuery } from "./queries";
 import { RecordDetail, type RecordPlace } from "./RecordDetail";
@@ -126,6 +127,16 @@ export default function VersionDetail({
         known && (
           <VersionRecord
             found={known}
+            credits={
+              details && (
+                <Credits
+                  key={id}
+                  target={{ kind: "version", id }}
+                  people={library.people}
+                  canChange={canChange}
+                />
+              )
+            }
             read={scoreFiles.read}
             takesFocus={edit.edited}
           />

@@ -2,19 +2,21 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Query, State};
-use domain::search::{SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
+use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
 use domain::shared::MusicWorkId;
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::AppState;
 use crate::link::ThemeItem;
-use crate::problem::{FieldError, Problem};
-use crate::request::{keyed_page_request, nfc};
+use crate::person::PersonItem;
+use crate::problem::Problem;
+use crate::request::{keyed_page_request, single};
 
 #[derive(Serialize)]
 pub struct SearchPage {
     themes: Vec<ThemeItem>,
+    people: Vec<PersonItem>,
     items: Vec<SearchItem>,
     next_cursor: Option<String>,
 }
@@ -54,6 +56,15 @@ impl From<SearchHit> for SearchItem {
     }
 }
 
+impl From<PersonHit> for PersonItem {
+    fn from(person: PersonHit) -> Self {
+        Self {
+            id: person.id.as_uuid(),
+            name: person.name,
+        }
+    }
+}
+
 impl From<VersionHit> for VersionHitItem {
     fn from(version: VersionHit) -> Self {
         Self {
@@ -80,33 +91,21 @@ pub async fn search(
     Query(parameters): Query<Vec<(String, String)>>,
 ) -> Result<Json<SearchPage>, Problem> {
     let (texts, paging): (Vec<_>, Vec<_>) = parameters.into_iter().partition(|(name, _)| name == "q");
-    let text = search_text(&texts)?;
+    let text = single(&texts, "/q", SearchText::parse)?;
     let request = keyed_page_request(paging, key)?;
-    let themes = application::search::search_themes(state.search.as_ref(), &text, request).await?;
-    let page = application::search::search(state.search.as_ref(), &text, request).await?;
+    let results = application::search::search(state.search.as_ref(), &text, request).await?;
+    let themes = results.themes.into_iter().map(ThemeItem::from).collect();
+    let people = results.people.into_iter().map(PersonItem::from).collect();
+    let page = results.works;
     let last = page.items.last().filter(|_| page.has_more);
     let next_cursor = last.map(|hit| cursor(hit.key));
     let items = page.items.into_iter().map(SearchItem::from).collect();
-    let themes = themes.into_iter().map(ThemeItem::from).collect();
     Ok(Json(SearchPage {
         themes,
+        people,
         items,
         next_cursor,
     }))
-}
-
-fn search_text(parameters: &[(String, String)]) -> Result<SearchText, Problem> {
-    let refused = |code| {
-        Problem::validation(vec![FieldError {
-            pointer: "/q".to_owned(),
-            code,
-        }])
-    };
-    match parameters {
-        [] => Err(refused("invalid")),
-        [(_, text)] => SearchText::parse(&nfc(text)).map_err(|_| refused("invalid")),
-        _ => Err(refused("duplicate")),
-    }
 }
 
 fn cursor(key: SearchKey) -> String {

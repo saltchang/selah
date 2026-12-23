@@ -524,6 +524,90 @@ msgid "library.createMusicWork.title"
 msgstr "新增作品"
 
 #. js-lingui-explicit-id
+msgid "library.credit.arranger"
+msgstr "編曲"
+
+#. js-lingui-explicit-id
+msgid "library.credit.composer"
+msgstr "作曲"
+
+#. js-lingui-explicit-id
+msgid "library.credit.lyricist"
+msgstr "作詞"
+
+#. js-lingui-explicit-id
+msgid "library.credit.translator"
+msgstr "翻譯"
+
+#. js-lingui-explicit-id
+msgid "library.credits.add"
+msgstr "加入"
+
+#. js-lingui-explicit-id
+msgid "library.credits.added"
+msgstr "已加入{role}：{name}。"
+
+#. js-lingui-explicit-id
+msgid "library.credits.choose"
+msgstr "請輸入名稱，再從清單選擇人物。"
+
+#. js-lingui-explicit-id
+msgid "library.credits.create"
+msgstr "建立「{name}」"
+
+#. js-lingui-explicit-id
+msgid "library.credits.done"
+msgstr "完成"
+
+#. js-lingui-explicit-id
+msgid "library.credits.edit"
+msgstr "編輯署名"
+
+#. js-lingui-explicit-id
+msgid "library.credits.finding"
+msgstr "正在找人物…"
+
+#. js-lingui-explicit-id
+msgid "library.credits.form"
+msgstr "加入署名"
+
+#. js-lingui-explicit-id
+msgid "library.credits.hint"
+msgstr "輸入名稱以尋找人物。"
+
+#. js-lingui-explicit-id
+msgid "library.credits.loading"
+msgstr "載入署名…"
+
+#. js-lingui-explicit-id
+msgid "library.credits.none"
+msgstr "還沒有署名。"
+
+#. js-lingui-explicit-id
+msgid "library.credits.person"
+msgstr "人物"
+
+#. js-lingui-explicit-id
+msgid "library.credits.remove"
+msgstr "移除"
+
+#. js-lingui-explicit-id
+msgid "library.credits.removeCredit"
+msgstr "移除{role}：{name}"
+
+#. js-lingui-explicit-id
+msgid "library.credits.removed"
+msgstr "已移除{role}：{name}。"
+
+#. js-lingui-explicit-id
+msgid "library.credits.role"
+msgstr "署名角色"
+
+#. js-lingui-explicit-id
+msgid "library.credits.title"
+msgstr "署名"
+
+#. js-lingui-explicit-id
 msgid "library.language.hak"
 msgstr "客家話"
 
@@ -662,6 +746,38 @@ msgstr "作品"
 #. js-lingui-explicit-id
 msgid "library.musicWorks.versions"
 msgstr "{count} 個版本"
+
+#. js-lingui-explicit-id
+msgid "library.person.credits"
+msgstr "署名的作品"
+
+#. js-lingui-explicit-id
+msgid "library.person.invalidName"
+msgstr "請輸入 1 到 200 個字元的名稱。"
+
+#. js-lingui-explicit-id
+msgid "library.person.loading"
+msgstr "載入人物…"
+
+#. js-lingui-explicit-id
+msgid "library.person.loadingCredits"
+msgstr "載入署名的作品…"
+
+#. js-lingui-explicit-id
+msgid "library.person.name"
+msgstr "人物"
+
+#. js-lingui-explicit-id
+msgid "library.person.nameField"
+msgstr "名稱"
+
+#. js-lingui-explicit-id
+msgid "library.person.noCredits"
+msgstr "還沒有署名的作品。"
+
+#. js-lingui-explicit-id
+msgid "library.person.notFound"
+msgstr "selah 找不到這位人物。"
 
 #. js-lingui-explicit-id
 msgid "library.references.add"
@@ -862,6 +978,10 @@ msgstr "還沒有修改"
 #. js-lingui-explicit-id
 msgid "library.updateMusicWork.unsaved"
 msgstr "有尚未儲存的修改"
+
+#. js-lingui-explicit-id
+msgid "library.updatePerson.stale"
+msgstr "這位人物已被修改，你的修改還沒有儲存。重新載入會顯示最新的名稱，並捨棄你的修改。"
 
 #. js-lingui-explicit-id
 msgid "library.version.bpm"
@@ -1281,7 +1401,7 @@ msgstr "找不到「{text}」"
 
 #. js-lingui-explicit-id
 msgid "search.emptyHint"
-msgstr "試試標題的其他字、編號、主題或書卷。"
+msgstr "試試標題的其他字、編號、人物的名稱、主題或書卷。"
 
 #. js-lingui-explicit-id
 msgid "search.label"
@@ -1304,8 +1424,12 @@ msgid "search.offline"
 msgstr "搜尋需要連線。"
 
 #. js-lingui-explicit-id
+msgid "search.people"
+msgstr "人物"
+
+#. js-lingui-explicit-id
 msgid "search.placeholder"
-msgstr "標題、編號、主題或書卷"
+msgstr "標題、編號、人物、主題或書卷"
 
 #. js-lingui-explicit-id
 msgid "search.results"

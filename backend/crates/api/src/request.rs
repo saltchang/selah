@@ -6,7 +6,7 @@ use axum::http::HeaderMap;
 use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
-use crate::problem::{FieldError, Problem};
+use crate::problem::{FieldError, Problem, parameter_pointer};
 
 const IDEMPOTENCY_KEY: &str = "idempotency-key";
 
@@ -25,6 +25,25 @@ pub fn idempotency_key(headers: &HeaderMap) -> Result<Option<IdempotencyKey>, Pr
 /// The text in Unicode NFC (docs/architecture/security.md#輸入驗證).
 pub fn nfc(text: &str) -> String {
     text.nfc().collect()
+}
+
+/// The value of a query parameter that the request must have once. `pointer` names the parameter in the problem.
+pub fn single<T, E>(
+    parameters: &[(String, String)],
+    pointer: &str,
+    parse: impl Fn(&str) -> Result<T, E>,
+) -> Result<T, Problem> {
+    let refused = |code| {
+        Problem::validation(vec![FieldError {
+            pointer: pointer.to_owned(),
+            code,
+        }])
+    };
+    match parameters {
+        [] => Err(refused("invalid")),
+        [(_, text)] => parse(&nfc(text)).map_err(|_| refused("invalid")),
+        _ => Err(refused("duplicate")),
+    }
 }
 
 /// The page that the query parameters `limit` and `cursor` ask for. `key` turns the cursor's ID into the list's key.
@@ -57,7 +76,7 @@ pub fn keyed_page_request<K>(
                 _ => Err("unknown"),
             };
             applied.err().map(|code| FieldError {
-                pointer: format!("/{}", name.replace('~', "~0").replace('/', "~1")),
+                pointer: parameter_pointer(&name),
                 code,
             })
         })

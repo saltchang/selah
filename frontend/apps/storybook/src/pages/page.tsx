@@ -3,6 +3,7 @@
 import { activate, pickLocale } from "@selah/i18n";
 import type { ReactNode } from "react";
 import { screen } from "storybook/test";
+import type { LibraryActions } from "web/ui/MusicWorkList";
 import type { Membership } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
 import { MemberActions } from "web/ui/MemberActions";
@@ -19,6 +20,57 @@ export const fails = () =>
     ok: false as const,
     error: { kind: "unexpected" as const },
   });
+
+const notFound = () =>
+  Promise.resolve({
+    ok: false as const,
+    error: { kind: "notFound" as const },
+  });
+
+/** The people of a server without credits, for a page that does not show them. */
+export const noPeople: LibraryActions["people"] = {
+  find: notFound,
+  get: notFound,
+  create: notFound,
+  update: notFound,
+  creditsOf: notFound,
+  credits: notFound,
+  addCredit: notFound,
+  removeCredit: notFound,
+};
+
+const never = () => new Promise<never>(() => {});
+
+type Credits = Extract<
+  Awaited<ReturnType<LibraryActions["people"]["credits"]>>,
+  { ok: true }
+>["value"];
+
+const samplePeople = [
+  { id: "p1", name: "示範作者一" },
+  { id: "p2", name: "示範作者二" },
+  { id: "p3", name: "Sample Author" },
+];
+
+/** The people of a page that shows the credits. */
+export const peopleWith = (
+  credits: Readonly<Credits>,
+): LibraryActions["people"] => ({
+  ...noPeople,
+  find: (text) =>
+    Promise.resolve({
+      ok: true,
+      value: samplePeople.filter(({ name }: Readonly<{ name: string }>) =>
+        name.includes(text),
+      ),
+    }),
+  credits: () => Promise.resolve({ ok: true, value: credits }),
+  addCredit: succeeds,
+  removeCredit: succeeds,
+});
+
+export const peopleLoading = { ...noPeople, credits: never };
+export const peopleFailing = { ...noPeople, credits: fails };
 
 /** The membership of a page that does not use it. */
 export const membership: Membership = {

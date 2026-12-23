@@ -5,7 +5,15 @@ import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { noLinks } from "web/ui/testLinks";
-import { fails, membership, page, succeeds, totp } from "./page";
+import {
+  fails,
+  membership,
+  noPeople,
+  peopleWith,
+  page,
+  succeeds,
+  totp,
+} from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["version"]["get"]>>;
 type VersionOfWork = Extract<Read, { ok: true }>["value"];
@@ -40,6 +48,7 @@ const library: LibraryActions = {
   update: fails,
   version: { get: () => ok({ work, version }), update: fails },
   links: noLinks,
+  people: noPeople,
   role: () => ok("editor" as const),
   scoreFiles: { versions: fails, upload: null, read: fails },
   offline: {
@@ -104,6 +113,27 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const Panel: Story = { args: { isPanel: true } };
+
+const credited = peopleWith([
+  { role: "translator", person: { id: "p1", name: "示範作者一" } },
+  { role: "translator", person: { id: "p2", name: "示範作者二" } },
+  { role: "arranger", person: { id: "p3", name: "Sample Author" } },
+]);
+const editCredits = async () =>
+  userEvent.click(
+    await screen.findByRole("button", { name: /^(編輯署名|Edit credits)$/u }),
+  );
+
+export const Credits: Story = { args: { actions: { people: credited } } };
+export const CreditsViewer: Story = {
+  args: {
+    actions: { people: credited, role: () => ok("viewer" as const) },
+  },
+};
+export const CreditsEditing: Story = {
+  args: { actions: { people: credited } },
+  play: editCredits,
+};
 export const Viewer: Story = {
   args: { actions: { role: () => ok("viewer" as const) } },
 };

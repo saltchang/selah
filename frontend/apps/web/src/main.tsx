@@ -40,6 +40,7 @@ import {
   scoreFileWriter,
 } from "./infrastructure/scoreFile";
 import { forgettingRevokedSession } from "./infrastructure/problem";
+import { personGateway } from "./infrastructure/person";
 import { searchReader } from "./infrastructure/search";
 import { versionReader, versionWriter } from "./infrastructure/version";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
@@ -89,6 +90,7 @@ const app = await webApp({
       ...workLinkReader(origin, apiFetch),
       ...workLinkWriter(origin, apiFetch),
     },
+    people: personGateway(origin, apiFetch),
     role: currentRole(gateway),
     scoreFiles: {
       versions: listVersions(versionsReader),

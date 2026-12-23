@@ -159,7 +159,7 @@ function ReferenceForm({
           label={_(messages.book)}
           errorMessage={_(messages.noBook)}
           isInvalid={problem?.field === "book"}
-          items={books}
+          defaultItems={books}
           selectedKey={typed.book === "" ? null : typed.book}
           onSelectionChange={(book) => type("book", String(book ?? ""))}
         >

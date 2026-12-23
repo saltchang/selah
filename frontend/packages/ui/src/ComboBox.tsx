@@ -38,11 +38,13 @@ export type ComboBoxProps<T extends object> = Pick<
   FieldText &
   Options<T> &
   Readonly<{
+    /** Options that the field filters by the typed text. The caller filters `items` itself, such as for a search. */
+    defaultItems?: readonly T[];
     placeholder?: string;
     /**
      * - `default`: a field in a form.
      * - `hero`: the large round search box. Its label is only for screen readers, its options are as wide as the box,
-     *   and the first option has the virtual focus, so Enter chooses it. The caller filters its options.
+     *   and the first option has the virtual focus, so Enter chooses it.
      * @default 'default'
      */
     variant?: "default" | "hero";
@@ -61,6 +63,7 @@ export function ComboBox<T extends object>({
   variant = "default",
   clearLabel,
   items,
+  defaultItems,
   children,
   ...props
 }: Readonly<ComboBoxProps<T>>) {
@@ -69,8 +72,8 @@ export function ComboBox<T extends object>({
   return (
     <AriaComboBox
       {...props}
-      // React Aria filters `defaultItems` by the typed text. It leaves `items` to the caller, such as a search.
-      {...(hero ? { items } : { defaultItems: items })}
+      items={items}
+      defaultItems={defaultItems}
       className="selah-field"
     >
       <Label isRequired={props.isRequired} isHidden={hero || isLabelHidden}>
@@ -95,7 +98,7 @@ export function ComboBox<T extends object>({
         )}
       </FieldGroup>
       <FieldParts description={description} errorMessage={errorMessage} />
-      <OptionList items={items} variant={variant}>
+      <OptionList items={items ?? defaultItems} variant={variant}>
         {children}
       </OptionList>
     </AriaComboBox>

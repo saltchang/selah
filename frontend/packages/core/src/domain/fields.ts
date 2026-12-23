@@ -1,3 +1,8 @@
+const lineMaxCharacters = 200;
+
+export const isLine = (text: string): boolean =>
+  Array.from(text).length <= lineMaxCharacters && !/\p{Cc}/u.test(text);
+
 const proseMaxCharacters = 10_000;
 
 export const isProse = (text: string): boolean =>
