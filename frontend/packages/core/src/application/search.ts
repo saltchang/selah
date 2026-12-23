@@ -1,9 +1,12 @@
+import type { Theme } from "../domain/link";
 import type { PersonSummary } from "../domain/person";
 import type { SearchHit } from "../domain/search";
 import type { Page } from "./library";
 import type { Result } from "./result";
 
 export interface SearchPage extends Page<SearchHit> {
+  /** The themes whose name has the text. Only the first page has them. */
+  readonly themes: readonly Theme[];
   /** The people whose name has the text. Only the first page has them. */
   readonly people: readonly PersonSummary[];
 }

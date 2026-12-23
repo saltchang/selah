@@ -5,14 +5,15 @@ paths:
       tags: [search]
       summary: Search the library
       description: >-
-        Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number or
-        lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of
-        spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or
-        a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The
-        music works whose title or subtitle matches come next. The music works that credit a person whose name matches
-        come after them, also when only a version credits the person. Those that match only in lyrics come last. The
-        first page also has the people whose name matches. To read the next page, send the same `q` and the page's
-        `next_cursor` as `cursor`.
+        Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a
+        theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in
+        any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one
+        space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog
+        number, the music work of that version comes first, with that version first. The music works whose title or
+        subtitle matches come next. The music works that credit a person whose name matches follow, also when only a
+        version credits the person. The music works that only a theme or a book matches come after them. Those that
+        match only in lyrics come last. The first page also has the themes and the people whose name matches. To read
+        the next page, send the same `q` and the page's `next_cursor` as `cursor`.
       parameters:
         - name: q
           in: query
@@ -59,8 +60,16 @@ components:
     SearchPage:
       type: object
       additionalProperties: false
-      required: [people, items, next_cursor]
+      required: [themes, people, items, next_cursor]
       properties:
+        themes:
+          description: >-
+            On the first page, the first 50 themes that `q` matches and that a music work has. On each other page, it is
+            empty.
+          type: array
+          maxItems: 50
+          items:
+            $ref: library.yaml#/components/schemas/Theme
         people:
           description: >-
             The people whose name matches, at most 20. The people whose whole name is `q` come first. A page after the
@@ -85,8 +94,9 @@ components:
           $ref: "#/components/schemas/MusicWorkHit"
         versions:
           description: >-
-            Every version of the music work when its title, its subtitle or a person that it credits matches. Otherwise,
-            the versions whose catalog number or lyrics match, and the versions that credit a person who matches.
+            Every version of the music work when its title, its subtitle, a person that it credits, its theme or its
+            scripture reference matches. Otherwise, the versions whose catalog number or lyrics match, and the versions
+            that credit a person who matches.
           type: array
           items:
             $ref: "#/components/schemas/VersionHit"

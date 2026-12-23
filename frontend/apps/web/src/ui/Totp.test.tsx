@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { IdentityActions } from "./routes";
+import { noLinks } from "./testLinks";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
 
@@ -62,6 +63,7 @@ const show = async ({
           upload: unexpected,
           read: unexpected,
         },
+        links: noLinks,
         offline: {
           save: unexpected,
           works: () => ok([]),

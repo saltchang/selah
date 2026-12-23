@@ -166,6 +166,29 @@ const showsSearch = async (app: App) => {
     .toBeGreaterThan(0);
 };
 
+/** Gives the first work of the list a theme, a scripture reference and a related work. */
+const addLinks = async (page: Page) => {
+  const listed = await page.request.get("/api/v1/music-works?limit=2");
+  const { items } = (await listed.json()) as {
+    readonly items: readonly { readonly id: string }[];
+  };
+  const links = {
+    themes: { name: "恩典" },
+    "scripture-references": {
+      book: "EPH",
+      start_chapter: 2,
+      start_verse: 8,
+      end_chapter: 2,
+      end_verse: 9,
+    },
+    "related-works": { music_work_id: items[1]?.id },
+  };
+  for (const [kind, data] of Object.entries(links)) {
+    const path = `/api/v1/music-works/${items[0]?.id}/${kind}`;
+    expect((await page.request.post(path, { data })).status()).toBe(201);
+  }
+};
+
 /** Creates a work that credits a person, as the member who is signed in to the page. */
 const createCredit = async (page: Page) => {
   const post = async (path: string, data: object) => {
@@ -251,6 +274,7 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
   // This session belongs to the host of baseURL, so the browser still has none for the server that the App calls.
   await signIn(page, email);
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  await addLinks(page);
   const invited = `e2e-app-invited-${Date.now()}@selah.test`;
   const invitation = await invitationPath(page, invited);
   const totp = await enableTotp(page);
@@ -279,7 +303,11 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
     await app.click("main li a");
     await expect
       .poll(async () => (await app.find("[role=dialog] article li")).length)
-      .toBe(4);
+      .toBe(7);
+    // The themes, the scripture references and the related works each show one item after the four versions.
+    expect(
+      await app.find("[role=dialog] article section[tabindex='-1'] li"),
+    ).toHaveLength(3);
 
     await app.panelIsOpen();
     await app.click("[role=dialog] article li a");

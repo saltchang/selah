@@ -2,18 +2,20 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Query, State};
-use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, VersionHit};
+use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
 use domain::shared::MusicWorkId;
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::AppState;
+use crate::link::ThemeItem;
 use crate::person::PersonItem;
 use crate::problem::Problem;
 use crate::request::{keyed_page_request, single};
 
 #[derive(Serialize)]
 pub struct SearchPage {
+    themes: Vec<ThemeItem>,
     people: Vec<PersonItem>,
     items: Vec<SearchItem>,
     next_cursor: Option<String>,
@@ -77,6 +79,15 @@ impl From<VersionHit> for VersionHitItem {
     }
 }
 
+impl From<ThemeHit> for ThemeItem {
+    fn from(theme: ThemeHit) -> Self {
+        Self {
+            id: theme.id.as_uuid(),
+            name: theme.name,
+        }
+    }
+}
+
 pub async fn search(
     State(state): State<Arc<AppState>>,
     Query(parameters): Query<Vec<(String, String)>>,
@@ -85,12 +96,14 @@ pub async fn search(
     let text = single(&texts, "/q", SearchText::parse)?;
     let request = keyed_page_request(paging, key)?;
     let results = application::search::search(state.search.as_ref(), &text, request).await?;
+    let themes = results.themes.into_iter().map(ThemeItem::from).collect();
     let people = results.people.into_iter().map(PersonItem::from).collect();
     let page = results.works;
     let last = page.items.last().filter(|_| page.has_more);
     let next_cursor = last.map(|hit| cursor(hit.key));
     let items = page.items.into_iter().map(SearchItem::from).collect();
     Ok(Json(SearchPage {
+        themes,
         people,
         items,
         next_cursor,

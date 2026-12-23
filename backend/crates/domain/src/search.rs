@@ -1,4 +1,4 @@
-use crate::shared::{MusicWorkId, PersonId, VersionId, is_printable, text};
+use crate::shared::{MusicWorkId, PersonId, ThemeId, VersionId, is_printable, text};
 
 const SEARCH_TEXT_MAX_CHARS: usize = 200;
 
@@ -53,6 +53,13 @@ pub struct VersionHit {
     pub key: Option<String>,
     /// The words around the text in the lyrics, when the lyrics match.
     pub lyrics_excerpt: Option<String>,
+}
+
+/// A theme whose name the text matches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThemeHit {
+    pub id: ThemeId,
+    pub name: String,
 }
 
 /// A person whose name the text matches.

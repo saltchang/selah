@@ -20,6 +20,9 @@ pub enum LibraryError {
     InvalidSectionKind,
     InvalidSectionLabel,
     InvalidLyrics,
+    InvalidThemeName,
+    /// A music work cannot be related to itself.
+    RelatedToItself,
     InvalidName,
 }
 
@@ -185,6 +188,7 @@ impl WorkChange {
     }
 }
 
+mod link;
 mod lyrics;
 mod person;
 pub use person::{
@@ -192,6 +196,10 @@ pub use person::{
 };
 
 mod version;
+pub use link::{
+    PassageField, RelatedPair, RelatedWork, ScriptureBook, ScripturePassage, ScripturePoint, ScriptureReference, Theme,
+    ThemeName,
+};
 pub use lyrics::{LyricSection, Lyrics, SectionKind, SectionLabel};
 pub use version::{
     Bpm, CatalogNumber, Language, MusicalKey, TimeSignature, Version, VersionChange, VersionDetails, VersionKind,

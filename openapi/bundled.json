@@ -1471,8 +1471,16 @@
           "library"
         ],
         "summary": "List music works",
-        "description": "Returns one page of music works in the order they were created. To read the next page, send the page's `next_cursor` as `cursor`.",
+        "description": "Returns one page of music works in the order they were created. To read the next page, send the same `theme` and the page's `next_cursor` as `cursor`.",
         "parameters": [
+          {
+            "name": "theme",
+            "in": "query",
+            "description": "The name of a theme in any letter case. The page then holds only the music works that have the theme.",
+            "schema": {
+              "$ref": "#/components/schemas/ThemeName"
+            }
+          },
           {
             "name": "limit",
             "in": "query",
@@ -1778,6 +1786,544 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/themes": {
+      "get": {
+        "operationId": "listThemes",
+        "tags": [
+          "library"
+        ],
+        "summary": "List the themes",
+        "description": "Returns every theme of the library in the order of their names. A client offers them when an editor adds a theme to a music work.",
+        "responses": {
+          "200": {
+            "description": "The themes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}/themes": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the music work.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listWorkThemes",
+        "tags": [
+          "library"
+        ],
+        "summary": "List the themes of a music work",
+        "description": "Returns every theme of the music work in the order of their names.",
+        "responses": {
+          "200": {
+            "description": "The themes of the music work.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addWorkTheme",
+        "tags": [
+          "library"
+        ],
+        "summary": "Add a theme to a music work",
+        "description": "Adds the theme with the name, which the server creates when no theme has the name in any letter case. When the music work has the theme, the request changes nothing and returns the theme. Only an administrator or an editor changes a music work.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTheme"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The music work has the theme.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Theme"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}/themes/{theme_id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the music work.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "theme_id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the theme.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "removeWorkTheme",
+        "tags": [
+          "library"
+        ],
+        "summary": "Remove a theme from a music work",
+        "description": "Removes the theme from the music work and keeps the theme itself. When the music work does not have the theme, the request changes nothing. Only an administrator or an editor changes a music work.",
+        "responses": {
+          "204": {
+            "description": "The music work does not have the theme."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}/scripture-references": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the music work.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listScriptureReferences",
+        "tags": [
+          "library"
+        ],
+        "summary": "List the scripture references of a music work",
+        "description": "Returns every scripture reference of the music work in the order of the Bible.",
+        "responses": {
+          "200": {
+            "description": "The scripture references of the music work.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptureReferenceList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addScriptureReference",
+        "tags": [
+          "library"
+        ],
+        "summary": "Add a scripture reference to a music work",
+        "description": "Adds the reference. When the music work has the same reference, the request changes nothing and returns it. Only an administrator or an editor changes a music work. A `422` names the first field that breaks a rule. The server does not check how many verses a chapter has, because translations number them differently.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewScriptureReference"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The music work has the scripture reference.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptureReference"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}/scripture-references/{reference_id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the music work.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "reference_id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the scripture reference.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "removeScriptureReference",
+        "tags": [
+          "library"
+        ],
+        "summary": "Remove a scripture reference from a music work",
+        "description": "Removes the reference. When the music work does not have the reference, the request changes nothing. Only an administrator or an editor changes a music work.",
+        "responses": {
+          "204": {
+            "description": "The music work does not have the scripture reference."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}/related-works": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the music work.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listRelatedWorks",
+        "tags": [
+          "library"
+        ],
+        "summary": "List the related works of a music work",
+        "description": "Returns every music work that is related to the music work, in the order they were created. When one work lists another, the other lists it too.",
+        "responses": {
+          "200": {
+            "description": "The related works.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatedWorkList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addRelatedWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "Relate two music works",
+        "description": "Relates the two music works to each other. When they are related, the request changes nothing. Only an administrator or an editor changes a music work. A music work cannot be related to itself.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRelatedWork"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The two music works are related. The body is the other music work.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatedWork"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/music-works/{id}/related-works/{related_id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the music work.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "related_id",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the related music work.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "removeRelatedWork",
+        "tags": [
+          "library"
+        ],
+        "summary": "End the relation of two music works",
+        "description": "Removes the relation from both music works. When they are not related, the request changes nothing. Only an administrator or an editor changes a music work.",
+        "responses": {
+          "204": {
+            "description": "The two music works are not related."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -2765,7 +3311,7 @@
           "search"
         ],
         "summary": "Search the library",
-        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches come after them, also when only a version credits the person. Those that match only in lyrics come last. The first page also has the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
+        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come after them. Those that match only in lyrics come last. The first page also has the themes and the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
         "parameters": [
           {
             "name": "q",
@@ -3425,6 +3971,12 @@
           }
         }
       },
+      "ThemeName": {
+        "description": "What a music work is about, such as `Grace`.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 50
+      },
       "Title": {
         "type": "string",
         "minLength": 1,
@@ -3806,6 +4358,264 @@
             "items": {
               "$ref": "#/components/schemas/Version"
             }
+          }
+        }
+      },
+      "Theme": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ThemeName"
+          }
+        }
+      },
+      "ThemeList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Theme"
+            }
+          }
+        }
+      },
+      "NewTheme": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/ThemeName"
+          }
+        }
+      },
+      "ScriptureBook": {
+        "description": "The USFM code of a book of the Bible, such as `EPH`. A client shows its name.",
+        "type": "string",
+        "enum": [
+          "GEN",
+          "EXO",
+          "LEV",
+          "NUM",
+          "DEU",
+          "JOS",
+          "JDG",
+          "RUT",
+          "1SA",
+          "2SA",
+          "1KI",
+          "2KI",
+          "1CH",
+          "2CH",
+          "EZR",
+          "NEH",
+          "EST",
+          "JOB",
+          "PSA",
+          "PRO",
+          "ECC",
+          "SNG",
+          "ISA",
+          "JER",
+          "LAM",
+          "EZK",
+          "DAN",
+          "HOS",
+          "JOL",
+          "AMO",
+          "OBA",
+          "JON",
+          "MIC",
+          "NAM",
+          "HAB",
+          "ZEP",
+          "HAG",
+          "ZEC",
+          "MAL",
+          "MAT",
+          "MRK",
+          "LUK",
+          "JHN",
+          "ACT",
+          "ROM",
+          "1CO",
+          "2CO",
+          "GAL",
+          "EPH",
+          "PHP",
+          "COL",
+          "1TH",
+          "2TH",
+          "1TI",
+          "2TI",
+          "TIT",
+          "PHM",
+          "HEB",
+          "JAS",
+          "1PE",
+          "2PE",
+          "1JN",
+          "2JN",
+          "3JN",
+          "JUD",
+          "REV"
+        ]
+      },
+      "Chapter": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 150
+      },
+      "Verse": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1,
+        "maximum": 176
+      },
+      "ScriptureReference": {
+        "description": "A range of the Bible. Both verses are `null` when the range holds whole chapters. The start equals the end when the range is one verse or one chapter.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "book",
+          "start_chapter",
+          "start_verse",
+          "end_chapter",
+          "end_verse"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "book": {
+            "$ref": "#/components/schemas/ScriptureBook"
+          },
+          "start_chapter": {
+            "$ref": "#/components/schemas/Chapter"
+          },
+          "start_verse": {
+            "$ref": "#/components/schemas/Verse"
+          },
+          "end_chapter": {
+            "$ref": "#/components/schemas/Chapter"
+          },
+          "end_verse": {
+            "$ref": "#/components/schemas/Verse"
+          }
+        }
+      },
+      "ScriptureReferenceList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScriptureReference"
+            }
+          }
+        }
+      },
+      "NewScriptureReference": {
+        "description": "Without `end_chapter`, the range ends in the start chapter. Without `end_verse`, a range in one chapter ends at the start verse. A range over two or more chapters has both verses or neither.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "book",
+          "start_chapter"
+        ],
+        "properties": {
+          "book": {
+            "$ref": "#/components/schemas/ScriptureBook"
+          },
+          "start_chapter": {
+            "$ref": "#/components/schemas/Chapter"
+          },
+          "start_verse": {
+            "$ref": "#/components/schemas/Verse"
+          },
+          "end_chapter": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 150
+          },
+          "end_verse": {
+            "$ref": "#/components/schemas/Verse"
+          }
+        }
+      },
+      "RelatedWork": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "subtitle"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "subtitle": {
+            "$ref": "#/components/schemas/Subtitle"
+          }
+        }
+      },
+      "RelatedWorkList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatedWork"
+            }
+          }
+        }
+      },
+      "NewRelatedWork": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "music_work_id"
+        ],
+        "properties": {
+          "music_work_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -4204,7 +5014,7 @@
             "$ref": "#/components/schemas/MusicWorkHit"
           },
           "versions": {
-            "description": "Every version of the music work when its title, its subtitle or a person that it credits matches. Otherwise, the versions whose catalog number or lyrics match, and the versions that credit a person who matches.",
+            "description": "Every version of the music work when its title, its subtitle, a person that it credits, its theme or its scripture reference matches. Otherwise, the versions whose catalog number or lyrics match, and the versions that credit a person who matches.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VersionHit"
@@ -4216,11 +5026,20 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "themes",
           "people",
           "items",
           "next_cursor"
         ],
         "properties": {
+          "themes": {
+            "description": "On the first page, the first 50 themes that `q` matches and that a music work has. On each other page, it is empty.",
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/Theme"
+            }
+          },
           "people": {
             "description": "The people whose name matches, at most 20. The people whose whole name is `q` come first. A page after the first has none.",
             "type": "array",

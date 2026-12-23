@@ -21,6 +21,7 @@ const sentUrl = () =>
 
 test("reads a page of hits with the text as it is", async () => {
   respond(200, {
+    themes: [{ id: "t1", name: "Grace" }],
     people: [{ id: "p1", name: "John Newton" }],
     items: [
       {
@@ -45,6 +46,7 @@ test("reads a page of hits with the text as it is", async () => {
   ).toEqual({
     ok: true,
     value: {
+      themes: [{ id: "t1", name: "Grace" }],
       people: [{ id: "p1", name: "John Newton" }],
       items: [
         {
@@ -80,10 +82,13 @@ test("sends no cursor for the first page, and reports a text that is too long", 
   expect(sentUrl().searchParams.has("cursor")).toBe(false);
 });
 
-test("reads no people from a server that is older than people", async () => {
+test("finds no theme and no person on a server that sends none", async () => {
   respond(200, { items: [], next_cursor: null });
 
-  expect(await searchReader("http://selah.test").search("Grace", null)).toEqual(
-    { ok: true, value: { people: [], items: [], nextCursor: null } },
+  expect(await searchReader("http://selah.test").search("grace", null)).toEqual(
+    {
+      ok: true,
+      value: { themes: [], people: [], items: [], nextCursor: null },
+    },
   );
 });

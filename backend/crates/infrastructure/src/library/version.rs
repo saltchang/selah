@@ -133,7 +133,7 @@ impl PgVersionRepository {
     }
 }
 
-async fn work_exists(connection: &mut PgConnection, work: MusicWorkId) -> Result<bool, AppError> {
+pub(super) async fn work_exists(connection: &mut PgConnection, work: MusicWorkId) -> Result<bool, AppError> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM music_work WHERE id = $1) AS "exists!""#,
         work.as_uuid()

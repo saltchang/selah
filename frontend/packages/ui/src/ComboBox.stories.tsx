@@ -99,6 +99,19 @@ export const Keyboard: Story = {
   },
 };
 
+export const Filter: Story = {
+  tags: ["!dev"],
+  args: { items: undefined, defaultItems: works },
+  play: async () => {
+    const input = screen.getByRole("combobox");
+    await userEvent.type(input, text("偉大", "Great"));
+    await screen.findByRole("listbox");
+    await expect(screen.getAllByRole("option")).toHaveLength(1);
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await expect(input).toHaveValue(text("你真偉大", "How Great Thou Art"));
+  },
+};
+
 // Enter that confirms the characters of an input method arrives as a keydown with isComposing and key code 229.
 export const EnterWhileComposing: Story = {
   tags: ["!dev"],

@@ -1,4 +1,4 @@
-use domain::shared::{MusicWorkId, PersonId};
+use domain::shared::{MusicWorkId, PersonId, ThemeId};
 use uuid::Uuid;
 
 use super::*;
@@ -20,6 +20,13 @@ fn hit(n: u128) -> SearchHit {
     }
 }
 
+fn theme() -> ThemeHit {
+    ThemeHit {
+        id: ThemeId::new(Uuid::from_u128(8)),
+        name: "Work".to_owned(),
+    }
+}
+
 impl SearchRepository for Three {
     fn search<'a>(
         &'a self,
@@ -30,6 +37,11 @@ impl SearchRepository for Three {
         let hits = (1..=3).map(hit).filter(|hit| after.is_none_or(|after| hit.key > after));
         let hits = hits.take(count).collect();
         Box::pin(async { Ok(hits) })
+    }
+
+    fn themes<'a>(&'a self, _: &'a SearchText, count: usize) -> PortFuture<'a, Vec<ThemeHit>> {
+        assert_eq!(count, Limit::MAX.get());
+        Box::pin(async { Ok(vec![theme()]) })
     }
 
     fn people<'a>(&'a self, _: &'a SearchText, count: usize) -> PortFuture<'a, Vec<PersonHit>> {
@@ -52,6 +64,10 @@ impl SearchRepository for Down {
         Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
     }
 
+    fn themes<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<ThemeHit>> {
+        Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
+    }
+
     fn people<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<PersonHit>> {
         Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
     }
@@ -66,14 +82,14 @@ fn page(repository: &dyn SearchRepository, after: Option<SearchKey>) -> Result<S
 #[test]
 fn a_page_holds_the_limit_and_tells_that_more_hits_exist() {
     let first = page(&Three, None).unwrap();
-    assert_eq!(first.people, [person()]);
+    assert_eq!((first.themes, first.people), (vec![theme()], vec![person()]));
     assert_eq!((first.works.items, first.works.has_more), (vec![hit(1), hit(2)], true));
 }
 
 #[test]
-fn the_next_page_starts_after_the_key_and_has_no_people() {
+fn the_next_page_starts_after_the_key_and_has_no_themes_and_no_people() {
     let last = page(&Three, Some(hit(2).key)).unwrap();
-    assert_eq!(last.people, []);
+    assert_eq!((last.themes, last.people), (vec![], vec![]));
     assert_eq!((last.works.items, last.works.has_more), (vec![hit(3)], false));
 }
 

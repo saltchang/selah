@@ -32,9 +32,18 @@ $$;
 -- The lyrics are apart from `content`, because the server of the previous release takes each match in `content` of a
 -- version for a match of its catalog number. A line break is a space, so a phrase matches across two lines.
 CREATE OR REPLACE VIEW search_source AS
-    SELECT id AS target_id, id AS music_work_id, NULL::uuid AS version_id, concat_ws(E'\n', title, subtitle) AS content,
+    SELECT w.id AS target_id, w.id AS music_work_id, NULL::uuid AS version_id,
+        concat_ws(E'\n\n',
+            concat_ws(E'\n', w.title, w.subtitle),
+            (SELECT string_agg(t.name, E'\n' ORDER BY t.name)
+             FROM music_work_theme mt JOIN theme t ON t.id = mt.theme_id
+             WHERE mt.music_work_id = w.id),
+            (SELECT string_agg(b.name_zh || E'\n' || b.name_en, E'\n' ORDER BY b.position)
+             FROM scripture_book b
+             WHERE b.code IN (SELECT r.book FROM scripture_reference r WHERE r.music_work_id = w.id))
+        ) AS content,
         '' AS lyrics
-    FROM music_work
+    FROM music_work w
     UNION ALL
     SELECT id, music_work_id, id, catalog_number::text,
         coalesce((
