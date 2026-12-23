@@ -2,8 +2,8 @@
 ALTER TABLE version
     ADD COLUMN lyrics jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(lyrics) = 'array');
 
--- Returns the same tokens for titles, names and numbers as before, in a time that grows with the length of the text, not with its square, because
--- `substr` reads a text from its start. Lyrics hold up to 10,000 characters.
+-- Returns the same tokens for titles, names and numbers as before, in a time that grows with the length of the text,
+-- not with its square, because `substr` reads a text from its start. Lyrics hold up to 10,000 characters.
 -- A longer word keeps its first 255 characters, because a tsvector refuses a long one and a search text has at most 200.
 CREATE OR REPLACE FUNCTION search_tokens(content text) RETURNS tsvector
 LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
