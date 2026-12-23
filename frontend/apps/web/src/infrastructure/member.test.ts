@@ -49,10 +49,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("reads whether the server requires MFA", async () => {
-  respond(200, { role: "viewer", mfa_required: false });
+test("reads the signed-in member and whether the server requires MFA", async () => {
+  respond(200, { id: "m1", role: "viewer", mfa_required: false });
 
-  expect(await gateway().requiresMfa()).toEqual({ ok: true, value: false });
+  expect(await gateway().currentMember()).toEqual({
+    ok: true,
+    value: { id: "m1", requiresMfa: false },
+  });
 });
 
 test.each([
@@ -63,9 +66,18 @@ test.each([
 ])("tells a %i of the type %s apart", async (status, type, kind) => {
   respond(status, { type });
 
-  expect(await gateway().requiresMfa()).toEqual({
+  expect(await gateway().currentMember()).toEqual({
     ok: false,
     error: { kind },
+  });
+});
+
+test("resets the MFA of a member", async () => {
+  respond(204, null);
+
+  expect(await gateway().resetMfa("m2")).toEqual({ ok: true, value: null });
+  expect(await sent()).toMatchObject({
+    request: "POST /api/v1/members/m2/mfa-reset",
   });
 });
 
