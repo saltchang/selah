@@ -5,25 +5,28 @@ use domain::audit::AuditAction;
 use domain::shared::SignInAttemptId;
 use sqlx::PgPool;
 
-use super::super::tests::{MINUTE, NOW, actions, email, event, link, with_link};
+use super::super::tests::{LOCK_WAIT, MINUTE, NOW, actions, email, event, link, lock_waits, own_session, with_link};
 use super::*;
 
 const SEALED: [u8; 61] = [7; 61];
-/// How long a test waits for a lock before it fails.
-const LOCK_WAIT: Duration = Duration::from_secs(30);
 
 /// A member who enabled TOTP in the time step 100, with the recovery codes `link(11)` and `link(12)`.
 async fn with_totp(pool: &PgPool) -> (PgIdentityStore, MemberId) {
     let (store, member) = with_link(pool).await;
-    assert_eq!(store.enrol(member, SEALED.to_vec()).await.unwrap(), Some(email()));
+    let session = own_session(&store, member).await;
+    assert_eq!(
+        store.enrol(member, session, SEALED.to_vec()).await.unwrap(),
+        Some(email())
+    );
     let enabled = event(member, AuditAction::TotpEnabled, NOW);
     let codes = vec![link(11), link(12)];
     assert!(
         store
-            .enable(member, SEALED.to_vec(), 100, codes, enabled)
+            .enable(member, session, SEALED.to_vec(), 100, codes, enabled)
             .await
             .unwrap()
     );
+    sqlx::query("DELETE FROM session").execute(pool).await.unwrap();
     (store, member)
 }
 
@@ -46,29 +49,32 @@ async fn rows(pool: &PgPool, table: &'static str) -> i64 {
 #[sqlx::test]
 async fn a_secret_is_replaced_until_it_is_enabled(pool: PgPool) {
     let (store, member) = with_link(&pool).await;
+    let session = own_session(&store, member).await;
     assert_eq!(store.sealed_secret(member, false).await.unwrap(), None);
-    store.enrol(member, vec![1; 61]).await.unwrap();
-    store.enrol(member, SEALED.to_vec()).await.unwrap();
+    store.enrol(member, session, vec![1; 61]).await.unwrap();
+    store.enrol(member, session, SEALED.to_vec()).await.unwrap();
     assert_eq!(store.sealed_secret(member, false).await.unwrap(), Some(SEALED.to_vec()));
     assert_eq!(store.sealed_secret(member, true).await.unwrap(), None);
     assert!(!store.status(member).await.unwrap().enabled);
 
     let enabled = event(member, AuditAction::TotpEnabled, NOW);
-    let replaced = store.enable(member, vec![1; 61], 100, vec![link(11)], enabled).await;
+    let replaced = store
+        .enable(member, session, vec![1; 61], 100, vec![link(11)], enabled)
+        .await;
     assert!(!replaced.unwrap(), "the code belongs to a secret that was replaced");
     assert!(
         store
-            .enable(member, SEALED.to_vec(), 100, vec![link(11)], enabled)
+            .enable(member, session, SEALED.to_vec(), 100, vec![link(11)], enabled)
             .await
             .unwrap()
     );
     assert!(
         !store
-            .enable(member, SEALED.to_vec(), 200, vec![link(12)], enabled)
+            .enable(member, session, SEALED.to_vec(), 200, vec![link(12)], enabled)
             .await
             .unwrap()
     );
-    assert_eq!(store.enrol(member, vec![1; 61]).await.unwrap(), None);
+    assert_eq!(store.enrol(member, session, vec![1; 61]).await.unwrap(), None);
     assert_eq!(store.sealed_secret(member, true).await.unwrap(), Some(SEALED.to_vec()));
     assert_eq!(store.status(member).await.unwrap(), left(1));
     assert_eq!(actions(&pool).await, ["setup_link.created", "totp.enabled"]);
@@ -78,14 +84,15 @@ async fn a_secret_is_replaced_until_it_is_enabled(pool: PgPool) {
 async fn a_member_who_enabled_totp_gets_a_pending_sign_in_and_no_session(pool: PgPool) {
     let (store, member) = with_link(&pool).await;
     let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
-    store.enrol(member, SEALED.to_vec()).await.unwrap();
     assert_eq!(
         store.sign_in(member, link(1), signed_in).await.unwrap(),
         FirstFactor::SignedIn
     );
+    let session = link(1);
+    store.enrol(member, session, SEALED.to_vec()).await.unwrap();
     let enabled = event(member, AuditAction::TotpEnabled, NOW);
     store
-        .enable(member, SEALED.to_vec(), 100, vec![link(11)], enabled)
+        .enable(member, session, SEALED.to_vec(), 100, vec![link(11)], enabled)
         .await
         .unwrap();
     assert_eq!(
@@ -230,14 +237,7 @@ async fn a_new_setup_link_removes_the_totp_the_recovery_codes_and_the_pending_si
 async fn hold(pool: &PgPool, lock: &'static str) {
     let mut transaction = pool.begin().await.unwrap();
     sqlx::query(lock).execute(&mut *transaction).await.unwrap();
-    let waiting = "SELECT count(*) FROM pg_stat_activity
-                   WHERE datname = current_database() AND wait_event_type = 'Lock'";
-    let both_wait = async {
-        while sqlx::query_scalar::<_, i64>(waiting).fetch_one(pool).await.unwrap() < 2 {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    };
-    tokio::time::timeout(LOCK_WAIT, both_wait).await.unwrap();
+    lock_waits(pool, 2).await;
     transaction.commit().await.unwrap();
 }
 

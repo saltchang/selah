@@ -1,15 +1,17 @@
+use std::time::Duration;
+
 use application::error::AppError;
 use application::identity::membership::MemberStore;
 use application::identity::passkey::{OtherSignIns, PasskeyCredential, PasskeyStore, Removal};
 use application::identity::{FirstFactor, IdentityStore, Proof, SignInLinkStore, TotpStore};
 use domain::audit::AuditAction;
-use domain::identity::{Client, MfaPolicy, PasskeyName, TokenHash};
+use domain::identity::{Client, CodeChallenge, MfaPolicy, PasskeyName, TokenHash};
 use domain::shared::{MemberId, PasskeyId, Role, SignInAttemptId};
 use sqlx::PgPool;
 
-use super::PgIdentityStore;
 use super::membership::PgMemberStore;
-use super::tests::{MINUTE, NOW, actions, email, event, link, with_link};
+use super::tests::{MINUTE, NOW, actions, email, event, link, lock_waits, own_session, with_link};
+use super::{PgIdentityStore, remove_mfa_and_sessions};
 
 const SEALED: [u8; 61] = [7; 61];
 const OTHERS: OtherSignIns = OtherSignIns {
@@ -37,18 +39,21 @@ async fn register(store: &PgIdentityStore, member: MemberId, byte: u8) -> Passke
     };
     let registered = event(member, AuditAction::PasskeyRegistered, NOW);
     let name = PasskeyName::parse("Tablet").unwrap();
-    assert!(store.register(member, name, credential, registered).await.unwrap());
+    let session = own_session(store, member).await;
+    let stored = store.register(member, session, name, credential, registered);
+    assert!(stored.await.unwrap());
     store.find(&[byte; 16]).await.unwrap().unwrap().id
 }
 
 /// Enables TOTP in the time step 100, with the recovery code `link(11)`.
 async fn enable_totp(store: &PgIdentityStore, member: MemberId) {
-    store.enrol(member, SEALED.to_vec()).await.unwrap();
+    let session = own_session(store, member).await;
+    store.enrol(member, session, SEALED.to_vec()).await.unwrap();
     let enabled = event(member, AuditAction::TotpEnabled, NOW);
     let codes = vec![link(11)];
     assert!(
         store
-            .enable(member, SEALED.to_vec(), 100, codes, enabled)
+            .enable(member, session, SEALED.to_vec(), 100, codes, enabled)
             .await
             .unwrap()
     );
@@ -101,7 +106,7 @@ async fn only_an_administrator_or_an_editor_without_mfa_must_set_it_up(pool: PgP
 async fn a_passkey_or_enabled_totp_lets_the_session_through(pool: PgPool) {
     let (store, member) = with_role(&pool, Role::Editor).await;
     sign_in(&store, member, link(2)).await.unwrap();
-    store.enrol(member, SEALED.to_vec()).await.unwrap();
+    store.enrol(member, link(2), SEALED.to_vec()).await.unwrap();
     assert_eq!(needs_mfa(&store, link(2)).await, Some(true), "TOTP is not enabled yet");
     enable_totp(&store, member).await;
     assert_eq!(needs_mfa(&store, link(2)).await, Some(false));
@@ -244,4 +249,80 @@ async fn a_reset_of_an_unknown_member_changes_nothing(pool: PgPool) {
     let members = PgMemberStore::new(pool.clone());
     assert_eq!(members.reset_mfa(unknown, reset).await, Ok(false));
     assert_eq!(actions(&pool).await, before);
+}
+
+/// Resets the MFA of the member. The reset commits once this many other requests wait for a lock.
+async fn reset_when_requests_wait(pool: &PgPool, member: MemberId, requests: i64) {
+    let mut transaction = pool.begin().await.unwrap();
+    assert!(remove_mfa_and_sessions(&mut transaction, member).await.unwrap());
+    lock_waits(pool, requests).await;
+    transaction.commit().await.unwrap();
+}
+
+/// Runs the request after a reset took its locks.
+async fn during_a_reset<T>(request: impl Future<Output = T>) -> T {
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    request.await
+}
+
+/// Issue #126.
+#[sqlx::test]
+async fn a_request_that_a_reset_overtakes_sets_up_no_mfa(pool: PgPool) {
+    let (store, member) = with_role(&pool, Role::Editor).await;
+    let session = own_session(&store, member).await;
+    let credential = PasskeyCredential {
+        id: vec![7; 16],
+        public_key: "key".to_owned(),
+        uses: 0,
+    };
+    let name = PasskeyName::parse("Tablet").unwrap();
+    let registered = event(member, AuditAction::PasskeyRegistered, NOW);
+    let ((), enrolled, passkey) = tokio::join!(
+        reset_when_requests_wait(&pool, member, 2),
+        during_a_reset(store.enrol(member, session, SEALED.to_vec())),
+        during_a_reset(store.register(member, session, name, credential, registered)),
+    );
+    assert_eq!(enrolled, Err(AppError::Unauthenticated));
+    assert_eq!(passkey, Err(AppError::Unauthenticated));
+
+    let session = own_session(&store, member).await;
+    store.enrol(member, session, SEALED.to_vec()).await.unwrap();
+    let enabled = event(member, AuditAction::TotpEnabled, NOW);
+    let ((), enabled) = tokio::join!(
+        reset_when_requests_wait(&pool, member, 1),
+        during_a_reset(store.enable(member, session, SEALED.to_vec(), 100, vec![link(11)], enabled)),
+    );
+    assert_eq!(enabled, Err(AppError::Unauthenticated));
+
+    assert_eq!(store.passkeys(member).await.unwrap(), []);
+    for is_enabled in [true, false] {
+        assert_eq!(store.sealed_secret(member, is_enabled).await.unwrap(), None);
+    }
+    assert_eq!(actions(&pool).await, ["setup_link.created"]);
+}
+
+/// Issue #126.
+#[sqlx::test]
+async fn an_app_sign_in_that_a_reset_overtakes_starts_no_session(pool: PgPool) {
+    let (store, member) = with_role(&pool, Role::Editor).await;
+    let challenge = CodeChallenge([7; 32]);
+    let session = own_session(&store, member).await;
+    let ((), authorized) = tokio::join!(
+        reset_when_requests_wait(&pool, member, 1),
+        during_a_reset(store.authorize_app(link(5), member, session, challenge, NOW + MINUTE)),
+    );
+    assert_eq!(authorized, Err(AppError::Unauthenticated));
+
+    let session = own_session(&store, member).await;
+    store
+        .authorize_app(link(6), member, session, challenge, NOW + MINUTE)
+        .await
+        .unwrap();
+    let ((), started) = tokio::join!(
+        reset_when_requests_wait(&pool, member, 1),
+        during_a_reset(store.use_app_authorization(link(6), challenge, link(7), NOW)),
+    );
+    assert_eq!(started, Ok(false));
+    let sessions = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM session");
+    assert_eq!(sessions.fetch_one(&pool).await.unwrap(), 0);
 }

@@ -14,6 +14,8 @@ use crate::clock::SystemClock;
 
 pub(super) const NOW: SystemTime = SystemTime::UNIX_EPOCH;
 pub(super) const MINUTE: Duration = Duration::from_mins(1);
+/// How long a test waits for a lock before it fails.
+pub(super) const LOCK_WAIT: Duration = Duration::from_secs(30);
 
 pub(super) fn email() -> Email {
     Email::parse("admin@example.com").unwrap()
@@ -48,6 +50,33 @@ pub(super) async fn actions(pool: &PgPool) -> Vec<String> {
         .unwrap()
 }
 
+/// The token hash of a web session of the member, which starts without an event.
+pub(super) async fn own_session(store: &PgIdentityStore, member: MemberId) -> TokenHash {
+    let token = TokenHash([*member.as_uuid().as_bytes(); 2].concat().try_into().unwrap());
+    sqlx::query(
+        "INSERT INTO session (token_hash, member_id, client, created_at, last_used_at)
+         VALUES ($1, $2, 'web', now(), now()) ON CONFLICT DO NOTHING",
+    )
+    .bind(token.0.as_slice())
+    .bind(member.as_uuid())
+    .execute(&store.pool)
+    .await
+    .unwrap();
+    token
+}
+
+/// Waits until this many requests to the test's database wait for a lock.
+pub(super) async fn lock_waits(pool: &PgPool, count: i64) {
+    let waiting = "SELECT count(*) FROM pg_stat_activity
+                   WHERE datname = current_database() AND wait_event_type = 'Lock'";
+    let all_wait = async {
+        while sqlx::query_scalar::<_, i64>(waiting).fetch_one(pool).await.unwrap() < count {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(LOCK_WAIT, all_wait).await.unwrap();
+}
+
 /// A member with the setup link `link(1)`, which expires a minute after `NOW`.
 pub(super) async fn with_link(pool: &PgPool) -> (PgIdentityStore, MemberId) {
     let store = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
@@ -66,11 +95,18 @@ async fn with_session(pool: &PgPool) -> (PgIdentityStore, MemberId) {
     let set = event(member, AuditAction::PasswordSet, NOW);
     assert!(store.set_password(link(1), "hash", set).await.unwrap());
     let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
-    store
-        .start_session(member, link(2), Client::Web, signed_in)
-        .await
-        .unwrap();
+    let first_factor = store.sign_in(member, link(2), signed_in).await.unwrap();
+    assert_eq!(first_factor, FirstFactor::SignedIn);
     (store, member)
+}
+
+/// Starts the App session `link(8)` of the member, whose web session is `link(2)`.
+async fn start_app_session(store: &PgIdentityStore, member: MemberId) {
+    let challenge = CodeChallenge([7; 32]);
+    let authorized = store.authorize_app(link(5), member, link(2), challenge, NOW + MINUTE);
+    authorized.await.unwrap();
+    let started = store.use_app_authorization(link(5), challenge, link(8), NOW);
+    assert!(started.await.unwrap());
 }
 
 #[sqlx::test]
@@ -169,7 +205,7 @@ async fn a_new_setup_link_removes_the_password_the_sessions_and_the_earlier_link
 async fn a_new_setup_link_removes_the_app_authorization_codes(pool: PgPool) {
     let (store, member) = with_session(&pool).await;
     store
-        .authorize_app(link(5), member, CodeChallenge([7; 32]), NOW + MINUTE)
+        .authorize_app(link(5), member, link(2), CodeChallenge([7; 32]), NOW + MINUTE)
         .await
         .unwrap();
     let created = event(member, AuditAction::SetupLinkCreated, NOW);
@@ -177,7 +213,8 @@ async fn a_new_setup_link_removes_the_app_authorization_codes(pool: PgPool) {
         .replace_credentials(member, link(3), NOW + MINUTE, created)
         .await
         .unwrap();
-    assert_eq!(store.use_app_authorization(link(5), NOW).await.unwrap(), None);
+    let used = store.use_app_authorization(link(5), CodeChallenge([7; 32]), link(7), NOW);
+    assert!(!used.await.unwrap());
 }
 
 #[sqlx::test]
@@ -185,32 +222,53 @@ async fn an_app_authorization_code_works_once_before_it_expires(pool: PgPool) {
     let (store, member) = with_session(&pool).await;
     let challenge = CodeChallenge([7; 32]);
     store
-        .authorize_app(link(5), member, challenge, NOW + MINUTE)
+        .authorize_app(link(5), member, link(2), challenge, NOW + MINUTE)
         .await
         .unwrap();
     store
-        .authorize_app(link(6), member, challenge, NOW + MINUTE)
+        .authorize_app(link(6), member, link(2), challenge, NOW + MINUTE)
         .await
         .unwrap();
 
-    assert_eq!(
-        store.use_app_authorization(link(5), NOW).await.unwrap(),
-        Some((member, challenge))
-    );
-    assert_eq!(store.use_app_authorization(link(5), NOW).await.unwrap(), None);
-    assert_eq!(store.use_app_authorization(link(6), NOW + MINUTE).await.unwrap(), None);
+    let exchange = |code, challenge, now| store.use_app_authorization(link(code), challenge, link(7), now);
+    assert!(exchange(5, challenge, NOW).await.unwrap());
+    assert!(!exchange(5, challenge, NOW).await.unwrap());
+    assert!(!exchange(6, challenge, NOW + MINUTE).await.unwrap());
+    let session = store.touch_session(link(7), Client::App, NOW, NOW - MINUTE, NOW - MINUTE);
+    assert_eq!(session.await.unwrap(), Some(administrator(member)));
+    assert_eq!(actions(&pool).await[3..], ["sign_in.succeeded"]);
+}
+
+#[sqlx::test]
+async fn a_wrong_code_challenge_uses_the_code_up_and_starts_no_session(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    let challenge = CodeChallenge([7; 32]);
+    store
+        .authorize_app(link(5), member, link(2), challenge, NOW + MINUTE)
+        .await
+        .unwrap();
+    for challenge in [CodeChallenge([8; 32]), challenge] {
+        let used = store.use_app_authorization(link(5), challenge, link(7), NOW);
+        assert!(!used.await.unwrap());
+    }
+    let session = store.touch_session(link(7), Client::App, NOW, NOW - MINUTE, NOW - MINUTE);
+    assert_eq!(session.await.unwrap(), None);
 }
 
 #[sqlx::test]
 async fn using_a_code_removes_the_expired_ones(pool: PgPool) {
     let (store, member) = with_session(&pool).await;
     let challenge = CodeChallenge([7; 32]);
-    store.authorize_app(link(5), member, challenge, NOW).await.unwrap();
     store
-        .authorize_app(link(6), member, challenge, NOW + MINUTE)
+        .authorize_app(link(5), member, link(2), challenge, NOW)
         .await
         .unwrap();
-    assert_eq!(store.use_app_authorization(link(9), NOW).await.unwrap(), None);
+    store
+        .authorize_app(link(6), member, link(2), challenge, NOW + MINUTE)
+        .await
+        .unwrap();
+    let used = store.use_app_authorization(link(9), challenge, link(7), NOW);
+    assert!(!used.await.unwrap());
     let codes = sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM app_authorization"#)
         .fetch_one(&pool)
         .await
@@ -241,11 +299,7 @@ async fn a_revoked_session_does_not_authenticate_and_reads_as_revoked(pool: PgPo
 #[sqlx::test]
 async fn a_session_authenticates_only_its_client(pool: PgPool) {
     let (store, member) = with_session(&pool).await;
-    let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
-    store
-        .start_session(member, link(8), Client::App, signed_in)
-        .await
-        .unwrap();
+    start_app_session(&store, member).await;
     let before = NOW - MINUTE;
     assert_eq!(
         store
@@ -273,11 +327,7 @@ async fn a_session_authenticates_only_its_client(pool: PgPool) {
 #[sqlx::test]
 async fn an_ended_app_session_no_longer_authenticates(pool: PgPool) {
     let (store, member) = with_session(&pool).await;
-    let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
-    store
-        .start_session(member, link(8), Client::App, signed_in)
-        .await
-        .unwrap();
+    start_app_session(&store, member).await;
     let before = NOW - MINUTE;
 
     store

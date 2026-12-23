@@ -146,18 +146,6 @@ impl PgIdentityStore {
         }))
     }
 
-    async fn insert_session(
-        &self,
-        member: MemberId,
-        session: TokenHash,
-        client: Client,
-        event: AuditEvent,
-    ) -> Result<(), sqlx::Error> {
-        let mut transaction = self.pool.begin().await?;
-        insert_session(&mut transaction, member, session, client, event).await?;
-        transaction.commit().await
-    }
-
     async fn touch(
         &self,
         session: TokenHash,
@@ -306,48 +294,52 @@ impl PgIdentityStore {
         transaction.commit().await
     }
 
-    async fn insert_app_authorization(
-        &self,
-        code: TokenHash,
-        member: MemberId,
-        challenge: CodeChallenge,
-        expires_at: SystemTime,
-    ) -> Result<(), sqlx::Error> {
-        sqlx::query!(
-            "INSERT INTO app_authorization (code_hash, member_id, code_challenge, expires_at) VALUES ($1, $2, $3, $4)",
-            code.0.as_slice(),
-            member.as_uuid(),
-            challenge.0.as_slice(),
-            OffsetDateTime::from(expires_at),
-        )
-        .execute(&self.pool)
-        .await?;
-        Ok(())
+    /// Starts a transaction for a request of the member's `session`. It holds the lock of the member, so a reset of the
+    /// member's MFA either ends the session first, or waits and then removes what the transaction stored.
+    async fn begin_as(&self, member: MemberId, session: TokenHash) -> Result<sqlx::PgTransaction<'static>, AppError> {
+        let mut transaction = port(self.pool.begin().await)?;
+        port(lock_member(&mut transaction, member).await)?;
+        let is_signed_in = port(has_session(&mut transaction, member, session).await)?;
+        is_signed_in.then_some(transaction).ok_or(AppError::Unauthenticated)
     }
 
-    async fn delete_app_authorization(
+    async fn use_app_code(
         &self,
         code: TokenHash,
+        challenge: CodeChallenge,
+        session: TokenHash,
         now: SystemTime,
-    ) -> Result<Option<(MemberId, CodeChallenge)>, sqlx::Error> {
-        let now = OffsetDateTime::from(now);
+    ) -> Result<bool, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
-        sqlx::query!("DELETE FROM app_authorization WHERE expires_at <= $1", now)
-            .execute(&mut *transaction)
-            .await?;
-        let row = sqlx::query!(
-            "DELETE FROM app_authorization WHERE code_hash = $1 RETURNING member_id, code_challenge",
+        let member = sqlx::query_scalar!(
+            "SELECT member_id FROM app_authorization WHERE code_hash = $1",
             code.0.as_slice(),
         )
         .fetch_optional(&mut *transaction)
         .await?;
+        let member = member.map(MemberId::new);
+        if let Some(member) = member {
+            lock_member(&mut transaction, member).await?;
+        }
+        let is_right = delete_app_authorization(&mut transaction, code, challenge, now).await?;
+        // Waiting for a row that another request deletes can deadlock, so this skips it.
+        sqlx::query!(
+            "DELETE FROM app_authorization WHERE code_hash IN
+             (SELECT code_hash FROM app_authorization WHERE expires_at <= $1 FOR UPDATE SKIP LOCKED)",
+            OffsetDateTime::from(now),
+        )
+        .execute(&mut *transaction)
+        .await?;
+        if let Some(member) = member.filter(|_| is_right) {
+            let signed_in = AuditEvent {
+                member: Some(member),
+                action: AuditAction::SignInSucceeded,
+                occurred_at: now,
+            };
+            insert_session(&mut transaction, member, session, Client::App, signed_in).await?;
+        }
         transaction.commit().await?;
-        Ok(row.and_then(|row| {
-            Some((
-                MemberId::new(row.member_id),
-                CodeChallenge(row.code_challenge.try_into().ok()?),
-            ))
-        }))
+        Ok(is_right)
     }
 
     /// Starts a web session, or stores a pending sign-in when the member enabled TOTP. When the member must have MFA and
@@ -414,8 +406,8 @@ async fn remove_mfa_and_sessions(
     transaction: &mut sqlx::PgTransaction<'_>,
     member: MemberId,
 ) -> Result<bool, sqlx::Error> {
-    totp::remove_totp(transaction, member).await?;
     let is_found = lock_member(transaction, member).await?;
+    totp::remove_totp(transaction, member).await?;
     let member = member.as_uuid();
     // Before the sessions, so this waits for a sign-in with a passkey and then deletes its session.
     sqlx::query!("DELETE FROM passkey WHERE member_id = $1", member)
@@ -431,7 +423,8 @@ async fn remove_mfa_and_sessions(
 }
 
 /// Locks the member until the end of the transaction, and tells whether the member exists. This lock mode lets a
-/// sign-in, whose session refers to the member, go on.
+/// sign-in, whose session refers to the member, go on. A transaction that changes the member's MFA takes this lock before
+/// any other row of the member; another order can deadlock.
 async fn lock_member(transaction: &mut sqlx::PgTransaction<'_>, member: MemberId) -> Result<bool, sqlx::Error> {
     let locked = sqlx::query!(
         "SELECT id FROM member WHERE id = $1 FOR NO KEY UPDATE",
@@ -440,6 +433,57 @@ async fn lock_member(transaction: &mut sqlx::PgTransaction<'_>, member: MemberId
     .fetch_optional(&mut **transaction)
     .await?;
     Ok(locked.is_some())
+}
+
+async fn has_session(
+    transaction: &mut sqlx::PgTransaction<'_>,
+    member: MemberId,
+    session: TokenHash,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT FROM session WHERE token_hash = $1 AND member_id = $2 AND revoked_at IS NULL
+           ) AS "signed_in!""#,
+        session.0.as_slice(),
+        member.as_uuid(),
+    )
+    .fetch_one(&mut **transaction)
+    .await
+}
+
+/// Removes the code, and tells whether it had the challenge and expires after `now`.
+async fn delete_app_authorization(
+    transaction: &mut sqlx::PgTransaction<'_>,
+    code: TokenHash,
+    challenge: CodeChallenge,
+    now: SystemTime,
+) -> Result<bool, sqlx::Error> {
+    let row = sqlx::query!(
+        "DELETE FROM app_authorization WHERE code_hash = $1 RETURNING code_challenge, expires_at",
+        code.0.as_slice(),
+    )
+    .fetch_optional(&mut **transaction)
+    .await?;
+    Ok(row.is_some_and(|row| row.code_challenge == challenge.0 && row.expires_at > OffsetDateTime::from(now)))
+}
+
+async fn insert_app_authorization(
+    mut transaction: sqlx::PgTransaction<'_>,
+    code: TokenHash,
+    member: MemberId,
+    challenge: CodeChallenge,
+    expires_at: SystemTime,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO app_authorization (code_hash, member_id, code_challenge, expires_at) VALUES ($1, $2, $3, $4)",
+        code.0.as_slice(),
+        member.as_uuid(),
+        challenge.0.as_slice(),
+        OffsetDateTime::from(expires_at),
+    )
+    .execute(&mut *transaction)
+    .await?;
+    transaction.commit().await
 }
 
 async fn insert_pending_sign_in(
@@ -520,16 +564,6 @@ impl IdentityStore for PgIdentityStore {
         )
     }
 
-    fn start_session(
-        &self,
-        member: MemberId,
-        session: TokenHash,
-        client: Client,
-        event: AuditEvent,
-    ) -> PortFuture<'_, ()> {
-        Box::pin(async move { port(self.insert_session(member, session, client, event).await) })
-    }
-
     fn touch_session(
         &self,
         session: TokenHash,
@@ -553,18 +587,24 @@ impl IdentityStore for PgIdentityStore {
         &self,
         code: TokenHash,
         member: MemberId,
+        session: TokenHash,
         challenge: CodeChallenge,
         expires_at: SystemTime,
     ) -> PortFuture<'_, ()> {
-        Box::pin(async move { port(self.insert_app_authorization(code, member, challenge, expires_at).await) })
+        Box::pin(async move {
+            let transaction = self.begin_as(member, session).await?;
+            port(insert_app_authorization(transaction, code, member, challenge, expires_at).await)
+        })
     }
 
     fn use_app_authorization(
         &self,
         code: TokenHash,
+        challenge: CodeChallenge,
+        session: TokenHash,
         now: SystemTime,
-    ) -> PortFuture<'_, Option<(MemberId, CodeChallenge)>> {
-        Box::pin(async move { port(self.delete_app_authorization(code, now).await) })
+    ) -> PortFuture<'_, bool> {
+        Box::pin(async move { port(self.use_app_code(code, challenge, session, now).await) })
     }
 
     fn start_provider_attempt(

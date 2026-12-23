@@ -136,6 +136,19 @@ impl Members {
         };
         Box::pin(async move { result })
     }
+
+    /// As `respond`, but fails when no session has the token.
+    fn respond_as<T: Send + 'static>(
+        &self,
+        session: TokenHash,
+        change: impl FnOnce(&mut State) -> T,
+    ) -> PortFuture<'_, T> {
+        let result = self.respond(move |state| {
+            let is_signed_in = state.sessions.iter().any(|(known, _)| *known == session);
+            is_signed_in.then(|| change(state))
+        });
+        Box::pin(async move { result.await?.ok_or(AppError::Unauthenticated) })
+    }
 }
 
 impl State {
@@ -182,8 +195,8 @@ impl TotpStore for Members {
         })
     }
 
-    fn enrol(&self, _: MemberId, _: Vec<u8>) -> PortFuture<'_, Option<Email>> {
-        self.respond(|state| {
+    fn enrol(&self, _: MemberId, session: TokenHash, _: Vec<u8>) -> PortFuture<'_, Option<Email>> {
+        self.respond_as(session, |state| {
             if state.enabled_totp().is_some() {
                 return None;
             }
@@ -202,12 +215,13 @@ impl TotpStore for Members {
     fn enable(
         &self,
         _: MemberId,
+        session: TokenHash,
         _: Vec<u8>,
         last_time_step: i64,
         recovery_codes: Vec<TokenHash>,
         _: AuditEvent,
     ) -> PortFuture<'_, bool> {
-        self.respond(move |state| {
+        self.respond_as(session, move |state| {
             state.totp = Some(StoredTotp {
                 enabled: true,
                 last_time_step,
@@ -333,10 +347,6 @@ impl IdentityStore for Members {
         })
     }
 
-    fn start_session(&self, _: MemberId, session: TokenHash, client: Client, _: AuditEvent) -> PortFuture<'_, ()> {
-        self.respond(move |state| state.sessions.push((session, client)))
-    }
-
     fn touch_session(
         &self,
         token: TokenHash,
@@ -371,20 +381,25 @@ impl IdentityStore for Members {
         &self,
         code: TokenHash,
         _: MemberId,
+        session: TokenHash,
         challenge: CodeChallenge,
         _: SystemTime,
     ) -> PortFuture<'_, ()> {
-        self.respond(move |state| state.app_authorizations.push((code, challenge)))
+        self.respond_as(session, move |state| state.app_authorizations.push((code, challenge)))
     }
 
     fn use_app_authorization(
         &self,
         code: TokenHash,
+        challenge: CodeChallenge,
+        session: TokenHash,
         _: SystemTime,
-    ) -> PortFuture<'_, Option<(MemberId, CodeChallenge)>> {
+    ) -> PortFuture<'_, bool> {
         self.respond(move |state| {
-            let index = state.app_authorizations.iter().position(|(known, _)| *known == code)?;
-            Some((MEMBER, state.app_authorizations.remove(index).1))
+            let is_right = state.app_authorizations.contains(&(code, challenge));
+            state.app_authorizations.retain(|(known, _)| *known != code);
+            state.sessions.extend(is_right.then_some((session, Client::App)));
+            is_right
         })
     }
 
@@ -459,11 +474,12 @@ impl PasskeyStore for Members {
     fn register(
         &self,
         _: MemberId,
+        session: TokenHash,
         name: PasskeyName,
         credential: PasskeyCredential,
         event: AuditEvent,
     ) -> PortFuture<'_, bool> {
-        self.respond(move |state| {
+        self.respond_as(session, move |state| {
             let id = passkey_id(&credential.id);
             let is_new = state.passkeys.iter().all(|passkey| passkey.id != id);
             state.passkeys.extend(is_new.then_some(Passkey {

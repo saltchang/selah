@@ -229,7 +229,7 @@ fn cookie_values<'a>(headers: &'a HeaderMap, cookie: &str) -> impl Iterator<Item
 
 /// The bearer token of an App session, or else the cookie of a web session (docs/architecture/security.md#tauri-app
 /// rule 5).
-fn credentials(headers: &HeaderMap) -> Option<(Token, Client)> {
+pub(crate) fn credentials(headers: &HeaderMap) -> Option<(Token, Client)> {
     let Some(authorization) = headers.get(AUTHORIZATION) else {
         return session_token(headers).map(|token| (token, Client::Web));
     };
