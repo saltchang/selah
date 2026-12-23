@@ -149,3 +149,9 @@ fn each_invitation_and_mail_status_parses_from_its_name() {
     assert_eq!(InvitationStatus::parse("sent"), None);
     assert_eq!(MailStatus::parse("pending"), None);
 }
+
+#[test]
+fn a_deployment_requires_mfa_of_administrators_and_editors_or_of_nobody() {
+    assert_eq!(MfaPolicy::Required.roles(), [Role::Administrator, Role::Editor]);
+    assert_eq!(MfaPolicy::Optional.roles(), []);
+}

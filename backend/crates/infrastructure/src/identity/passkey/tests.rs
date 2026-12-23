@@ -74,11 +74,11 @@ async fn a_sign_in_stores_the_uses_and_starts_a_session(pool: PgPool) {
     let used = store.find(&[7; 16]).await.unwrap().unwrap();
     assert_eq!((used.member, used.credential.uses), (member, u32::MAX));
     assert_eq!(store.passkeys(member).await.unwrap()[0].last_used_at, Some(later));
-    let actor = store
+    let session = store
         .touch_session(link(5), Client::Web, later, NOW, NOW)
         .await
         .unwrap();
-    assert_eq!(actor.map(|actor| actor.member), Some(member));
+    assert_eq!(session.map(|session| session.actor.member), Some(member));
     assert_eq!(actions(&pool).await[2..], ["sign_in.succeeded"]);
 
     let earlier = PasskeyStore::sign_in(&store, id, 1, link(4), signed_in);

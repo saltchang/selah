@@ -1,4 +1,4 @@
-use domain::identity::Client;
+use domain::identity::{Client, MfaPolicy};
 use uuid::Uuid;
 
 use super::super::tests::{InMemory, MINUTE, Session, StoredTotp, email, index_of, member_id, with_admin};
@@ -113,6 +113,10 @@ impl PasskeyStore for InMemory {
             let has_another = state.passkeys.iter().filter(|(stored, _)| own(stored)).count() > 1;
             if !(has_password || has_another || others.sign_in_link) {
                 return Removal::LastSignIn;
+            }
+            let has_totp = state.totps.get(&member).is_some_and(|totp| totp.enabled);
+            if state.requires_mfa() && !has_totp && !has_another {
+                return Removal::LastMfa;
             }
             state.passkeys.retain(|(stored, _)| stored.id != passkey);
             state.events.push((event.member, event.action));
@@ -379,6 +383,17 @@ fn the_last_way_to_sign_in_stays() {
     };
     let passkeys = passkeys_of(&ports, with_links);
     assert_eq!(block_on(passkeys.remove(member_id(0), passkey_id(7))), Ok(()));
+}
+
+#[test]
+fn the_last_mfa_stays() {
+    let (passkeys, _, ports) = with_member();
+    register(&passkeys, 7).unwrap();
+    ports.state.lock().unwrap().mfa = Some(MfaPolicy::Required);
+    assert_eq!(
+        block_on(passkeys.remove(member_id(0), passkey_id(7))),
+        Err(AppError::LastMfa)
+    );
 }
 
 #[test]

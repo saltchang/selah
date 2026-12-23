@@ -20,14 +20,15 @@ pub struct Config {
     /// Without it, members have no sign-in link.
     #[serde(default)]
     pub smtp: Option<Smtp>,
-    #[serde(default)]
     pub auth: Auth,
 }
 
 /// How members sign in.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Auth {
+    /// Whether administrators and editors must have MFA. Only a deployment for development or tests sets it to `false`.
+    pub require_mfa: bool,
     /// The 256-bit key that encrypts the TOTP secrets, which `selah generate-key` prints. Only `selah serve` needs it.
     #[serde(default)]
     pub totp_key: Option<SecretString>,
@@ -123,12 +124,18 @@ pub enum SmtpTls {
 }
 
 #[derive(Serialize)]
+struct AuthDefaults {
+    require_mfa: bool,
+}
+
+#[derive(Serialize)]
 struct Defaults {
     http: Http,
     metrics: Metrics,
     database: DatabaseDefaults,
     web: Web,
     storage: Storage,
+    auth: AuthDefaults,
 }
 
 impl Default for Defaults {
@@ -150,6 +157,7 @@ impl Default for Defaults {
             storage: Storage {
                 dir: PathBuf::from("data/score-files"),
             },
+            auth: AuthDefaults { require_mfa: true },
         }
     }
 }

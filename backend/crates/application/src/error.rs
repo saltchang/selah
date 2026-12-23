@@ -11,6 +11,12 @@ pub enum AppError {
     Unauthenticated,
     /// The session was revoked, so the device deletes its offline storage.
     SessionRevoked,
+    /// The member must have MFA and has none, so they can only set it up.
+    MfaRequired,
+    /// The member must have MFA and only their passkey is one, so another sign-in method does not sign them in.
+    PasskeyRequired,
+    /// The change leaves a member who must have MFA without it.
+    LastMfa,
     /// The actor may read the resource but not change it.
     Forbidden,
     /// The change breaks a rule about other resources, such as one member per email.

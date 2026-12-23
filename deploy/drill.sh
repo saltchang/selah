@@ -80,6 +80,14 @@ totp_key=$(grep '^SELAH_TOTP_KEY=.' "$deploy/.env")
 "$deploy/backup.sh" "$work/backup"
 docker compose --file "$deploy/compose.yaml" up --detach --wait
 docker compose --file "$deploy/compose.yaml" ps --all --format '{{.Service}} {{.Image}} {{.State}} {{.ExitCode}}'
+# The administrator has no MFA, so the session from before the upgrade can only set it up.
+status=$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie "$cookie" "$url/api/v1/music-works")
+[ "$status" = 403 ] || { echo "the upgraded server answered $status to an administrator without MFA"; exit 1; }
+echo "the administrator must set up MFA after the upgrade"
+# The rest of the drill signs in with the password only.
+echo SELAH_REQUIRE_MFA=false >>"$release/.env"
+configure_upgrade
+docker compose --file "$deploy/compose.yaml" up --detach --wait
 check_library
 
 step "Roll back with the image as docs/self-hosting/README.md#回退 says, then upgrade again"

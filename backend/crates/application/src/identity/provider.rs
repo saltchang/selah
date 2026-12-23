@@ -132,7 +132,7 @@ impl ProviderSignIn {
     ///
     /// Returns `AppError::Unauthenticated` when the browser has no unexpired attempt with this state, the provider
     /// refuses the code, the nonce differs, or the account and its authoritative email have neither a member nor a
-    /// pending invitation; or a port's error.
+    /// pending invitation; `AppError::PasskeyRequired` when the member must sign in with a passkey; or a port's error.
     pub async fn finish(&self, browser: Option<&Token>, state: &str, code: &str) -> Result<SignIn, AppError> {
         let now = self.clock.now();
         let attempt = match browser {

@@ -1,0 +1,189 @@
+use application::error::AppError;
+use application::identity::passkey::{OtherSignIns, PasskeyCredential, PasskeyStore, Removal};
+use application::identity::{FirstFactor, IdentityStore, Proof, SignInLinkStore, TotpStore};
+use domain::audit::AuditAction;
+use domain::identity::{Client, MfaPolicy, PasskeyName, TokenHash};
+use domain::shared::{MemberId, PasskeyId, Role, SignInAttemptId};
+use sqlx::PgPool;
+
+use super::PgIdentityStore;
+use super::tests::{MINUTE, NOW, actions, email, event, link, with_link};
+
+const SEALED: [u8; 61] = [7; 61];
+const OTHERS: OtherSignIns = OtherSignIns {
+    sign_in_link: true,
+    google: true,
+};
+
+/// A member with the role in a deployment that requires MFA.
+async fn with_role(pool: &PgPool, role: Role) -> (PgIdentityStore, MemberId) {
+    let (_, member) = with_link(pool).await;
+    sqlx::query("UPDATE member SET role = $1 WHERE id = $2")
+        .bind(role.as_str())
+        .bind(member.as_uuid())
+        .execute(pool)
+        .await
+        .unwrap();
+    (PgIdentityStore::new(pool.clone(), MfaPolicy::Required), member)
+}
+
+async fn register(store: &PgIdentityStore, member: MemberId, byte: u8) -> PasskeyId {
+    let credential = PasskeyCredential {
+        id: vec![byte; 16],
+        public_key: "key".to_owned(),
+        uses: 0,
+    };
+    let registered = event(member, AuditAction::PasskeyRegistered, NOW);
+    let name = PasskeyName::parse("Tablet").unwrap();
+    assert!(store.register(member, name, credential, registered).await.unwrap());
+    store.find(&[byte; 16]).await.unwrap().unwrap().id
+}
+
+/// Enables TOTP in the time step 100, with the recovery code `link(11)`.
+async fn enable_totp(store: &PgIdentityStore, member: MemberId) {
+    store.enrol(member, SEALED.to_vec()).await.unwrap();
+    let enabled = event(member, AuditAction::TotpEnabled, NOW);
+    let codes = vec![link(11)];
+    assert!(
+        store
+            .enable(member, SEALED.to_vec(), 100, codes, enabled)
+            .await
+            .unwrap()
+    );
+}
+
+async fn sign_in(store: &PgIdentityStore, member: MemberId, token: TokenHash) -> Result<FirstFactor, AppError> {
+    let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
+    IdentityStore::sign_in(store, member, token, signed_in).await
+}
+
+/// Whether the member of the web session `token` must set up MFA, or nothing when the session is not valid.
+async fn needs_mfa(store: &PgIdentityStore, token: TokenHash) -> Option<bool> {
+    let before = NOW - MINUTE;
+    let session = store.touch_session(token, Client::Web, NOW, before, before).await;
+    session.unwrap().map(|session| session.needs_mfa)
+}
+
+async fn remove(store: &PgIdentityStore, member: MemberId, passkey: PasskeyId) -> Removal {
+    let removed = event(member, AuditAction::PasskeyRemoved, NOW);
+    store.remove(member, passkey, OTHERS, removed).await.unwrap()
+}
+
+async fn disable(store: &PgIdentityStore, member: MemberId, proof: Proof) -> Result<bool, AppError> {
+    let disabled = event(member, AuditAction::TotpDisabled, NOW);
+    store.disable(member, proof, disabled).await
+}
+
+#[sqlx::test]
+async fn only_an_administrator_or_an_editor_without_mfa_must_set_it_up(pool: PgPool) {
+    for (role, needs, token) in [
+        (Role::Administrator, true, 21),
+        (Role::Editor, true, 22),
+        (Role::Contributor, false, 23),
+        (Role::Viewer, false, 24),
+    ] {
+        sqlx::query("UPDATE member SET role = 'administrator'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let (store, member) = with_role(&pool, role).await;
+        let signed_in = sign_in(&store, member, link(token)).await;
+        assert_eq!(signed_in, Ok(FirstFactor::SignedIn), "{role:?}");
+        assert_eq!(needs_mfa(&store, link(token)).await, Some(needs), "{role:?}");
+        let optional = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
+        assert_eq!(needs_mfa(&optional, link(token)).await, Some(false), "{role:?}");
+    }
+}
+
+#[sqlx::test]
+async fn a_passkey_or_enabled_totp_lets_the_session_through(pool: PgPool) {
+    let (store, member) = with_role(&pool, Role::Editor).await;
+    sign_in(&store, member, link(2)).await.unwrap();
+    store.enrol(member, SEALED.to_vec()).await.unwrap();
+    assert_eq!(needs_mfa(&store, link(2)).await, Some(true), "TOTP is not enabled yet");
+    enable_totp(&store, member).await;
+    assert_eq!(needs_mfa(&store, link(2)).await, Some(false));
+    register(&store, member, 7).await;
+    assert_eq!(disable(&store, member, Proof::TimeStep(101)).await, Ok(true));
+    assert_eq!(needs_mfa(&store, link(2)).await, Some(false));
+}
+
+#[sqlx::test]
+async fn a_member_whose_only_mfa_is_a_passkey_signs_in_with_it(pool: PgPool) {
+    let (store, member) = with_role(&pool, Role::Administrator).await;
+    register(&store, member, 7).await;
+    assert_eq!(sign_in(&store, member, link(2)).await, Err(AppError::PasskeyRequired));
+    assert_eq!(needs_mfa(&store, link(2)).await, None);
+    assert_eq!(actions(&pool).await.last().unwrap(), "sign_in.failed");
+
+    let optional = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
+    assert_eq!(sign_in(&optional, member, link(3)).await, Ok(FirstFactor::SignedIn));
+    enable_totp(&store, member).await;
+    for (store, token) in [(&store, 4), (&optional, 5)] {
+        assert_eq!(sign_in(store, member, link(token)).await, Ok(FirstFactor::NeedsCode));
+    }
+}
+
+#[sqlx::test]
+async fn a_viewer_with_a_passkey_signs_in_another_way(pool: PgPool) {
+    let (store, member) = with_role(&pool, Role::Viewer).await;
+    let passkey = register(&store, member, 7).await;
+    assert_eq!(sign_in(&store, member, link(2)).await, Ok(FirstFactor::SignedIn));
+    assert_eq!(remove(&store, member, passkey).await, Removal::Removed);
+    enable_totp(&store, member).await;
+    assert_eq!(disable(&store, member, Proof::TimeStep(101)).await, Ok(true));
+}
+
+#[sqlx::test]
+async fn a_sign_in_link_that_needs_the_passkey_instead_is_used_up(pool: PgPool) {
+    let (store, member) = with_role(&pool, Role::Editor).await;
+    register(&store, member, 7).await;
+    SignInLinkStore::start_attempt(&store, link(1), &email(), NOW + MINUTE)
+        .await
+        .unwrap();
+    let attempt = sqlx::query_scalar("SELECT id FROM sign_in_attempt")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    store.set_link(SignInAttemptId::new(attempt), link(2)).await.unwrap();
+    let signed_in = event(member, AuditAction::SignInSucceeded, NOW);
+    let first = store.use_link(link(1), link(2), link(3), signed_in).await;
+    assert_eq!(first, Err(AppError::PasskeyRequired));
+    let second = store.use_link(link(1), link(2), link(3), signed_in).await;
+    assert_eq!(second, Ok(None));
+    assert_eq!(needs_mfa(&store, link(3)).await, None);
+}
+
+#[sqlx::test]
+async fn the_last_mfa_stays(pool: PgPool) {
+    let (store, member) = with_role(&pool, Role::Editor).await;
+    let passkey = register(&store, member, 7).await;
+    assert_eq!(remove(&store, member, passkey).await, Removal::LastMfa);
+    assert_eq!(store.passkeys(member).await.unwrap().len(), 1);
+
+    enable_totp(&store, member).await;
+    assert_eq!(remove(&store, member, passkey).await, Removal::Removed);
+    let recovery = Proof::RecoveryCode(link(11));
+    assert_eq!(disable(&store, member, recovery).await, Err(AppError::LastMfa));
+    let status = store.status(member).await.unwrap();
+    assert_eq!((status.enabled, status.recovery_codes_left), (true, 1));
+
+    let optional = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
+    assert_eq!(disable(&optional, member, recovery).await, Ok(true));
+}
+
+#[sqlx::test]
+async fn removing_both_mfa_at_the_same_time_leaves_one(pool: PgPool) {
+    let (store, member) = with_role(&pool, Role::Administrator).await;
+    let passkey = register(&store, member, 7).await;
+    enable_totp(&store, member).await;
+    let (removal, disabling) = tokio::join!(
+        remove(&store, member, passkey),
+        disable(&store, member, Proof::TimeStep(101)),
+    );
+    let outcome = (removal, disabling);
+    assert!(
+        outcome == (Removal::Removed, Err(AppError::LastMfa)) || outcome == (Removal::LastMfa, Ok(true)),
+        "{outcome:?}"
+    );
+}

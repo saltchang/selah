@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use application::identity::IdentityStore;
 use domain::audit::AuditAction;
-use domain::identity::Client;
+use domain::identity::{Client, MfaPolicy};
 use domain::shared::{Actor, Role};
 use sqlx::PgPool;
 
@@ -37,7 +37,7 @@ async fn queued_attempts(pool: &PgPool) -> Vec<uuid::Uuid> {
 /// A member, and an attempt for the member's email from browser `hash(1)` with the link `hash(2)`, which expires a
 /// minute after `NOW`.
 async fn with_link(pool: &PgPool) -> (PgIdentityStore, MemberId, SignInAttemptId) {
-    let store = PgIdentityStore::new(pool.clone());
+    let store = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
     let member = store.administrator(&email("member@example.org")).await.unwrap();
     store
         .start_attempt(hash(1), &email("member@example.org"), NOW + MINUTE)
@@ -50,7 +50,7 @@ async fn with_link(pool: &PgPool) -> (PgIdentityStore, MemberId, SignInAttemptId
 
 #[sqlx::test]
 async fn an_attempt_and_its_job_are_stored_together(pool: PgPool) {
-    let store = PgIdentityStore::new(pool.clone());
+    let store = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
 
     store
         .start_attempt(hash(1), &email("stranger@example.org"), NOW + MINUTE)
@@ -62,7 +62,7 @@ async fn an_attempt_and_its_job_are_stored_together(pool: PgPool) {
 
 #[sqlx::test]
 async fn a_new_attempt_deletes_the_attempts_that_expired_a_day_before_it_expires(pool: PgPool) {
-    let store = PgIdentityStore::new(pool.clone());
+    let store = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
     let day = Duration::from_hours(24);
     for (browser, expires_at) in [(1, NOW), (2, NOW + MINUTE)] {
         store
@@ -90,7 +90,7 @@ async fn an_attempt_whose_job_cannot_be_stored_is_not_stored(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    let store = PgIdentityStore::new(pool.clone());
+    let store = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
 
     assert!(
         store
@@ -118,7 +118,7 @@ async fn the_recipient_is_the_member_of_an_open_attempt(pool: PgPool) {
 
 #[sqlx::test]
 async fn an_attempt_for_an_email_no_member_has_has_no_recipient(pool: PgPool) {
-    let store = PgIdentityStore::new(pool.clone());
+    let store = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
     store
         .start_attempt(hash(1), &email("stranger@example.org"), NOW + MINUTE)
         .await
@@ -163,7 +163,7 @@ async fn a_link_signs_in_once_in_the_browser_that_started_the_attempt(pool: PgPo
         .await
         .unwrap();
     assert_eq!(
-        session,
+        session.map(|session| session.actor),
         Some(Actor {
             member,
             role: Role::Administrator

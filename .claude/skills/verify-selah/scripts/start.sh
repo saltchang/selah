@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: start.sh <state dir> [http port] [metrics port] [postgres port] [smtp port] [mailpit port] [mock Google port]
 # With MAILPIT_BIN set to the Mailpit binary, it also starts Mailpit as the test SMTP server and gives selah its address.
+# SELAH_REQUIRE_MFA=true starts a server that requires MFA. The default lets an administrator sign in with a password only.
 set -euo pipefail
 
 state=$(realpath -m "${1:?state dir}")
@@ -49,6 +50,7 @@ env "${smtp[@]}" SELAH_DATABASE__URL="$app_url" \
   SELAH_HTTP__ADDR="127.0.0.1:$http_port" \
   SELAH_HTTP__PUBLIC_URL="http://localhost:$http_port" \
   SELAH_AUTH__TOTP_KEY="$(target/release/selah generate-key)" \
+  SELAH_AUTH__REQUIRE_MFA="${SELAH_REQUIRE_MFA:-false}" \
   SELAH_AUTH__GOOGLE__CLIENT_ID=selah-e2e \
   SELAH_AUTH__GOOGLE__CLIENT_SECRET=selah-e2e-secret \
   SELAH_AUTH__GOOGLE__ISSUER="http://127.0.0.1:$oidc_port" \
