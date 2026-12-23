@@ -4,6 +4,7 @@ import { useState } from "react";
 import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
+import type { SignOutAction } from "web/ui/SignOut";
 import { fails, membership, page, succeeds, totp } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["search"]>>;
@@ -63,8 +64,11 @@ const finds =
   (items: readonly SearchHit[]): LibraryActions["search"] =>
   () =>
     Promise.resolve({ ok: true, value: { items, nextCursor: null } });
-const unreachable: LibraryActions["search"] = () =>
-  Promise.resolve({ ok: false, error: { kind: "unavailable" } });
+const unreachable = () =>
+  Promise.resolve({
+    ok: false as const,
+    error: { kind: "unavailable" as const },
+  });
 
 const library: Omit<LibraryActions, "search" | "role"> = {
   list: fails,
@@ -83,7 +87,7 @@ const library: Omit<LibraryActions, "search" | "role"> = {
 type SearchPageProps = Readonly<{
   search: LibraryActions["search"];
   role?: "administrator" | "editor";
-  signOut?: typeof succeeds | typeof fails;
+  signOut?: SignOutAction;
 }>;
 
 /** The client at the URL of a search, with its own frame and routes. */
@@ -145,10 +149,10 @@ export const AdministratorEnglish: Story = {
   ...Administrator,
   globals: { locale: "en" },
 };
-/** The top bar with its longest content: the message moves above the button when it does not fit. */
+/** The top bar with its longest content. */
 export const SignOutFailedEnglish: Story = {
   ...AdministratorEnglish,
-  args: { role: "administrator", signOut: fails },
+  args: { role: "administrator", signOut: unreachable },
   play: async () => {
     await screen.findByRole("link", { name: "Administration" });
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
