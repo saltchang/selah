@@ -351,6 +351,7 @@ const AdminMembers = lazy(() => import("./AdminMembers"));
 const AcceptInvitation = lazy(() => import("./AcceptInvitation"));
 const MusicWorkDetail = lazy(() => import("./MusicWorkDetail"));
 const VersionDetail = lazy(() => import("./VersionDetail"));
+const VersionLyrics = lazy(() => import("./VersionLyrics"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
   component: Root,
@@ -507,6 +508,25 @@ const versionRoute = createRoute({
         library={library}
         presentation={presentation}
         onClose={(workId) => close(workId === null ? "/" : `/works/${workId}`)}
+      />
+    );
+  },
+});
+
+const lyricsRoute = createRoute({
+  getParentRoute: () => recordRoute,
+  path: "/versions/$versionId/lyrics",
+  component: function VersionLyricsPage(): ReactElement {
+    const { library } = lyricsRoute.useRouteContext();
+    const { versionId } = lyricsRoute.useParams();
+    const { presentation, close } = useRecordPlace();
+    return (
+      <VersionLyrics
+        key={versionId}
+        id={versionId}
+        library={library}
+        presentation={presentation}
+        onClose={() => close(`/versions/${versionId}`)}
       />
     );
   },
@@ -732,7 +752,7 @@ const routeTree = rootRoute.addChildren([
     libraryRoute.addChildren([
       homeRoute,
       searchRoute,
-      recordRoute.addChildren([workRoute, versionRoute]),
+      recordRoute.addChildren([workRoute, versionRoute, lyricsRoute]),
     ]),
     adminMembersRoute,
     appSignInRoute,

@@ -168,6 +168,7 @@ beforeAll(() =>
     import("./MusicWorkList"),
     import("./MusicWorkDetail"),
     import("./VersionDetail"),
+    import("./VersionLyrics"),
   ]),
 );
 beforeEach(() => {
@@ -235,6 +236,78 @@ test("shows the sections of the lyrics in their order, in the language of the ve
   expect(
     screen.getByRole("link", { name: "只看歌詞" }).getAttribute("href"),
   ).toBe("/versions/v1/lyrics");
+});
+
+const lyricsPath = "/versions/v1/lyrics";
+
+test("shows only the lyrics, and jumps to a section by its label", async () => {
+  // jsdom has no scrollIntoView.
+  const scrollIntoView = vi.fn();
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  await show({}, lyricsPath);
+
+  await recordTitle("Work 1");
+  const chorus = screen.getByRole("group", { name: "C · 副歌" });
+  expect(chorus.closest("[lang]")?.getAttribute("lang")).toBe("nan");
+  expect(screen.getByText(/© Sample/).textContent).toBe(version.copyright);
+  expect(screen.queryByText("五線譜")).toBeNull();
+  expect(screen.queryByText("3/4")).toBeNull();
+  expect(screen.queryByRole("button", { name: "編輯" })).toBeNull();
+
+  const sections = within(screen.getByRole("navigation", { name: "段落" }));
+  fireEvent.click(sections.getByRole("link", { name: "C" }));
+  expect(scrollIntoView.mock.contexts).toEqual([chorus]);
+  expect(document.activeElement).toBe(chorus);
+
+  await press("返回");
+  await waitFor(() => expect(window.location.pathname).toBe("/versions/v1"));
+});
+
+test("opens the lyrics from the side panel in the side panel, with a way back to the version", async () => {
+  const panel = await openFromPanel();
+  fireEvent.click(await within(panel).findByRole("link", { name: "只看歌詞" }));
+  await screen.findByRole("navigation", { name: "段落" });
+  expect(window.location.pathname).toBe(lyricsPath);
+
+  fireEvent.click(screen.getByRole("link", { name: "編號 101" }));
+  await screen.findByText("閩南語");
+  expect(window.location.pathname).toBe("/versions/v1");
+  await press("關閉");
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+});
+
+test("shows on the lyrics' page that it loads, why it failed, and that there are none", async () => {
+  await show(reading(never), lyricsPath);
+  expect(await screen.findByText("正在載入版本…")).toBeDefined();
+  cleanup();
+
+  const answers = [
+    failing("unexpected"),
+    () => ok({ work, version: { ...version, lyrics: [] } }),
+  ];
+  await show(
+    reading(() => answers.shift()!()),
+    lyricsPath,
+  );
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "伺服器發生錯誤",
+  );
+  await press("再試一次");
+  expect(await screen.findByText("還沒有歌詞。")).toBeDefined();
+  expect(screen.queryByRole("navigation", { name: "段落" })).toBeNull();
+});
+
+test("shows the lyrics of a saved version offline", async () => {
+  goOffline();
+  await show(
+    {
+      ...reading(failing("unavailable")),
+      offline: { ...readable.offline, works: () => ok([{ work, versions }]) },
+    },
+    lyricsPath,
+  );
+
+  expect(await screen.findByText("Sing the sample")).toBeDefined();
 });
 
 test("opens a score file in the version", async () => {

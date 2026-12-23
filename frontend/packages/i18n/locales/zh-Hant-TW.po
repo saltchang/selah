@@ -536,6 +536,10 @@ msgid "library.lyrics.section"
 msgstr "段落 {position}"
 
 #. js-lingui-explicit-id
+msgid "library.lyrics.sections"
+msgstr "段落"
+
+#. js-lingui-explicit-id
 msgid "library.lyrics.text"
 msgstr "文字"
 

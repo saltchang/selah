@@ -536,6 +536,10 @@ msgid "library.lyrics.section"
 msgstr "Section {position}"
 
 #. js-lingui-explicit-id
+msgid "library.lyrics.sections"
+msgstr "Sections"
+
+#. js-lingui-explicit-id
 msgid "library.lyrics.text"
 msgstr "Text"
 
