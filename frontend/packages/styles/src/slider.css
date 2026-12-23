@@ -63,6 +63,10 @@
   justify-content: center;
   width: var(--spacing-hit-min);
   height: var(--spacing-hit-min);
+
+  &[data-raised] {
+    z-index: 1;
+  }
 }
 
 .selah-slider-dot {
