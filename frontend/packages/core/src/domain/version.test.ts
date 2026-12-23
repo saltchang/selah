@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
+import { undescribedVersion } from "./undescribedVersion";
 import {
   groupedVersions,
   parseVersionFields,
-  undescribedVersion,
   type TypedVersion,
   type Version,
   type VersionKind,

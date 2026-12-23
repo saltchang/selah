@@ -1,5 +1,6 @@
 import type { SavedMusicWork } from "@selah/core/application/offline";
-import { undescribedVersion, type Version } from "@selah/core/domain/version";
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
+import type { Version } from "@selah/core/domain/version";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
 import { indexedDbStorage } from "./storage";

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { undescribedVersion } from "@selah/core/domain/version";
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 import {
   scoreFileContent,
   scoreFileReader,

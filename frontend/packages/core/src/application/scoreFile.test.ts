@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { maxScoreFileBytes } from "../domain/scoreFile";
-import { undescribedVersion } from "../domain/version";
+import { undescribedVersion } from "../domain/undescribedVersion";
 import type { ScoreFileReader, ScoreFileWriter, Sized } from "./scoreFile";
 import { listVersions, uploadScoreFile } from "./scoreFile";
 

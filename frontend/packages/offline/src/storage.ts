@@ -3,7 +3,7 @@ import type {
   SavedMusicWork,
 } from "@selah/core/application/offline";
 import type { Result } from "@selah/core/application/result";
-import { undescribedVersion } from "@selah/core/domain/version";
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 
 const works = "works";
 const scoreFiles = "score-files";

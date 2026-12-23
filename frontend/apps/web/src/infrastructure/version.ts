@@ -4,11 +4,11 @@ import type {
   VersionWriter,
 } from "@selah/core/application/version";
 import type { ScoreFile } from "@selah/core/domain/scoreFile";
-import {
-  undescribedVersion,
-  type Version,
-  type VersionFields,
-  type VersionOfWork,
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
+import type {
+  Version,
+  VersionFields,
+  VersionOfWork,
 } from "@selah/core/domain/version";
 import { toSummary } from "./library";
 import { answered } from "./problem";

@@ -1,7 +1,7 @@
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
-import { undescribedVersion } from "@selah/core/domain/version";
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 import { activate } from "@selah/i18n";
 import {
   act,
