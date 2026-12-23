@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO search_document (target_id, music_work_id, version_id, content)\n         SELECT target_id, music_work_id, version_id, content FROM search_source WHERE target_id = ANY($1)\n         ON CONFLICT (target_id) DO UPDATE SET content = EXCLUDED.content\n             WHERE search_document.content <> EXCLUDED.content",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "21e6e933f192b2d37a8c332719ac49fddda5b0b88d83d33df20510a8f6408b76"
+}

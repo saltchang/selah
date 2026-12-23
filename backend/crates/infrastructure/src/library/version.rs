@@ -13,6 +13,7 @@ use super::CATALOG_NUMBER_LOCK;
 use super::score_file::{self, score_file};
 use crate::audit;
 use crate::postgres::to_app_error;
+use crate::search;
 
 const UNIQUE_VIOLATION: &str = "23505";
 
@@ -90,6 +91,9 @@ impl PgVersionRepository {
         if updated.rows_affected() == 0 {
             return Err(AppError::PreconditionFailed);
         }
+        search::index(&mut *transaction, &[id.as_uuid()])
+            .await
+            .map_err(|error| to_app_error(&error))?;
         audit::insert(&mut *transaction, event, Some(id.as_uuid()))
             .await
             .map_err(|error| to_app_error(&error))?;

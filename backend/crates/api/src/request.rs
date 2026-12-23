@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use application::idempotency::IdempotencyKey;
 use application::page::{Limit, PageRequest};
 use axum::http::HeaderMap;
+use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
 use crate::problem::{FieldError, Problem};
@@ -21,8 +22,21 @@ pub fn idempotency_key(headers: &HeaderMap) -> Result<Option<IdempotencyKey>, Pr
         .ok_or_else(|| Problem::validation(vec![FieldError::invalid(IDEMPOTENCY_KEY)]))
 }
 
+/// The text in Unicode NFC (docs/architecture/security.md#輸入驗證).
+pub fn nfc(text: &str) -> String {
+    text.nfc().collect()
+}
+
 /// The page that the query parameters `limit` and `cursor` ask for. `key` turns the cursor's ID into the list's key.
 pub fn page_request<K>(parameters: Vec<(String, String)>, key: fn(Uuid) -> K) -> Result<PageRequest<K>, Problem> {
+    keyed_page_request(parameters, |cursor| Uuid::parse_str(cursor).ok().map(key))
+}
+
+/// The page that the query parameters `limit` and `cursor` ask for. `key` reads the list's key from the cursor.
+pub fn keyed_page_request<K>(
+    parameters: Vec<(String, String)>,
+    key: impl Fn(&str) -> Option<K>,
+) -> Result<PageRequest<K>, Problem> {
     let mut request = PageRequest {
         after: None,
         limit: Limit::MAX,
@@ -39,9 +53,7 @@ pub fn page_request<K>(parameters: Vec<(String, String)>, key: fn(Uuid) -> K) ->
                     .and_then(Limit::new)
                     .map(|limit| request.limit = limit)
                     .ok_or("invalid"),
-                "cursor" => Uuid::parse_str(&value)
-                    .map(|id| request.after = Some(key(id)))
-                    .map_err(|_| "invalid"),
+                "cursor" => key(&value).map(|key| request.after = Some(key)).ok_or("invalid"),
                 _ => Err("unknown"),
             };
             applied.err().map(|code| FieldError {

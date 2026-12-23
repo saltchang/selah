@@ -15,8 +15,9 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::json::JsonBody;
-use crate::library::{MusicWorkItem, field_change, if_match, nfc, parsed, required, with_etag};
+use crate::library::{MusicWorkItem, field_change, if_match, parsed, required, with_etag};
 use crate::problem::Problem;
+use crate::request::nfc;
 use crate::score_file::{ScoreFileItem, uuid};
 
 #[derive(Serialize)]

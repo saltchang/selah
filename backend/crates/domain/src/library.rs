@@ -1,4 +1,4 @@
-use crate::shared::{MusicWorkId, ScoreFileId, VersionId};
+use crate::shared::{MusicWorkId, ScoreFileId, VersionId, is_printable, text};
 
 const TITLE_MAX_CHARS: usize = 200;
 const SUBTITLE_MAX_CHARS: usize = 200;
@@ -17,18 +17,6 @@ pub enum LibraryError {
     InvalidKey,
     InvalidTimeSignature,
     InvalidBpm,
-}
-
-/// The text without the spaces around it, when it then holds 1 to `max_chars` characters and `is_allowed` accepts
-/// each one.
-fn text(raw: &str, max_chars: usize, is_allowed: fn(char) -> bool) -> Option<String> {
-    let text = raw.trim();
-    let fits = (1..=max_chars).contains(&text.chars().count());
-    (fits && text.chars().all(is_allowed)).then(|| text.to_owned())
-}
-
-fn is_printable(character: char) -> bool {
-    !character.is_control()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

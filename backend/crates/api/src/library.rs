@@ -12,13 +12,12 @@ use domain::library::{
 };
 use domain::shared::{Actor, MusicWorkId};
 use serde::{Deserialize, Deserializer, Serialize};
-use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
 use crate::AppState;
 use crate::json::JsonBody;
 use crate::problem::{FieldError, Problem};
-use crate::request::{idempotency_key, page_request};
+use crate::request::{idempotency_key, nfc, page_request};
 
 /// The body of `createMusicWork`.
 #[derive(Deserialize)]
@@ -179,11 +178,6 @@ fn music_work_id(id: &str) -> Result<MusicWorkId, Problem> {
     Uuid::parse_str(id)
         .map(MusicWorkId::new)
         .map_err(|_| Problem::not_found())
-}
-
-/// The text in Unicode NFC (docs/architecture/security.md#輸入驗證).
-pub(crate) fn nfc(text: &str) -> String {
-    text.nfc().collect()
 }
 
 /// The change that the patch asks for, or a problem that names each invalid field.
