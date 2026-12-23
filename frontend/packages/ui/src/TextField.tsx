@@ -22,6 +22,7 @@ export type TextFieldProps = Pick<
   | "onKeyDown"
   | "isReadOnly"
   | "autoComplete"
+  | "inputMode"
   | "minLength"
   | "maxLength"
   | "spellCheck"

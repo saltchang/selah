@@ -20,6 +20,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
+import { refusedTotp } from "./testTotp";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -107,15 +108,17 @@ const show = async (
   render(
     await webApp({
       library: { ...readable, ...library },
+      totp: refusedTotp,
       membership: refusedMembership,
       identity: {
         setPassword: done,
-        signIn: done,
+        signIn: () => ok("signedIn" as const),
+        finishSignIn: () => ok(0),
         signOut: done,
         listSignInProviders: () => ok([]),
         signInMethods: () => ok({ signInLink: false }),
         requestSignInLink: done,
-        signInWithLink: done,
+        signInWithLink: () => ok({ next: "signedIn" as const, app: null }),
       },
       setupToken: null,
       signInLinkToken: null,

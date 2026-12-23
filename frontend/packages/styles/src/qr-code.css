@@ -1,0 +1,9 @@
+.selah-qr-code {
+  display: block;
+  width: calc(var(--spacing) * 48);
+  height: calc(var(--spacing) * 48);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-qr-paper);
+  fill: var(--color-qr-ink);
+  forced-color-adjust: none;
+}

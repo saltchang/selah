@@ -39,6 +39,19 @@
         }
       }
     },
+    "qr-paper": {
+      "$value": "{palette.white}"
+    },
+    "qr-ink": {
+      "$value": "{palette.navy.900}",
+      "$extensions": {
+        "org.selah.contrast": {
+          "min": 4.5,
+          "backgrounds": ["{color.qr-paper}"],
+          "overlays": []
+        }
+      }
+    },
     "ink": {
       "$value": "{palette.navy.900}",
       "$extensions": {

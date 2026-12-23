@@ -22,6 +22,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { noLinks } from "./testLinks";
 import { refusedMembership } from "./testMembership";
+import { refusedTotp } from "./testTotp";
 
 type Links = LibraryActions["links"];
 
@@ -104,14 +105,16 @@ const show = async (
         ...library,
       },
       membership: refusedMembership,
+      totp: refusedTotp,
       identity: {
         setPassword: done,
-        signIn: done,
+        signIn: failing("unexpected"),
+        finishSignIn: failing("unexpected"),
         signOut: done,
         listSignInProviders: () => ok([]),
         signInMethods: () => ok({ signInLink: false }),
         requestSignInLink: done,
-        signInWithLink: done,
+        signInWithLink: failing("unexpected"),
       },
       setupToken: null,
       signInLinkToken: null,

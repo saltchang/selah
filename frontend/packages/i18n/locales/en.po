@@ -424,6 +424,10 @@ msgid "identity.setPassword.title"
 msgstr "Set your password"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.codeExpired"
+msgstr "You did not enter the code within 10 minutes. Sign in again."
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.google"
 msgstr "Sign in with Google"
 
@@ -478,6 +482,34 @@ msgstr "Sign in with the link"
 #. js-lingui-explicit-id
 msgid "identity.signOut"
 msgstr "Sign out"
+
+#. js-lingui-explicit-id
+msgid "identity.totp.back"
+msgstr "Back to sign in"
+
+#. js-lingui-explicit-id
+msgid "identity.totp.body"
+msgstr "Your account uses TOTP, so the sign-in needs one more step."
+
+#. js-lingui-explicit-id
+msgid "identity.totp.continue"
+msgstr "Continue to selah"
+
+#. js-lingui-explicit-id
+msgid "identity.totp.recoveryCodeUsed.body"
+msgstr "The recovery code you entered no longer works. If you lost your authenticator App, disable TOTP in your personal settings with another recovery code, then enable it again."
+
+#. js-lingui-explicit-id
+msgid "identity.totp.recoveryCodeUsed.title"
+msgstr "You are signed in"
+
+#. js-lingui-explicit-id
+msgid "identity.totp.submit"
+msgstr "Finish signing in"
+
+#. js-lingui-explicit-id
+msgid "identity.totp.title"
+msgstr "Enter your code"
 
 #. js-lingui-explicit-id
 msgid "library.createMusicWork.created"
@@ -1294,3 +1326,115 @@ msgstr "Search for at most 200 characters."
 #. js-lingui-explicit-id
 msgid "settings.locale"
 msgstr "Language"
+
+#. js-lingui-explicit-id
+msgid "settings.title"
+msgstr "Personal settings"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.about"
+msgstr "With TOTP, a sign-in with a password, a sign-in link or Google also needs a code from an authenticator App on your phone."
+
+#. js-lingui-explicit-id
+msgid "settings.totp.disable"
+msgstr "Disable TOTP"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.disable.body"
+msgstr "A sign-in then needs no TOTP code, and your recovery codes stop working."
+
+#. js-lingui-explicit-id
+msgid "settings.totp.enable"
+msgstr "Enable TOTP"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.key"
+msgstr "Key"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.loading"
+msgstr "Loading your TOTP settings…"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.off"
+msgstr "TOTP is off."
+
+#. js-lingui-explicit-id
+msgid "settings.totp.on"
+msgstr "TOTP is on"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.qrCode"
+msgstr "QR code for the authenticator App"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.recoveryCodes"
+msgstr "Your recovery codes"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.recoveryCodes.body"
+msgstr "Save these codes in a safe place now. selah does not show them again. When you cannot use your authenticator App, each code signs you in once."
+
+#. js-lingui-explicit-id
+msgid "settings.totp.recoveryCodes.saved"
+msgstr "I saved the codes"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.regenerate"
+msgstr "Make new recovery codes"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.regenerate.body"
+msgstr "All your old recovery codes stop working."
+
+#. js-lingui-explicit-id
+msgid "settings.totp.scan"
+msgstr "Scan this QR code with an authenticator App, or type the key into the App."
+
+#. js-lingui-explicit-id
+msgid "settings.totp.setUp"
+msgstr "Set up TOTP"
+
+#. js-lingui-explicit-id
+msgid "settings.totp.title"
+msgstr "TOTP"
+
+#. js-lingui-explicit-id
+msgid "totp.checking"
+msgstr "Checking the code…"
+
+#. js-lingui-explicit-id
+msgid "totp.code"
+msgstr "TOTP code"
+
+#. js-lingui-explicit-id
+msgid "totp.code.hint"
+msgstr "The 6 digits that your authenticator App shows now."
+
+#. js-lingui-explicit-id
+msgid "totp.recoveryCode"
+msgstr "Recovery code"
+
+#. js-lingui-explicit-id
+msgid "totp.recoveryCode.hint"
+msgstr "Each recovery code works once."
+
+#. js-lingui-explicit-id
+msgid "totp.recoveryCodesLeft"
+msgstr "Recovery codes left: {count}"
+
+#. js-lingui-explicit-id
+msgid "totp.useRecoveryCode"
+msgstr "Use a recovery code"
+
+#. js-lingui-explicit-id
+msgid "totp.useTotpCode"
+msgstr "Use a TOTP code"
+
+#. js-lingui-explicit-id
+msgid "totp.wrongCode"
+msgstr "This code is wrong or was already used. Enter the code that the App shows now."
+
+#. js-lingui-explicit-id
+msgid "totp.wrongRecoveryCode"
+msgstr "This recovery code is wrong or was already used."

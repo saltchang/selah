@@ -5,7 +5,7 @@ import { expect, screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { noLinks } from "web/ui/testLinks";
-import { fails, membership, page, succeeds } from "./page";
+import { fails, membership, page, succeeds, totp } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["get"]>>;
 type MusicWork = Extract<Read, { ok: true }>["value"];
@@ -94,6 +94,7 @@ function WorkPage({ actions, isPanel }: WorkPageProps) {
     clientRouter({
       library: { ...library, ...actions },
       membership,
+      totp,
       signOut: succeeds,
       SignInScreen: () => <></>,
       guest: false,
