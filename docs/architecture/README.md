@@ -136,7 +136,7 @@ flowchart LR
   LIB -- "成員 ID" --> IA
   PLAN -- "成員 ID" --> IA
   FB -- "成員 ID" --> IA
-  LIB -- "SearchIndex port" --> SEARCH
+  SEARCH -- "作品與版本的資料表" --> LIB
   LIB -- "AuditLog port" --> AUDIT
   PLAN -- "AuditLog port" --> AUDIT
   FB -- "AuditLog port" --> AUDIT
@@ -149,8 +149,8 @@ flowchart LR
 2. 一個 context 只寫入自己的資料表。實作跨 context port 的 adapter 可以讀另一個 context 的資料表，但不寫入。
 3. 歌單與回饋依賴曲庫；曲庫不知道歌單與回饋。
 4. 所有 context 共用 `shared` 模組中的 ID 型別（shared kernel，見[後端分層](architecture.md#bounded-context-在程式中的位置)）。
-5. 搜尋是曲庫的 read model：修改曲庫的 use case 透過 `SearchIndex` port，在同一個 transaction 更新搜尋文件。
-6. 每個修改的 use case 與登入透過 `AuditLog` port，在同一個 transaction 寫入活動紀錄。搜尋與稽核不依賴其他 context。
+5. 搜尋是曲庫的 read model：搜尋在曲庫的資料表上建立 trigger，trigger 在寫入曲庫的同一個 transaction 更新搜尋文件。曲庫不知道搜尋。
+6. 每個修改的 use case 與登入透過 `AuditLog` port，在同一個 transaction 寫入活動紀錄。稽核不依賴其他 context。
 7. 使用分析不依賴其他 context，其他 context 也不依賴它；使用事件只來自 client（[使用分析](architecture.md#使用分析)）。
 
 背景工作不屬於任何 context：每個 context 的 use case 透過 port 排入自己的背景工作（[背景工作](architecture.md#背景工作)）。

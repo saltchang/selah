@@ -1,9 +1,6 @@
-use application::search::SearchRepository;
-use domain::search::SearchText;
 use sqlx::{Executor, PgPool};
 
 use super::*;
-use crate::search::PgSearchRepository;
 
 async fn insert(pool: &PgPool, title: &str, catalog_numbers: &[i32]) -> MusicWorkId {
     let id = sqlx::query_scalar!("INSERT INTO music_work (title) VALUES ($1) RETURNING id", title)
@@ -298,45 +295,4 @@ async fn a_stale_update_needs_no_second_connection(
         .update(id, Revision(2), &title("Two"), &details(), stale)
         .await;
     assert_eq!(error, Err(AppError::PreconditionFailed));
-}
-
-/// The title and the catalog numbers of each work that a search for `text` finds.
-async fn found(pool: &PgPool, text: &str) -> Vec<(String, Vec<u32>)> {
-    let text = SearchText::parse(text).unwrap();
-    let hits = PgSearchRepository::new(pool.clone())
-        .search(&text, None, 51)
-        .await
-        .unwrap();
-    hits.into_iter()
-        .map(|hit| {
-            (
-                hit.title,
-                hit.versions.iter().map(|version| version.catalog_number).collect(),
-            )
-        })
-        .collect()
-}
-
-#[sqlx::test]
-async fn a_search_finds_a_new_or_changed_work_by_its_current_title_only(pool: PgPool) {
-    let member = member(&pool).await;
-    let works = PgMusicWorkRepository::new(pool.clone());
-    let created = event(member, domain::audit::AuditAction::MusicWorkCreated, NOW);
-    let work = works.create(&title("奇異恩典"), None, created).await.unwrap();
-    assert_eq!(found(&pool, "奇異").await, [("奇異恩典".to_owned(), vec![1])]);
-    assert_eq!(found(&pool, "1").await, [("奇異恩典".to_owned(), vec![1])]);
-
-    let updated = event(member, domain::audit::AuditAction::MusicWorkUpdated, NOW);
-    works
-        .update(work.id, Revision(1), &title("Amazing Grace"), &details(), updated)
-        .await
-        .unwrap();
-    assert_eq!(found(&pool, "奇異").await, Vec::<(String, Vec<u32>)>::new());
-    for text in ["grace", "副標題"] {
-        assert_eq!(
-            found(&pool, text).await,
-            [("Amazing Grace".to_owned(), vec![1])],
-            "{text}"
-        );
-    }
 }

@@ -308,7 +308,7 @@ selah/
 搜尋在 PostgreSQL 中執行，不用 extension，也沒有另一個搜尋服務。
 
 1. 每件作品、每個版本、每張專輯與每位人物各有一份搜尋文件，內容是標題、副標題、名稱、編號、主題、經文出處與歌詞。
-2. 修改曲庫的 use case 在同一個 transaction 更新搜尋文件（[bounded context](README.md#bounded-context) 規則 5），所以搜尋結果不落後於資料。
+2. 曲庫資料表的 trigger 在寫入曲庫的同一個 transaction 更新搜尋文件（[bounded context](README.md#bounded-context) 規則 5），所以搜尋結果不落後於資料。上一個發行版的 server 在新的 schema 上寫入時，trigger 也更新搜尋文件。
 3. Server 把 CJK 文字切成單字與相鄰兩字、把拉丁文字切成小寫單字，建立 GIN index；查詢用同樣的切法，再以原文精確複查每個候選。
    中文從任何一個字開始比對，拉丁單字與數字從單字的開頭比對，因為 GIN index 只支援詞的開頭。
 4. 排序：標題高於人物，人物高於歌詞。搜尋字串全是數字時，編號完全相同的版本排在最前面。

@@ -22,7 +22,7 @@ AS $$
 $$;
 
 -- What a member can find a music work or a version by, with one text per line. An issue that makes more of the library
--- searchable changes this view and writes the documents again.
+-- searchable changes this view and the triggers, and writes the documents again.
 CREATE VIEW search_source AS
     SELECT id AS target_id, id AS music_work_id, NULL::uuid AS version_id, concat_ws(E'\n', title, subtitle) AS content
     FROM music_work
@@ -37,6 +37,27 @@ CREATE TABLE search_document (
     version_id uuid UNIQUE REFERENCES version (id) ON DELETE CASCADE,
     content text NOT NULL
 );
+
+-- Triggers write the documents, because the server of the previous release also writes works and versions on this schema,
+-- during the upgrade and after a return to its image. They exist before the documents of the existing data are written,
+-- and they lock the tables, so no write falls between the two.
+CREATE FUNCTION write_search_document() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO search_document (target_id, music_work_id, version_id, content)
+    SELECT target_id, music_work_id, version_id, content FROM search_source WHERE target_id = NEW.id
+    ON CONFLICT (target_id) DO UPDATE SET content = EXCLUDED.content
+        WHERE search_document.content <> EXCLUDED.content;
+    RETURN NULL;
+END
+$$;
+
+CREATE TRIGGER search_document AFTER INSERT OR UPDATE OF title, subtitle ON music_work
+FOR EACH ROW EXECUTE FUNCTION write_search_document();
+
+CREATE TRIGGER search_document AFTER INSERT OR UPDATE OF catalog_number ON version
+FOR EACH ROW EXECUTE FUNCTION write_search_document();
 
 INSERT INTO search_document (target_id, music_work_id, version_id, content)
 SELECT target_id, music_work_id, version_id, content FROM search_source;

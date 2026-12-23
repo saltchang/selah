@@ -12,8 +12,4 @@ SELECT w.id, row_number() OVER (ORDER BY w.id, k),
   (ARRAY[72, 80, 96])[k], format('Copyright of version %s', k)
 FROM music_work w, generate_series(1, 4) AS k;
 
--- The use cases of the server write these documents, and this file does not go through them.
-INSERT INTO search_document (target_id, music_work_id, version_id, content)
-SELECT target_id, music_work_id, version_id, content FROM search_source;
-
 ANALYZE music_work, version, search_document;

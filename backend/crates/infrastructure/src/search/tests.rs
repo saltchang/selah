@@ -2,7 +2,7 @@ use sqlx::Executor;
 
 use super::*;
 
-/// Adds a work with these catalog numbers and its search documents.
+/// Adds a work with these catalog numbers.
 async fn insert(pool: &PgPool, title: &str, subtitle: Option<&str>, catalog_numbers: &[i32]) -> MusicWorkId {
     let work: Uuid = sqlx::query_scalar("INSERT INTO music_work (title, subtitle) VALUES ($1, $2) RETURNING id")
         .bind(title)
@@ -10,16 +10,15 @@ async fn insert(pool: &PgPool, title: &str, subtitle: Option<&str>, catalog_numb
         .fetch_one(pool)
         .await
         .unwrap();
-    let versions: Vec<Uuid> = sqlx::query_scalar(
+    sqlx::query(
         "INSERT INTO version (music_work_id, catalog_number, language)
-         SELECT $1, number, 'en' FROM unnest($2::integer[]) AS number RETURNING id",
+         SELECT $1, number, 'en' FROM unnest($2::integer[]) AS number",
     )
     .bind(work)
     .bind(catalog_numbers)
-    .fetch_all(pool)
+    .execute(pool)
     .await
     .unwrap();
-    index(pool, &[&[work], versions.as_slice()].concat()).await.unwrap();
     MusicWorkId::new(work)
 }
 
@@ -139,6 +138,26 @@ async fn the_next_page_starts_after_the_last_hit(pool: PgPool) {
         after = page.last().map(|hit| hit.key);
     }
     assert_eq!(repository.search(&text, after, 1).await, Ok(vec![]));
+}
+
+/// The server of the previous release writes the tables without knowing of the documents.
+#[sqlx::test]
+async fn a_search_finds_a_changed_work_and_version_by_their_current_content_only(pool: PgPool) {
+    insert(&pool, "奇異恩典", Some("何等甘甜"), &[1]).await;
+    pool.execute("UPDATE music_work SET title = 'Amazing Grace', subtitle = '副標題'")
+        .await
+        .unwrap();
+    pool.execute("UPDATE version SET catalog_number = 23").await.unwrap();
+    for text in ["奇異", "甘甜", "1"] {
+        assert_eq!(titles(&pool, text).await, Vec::<String>::new(), "{text}");
+    }
+    for text in ["grace", "副標題", "23"] {
+        assert_eq!(
+            found(&pool, text).await,
+            [("Amazing Grace".to_owned(), vec![23])],
+            "{text}"
+        );
+    }
 }
 
 #[sqlx::test(migrations = false)]

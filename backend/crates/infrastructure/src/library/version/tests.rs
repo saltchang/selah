@@ -1,13 +1,10 @@
 use std::time::SystemTime;
 
-use application::search::SearchRepository;
 use domain::audit::AuditAction;
-use domain::search::SearchText;
 use domain::shared::MemberId;
 use sqlx::Executor;
 
 use super::*;
-use crate::search::PgSearchRepository;
 
 struct Library {
     member: MemberId,
@@ -203,39 +200,4 @@ async fn a_closed_pool_is_unavailable(pool: PgPool) {
     for result in results {
         assert!(matches!(result, Err(AppError::Unavailable(_))), "{result:?}");
     }
-}
-
-/// The catalog numbers of the versions that a search for `text` finds.
-async fn found(pool: &PgPool, text: &str) -> Vec<u32> {
-    let text = SearchText::parse(text).unwrap();
-    let hits = PgSearchRepository::new(pool.clone())
-        .search(&text, None, 51)
-        .await
-        .unwrap();
-    hits.iter()
-        .flat_map(|hit| &hit.versions)
-        .map(|version| version.catalog_number)
-        .collect()
-}
-
-#[sqlx::test]
-async fn a_search_finds_a_renumbered_version_by_its_current_number_only(pool: PgPool) {
-    let library = library(&pool).await;
-    let [renumbered, _] = library.versions;
-    search::index(&pool, &[library.work.as_uuid(), renumbered.as_uuid()])
-        .await
-        .unwrap();
-    assert_eq!(found(&pool, "1").await, [1]);
-
-    PgVersionRepository::new(pool.clone())
-        .update(
-            renumbered,
-            Revision(1),
-            &empty(23),
-            event(library.member, Some((1, 23))),
-        )
-        .await
-        .unwrap();
-    assert_eq!(found(&pool, "1").await, Vec::<u32>::new());
-    assert_eq!(found(&pool, "23").await, [23]);
 }

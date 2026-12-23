@@ -12,7 +12,6 @@ use uuid::Uuid;
 
 use crate::audit;
 use crate::postgres::to_app_error;
-use crate::search;
 
 pub mod file_store;
 pub mod score_file;
@@ -165,9 +164,6 @@ impl PgMusicWorkRepository {
         let Some(updated) = updated else {
             return Err(why_not_updated(&mut *transaction, id).await);
         };
-        search::index(&mut *transaction, &[updated])
-            .await
-            .map_err(|error| to_app_error(&error))?;
         audit::insert(&mut *transaction, event, Some(updated))
             .await
             .map_err(|error| to_app_error(&error))?;
@@ -230,7 +226,7 @@ async fn insert_work(
         .execute(&mut **transaction)
         .await?;
     // The largest number plus 1. An editor may have used the largest `integer`, so then the next lower free number.
-    let version = sqlx::query_scalar!(
+    sqlx::query!(
         "INSERT INTO version (music_work_id, catalog_number)
          SELECT $1, coalesce(
              (SELECT v.catalog_number + 1 FROM version v
@@ -238,13 +234,11 @@ async fn insert_work(
                   AND NOT EXISTS (SELECT 1 FROM version n WHERE n.catalog_number = v.catalog_number + 1)
               ORDER BY v.catalog_number DESC
               LIMIT 1),
-             1)
-         RETURNING id",
+             1)",
         id,
     )
-    .fetch_one(&mut **transaction)
+    .execute(&mut **transaction)
     .await?;
-    search::index(&mut **transaction, &[id, version]).await?;
     audit::insert(&mut **transaction, event, Some(id)).await?;
     Ok(id)
 }

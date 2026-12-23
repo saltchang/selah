@@ -37,9 +37,8 @@ Scenario：
   - 斷網時，搜尋欄位停用。
   - 畫面在 640、768 與 1,200 px 寬沒有水平溢出。
 - **特殊字元與長度上限**：執行 `curl -sS -w '\n%{http_code}\n' -G -H "Cookie: $(cat "$STATE/cookie")" --data-urlencode 'q=%' http://127.0.0.1:18080/api/v1/search`。回應是 `200`，`items` 只有原文含 `%` 的作品。把 `q` 改成 201 個 `a` 時，回應是 `422`，`content-type` 是 `application/problem+json`。
-- **升級既有的資料庫**：以 `$PG_BIN` 的工具建立一個資料庫，套用 `0013` 之前的 migration 並寫入作品，再執行 `selah migrate`。每件作品與每個版本在 `search_document` 各有一列。`cargo test -p infrastructure search` 有同一個檢查。
+- **升級既有的資料庫**：以 `$PG_BIN` 的工具建立一個資料庫，套用 `0013` 之前的 migration 並寫入作品，再執行 `selah migrate`。每件作品與每個版本在 `search_document` 各有一列。再以 `psql` 修改一件作品的標題，它的列有新的標題。`cargo test -p infrastructure search` 有同一個檢查。
 
 ## Gotchas
 
-- 用其他方法（例如 `psql`）直接寫入 `music_work` 或 `version` 時，沒有 use case 更新搜尋文件，所以搜尋找不到這些資料。`deploy/seed.sql` 的最後一步從 view `search_source` 寫入搜尋文件。
 - Playwright 沒有設定 `reducedMotion: "reduce"` 時，side panel 的進場動畫中發生的捲動會關閉它。

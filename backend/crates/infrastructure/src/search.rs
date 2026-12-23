@@ -2,26 +2,10 @@ use application::error::{AppError, PortFuture};
 use application::search::SearchRepository;
 use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
 use domain::shared::{MusicWorkId, VersionId};
-use sqlx::{PgExecutor, PgPool};
+use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::postgres::port;
-
-/// Writes the search documents of music works and versions as they are now. A store passes its transaction after it
-/// changed them, so the documents commit with the change. The transaction holds the row lock of each target, so
-/// another change never puts an older document back.
-pub(crate) async fn index(executor: impl PgExecutor<'_>, targets: &[Uuid]) -> Result<(), sqlx::Error> {
-    sqlx::query!(
-        "INSERT INTO search_document (target_id, music_work_id, version_id, content)
-         SELECT target_id, music_work_id, version_id, content FROM search_source WHERE target_id = ANY($1)
-         ON CONFLICT (target_id) DO UPDATE SET content = EXCLUDED.content
-             WHERE search_document.content <> EXCLUDED.content",
-        targets,
-    )
-    .execute(executor)
-    .await?;
-    Ok(())
-}
 
 pub struct PgSearchRepository {
     pool: PgPool,
