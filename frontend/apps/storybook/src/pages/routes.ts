@@ -6,6 +6,7 @@ type RoutePath = Exclude<keyof ClientRouter["routesByPath"], "">;
 export const routeStories: Readonly<Record<RoutePath, string>> = {
   "/": "pages-musicworklist--default",
   "/search": "pages-search--default",
+  "/settings": "pages-settings--default",
   "/admin/members": "pages-adminmembers--default",
   "/works/$workId": "pages-musicworkdetail--default",
   "/versions/$versionId": "pages-versiondetail--default",

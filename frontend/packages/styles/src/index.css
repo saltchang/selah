@@ -29,6 +29,7 @@
 @import "./number-field.css" layer(components);
 @import "./option.css" layer(components);
 @import "./page-bar.css" layer(components);
+@import "./qr-code.css" layer(components);
 @import "./radio.css" layer(components);
 @import "./search-field.css" layer(components);
 @import "./section-heading.css" layer(components);

@@ -19,6 +19,7 @@ struct Attempt {
 
 #[derive(Default)]
 struct State {
+    totp_members: Vec<MemberId>,
     members: Vec<Email>,
     attempts: Vec<Attempt>,
     queued: Vec<SignInAttemptId>,
@@ -127,18 +128,21 @@ impl SignInLinkStore for InMemory {
         &self,
         browser: TokenHash,
         link: TokenHash,
-        session: TokenHash,
+        token: TokenHash,
         event: AuditEvent,
-    ) -> PortFuture<'_, bool> {
+    ) -> PortFuture<'_, Option<FirstFactor>> {
         self.respond(move |state| {
             let usable = Self::usable(state, browser, link, event.occurred_at).filter(|_| !state.link_races);
             let (Some(index), Some(member)) = (usable, event.member) else {
-                return false;
+                return None;
             };
             state.attempts[index].used = true;
-            state.sessions.push((session, member));
+            if state.totp_members.contains(&member) {
+                return Some(FirstFactor::NeedsCode);
+            }
+            state.sessions.push((token, member));
             state.events.push((event.member, event.action));
-            true
+            Some(FirstFactor::SignedIn)
         })
     }
 }
@@ -211,7 +215,7 @@ fn a_member_signs_in_with_the_mailed_link_in_the_browser_that_asked_for_it() {
     let (links, ports) = sign_in_links();
     let (browser, link) = mailed_link(&links, &ports);
 
-    let session = block_on(links.sign_in(&browser, &link)).unwrap();
+    let session = block_on(links.sign_in(&browser, &link)).unwrap().token;
 
     let state = ports.state.lock().unwrap();
     assert_eq!(state.sessions, vec![(ports.hash(&session), member_id(0))]);
@@ -370,4 +374,14 @@ fn each_use_case_passes_on_the_store_error() {
     assert_eq!(block_on(links.request(&member())).map(|_| ()), down);
     assert_eq!(block_on(links.send(attempt_id(0))), down);
     assert_eq!(block_on(links.sign_in(&browser, &link)).map(|_| ()), down);
+}
+
+#[test]
+fn a_link_of_a_member_who_enabled_totp_starts_no_session() {
+    let (links, ports) = sign_in_links();
+    ports.change(|state| state.totp_members.push(member_id(0)));
+    let (browser, link) = mailed_link(&links, &ports);
+    let sign_in = block_on(links.sign_in(&browser, &link)).unwrap();
+    assert_eq!(sign_in.next, FirstFactor::NeedsCode);
+    assert_eq!(ports.state.lock().unwrap().sessions, []);
 }

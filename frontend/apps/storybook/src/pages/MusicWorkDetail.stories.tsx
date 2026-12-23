@@ -13,6 +13,7 @@ import {
   peopleWith,
   page,
   succeeds,
+  totp,
 } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["get"]>>;
@@ -82,6 +83,7 @@ function WorkPage({ actions, isPanel }: WorkPageProps) {
     clientRouter({
       library: { ...library, ...actions },
       membership,
+      totp,
       signOut: succeeds,
       SignInScreen: () => <></>,
       guest: false,

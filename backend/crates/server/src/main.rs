@@ -24,7 +24,10 @@ enum Command {
         #[arg(long)]
         config: Option<PathBuf>,
     },
-    /// Print a setup link for the administrator with this email, and remove that administrator's password and sessions.
+    /// Print a new 256-bit key for `auth.totp_key`.
+    GenerateKey,
+    /// Print a setup link for the administrator with this email, and remove that administrator's password, sessions, TOTP
+    /// and recovery codes.
     CreateAdmin {
         #[arg(long)]
         email: String,
@@ -46,6 +49,10 @@ async fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Serve { config } => server::serve::run(config.as_deref()).await,
         Command::Migrate { config } => server::migrate::run(config.as_deref()).await,
+        Command::GenerateKey => {
+            println!("{}", server::generate_key());
+            ExitCode::SUCCESS
+        }
         Command::CreateAdmin { email, config } => server::create_admin::run(config.as_deref(), &email).await,
         Command::CheckStorage { config } => server::check_storage::run(config.as_deref()).await,
     }

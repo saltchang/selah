@@ -34,6 +34,12 @@ check_library() {
   api --cookie "$cookie" "$url/api/v1/score-files/$score_file/content" | cmp - "$pdf"
   echo "music work $work_id and its score file $score_file are readable"
 }
+# Adds the TOTP key to the old .env when it has none, then copies the .env to this commit's deployment.
+configure_upgrade() {
+  grep --quiet '^SELAH_TOTP_KEY=.' "$release/.env" ||
+    printf '\nSELAH_TOTP_KEY=%s\n' "$(docker run --rm "$SELAH_IMAGE" generate-key)" >>"$release/.env"
+  cp "$release/.env" "$deploy/.env"
+}
 
 step "Install the stable release as docs/self-hosting/README.md#安裝 says"
 # The stable release is the newest one without the Pre-release mark; a pre-release is on the beta channel. The release
@@ -52,7 +58,8 @@ cp "$release/.env.example" "$release/.env"
 sed --in-place --expression '/^COMPOSE_PROFILES=/d' --expression "s|^SELAH_PUBLIC_URL=.*|SELAH_PUBLIC_URL=$url|" \
   --expression "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" \
   --expression "s/^SELAH_MIGRATOR_PASSWORD=.*/SELAH_MIGRATOR_PASSWORD=$(openssl rand -hex 32)/" \
-  --expression "s/^SELAH_APP_PASSWORD=.*/SELAH_APP_PASSWORD=$(openssl rand -hex 32)/" "$release/.env"
+  --expression "s/^SELAH_APP_PASSWORD=.*/SELAH_APP_PASSWORD=$(openssl rand -hex 32)/" \
+  --expression "s/^SELAH_TOTP_KEY=.*/SELAH_TOTP_KEY=$(openssl rand -hex 32)/" "$release/.env"
 # The release's compose.yaml pins its image unless SELAH_IMAGE is set.
 old() { (cd "$work/$release" && env --unset SELAH_IMAGE docker compose "$@"); }
 old up --detach --wait
@@ -68,7 +75,8 @@ api --cookie "$cookie" --upload-file "$pdf" --header 'Content-Type: application/
 check_library
 
 step "Upgrade to this commit as docs/self-hosting/README.md#升級 says"
-cp "$release/.env" "$deploy/.env"
+configure_upgrade
+totp_key=$(grep '^SELAH_TOTP_KEY=.' "$deploy/.env")
 "$deploy/backup.sh" "$work/backup"
 docker compose --file "$deploy/compose.yaml" up --detach --wait
 docker compose --file "$deploy/compose.yaml" ps --all --format '{{.Service}} {{.Image}} {{.State}} {{.ExitCode}}'
@@ -83,6 +91,8 @@ rolled_back=$(old ps --format '{{.Image}}' selah)
 echo "selah runs $rolled_back"
 [ "$rolled_back" != "$SELAH_IMAGE" ]
 check_library
+configure_upgrade
+[ "$(grep '^SELAH_TOTP_KEY=.' "$deploy/.env")" = "$totp_key" ] || { echo "the second upgrade changed the TOTP key"; exit 1; }
 docker compose --file "$deploy/compose.yaml" up --detach --wait
 
 step "Back up, lose the volumes and restore as docs/self-hosting/README.md#還原 says"

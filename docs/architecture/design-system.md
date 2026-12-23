@@ -119,6 +119,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | Highlight | 以金色細底線與粗體標出符合搜尋的文字 | `.selah-hit`、`Highlight`、`HighlightFragment`、`selah-result__hit` | 手寫 | #105 |
 | Avatar | 成員的頭像或名字的第一個字。Size：22、32、36、40 px。Tone `ink` 標示登入的成員與作者，其他的 tone 讓人分辨一份名單中的成員 | `selah-home__avatar*`、`selah-pls__card-avatar`、`selah-pld__avatar*`、`selah-am__avatar`、`selah-sd__comment-avatar`、`selah-results__person-avatar` | 手寫 | #105 |
 | Thumbnail | 方形或圓形的預留圖，圖示或一個字與色調由使用它的畫面以 props 傳入。Size：32、36、44、76 px，以及專輯封面的 132 至 180 px。selah 以它顯示作品、專輯、人物與版本 | `SuggestPlaceholder`、`selah-suggest-ph`、`selah-results__album-cover`、`selah-alb__cover`、`selah-ana-prev__cover`、`selah-sd__version-thumb`、`selah-ans-prev__ver-thumb`、`selah-vd__appears-cover`、`selah-pls-svc__sb-thumb`、`VersionTypeIcon` | 手寫 | #105 |
+| QrCode | 以 QR code 顯示一段文字，讓另一個裝置的相機讀取。深色模式中也是淺底深色，因為部分相機讀不到反色的 QR code | 原型沒有 | 手寫 | #123 |
 | Separator | 分隔線。Variant：`line`、`ornament`。`ornament` 的中間是花形符號 | `.selah-rule`、`Ornament`、`selah-home__ornament`、`selah-ans-prev__divider`、`selah-ana-prev__divider`、`selah-pdf-toolbar__sep` | starter | #105 |
 | SectionHeading | 區塊的標題與 eyebrow 標籤。Size：`title`、`label`。`label` 的標題與 eyebrow 的外觀相同，用在內容比標題重要的區塊 | `.selah-eyebrow`、各畫面的 `__eyebrow`、`selah-home__section-head`、`selah-results__section-head`、`selah-results__section-hint`、`selah-sd__section-h*`、`selah-vd__section-h*` | 手寫 | #105 |
 | Logo | selah 的標誌與字標。字標的尺寸：`md`、`sm` | `SelahMark`、`SelahWordmark` | 手寫 | #105 |
@@ -255,6 +256,8 @@ Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Token
 | `danger-soft` | `danger` 的文字後方疊加的顏色 | `rgb(161 71 37 / 0.08)` | `rgb(233 146 108 / 0.16)` |
 | `success-soft` | `success` 的文字後方疊加的顏色 | `rgb(57 108 67 / 0.1)` | `rgb(134 194 148 / 0.16)` |
 | `info-soft` | `info` 的文字後方疊加的顏色 | `rgb(0 78 113 / 0.1)` | `rgb(132 192 228 / 0.16)` |
+| `qr-paper` | QR code 的背景。深色主題不改變它 | `#ffffff` | `#ffffff` |
+| `qr-ink` | QR code 的深色方塊。深色主題不改變它 | `#1a2c5b` | `#1a2c5b` |
 | `scrim` | Dialog 與 sheet 背後的遮罩 | `rgb(26 44 91 / 0.28)` | `rgb(0 0 0 / 0.6)` |
 
 `service-*` 的淺色的值沿用原型的服事模式。其他淺色的值沿用原型的 `brand.css`，下列 token 除外。它們改值是為了在背景上，以及疊加 `hover`、`pressed` 或 `selected` 之後，都符合對比的要求：
@@ -290,7 +293,7 @@ Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Token
 | `focus`（外框） | 5.00 / 5.36 | 4.54 / 4.91 | 5.26 / 4.54 | 4.69 / 5.36 | 3 |
 | `primary`（按鈕的邊界） | 12.83 / 9.33 | — | 13.50 / 8.03 | — | 3 |
 
-`on-primary` 在 `primary` 上是 12.83 / 9.33，在 `primary-hover` 上是 9.78 / 10.91。
+`on-primary` 在 `primary` 上是 12.83 / 9.33，在 `primary-hover` 上是 9.78 / 10.91。`qr-ink` 在 `qr-paper` 上是 13.50 / 13.50，要求是 4.5。
 
 規則：
 

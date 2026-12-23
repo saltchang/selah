@@ -11,6 +11,7 @@ mod request;
 mod score_file;
 mod search;
 mod security_headers;
+mod totp;
 mod version;
 mod web_client;
 
@@ -22,7 +23,7 @@ use std::time::Duration;
 use application::clock::Clock;
 use application::identity::membership::Membership;
 use application::identity::provider::ProviderSignIn;
-use application::identity::{Identity, SignInLinks};
+use application::identity::{Identity, SignInLinks, Totp};
 use application::library::MusicWorkRepository;
 use application::library::person::PersonRepository;
 use application::library::score_file::{ScoreFileRepository, ScoreFileStore};
@@ -60,6 +61,7 @@ pub struct AppState {
     pub search: Arc<dyn SearchRepository>,
     pub score_store: Arc<dyn ScoreFileStore>,
     pub identity: Arc<Identity>,
+    pub totp: Arc<Totp>,
     pub membership: Arc<Membership>,
     /// Signing in with Google, when the operator configured it.
     pub google: Option<Arc<ProviderSignIn>>,
@@ -91,6 +93,8 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
                 .route_layer(per_client(Duration::from_mins(1)))
                 .delete(identity::sign_out),
         )
+        .route("/api/v1/session/totp", post(totp::finish_sign_in))
+        .merge(totp_settings().route_layer(require_session.clone()))
         .route("/api/v1/app-authorizations", post(identity::authorize_app))
         .route("/api/v1/app-sessions", post(identity::create_app_session))
         .route(
@@ -152,6 +156,16 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
                     problem::Problem::internal().into_response()
                 })),
         )
+}
+
+/// The TOTP operations of a signed-in member.
+fn totp_settings() -> Router<Arc<AppState>> {
+    Router::new()
+        .route("/api/v1/totp", get(totp::status))
+        .route("/api/v1/totp/enrolment", post(totp::enrol))
+        .route("/api/v1/totp/activation", post(totp::activate))
+        .route("/api/v1/totp/deactivation", post(totp::deactivate))
+        .route("/api/v1/totp/recovery-codes", post(totp::regenerate_recovery_codes))
 }
 
 fn member_administration() -> Router<Arc<AppState>> {

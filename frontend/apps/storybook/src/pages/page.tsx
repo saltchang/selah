@@ -6,7 +6,7 @@ import { screen } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import type { Membership } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
-import { SignOut } from "web/ui/SignOut";
+import { MemberActions } from "web/ui/MemberActions";
 
 type Globals = Readonly<{ globals: Readonly<Record<string, unknown>> }>;
 
@@ -88,21 +88,37 @@ export const membership: Membership = {
   invitationToken: null,
 };
 
+/** The TOTP actions of a page that does not use them. */
+export const totp = {
+  status: fails,
+  enrol: fails,
+  activate: fails,
+  deactivate: fails,
+  regenerateRecoveryCodes: fails,
+};
+
 const withShell = (Story: () => ReactNode) => (
   <Shell onUnauthenticated={nothing} actions={null}>
     <>{Story()}</>
   </Shell>
 );
 
-/** The frame of the home page, which has the sign-out button. */
-export const withMemberShell = (Story: () => ReactNode) => (
-  <Shell
-    onUnauthenticated={nothing}
-    actions={<SignOut signOut={succeeds} onSignedOut={nothing} />}
-  >
-    <>{Story()}</>
-  </Shell>
-);
+/** The frame of a member's screen, whose top bar links to `linkTo`. */
+export const withMemberShell =
+  (linkTo: "/" | "/settings") => (Story: () => ReactNode) => (
+    <Shell
+      onUnauthenticated={nothing}
+      actions={
+        <MemberActions
+          linkTo={linkTo}
+          signOut={succeeds}
+          onSignedOut={nothing}
+        />
+      }
+    >
+      <>{Story()}</>
+    </Shell>
+  );
 
 /** The settings of a page story. The play function ends once the page has loaded its fake data. */
 export const page = {

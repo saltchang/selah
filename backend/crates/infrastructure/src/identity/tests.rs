@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use application::error::{AppError, PortFuture};
 use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
-use application::identity::{PasswordHasher, TokenSource};
+use application::identity::{PasswordHasher, SignIn, TokenSource};
 use domain::audit::AuditAction;
 use domain::identity::{Client, CodeChallenge, CodeVerifier, Password, Provider, Token};
 use sqlx::PgPool;
@@ -12,18 +12,18 @@ use super::*;
 use crate::audit::PgAuditLog;
 use crate::clock::SystemClock;
 
-const NOW: SystemTime = SystemTime::UNIX_EPOCH;
-const MINUTE: Duration = Duration::from_mins(1);
+pub(super) const NOW: SystemTime = SystemTime::UNIX_EPOCH;
+pub(super) const MINUTE: Duration = Duration::from_mins(1);
 
-fn email() -> Email {
+pub(super) fn email() -> Email {
     Email::parse("admin@example.com").unwrap()
 }
 
-fn link(byte: u8) -> TokenHash {
+pub(super) fn link(byte: u8) -> TokenHash {
     TokenHash([byte; 32])
 }
 
-fn event(member: MemberId, action: AuditAction, occurred_at: SystemTime) -> AuditEvent {
+pub(super) fn event(member: MemberId, action: AuditAction, occurred_at: SystemTime) -> AuditEvent {
     AuditEvent {
         member: Some(member),
         action,
@@ -38,7 +38,7 @@ const fn administrator(member: MemberId) -> Actor {
     }
 }
 
-async fn actions(pool: &PgPool) -> Vec<String> {
+pub(super) async fn actions(pool: &PgPool) -> Vec<String> {
     sqlx::query_scalar!("SELECT action FROM audit_event ORDER BY id")
         .fetch_all(pool)
         .await
@@ -46,7 +46,7 @@ async fn actions(pool: &PgPool) -> Vec<String> {
 }
 
 /// A member with the setup link `link(1)`, which expires a minute after `NOW`.
-async fn with_link(pool: &PgPool) -> (PgIdentityStore, MemberId) {
+pub(super) async fn with_link(pool: &PgPool) -> (PgIdentityStore, MemberId) {
     let store = PgIdentityStore::new(pool.clone());
     let member = store.administrator(&email()).await.unwrap();
     let created = event(member, AuditAction::SetupLinkCreated, NOW);
@@ -539,7 +539,7 @@ fn google_sign_in(pool: &PgPool) -> (ProviderSignIn, Arc<FakeGoogle>) {
     (sign_in, google)
 }
 
-async fn sign_in_with_google(sign_in: &ProviderSignIn) -> Result<Token, AppError> {
+async fn sign_in_with_google(sign_in: &ProviderSignIn) -> Result<SignIn, AppError> {
     let started = sign_in.start().await?;
     sign_in.finish(Some(&started.browser), &started.url, "code").await
 }

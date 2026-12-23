@@ -23,6 +23,8 @@ pub enum AppError {
     TooLarge,
     /// The uploaded file is in no format that the operation accepts.
     UnsupportedFormat,
+    /// The TOTP code or the recovery code is wrong or used.
+    WrongCode,
     /// The caller must wait this long before the next try.
     RateLimited(Duration),
     /// A port's dependency, such as the database, did not answer.

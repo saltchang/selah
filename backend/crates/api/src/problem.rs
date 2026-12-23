@@ -217,6 +217,7 @@ impl From<AppError> for Problem {
             AppError::PreconditionFailed => Self::precondition_failed(),
             AppError::RateLimited(retry_after) => Self::rate_limited(retry_after),
             AppError::TooLarge => Self::too_large(),
+            AppError::WrongCode => Self::validation(vec![FieldError::invalid("/code")]),
             AppError::CatalogNumberTaken => Self::validation(vec![FieldError {
                 pointer: "/catalog_number".to_owned(),
                 code: "taken",

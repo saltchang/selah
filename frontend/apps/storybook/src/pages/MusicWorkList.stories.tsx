@@ -33,7 +33,7 @@ const meta = {
   ...page,
   title: "Pages/MusicWorkList",
   component: MusicWorkList,
-  decorators: [withMemberShell],
+  decorators: [withMemberShell("/settings")],
   args: {
     onSearch: nothing,
     library: {

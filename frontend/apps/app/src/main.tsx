@@ -28,6 +28,7 @@ import { memberGateway } from "web/infrastructure/member";
 import { forgettingRevokedSession } from "web/infrastructure/problem";
 import { personGateway } from "web/infrastructure/person";
 import { searchReader } from "web/infrastructure/search";
+import { totpGateway } from "web/infrastructure/totp";
 import { versionReader, versionWriter } from "web/infrastructure/version";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
 import { invitationTokenOf } from "web/infrastructure/setupLink";
@@ -83,6 +84,7 @@ if (root) {
             },
           },
         }}
+        totp={totpGateway(origin, fetch)}
         membership={{
           members: memberGateway(origin, serverUrl, fetch),
           copy: copyText,

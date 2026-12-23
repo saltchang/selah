@@ -11,6 +11,7 @@ import {
   peopleWith,
   page,
   succeeds,
+  totp,
 } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["version"]["get"]>>;
@@ -68,6 +69,7 @@ function VersionPage({ actions, isPanel }: VersionPageProps) {
     clientRouter({
       library: { ...library, ...actions },
       membership,
+      totp,
       signOut: succeeds,
       SignInScreen: () => <></>,
       guest: false,

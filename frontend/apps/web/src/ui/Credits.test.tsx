@@ -17,6 +17,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
+import { refusedTotp } from "./testTotp";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -96,15 +97,17 @@ const show = async (
         },
         ...library,
       },
+      totp: refusedTotp,
       membership: refusedMembership,
       identity: {
         setPassword: done,
-        signIn: done,
+        signIn: refused,
+        finishSignIn: refused,
         signOut: done,
         listSignInProviders: () => ok([]),
         signInMethods: () => ok({ signInLink: false }),
         requestSignInLink: done,
-        signInWithLink: done,
+        signInWithLink: refused,
       },
       setupToken: null,
       signInLinkToken: null,

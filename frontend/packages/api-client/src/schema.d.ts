@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with an email and a password
-         * @description Starts a session and sets its cookie. After 5 failures of one email in 15 minutes, the response is `429` until the oldest failure is 15 minutes old. After 20 requests from one client address in a minute, the response is `429` until the oldest request is a minute old.
+         * @description Starts a session and sets its cookie. After 5 failures of one email in 15 minutes, the response is `429` until the oldest failure is 15 minutes old. After 20 requests from one client address in a minute, the response is `429` until the oldest request is a minute old. For a member who enabled TOTP the response is `202`, and `finishSignIn` starts the session.
          */
         post: operations["signIn"];
         /**
@@ -43,6 +43,123 @@ export interface paths {
          * @description Ends the session of the cookie, or the App session of the bearer token, and removes the cookie. After that the server refuses the cookie or the token.
          */
         delete: operations["signOut"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/session/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a sign-in with a TOTP code
+         * @description Starts a session and sets its cookie when the sign-in in the cookie `__Host-selah_pending_sign_in` waits for a code and the member's TOTP code or recovery code is right. A wrong code is `422` with the pointer `/code`. After 5 wrong codes of one member in 15 minutes, the response is `429` until the oldest one is 15 minutes old. The operations of `/api/v1/totp` count the same codes.
+         */
+        post: operations["finishSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show whether the member uses TOTP */
+        get: operations["getTotpStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/totp/enrolment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a TOTP secret
+         * @description Creates the secret that the member adds to an authenticator App. It replaces an earlier secret that is not enabled. TOTP stays disabled until `activateTotp`.
+         */
+        post: operations["enrolTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/totp/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable TOTP with a code of the new secret
+         * @description Enables TOTP and creates 10 recovery codes. A wrong code is `422` with the pointer `/code`, and TOTP stays disabled.
+         */
+        post: operations["activateTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/totp/deactivation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable TOTP with a TOTP code or a recovery code
+         * @description Removes the secret and the recovery codes. A wrong code is `422` with the pointer `/code`.
+         */
+        post: operations["deactivateTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/totp/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the recovery codes with a TOTP code or a recovery code
+         * @description Creates 10 recovery codes, and the earlier ones no longer work. A wrong code is `422` with the pointer `/code`.
+         */
+        post: operations["regenerateRecoveryCodes"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -137,7 +254,7 @@ export interface paths {
         };
         /**
          * Finish signing in with Google
-         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same email when Google is authoritative for the email: a Gmail address, or a verified email with the Google Workspace claim `hd`. When no member has such an email and a pending invitation does, it accepts the invitation, which creates the member. On success it sets the session cookie and sends the browser to `/`, or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie `__Host-selah_app_sign_in` holds an App sign-in request; otherwise it sends the browser to `/sign-in-failed`. Either way it removes that cookie.
+         * @description Google sends the browser here. The server ends the browser's sign-in attempt and checks the `state`, the ID token's signature, issuer, audience, expiry and nonce. The first time, it links the Google account to the member with the same email when Google is authoritative for the email: a Gmail address, or a verified email with the Google Workspace claim `hd`. When no member has such an email and a pending invitation does, it accepts the invitation, which creates the member. On success it sets the session cookie and sends the browser to `/`, or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>` when the cookie `__Host-selah_app_sign_in` holds an App sign-in request; otherwise it sends the browser to `/sign-in-failed`. Either way it removes that cookie. For a member who enabled TOTP it sets the cookie `__Host-selah_pending_sign_in` instead of the session cookie, and sends the browser to `/#totp` or to `/app-sign-in#code_challenge=<code_challenge>&state=<state>&totp`; `finishSignIn` starts the session.
          */
         get: operations["finishGoogleSignIn"];
         put?: never;
@@ -199,7 +316,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with a sign-in link
-         * @description Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie. When the cookie `__Host-selah_app_sign_in` holds an App sign-in request, the response is `200` with that request, so the web client shows `/app-sign-in`; otherwise it is `204`. Either way the server removes that cookie.
+         * @description Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie. When the cookie `__Host-selah_app_sign_in` holds an App sign-in request, the response is `200` with that request, so the web client shows `/app-sign-in`; otherwise it is `204`. Either way the server removes that cookie. For a member who enabled TOTP the response is `202`, and `finishSignIn` starts the session.
          */
         post: operations["signInWithLink"];
         delete?: never;
@@ -760,6 +877,28 @@ export interface components {
             email: components["schemas"]["Email"];
             password: components["schemas"]["Password"];
         };
+        SecondFactor: {
+            /** @description A TOTP code of 6 digits. Where the operation accepts it, a recovery code, in any case and with or without its hyphens. */
+            code: string;
+        };
+        /** @description The number of recovery codes that the member has not used. */
+        RecoveryCodesLeft: number;
+        FinishedSignIn: {
+            recovery_codes_left: components["schemas"]["RecoveryCodesLeft"];
+        };
+        TotpStatus: {
+            enabled: boolean;
+            recovery_codes_left: components["schemas"]["RecoveryCodesLeft"];
+        };
+        TotpEnrolment: {
+            /** @description The secret in base32, which the member can type into the authenticator App. */
+            secret: string;
+            /** @description The `otpauth:` URI of the secret, which the QR code holds. */
+            uri: string;
+        };
+        RecoveryCodes: {
+            codes: string[];
+        };
         /** @description The base64url SHA-256 of the code verifier, without padding (`S256` of RFC 7636). */
         CodeChallenge: string;
         AppAuthorizationRequest: {
@@ -798,6 +937,9 @@ export interface components {
         SignInLinkUse: {
             /** @description The token after `#token=` in the sign-in link. */
             token: string;
+        };
+        PendingSignIn: {
+            app_sign_in?: components["schemas"]["AppSignInRequest"];
         };
         /** @enum {string} */
         Role: "administrator" | "editor" | "contributor" | "viewer";
@@ -1139,7 +1281,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The email or the client address sent too many requests. */
+        /** @description The email, the client address or the member sent too many requests. */
         RateLimited: {
             headers: {
                 /** @description The seconds to wait before the next try. */
@@ -1159,11 +1301,11 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The browser goes to Google, to `/` signed in, or to `/sign-in-failed`. */
+        /** @description The browser goes to Google, to `/` or `/app-sign-in`, or to `/sign-in-failed`. */
         SignInRedirect: {
             headers: {
                 Location?: string;
-                /** @description Sets or removes the sign-in attempt cookie `__Host-selah_sign_in`, and on success sets the session cookie `__Host-selah_session`. Both have `Path=/`, `Secure`, `HttpOnly` and `SameSite=Lax`. */
+                /** @description Sets or removes the sign-in attempt cookie `__Host-selah_sign_in`, and on success sets the session cookie `__Host-selah_session` or the cookie `__Host-selah_pending_sign_in` of a sign-in that waits for a TOTP code. Each has `Path=/`, `Secure`, `HttpOnly` and `SameSite=Lax`. */
                 "Set-Cookie"?: string;
                 [name: string]: unknown;
             };
@@ -1362,6 +1504,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The email and the password match, and the server waits 10 minutes for the member's TOTP code. */
+            202: {
+                headers: {
+                    /** @description The cookie `__Host-selah_pending_sign_in`, with `Path=/`, `Secure`, `HttpOnly` and `SameSite=Lax`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The member is signed in. */
             204: {
                 headers: {
@@ -1412,6 +1563,233 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    finishSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactor"];
+            };
+        };
+        responses: {
+            /** @description The member is signed in. */
+            200: {
+                headers: {
+                    /** @description The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of `__Host-selah_pending_sign_in`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishedSignIn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No sign-in waits for a code, or it is older than 10 minutes. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getTotpStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status of the signed-in member's TOTP. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    enrolTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new secret, which the server shows only once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpEnrolment"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description TOTP is already enabled. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    activateTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactor"];
+            };
+        };
+        responses: {
+            /** @description TOTP is enabled. The server shows the recovery codes only once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The member has no secret to enable, or TOTP is already enabled. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deactivateTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactor"];
+            };
+        };
+        responses: {
+            /** @description TOTP is disabled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description TOTP is not enabled. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    regenerateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactor"];
+            };
+        };
+        responses: {
+            /** @description The new recovery codes, which the server shows only once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description TOTP is not enabled. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
@@ -1635,6 +2013,17 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppSignInRequest"];
+                };
+            };
+            /** @description The link is used up, and the server waits 10 minutes for the member's TOTP code. */
+            202: {
+                headers: {
+                    /** @description The cookie `__Host-selah_pending_sign_in`, with `Path=/`, `Secure`, `HttpOnly` and `SameSite=Lax`, and the removal of the attempt cookie and of `__Host-selah_app_sign_in`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingSignIn"];
                 };
             };
             /** @description The member is signed in. */

@@ -22,6 +22,7 @@ const reads = [
     p95: 150,
     p99: 300,
   },
+  { name: "totp-status", path: "/api/v1/totp", p95: 100, p99: 250 },
   { name: "get-music-work", p95: 100, p99: 250 },
   { name: "get-version", p95: 100, p99: 250 },
   { name: "list-music-work-credits", p95: 150, p99: 300 },

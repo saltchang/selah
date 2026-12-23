@@ -1,15 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SignInWithLink } from "web/ui/SignInWithLink";
-import { nothing, page, succeeds } from "./page";
+import { nothing, page } from "./page";
 
 const meta = {
   ...page,
   title: "Pages/SignInWithLink",
   component: SignInWithLink,
   args: {
-    signInWithLink: succeeds,
+    signInWithLink: () =>
+      Promise.resolve({ ok: true, value: { next: "signedIn", app: null } }),
     token: "sample",
-    onSignedIn: nothing,
+    onAccepted: nothing,
     onUnusable: nothing,
   },
 } satisfies Meta<typeof SignInWithLink>;

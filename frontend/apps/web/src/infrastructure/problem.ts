@@ -57,39 +57,31 @@ export const unreachable: Result<never> = {
   error: { kind: "unavailable" },
 };
 
-export type Answer = Readonly<{
+type Answer<Data> = Readonly<{
+  data?: Data;
   error?: ProblemBody;
   response: Response;
 }>;
 
-/** The result of a request whose response has no body. */
-export const done = async (
-  request: Readonly<Promise<Answer>>,
-): Promise<Result<null>> => {
+/** The value that `toValue` takes from a successful response, or the error of the response or of the connection. */
+export const answered = async <Data, Value>(
+  request: Readonly<Promise<Answer<Data>>>,
+  toValue: (data: Data, status: number) => Value | Promise<Value>,
+): Promise<Result<Value>> => {
   try {
-    const { error, response } = await request;
+    const { data, error, response } = await request;
     return response.ok
-      ? { ok: true, value: null }
+      ? { ok: true, value: await toValue(data as Data, response.status) }
       : failure(response.status, error);
   } catch {
     return unreachable;
   }
 };
 
-/** The result of a request whose response has a body, which `toValue` maps to the domain. */
-export const answered = async <Data, Value>(
-  request: Readonly<Promise<Answer & Readonly<{ data?: Data }>>>,
-  toValue: (data: Data) => Value | Promise<Value>,
-): Promise<Result<Value>> => {
-  try {
-    const { data, error, response } = await request;
-    return data === undefined
-      ? failure(response.status, error)
-      : { ok: true, value: await toValue(data) };
-  } catch {
-    return unreachable;
-  }
-};
+/** The result of a request whose response has no body. */
+export const done = (
+  request: Readonly<Promise<Answer<unknown>>>,
+): Promise<Result<null>> => answered(request, () => null);
 
 /**
  * Wraps `fetch` so that the device deletes its offline storage with `forget` before any caller sees a response that

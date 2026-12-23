@@ -15,7 +15,8 @@ use application::idempotency::IdempotencyKey;
 use application::identity::membership::{InvitationClaim, MemberStore, Membership, NewInvitation};
 use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
 use application::identity::{
-    Credential, Identity, IdentityStore, Mailer, PasswordHasher, SignInLinkStore, SignInLinks, TokenSource,
+    Credential, FirstFactor, Identity, IdentityStore, Mailer, NewSecret, PasswordHasher, Proof, SignInLinkStore,
+    SignInLinks, TokenSource, Totp, TotpSecrets, TotpStatus, TotpStore,
 };
 use application::library::person::PersonRepository;
 use application::library::score_file::{
@@ -26,7 +27,7 @@ use application::search::SearchRepository;
 use domain::audit::AuditEvent;
 use domain::identity::{
     Client, CodeChallenge, CodeVerifier, DisplayName, Email, Invitation, InvitationStatus, MailStatus, Member,
-    Password, Provider, Token, TokenHash,
+    Password, Provider, RecoveryCode, Token, TokenHash, TotpCode,
 };
 use domain::library::{
     CatalogNumber, ContentHash, Credit, CreditRole, CreditTarget, CreditedVersion, Person, PersonCredit,
@@ -42,6 +43,7 @@ pub const EMAIL: &str = "admin@example.com";
 pub const PASSWORD: &str = "correct horse battery";
 pub const SESSION_COOKIE: &str = "__Host-selah_session";
 pub const SIGN_IN_COOKIE: &str = "__Host-selah_sign_in";
+pub const WRONG_CODE: &str = "000000";
 pub const CODE: &str = "google code";
 
 #[derive(Default)]
@@ -54,6 +56,8 @@ struct State {
     nonce: Option<String>,
     attempts: Vec<Attempt>,
     mailed: Vec<String>,
+    totp: Option<StoredTotp>,
+    pending: Vec<TokenHash>,
     invitations: Vec<(Invitation, Option<TokenHash>)>,
 }
 
@@ -70,6 +74,13 @@ impl State {
             .find(|(invitation, _)| invitation.status == InvitationStatus::Pending && matches(invitation));
         found.map(|(invitation, link)| change(invitation, link)).is_some()
     }
+}
+
+#[derive(Default)]
+struct StoredTotp {
+    enabled: bool,
+    last_time_step: i64,
+    recovery_codes: Vec<TokenHash>,
 }
 
 struct Attempt {
@@ -107,7 +118,162 @@ impl Members {
     }
 }
 
+impl State {
+    fn sign_in(&mut self, token: TokenHash) -> FirstFactor {
+        if self.enabled_totp().is_some() {
+            self.pending.push(token);
+            return FirstFactor::NeedsCode;
+        }
+        self.sessions.push((token, Client::Web));
+        FirstFactor::SignedIn
+    }
+
+    fn enabled_totp(&mut self) -> Option<&mut StoredTotp> {
+        self.totp.as_mut().filter(|totp| totp.enabled)
+    }
+
+    fn use_proof(&mut self, proof: Proof) -> Option<&mut StoredTotp> {
+        let totp = self.enabled_totp()?;
+        let usable = match proof {
+            Proof::TimeStep(step) => totp.last_time_step < step,
+            Proof::RecoveryCode(code) => totp.recovery_codes.contains(&code),
+        };
+        match proof {
+            _ if !usable => return None,
+            Proof::TimeStep(step) => totp.last_time_step = step,
+            Proof::RecoveryCode(code) => totp.recovery_codes.retain(|known| *known != code),
+        }
+        Some(totp)
+    }
+}
+
+fn count(codes: &[TokenHash]) -> u32 {
+    u32::try_from(codes.len()).unwrap()
+}
+
+impl TotpStore for Members {
+    fn status(&self, _: MemberId) -> PortFuture<'_, TotpStatus> {
+        self.respond(|state| {
+            let codes = state.enabled_totp().map(|totp| count(&totp.recovery_codes));
+            TotpStatus {
+                enabled: codes.is_some(),
+                recovery_codes_left: codes.unwrap_or_default(),
+            }
+        })
+    }
+
+    fn enrol(&self, _: MemberId, _: Vec<u8>) -> PortFuture<'_, Option<Email>> {
+        self.respond(|state| {
+            if state.enabled_totp().is_some() {
+                return None;
+            }
+            state.totp = Some(StoredTotp::default());
+            Email::parse(EMAIL).ok()
+        })
+    }
+
+    fn sealed_secret(&self, _: MemberId, enabled: bool) -> PortFuture<'_, Option<Vec<u8>>> {
+        self.respond(move |state| {
+            let totp = state.totp.as_ref()?;
+            (totp.enabled == enabled).then(Vec::new)
+        })
+    }
+
+    fn enable(
+        &self,
+        _: MemberId,
+        _: Vec<u8>,
+        last_time_step: i64,
+        recovery_codes: Vec<TokenHash>,
+        _: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            state.totp = Some(StoredTotp {
+                enabled: true,
+                last_time_step,
+                recovery_codes,
+            });
+            true
+        })
+    }
+
+    fn disable(&self, _: MemberId, proof: Proof, _: AuditEvent) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            let accepted = state.use_proof(proof).is_some();
+            state.totp.take_if(|_| accepted);
+            accepted
+        })
+    }
+
+    fn replace_recovery_codes(
+        &self,
+        _: MemberId,
+        proof: Proof,
+        recovery_codes: Vec<TokenHash>,
+        _: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            state
+                .use_proof(proof)
+                .map(|totp| totp.recovery_codes = recovery_codes)
+                .is_some()
+        })
+    }
+
+    fn pending_member(&self, pending: TokenHash, _: SystemTime) -> PortFuture<'_, Option<MemberId>> {
+        self.respond(move |state| state.pending.contains(&pending).then_some(MEMBER))
+    }
+
+    fn finish_sign_in(
+        &self,
+        pending: TokenHash,
+        proof: Proof,
+        session: TokenHash,
+        _: AuditEvent,
+    ) -> PortFuture<'_, Option<u32>> {
+        self.respond(move |state| {
+            let left = count(&state.use_proof(proof)?.recovery_codes);
+            state.pending.retain(|known| *known != pending);
+            state.sessions.push((session, Client::Web));
+            Some(left)
+        })
+    }
+}
+
+/// The TOTP code of a time step is its number. `WRONG_CODE` belongs to no time step.
+impl TotpSecrets for Members {
+    fn generate(&self, _: MemberId) -> Result<NewSecret, AppError> {
+        Ok(NewSecret {
+            secret: "A".repeat(32),
+            sealed: Vec::new(),
+        })
+    }
+
+    fn uri(&self, secret: &str, email: &Email) -> Result<String, AppError> {
+        Ok(format!("otpauth://totp/selah:{}?secret={secret}", email.as_str()))
+    }
+
+    fn time_step(&self, _: MemberId, _: &[u8], code: &TotpCode, _: SystemTime) -> Result<Option<i64>, AppError> {
+        Ok((code.expose() != WRONG_CODE).then(|| code.expose().parse().unwrap()))
+    }
+
+    fn recovery_code(&self) -> Result<RecoveryCode, AppError> {
+        let number = self.tokens.fetch_add(1, Ordering::Relaxed);
+        Ok(RecoveryCode::from_random(u128::from(number).to_be_bytes()))
+    }
+
+    fn hash_recovery_code(&self, code: &RecoveryCode) -> TokenHash {
+        let mut hash = [0; 32];
+        hash[..16].copy_from_slice(code.expose().as_bytes());
+        TokenHash(hash)
+    }
+}
+
 impl IdentityStore for Members {
+    fn sign_in(&self, _: MemberId, token: TokenHash, _: AuditEvent) -> PortFuture<'_, FirstFactor> {
+        self.respond(move |state| state.sign_in(token))
+    }
+
     fn administrator<'a>(&'a self, _: &'a Email) -> PortFuture<'a, MemberId> {
         self.respond(|_| MEMBER)
     }
@@ -282,14 +448,16 @@ impl SignInLinkStore for Members {
         self.respond(move |state| state.open_attempt(browser, link).map(|_| MEMBER))
     }
 
-    fn use_link(&self, browser: TokenHash, link: TokenHash, session: TokenHash, _: AuditEvent) -> PortFuture<'_, bool> {
+    fn use_link(
+        &self,
+        browser: TokenHash,
+        link: TokenHash,
+        token: TokenHash,
+        _: AuditEvent,
+    ) -> PortFuture<'_, Option<FirstFactor>> {
         self.respond(move |state| {
-            let Some(attempt) = state.open_attempt(browser, link) else {
-                return false;
-            };
-            attempt.used = true;
-            state.sessions.push((session, Client::Web));
-            true
+            state.open_attempt(browser, link)?.used = true;
+            Some(state.sign_in(token))
         })
     }
 }
@@ -475,6 +643,16 @@ pub fn identity(members: &Arc<Members>) -> Arc<Identity> {
     ))
 }
 
+pub fn totp(members: &Arc<Members>) -> Arc<Totp> {
+    Arc::new(Totp::new(
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+    ))
+}
+
 /// The use cases of a deployment with SMTP.
 pub fn membership(members: &Arc<Members>) -> Arc<Membership> {
     Arc::new(Membership::new(
@@ -526,11 +704,11 @@ pub async fn session_cookie(identity: &Identity) -> String {
     let link = Token::parse(setup_link(identity).await).unwrap();
     let password = Password::parse(PASSWORD.to_owned()).unwrap();
     identity.set_password(&link, &password).await.unwrap();
-    let session = identity
+    let sign_in = identity
         .sign_in(&Email::parse(EMAIL).unwrap(), &password)
         .await
         .unwrap();
-    format!("{SESSION_COOKIE}={}", session.expose())
+    format!("{SESSION_COOKIE}={}", sign_in.token.expose())
 }
 
 /// Score files and their store in memory. Version `VERSION` exists. The store fails once `store_down` is set.

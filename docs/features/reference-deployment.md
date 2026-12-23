@@ -11,7 +11,7 @@
 - `deployment.role-passwords`：superuser、migration role 與 app role 各有自己的密碼。selah 的 container 只取得 app role 的密碼。
 - `deployment.client-address`：Caddy 在 Docker 網路上有固定位址，selah 只相信這個位址送來的 `X-Forwarded-For`。Selah 以連線到 Caddy 的 client 位址計算登入的上限，client 自己送出的 `X-Forwarded-For` 不改變計數的對象。
 - `deployment.own-proxy`：`.env` 沒有 `COMPOSE_PROFILES=caddy` 時，Docker Compose 不啟動 Caddy，selah 的 HTTP port 只對這台主機開放。
-- `deployment.upgrade`：維運者照[自架指南](../self-hosting/README.md#升級)從上一個發行版升級，migration 成功，升級前的作品與樂譜檔仍可讀取。
+- `deployment.upgrade`：維運者照[自架指南](../self-hosting/README.md#升級)從上一個發行版升級，migration 成功，升級前的作品與樂譜檔仍可讀取。以 image 回退後再次升級時，TOTP 金鑰與第一次升級相同。
 - `deployment.backup`：`backup.sh` dump 資料庫，並複製備份還沒有的樂譜檔，保留最近 14 份 dump；最近 14 份備份都沒有的樂譜檔從備份刪除。
 - `deployment.restore`：`restore.sh` 還原備份，再確認 readiness 端點回 `200` 與 `selah check-storage` 成功；備份缺少樂譜檔時，它以非 0 的 exit code 結束。
 
@@ -26,7 +26,7 @@ Preconditions:
 - 主機有 Docker 與 Docker Compose 2，port 80、443、8080 與 9090 沒有被占用。
 - `selah:dev` 是這個 commit 建置的 image：`docker build --tag selah:dev --file deploy/Dockerfile .`。
 - 環境變數 `SELAH_IMAGE` 是 `selah:dev`。
-- `deploy/.env` 是 `deploy/.env.example` 的複本，`SELAH_DOMAIN` 是 `localhost`，`POSTGRES_PASSWORD`、`SELAH_MIGRATOR_PASSWORD` 與 `SELAH_APP_PASSWORD` 各是一次 `openssl rand -hex 32` 的輸出。
+- `deploy/.env` 是 `deploy/.env.example` 的複本，`SELAH_DOMAIN` 是 `localhost`，`POSTGRES_PASSWORD`、`SELAH_MIGRATOR_PASSWORD` 與 `SELAH_APP_PASSWORD` 各是一次 `openssl rand -hex 32` 的輸出。`SELAH_TOTP_KEY` 是 `docker run --rm selah:dev generate-key` 的輸出。
 - 沒有名為 `selah_postgres` 的舊 volume。有時先執行 `docker compose --file deploy/compose.yaml down --volumes`。
 
 Scenario：
@@ -39,7 +39,7 @@ Scenario：
 - **Key exchange**：在上一個 scenario 的輸出中找 `negotiates the X25519MLKEM768 key exchange with the reverse proxy`。這個測試通過。
 - **Migration 失敗時 selah 不啟動**：執行 `docker compose --file deploy/compose.yaml rm --stop --force selah migrate`，再執行 `SELAH_MIGRATOR_PASSWORD=wrong docker compose --file deploy/compose.yaml up --detach --wait; echo "exit $?"`，最後執行 `docker compose --file deploy/compose.yaml ps --all --format '{{.Service}} {{.State}} {{.ExitCode}}'`。`exit` 後的數字不是 0；`migrate` 一列是 `exited` 與不是 0 的 exit code；`selah` 一列不是 `running`。
 - **不啟動 Caddy**：執行 `docker compose --file deploy/compose.yaml rm --stop --force caddy`，刪除 `deploy/.env` 的 `COMPOSE_PROFILES=caddy` 一行，再執行 `docker compose --file deploy/compose.yaml up --detach --wait` 與 `docker ps --all --filter name=selah-caddy`。輸出沒有 container；`curl -sS http://127.0.0.1:8080/health/ready` 回 `{"checks":{"database":"pass"}}`。
-- **升級、備份與還原的演練**：先執行 `docker rm --force oidc-mock` 與 `docker compose --file deploy/compose.yaml --file deploy/compose.mailpit.yaml down --volumes --remove-orphans`，再執行 `GITHUB_REPOSITORY=saltchang/selah deploy/drill.sh "$(mktemp -d)"; echo "exit $?"`。輸出依序有：演練起點的發行版的 `the administrator signed in` 與 `music work ... and its score file ... are readable`；升級後 `migrate` 一列是 `exited` 與 exit code 0，作品與樂譜檔仍可讀取；以 image 回退後作品與樂譜檔仍可讀取；還原後 `readiness: 200`、`every stored file is present and intact` 與 `restored` 開頭的一行，管理者能登入；再備份一次後 `the backup deleted the file that no dump names`；拿掉一個樂譜檔後 `missing` 開頭的一行與 `the restore failed and selah check-storage named the missing file`。`exit` 後的數字是 0。
+- **升級、備份與還原的演練**：先執行 `docker rm --force oidc-mock` 與 `docker compose --file deploy/compose.yaml --file deploy/compose.mailpit.yaml down --volumes --remove-orphans`，再執行 `GITHUB_REPOSITORY=saltchang/selah deploy/drill.sh "$(mktemp -d)"; echo "exit $?"`。輸出依序有：演練起點的發行版的 `the administrator signed in` 與 `music work ... and its score file ... are readable`；升級後 `migrate` 一列是 `exited` 與 exit code 0，作品與樂譜檔仍可讀取；以 image 回退後作品與樂譜檔仍可讀取；再次升級時沒有 `the second upgrade changed the TOTP key`；還原後 `readiness: 200`、`every stored file is present and intact` 與 `restored` 開頭的一行，管理者能登入；再備份一次後 `the backup deleted the file that no dump names`；拿掉一個樂譜檔後 `missing` 開頭的一行與 `the restore failed and selah check-storage named the missing file`。`exit` 後的數字是 0。
 
 ## Gotchas
 
