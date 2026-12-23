@@ -13,6 +13,10 @@ use application::clock::Clock;
 use application::error::{AppError, PortFuture};
 use application::idempotency::IdempotencyKey;
 use application::identity::membership::{InvitationClaim, MemberStore, Membership, NewInvitation};
+use application::identity::passkey::{
+    OtherSignIns, PasskeyAttempt, PasskeyChallenge, PasskeyClaim, PasskeyCredential, PasskeyStore, PasskeyVerifier,
+    Passkeys, Removal, StoredPasskey,
+};
 use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
 use application::identity::{
     Credential, FirstFactor, Identity, IdentityStore, Mailer, NewSecret, PasswordHasher, Proof, SignInLinkStore,
@@ -27,8 +31,8 @@ use application::library::version::VersionRepository;
 use application::search::SearchRepository;
 use domain::audit::AuditEvent;
 use domain::identity::{
-    Client, CodeChallenge, CodeVerifier, DisplayName, Email, Invitation, InvitationStatus, MailStatus, Member,
-    Password, Provider, RecoveryCode, Token, TokenHash, TotpCode,
+    Client, CodeChallenge, CodeVerifier, DisplayName, Email, Invitation, InvitationStatus, MailStatus, Member, Passkey,
+    PasskeyName, Password, Provider, RecoveryCode, Token, TokenHash, TotpCode,
 };
 use domain::library::{
     CatalogNumber, ContentHash, Credit, CreditRole, CreditTarget, CreditedVersion, Lyrics, MusicWorkSummary, Person,
@@ -40,7 +44,7 @@ use domain::search::{
     FilterOptions, PersonHit, SearchFilters, SearchHit, SearchKey, SearchQuery, SearchText, ThemeHit, VersionHit,
 };
 use domain::shared::{
-    Actor, InvitationId, Locale, MemberId, MusicWorkId, PersonId, Role, ScoreFileId, ScriptureReferenceId,
+    Actor, InvitationId, Locale, MemberId, MusicWorkId, PasskeyId, PersonId, Role, ScoreFileId, ScriptureReferenceId,
     SignInAttemptId, ThemeId, VersionId,
 };
 use uuid::Uuid;
@@ -65,6 +69,8 @@ struct State {
     totp: Option<StoredTotp>,
     pending: Vec<TokenHash>,
     invitations: Vec<(Invitation, Option<TokenHash>)>,
+    passkey_attempts: Vec<(TokenHash, PasskeyAttempt)>,
+    passkeys: Vec<Passkey>,
 }
 
 impl State {
@@ -113,6 +119,10 @@ impl Members {
     pub fn started_attempts(&self) -> (usize, usize) {
         let state = self.state.lock().unwrap();
         (state.provider_attempts.len(), state.attempts.len())
+    }
+
+    pub fn started_passkey_attempts(&self) -> usize {
+        self.state.lock().unwrap().passkey_attempts.len()
     }
 
     fn respond<T: Send + 'static>(&self, change: impl FnOnce(&mut State) -> T) -> PortFuture<'_, T> {
@@ -414,6 +424,140 @@ impl OpenIdProvider for Members {
     }
 }
 
+/// The credential ID of a passkey is the number in its `PasskeyId`. The member has no other way to sign in.
+impl PasskeyStore for Members {
+    fn passkeys(&self, _: MemberId) -> PortFuture<'_, Vec<Passkey>> {
+        self.respond(|state| state.passkeys.clone())
+    }
+
+    fn registered(&self, _: MemberId) -> PortFuture<'_, (Email, Vec<Vec<u8>>)> {
+        self.respond(|_| (Email::parse(EMAIL).unwrap(), Vec::new()))
+    }
+
+    fn start_attempt(&self, browser: TokenHash, attempt: PasskeyAttempt, _: SystemTime) -> PortFuture<'_, ()> {
+        self.respond(move |state| state.passkey_attempts.push((browser, attempt)))
+    }
+
+    fn take_attempt(&self, browser: TokenHash, _: SystemTime) -> PortFuture<'_, Option<PasskeyAttempt>> {
+        self.respond(move |state| {
+            let mut attempts = state.passkey_attempts.iter();
+            let index = attempts.position(|(known, _)| *known == browser)?;
+            Some(state.passkey_attempts.remove(index).1)
+        })
+    }
+
+    fn register(
+        &self,
+        _: MemberId,
+        name: PasskeyName,
+        credential: PasskeyCredential,
+        event: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            let id = passkey_id(&credential.id);
+            let is_new = state.passkeys.iter().all(|passkey| passkey.id != id);
+            state.passkeys.extend(is_new.then_some(Passkey {
+                id,
+                name,
+                created_at: event.occurred_at,
+                last_used_at: None,
+            }));
+            is_new
+        })
+    }
+
+    fn find<'a>(&'a self, credential_id: &'a [u8]) -> PortFuture<'a, Option<StoredPasskey>> {
+        self.respond(|state| {
+            let id = passkey_id(credential_id);
+            let is_known = state.passkeys.iter().any(|passkey| passkey.id == id);
+            is_known.then(|| StoredPasskey {
+                id,
+                member: MEMBER,
+                credential: credential(credential_id.to_vec()),
+            })
+        })
+    }
+
+    fn sign_in(&self, id: PasskeyId, _: u32, session: TokenHash, event: AuditEvent) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            let Some(passkey) = state.passkeys.iter_mut().find(|passkey| passkey.id == id) else {
+                return false;
+            };
+            passkey.last_used_at = Some(event.occurred_at);
+            state.sessions.push((session, Client::Web));
+            true
+        })
+    }
+
+    fn remove(&self, _: MemberId, id: PasskeyId, _: OtherSignIns, _: AuditEvent) -> PortFuture<'_, Removal> {
+        self.respond(
+            move |state| match state.passkeys.iter().position(|passkey| passkey.id == id) {
+                None => Removal::Unknown,
+                Some(_) if state.passkeys.len() == 1 => Removal::LastSignIn,
+                Some(index) => {
+                    state.passkeys.remove(index);
+                    Removal::Removed
+                }
+            },
+        )
+    }
+}
+
+fn passkey_id(credential_id: &[u8]) -> PasskeyId {
+    PasskeyId::new(Uuid::from_u128(u128::from(credential_id[0])))
+}
+
+fn credential(id: Vec<u8>) -> PasskeyCredential {
+    PasskeyCredential {
+        id,
+        public_key: String::new(),
+        uses: 0,
+    }
+}
+
+/// The JSON that an authenticator with the credential ID `credential` returns for the attempt `purpose`.
+pub fn passkey_answer(purpose: &str, credential: u8) -> serde_json::Value {
+    serde_json::json!({ "credential": { "purpose": purpose, "id": credential } })
+}
+
+/// The credential ID in an answer to `state`.
+fn answered(state: &str, answer: &str) -> Option<Vec<u8>> {
+    let answer: serde_json::Value = serde_json::from_str(answer).unwrap();
+    let id = u8::try_from(answer["id"].as_u64()?).ok()?;
+    (answer["purpose"] == state).then(|| vec![id])
+}
+
+impl PasskeyVerifier for Members {
+    fn start_registration(&self, _: MemberId, email: &Email, _: Vec<Vec<u8>>) -> Result<PasskeyChallenge, AppError> {
+        Ok(PasskeyChallenge {
+            options: format!(r#"{{"user":{{"name":"{}"}}}}"#, email.as_str()),
+            state: "registration".to_owned(),
+        })
+    }
+
+    fn finish_registration(&self, state: &str, answer: &str) -> Result<Option<PasskeyCredential>, AppError> {
+        Ok(answered(state, answer).map(credential))
+    }
+
+    fn start_sign_in(&self) -> Result<PasskeyChallenge, AppError> {
+        Ok(PasskeyChallenge {
+            options: r#"{"userVerification":"required"}"#.to_owned(),
+            state: "sign-in".to_owned(),
+        })
+    }
+
+    fn claim(&self, answer: &str) -> Option<PasskeyClaim> {
+        answered("sign-in", answer).map(|credential_id| PasskeyClaim {
+            member: MEMBER,
+            credential_id,
+        })
+    }
+
+    fn finish_sign_in(&self, state: &str, answer: &str, _: &PasskeyCredential) -> Result<Option<u32>, AppError> {
+        Ok(answered(state, answer).map(|_| 1))
+    }
+}
+
 fn attempt_index(attempt: SignInAttemptId) -> usize {
     usize::try_from(attempt.as_uuid().as_u128()).unwrap()
 }
@@ -688,6 +832,20 @@ pub fn sign_in_links(members: &Arc<Members>) -> Arc<SignInLinks> {
         members.clone(),
         members.clone(),
         members.clone(),
+    ))
+}
+
+pub fn passkeys(members: &Arc<Members>) -> Arc<Passkeys> {
+    Arc::new(Passkeys::new(
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+        OtherSignIns {
+            sign_in_link: false,
+            google: false,
+        },
     ))
 }
 

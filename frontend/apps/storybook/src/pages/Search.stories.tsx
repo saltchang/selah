@@ -6,7 +6,15 @@ import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { noLinks } from "web/ui/testLinks";
 import type { SignOutAction } from "web/ui/SignOut";
-import { fails, membership, noPeople, page, succeeds, totp } from "./page";
+import {
+  fails,
+  membership,
+  noPeople,
+  page,
+  succeeds,
+  passkeys,
+  totp,
+} from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["search"]>>;
 type SearchHit = Extract<Read, { ok: true }>["value"]["items"][number];
@@ -153,6 +161,7 @@ function SearchPage({
         role: () => Promise.resolve({ ok: true, value: role }),
       },
       totp,
+      passkeys,
       membership,
       signOut,
       SignInScreen: () => <></>,

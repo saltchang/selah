@@ -11,11 +11,17 @@ export interface PrerenderedPage {
   readonly path: "/" | "/app-sign-in";
 }
 
+const onOff = [false, true];
+
+const methods = onOff.flatMap((signInLink) =>
+  onOff.map((passkey) => ({ signInLink, passkey })),
+);
+
 const pages: readonly SignInPage[] = locales.flatMap((locale) =>
-  [false, true].flatMap((signInLink) =>
+  methods.flatMap((offered: Pick<SignInPage, "signInLink" | "passkey">) =>
     [[] as const, ["google"] as const].map((providers) => ({
       locale,
-      signInLink,
+      ...offered,
       providers,
     })),
   ),
@@ -28,10 +34,10 @@ export const signInPages: readonly PrerenderedPage[] = (
 
 /** The path under `dist` that the API server reads a sign-in page from. */
 export const fileOf = ({
-  page: { locale, signInLink, providers },
+  page: { locale, signInLink, passkey, providers },
   path,
 }: PrerenderedPage): string =>
-  `sign-in/${locale}${signInLink ? "-link" : ""}${providers.includes("google") ? "-google" : ""}${path === "/" ? "" : "-app"}.html`;
+  `sign-in/${locale}${signInLink ? "-link" : ""}${passkey ? "-passkey" : ""}${providers.includes("google") ? "-google" : ""}${path === "/" ? "" : "-app"}.html`;
 
 const hashOf = (text: string): string =>
   createHash("sha256").update(text).digest("hex").slice(0, 12);

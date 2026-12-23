@@ -18,6 +18,7 @@ import type { IdentityActions } from "./routes";
 import type { AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions } from "./MusicWorkList";
 import type { ListMusicWorks } from "./queries";
+import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
@@ -49,7 +50,12 @@ const done = () => Promise.resolve({ ok: true as const, value: null });
 const failing = (kind: AppErrorKind) => () =>
   Promise.resolve({ ok: false as const, error: { kind } });
 const offers = (signInLink: boolean) => () =>
-  Promise.resolve({ ok: true as const, value: { signInLink } });
+  Promise.resolve({ ok: true as const, value: { signInLink, passkey: false } });
+const offersPasskey = () =>
+  Promise.resolve({
+    ok: true as const,
+    value: { signInLink: false, passkey: true },
+  });
 const accepts = () =>
   Promise.resolve({ ok: true as const, value: "signedIn" as const });
 const linkAccepts = (app: AppSignInRequest | null) =>
@@ -66,6 +72,7 @@ const signedIn: IdentityActions = {
   signInMethods: offers(false),
   requestSignInLink: done,
   signInWithLink: () => linkAccepts(null),
+  signInWithPasskey: failing("unexpected"),
 };
 const withGoogle: Partial<IdentityActions> = {
   listSignInProviders: () => Promise.resolve({ ok: true, value: ["google"] }),
@@ -143,6 +150,7 @@ const show = async (
     await webApp({
       library: { list, ...writes, ...library },
       totp: refusedTotp,
+      passkeys: refusedPasskeys,
       membership: refusedMembership,
       identity: { ...signedIn, ...identity },
       setupToken: arrival.setup ?? null,
@@ -428,6 +436,7 @@ test("shows only a loading state until it knows whether the member is signed in 
     await webApp({
       library: { list: () => new Promise(() => {}), ...writes },
       totp: refusedTotp,
+      passkeys: refusedPasskeys,
       membership: refusedMembership,
       identity: signedIn,
       setupToken: null,
@@ -657,6 +666,43 @@ test.each<[AppErrorKind, string]>([
   });
 
   await requestLink();
+
+  expect((await screen.findByRole("alert")).textContent).toBe(why);
+});
+
+// jsdom ignores formNoValidate, so these tests fill the form; the E2E test signs in with an empty one.
+const signInWithPasskey = async () => {
+  await screen.findByRole("heading", { level: 1, name: "登入" });
+  fill("Email", "admin@selah.test");
+  fill("密碼", "unused password");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "以 passkey 登入" }),
+  );
+};
+
+test("signs in with a passkey and shows the music works", async () => {
+  const lists = [unauthenticated, listing(pages)];
+  await show((cursor) => lists.shift()!(cursor), {
+    signInMethods: offersPasskey,
+    signInWithPasskey: done,
+  });
+  await signInWithPasskey();
+
+  expect(await screen.findByText(workText("Work 1 · 1 個版本"))).toBeDefined();
+});
+
+test.each<[AppErrorKind, string]>([
+  ["rateLimited", "嘗試太多次。請 1 分鐘後再試。"],
+  [
+    "unauthenticated",
+    "selah 不接受這個 passkey。它可能已被移除。請改用另一個 passkey，或以其他方法登入。",
+  ],
+])("says why a %s sign-in with a passkey failed", async (kind, why) => {
+  await show(unauthenticated, {
+    signInMethods: offersPasskey,
+    signInWithPasskey: failing(kind),
+  });
+  await signInWithPasskey();
 
   expect((await screen.findByRole("alert")).textContent).toBe(why);
 });

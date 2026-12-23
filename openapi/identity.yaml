@@ -250,7 +250,9 @@ paths:
       operationId: getSignInMethods
       tags: [identity]
       summary: Read which sign-in methods the deployment offers
-      description: Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP.
+      description: >-
+        Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP. Passkeys are
+        offered only when the host of the server's public URL is a domain.
       security: []
       responses:
         "200":
@@ -795,10 +797,13 @@ components:
     SignInMethods:
       type: object
       additionalProperties: false
-      required: [sign_in_link]
+      required: [sign_in_link, passkey]
       properties:
         sign_in_link:
           description: Whether members can sign in with a link sent by email.
+          type: boolean
+        passkey:
+          description: Whether members can register passkeys and sign in with them.
           type: boolean
     Email:
       type: string

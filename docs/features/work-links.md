@@ -16,7 +16,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://127.0.0.1:18080/` 並登入，按一件作品的標題。三個區塊在版本之後。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，按一件作品的標題。三個區塊在版本之後。
 
 ## Driving it with verify-selah
 
@@ -29,14 +29,14 @@ Preconditions:
 
 以下的 `curl` 都帶 `-H "Cookie: $(cat "$STATE/cookie")"`，scenario 中省略不寫。`<id>` 是 `GET /api/v1/music-works?limit=1` 的作品的 ID。Scenario：
 
-- **成員的流程**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL=<以 superuser 連到資料庫的 psql 指令> pnpm --filter web exec playwright test --project=member work-links.spec.ts`。每個測試都通過：
+- **成員的流程**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm --filter web exec playwright test --project=member work-links.spec.ts`。每個測試都通過：
   - 作品加上一個既有的主題與一個新的主題。按主題與搜尋主題都找到這件作品。移除主題後，搜尋找不到它。
   - 結束在開始之前的經文出處在欄位旁顯示錯誤。修正後，詳情以中文與英文顯示書卷名稱，搜尋「俄巴底亞書」找到這件作品。
   - 兩件相關的作品互相列出對方。從其中一件移除後，兩件都不再列出對方。
   - `contributor` 與 `viewer` 看得到主題，看不到編輯的按鈕，`POST` 回 `403`。
   - 三個區塊顯示載入中、錯誤與空狀態。
   - 畫面在 640、768 與 1,200 px 寬沒有水平溢出。截圖在 `frontend/apps/web/test-results/`。
-- **重送相同的主題**：對 `http://127.0.0.1:18080/api/v1/music-works/<id>/themes` 送出兩次 `POST`，body 是 `{"name":"恩典"}`。兩個回應的 `id` 相同，`GET` 同一個網址只列出一個「恩典」。
+- **重送相同的主題**：對 `http://localhost:18080/api/v1/music-works/<id>/themes` 送出兩次 `POST`，body 是 `{"name":"恩典"}`。兩個回應的 `id` 相同，`GET` 同一個網址只列出一個「恩典」。
 - **活動紀錄**：以瀏覽器或 `curl` 加入與移除主題、經文出處與相關的作品各一次。以 `$PG_BIN/psql` 讀活動紀錄最新的六筆，每次操作各有一筆。
 
 ## Gotchas

@@ -5,7 +5,15 @@ import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { noLinks } from "web/ui/testLinks";
-import { fails, membership, noPeople, page, succeeds, totp } from "./page";
+import {
+  fails,
+  membership,
+  noPeople,
+  page,
+  succeeds,
+  passkeys,
+  totp,
+} from "./page";
 
 type People = LibraryActions["people"];
 type Credit = Extract<
@@ -82,6 +90,7 @@ function PersonPage({ actions, role, isPanel }: PersonPageProps) {
         role: () => ok(role),
       },
       totp,
+      passkeys,
       membership,
       signOut: succeeds,
       SignInScreen: () => <></>,

@@ -6,6 +6,7 @@ import type {
 } from "@selah/core/application/identity";
 import { createApiClient, type Fetch } from "@selah/api-client";
 import { answered, done } from "./problem";
+import { askForPasskey, type WebauthnOptions } from "./webauthn";
 
 const stepOf = (status: number): SignInStep =>
   status === 202 ? "needsCode" : "signedIn";
@@ -53,6 +54,7 @@ export const identityGateway = (
     signInMethods: () =>
       answered(client.GET("/api/v1/sign-in-methods"), (data) => ({
         signInLink: data.sign_in_link,
+        passkey: data.passkey,
       })),
     currentRole: () => answered(client.GET("/api/v1/me"), (data) => data.role),
     requestSignInLink: (email, app) =>
@@ -79,5 +81,20 @@ export const identityGateway = (
           ),
         }),
       ),
+    signInWithPasskey: async () => {
+      const started = await answered(
+        client.POST("/api/v1/sign-in/passkey"),
+        ({ options }: WebauthnOptions) => options,
+      );
+      if (!started.ok) return started;
+      const answer = await askForPasskey(started.value);
+      return answer.ok
+        ? done(
+            client.POST("/api/v1/session/passkey", {
+              body: { credential: answer.value },
+            }),
+          )
+        : answer;
+    },
   };
 };

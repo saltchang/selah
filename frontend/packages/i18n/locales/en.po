@@ -248,6 +248,10 @@ msgid "error.alreadyExists"
 msgstr "selah already has this."
 
 #. js-lingui-explicit-id
+msgid "error.cancelled"
+msgstr "The device did not finish with the passkey. Try again."
+
+#. js-lingui-explicit-id
 msgid "error.catalogNumberTaken"
 msgstr "Another version already has this number."
 
@@ -290,6 +294,14 @@ msgstr "selah cannot be reached. Check the connection and try again."
 #. js-lingui-explicit-id
 msgid "error.unexpected"
 msgstr "Something went wrong on the server."
+
+#. js-lingui-explicit-id
+msgid "error.unsupported"
+msgstr "This browser does not support passkeys. Use a newer browser."
+
+#. js-lingui-explicit-id
+msgid "error.wrongAddress"
+msgstr "Passkeys work only at the address that the operator set for selah. Open selah there."
 
 #. js-lingui-explicit-id
 msgid "identity.appSignIn.allow"
@@ -446,6 +458,22 @@ msgstr "This sign-in link was used, is older than 10 minutes, is not the latest 
 #. js-lingui-explicit-id
 msgid "identity.signIn.mismatch"
 msgstr "The email and the password do not match."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.passkey"
+msgstr "Sign in with a passkey"
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.passkeyRateLimited"
+msgstr "Too many tries. Try again in 1 minute."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.passkeyRefused"
+msgstr "selah did not accept this passkey. It may have been removed. Use another passkey, or sign in another way."
+
+#. js-lingui-explicit-id
+msgid "identity.signIn.passkeyWaiting"
+msgstr "Waiting for your passkey…"
 
 #. js-lingui-explicit-id
 msgid "identity.signIn.passwordSet"
@@ -1578,6 +1606,90 @@ msgstr "Result type"
 #. js-lingui-explicit-id
 msgid "settings.locale"
 msgstr "Language"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.about"
+msgstr "With a passkey, you sign in with your fingerprint, your face or the PIN of your device. You need no password and no TOTP code."
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.actions"
+msgstr "Actions"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.add"
+msgstr "Add a passkey"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.alreadyAdded"
+msgstr "This device already has one of your passkeys."
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.createdAt"
+msgstr "Created"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.empty"
+msgstr "You have no passkeys."
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.inBrowser"
+msgstr "To add a passkey, open selah in your browser."
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.invalidName"
+msgstr "Enter a name of 1 to 100 characters."
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.last"
+msgstr "This passkey is your only way to sign in, so selah keeps it. Add another passkey first."
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.lastUsedAt"
+msgstr "Last used"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.loading"
+msgstr "Loading your passkeys…"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.name.hint"
+msgstr "Name the device or the App that keeps the passkey."
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.neverUsed"
+msgstr "Not used yet"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.notOffered"
+msgstr "This selah server has no passkeys."
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.notOffered.hint"
+msgstr "The operator must set the server's public URL to a domain."
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.remove"
+msgstr "Remove"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.remove.body"
+msgstr "You can no longer sign in with it. Delete it from your device as well."
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.remove.title"
+msgstr "Remove the passkey “{name}”?"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.title"
+msgstr "Passkeys"
+
+#. js-lingui-explicit-id
+msgid "settings.passkeys.waiting"
+msgstr "Waiting for your device…"
 
 #. js-lingui-explicit-id
 msgid "settings.title"

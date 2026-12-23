@@ -1,3 +1,4 @@
+import type { PasskeyGateway } from "@selah/core/application/passkey";
 import type { TotpGateway } from "@selah/core/application/totp";
 import { activate } from "@selah/i18n";
 import {
@@ -60,6 +61,11 @@ const unexpected = () =>
     ok: false as const,
     error: { kind: "unexpected" as const },
   });
+const passkeys: PasskeyGateway = {
+  list: unexpected,
+  register: null,
+  remove: unexpected,
+};
 const totp: TotpGateway = {
   status: () =>
     Promise.resolve({
@@ -97,6 +103,7 @@ test("asks for the server URL on the first start", async () => {
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -122,6 +129,7 @@ test("says how to type the server URL when the Rust process refuses it", async (
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -146,6 +154,7 @@ test("opens the browser to sign in and shows the music works once the deep link 
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -170,6 +179,7 @@ test("shows the music works at once when the member signed in before", async () 
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -187,6 +197,7 @@ test("asks the member to sign in again when the sign-in did not finish", async (
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -207,6 +218,7 @@ test("says when the App cannot open the browser", async () => {
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -230,6 +242,7 @@ test("asks for an upgrade of the server when the server's release is too old for
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -253,6 +266,7 @@ test("asks for an upgrade of the server when the server has no App sign-in at co
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={{ ...outdated.connection, setServer }}
@@ -280,6 +294,7 @@ test("asks the member to sign in when the server ends the App session", async ()
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={ended}
       membership={membership}
       connection={connection}
@@ -300,6 +315,7 @@ test("asks the member to sign in when the server revoked the session", async () 
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={revoked}
       membership={membership}
       connection={connection}
@@ -315,6 +331,7 @@ test("stops listening to the Rust process when the App closes", async () => {
   const { unmount } = render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -335,6 +352,7 @@ test("asks for an update of the App when the server's release is newer than the 
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -355,6 +373,7 @@ test("signs the member out and shows the sign-in screen", async () => {
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -374,6 +393,7 @@ test("stays signed in and says why when the server cannot sign the member out", 
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -397,6 +417,7 @@ test("shows the page not found at the URL of a page that only the web client has
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -414,6 +435,7 @@ test("opens the personal settings of a signed-in member", async () => {
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}
@@ -435,6 +457,7 @@ test("opens an invitation link without a sign-in, and offers no Google sign-in",
   render(
     <App
       totp={totp}
+      passkeys={passkeys}
       library={library}
       membership={membership}
       connection={connection}

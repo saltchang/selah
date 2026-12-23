@@ -15,6 +15,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { noLinks } from "./testLinks";
+import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
@@ -72,6 +73,7 @@ const show = async (
         ...library,
       },
       totp: refusedTotp,
+      passkeys: refusedPasskeys,
       membership: refusedMembership,
       identity: {
         setPassword: done,
@@ -79,9 +81,10 @@ const show = async (
         finishSignIn: refused,
         signOut: done,
         listSignInProviders: () => ok([]),
-        signInMethods: () => ok({ signInLink: false }),
+        signInMethods: () => ok({ signInLink: false, passkey: false }),
         requestSignInLink: done,
         signInWithLink: refused,
+        signInWithPasskey: refused,
       },
       setupToken: null,
       signInLinkToken: null,

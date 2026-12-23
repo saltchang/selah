@@ -25,6 +25,7 @@ import { noLinks } from "./testLinks";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
 import { matchMediaAt } from "./testScreen";
+import { refusedPasskeys } from "./testPasskeys";
 import { refusedTotp } from "./testTotp";
 
 type Links = LibraryActions["links"];
@@ -112,15 +113,17 @@ const show = async (
       },
       membership: refusedMembership,
       totp: refusedTotp,
+      passkeys: refusedPasskeys,
       identity: {
         setPassword: done,
         signIn: failing("unexpected"),
         finishSignIn: failing("unexpected"),
         signOut: done,
         listSignInProviders: () => ok([]),
-        signInMethods: () => ok({ signInLink: false }),
+        signInMethods: () => ok({ signInLink: false, passkey: false }),
         requestSignInLink: done,
         signInWithLink: failing("unexpected"),
+        signInWithPasskey: failing("unexpected"),
       },
       setupToken: null,
       signInLinkToken: null,

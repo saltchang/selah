@@ -13,7 +13,7 @@ import {
 import { password, setPassword, setupLink } from "./admin";
 
 // The App on the device calls this URL, which reaches selah from the device's own loopback address.
-const server = process.env["SELAH_APP_SERVER"] ?? "http://127.0.0.1:18080";
+const server = process.env["SELAH_APP_SERVER"] ?? "http://localhost:18080";
 const pkg = "io.github.saltchang.selah";
 const email = "android@selah.test";
 

@@ -26,7 +26,7 @@
 | 5 | Web client | 惡意 PDF 攻擊樂譜閱讀器 | Elevation of privilege | 樂譜閱讀器關閉 PDF 中的 script 與 `eval`；CSP 限制它能載入的來源 |
 | 6 | API server | 成員讀到別人的歌單或筆記 | Information disclosure | 見[角色與權限](#角色與權限)的規則 |
 | 7 | API server | 成員改自己的權限角色（mass assignment） | Elevation of privilege | Request schema 拒絕未知欄位；改權限角色有管理者專用的 use case |
-| 8 | API server | 請求耗盡資源 | Denial of service | Body 大小上限、請求逾時（[可靠性](architecture.md#可靠性)規則 2）、rate limit、同時上傳數量上限、資料庫連線池上限；要求登入連結與重設密碼的端點每個 email 每小時最多 5 封、每個 client IP 每小時最多 20 封；讀取邀請的連結與接受邀請的端點，每個 client IP 每分鐘各最多 20 次。寄邀請信的端點只有管理者能使用，所以沒有上限 |
+| 8 | API server | 請求耗盡資源 | Denial of service | Body 大小上限、請求逾時（[可靠性](architecture.md#可靠性)規則 2）、rate limit、同時上傳數量上限、資料庫連線池上限；要求登入連結與重設密碼的端點每個 email 每小時最多 5 封、每個 client IP 每小時最多 20 封；讀取邀請的連結、接受邀請與開始 passkey 登入的端點，每個 client IP 每分鐘各最多 20 次。寄邀請信的端點只有管理者能使用，所以沒有上限 |
 | 9 | API server | 列舉成員 email | Information disclosure | 登入、重設密碼與寄登入連結對已知與未知 email 的回應與耗時相同 |
 | 10 | PostgreSQL | SQL injection | Tampering | 查詢一律用 bind 參數（[資料存取](architecture.md#資料存取)）；API server 的 role 不能改 schema（[資料庫 role](#資料庫-role)） |
 | 11 | PostgreSQL | 備份外洩 | Information disclosure | 只存密碼與 token 的 hash；TOTP secret 以不在資料庫中的金鑰加密；維運者加密備份（[備份與還原](operations.md#備份與還原)） |
@@ -117,7 +117,7 @@
 | 登入方法 | 密碼、passkey、登入連結，以及 Google、Facebook、Apple、LINE 與[教會 provider](#教會-provider) 的登入身分。成員可以有多種，每一種都不是必要的。 |
 | 密碼 | 12 到 128 個字元，沒有組成規則；密碼在 image 內建的外洩密碼清單（外洩資料中最常見的 100,000 筆密碼，ASVS 6.2.4 與 6.2.12）中時拒絕；server 不向外部服務查詢。實作登入的 issue 選定清單，它的授權必須允許隨 image 散布。以 Argon2id 儲存。 |
 | 登入連結 | Server 把單次使用、10 分鐘有效的連結寄到成員的 email。沒有 SMTP 設定時沒有這種登入方法。 |
-| Passkey | WebAuthn 的 passkey，登入時要求裝置驗證成員（生物辨識或裝置密碼），所以 passkey 本身就是 MFA。成員可以登錄多個 passkey。Server 只存公鑰。 |
+| Passkey | WebAuthn 的 passkey，登入時要求裝置驗證成員（生物辨識或裝置密碼），所以 passkey 本身就是 MFA。成員可以登錄多個 passkey，並為每個 passkey 命名。Server 只存公鑰、credential ID 與使用次數。Passkey 屬於 `http.public_url` 的網域，更換網域後成員要重新登錄。`http.public_url` 沒有設定，或它的 host 是 IP 位址時，沒有這種登入方法。Server 為每次登錄與登入產生 5 分鐘有效的 challenge，以 cookie `__Host-selah_passkey` 綁定瀏覽器，並在收到第一個回應時刪除它，所以同一個回應不能使用兩次。Passkey 是成員唯一的登入方法時，server 拒絕移除它。 |
 | Email | 成員改 email 時，server 寄確認連結到新的 email；成員開啟連結後新的 email 才生效，server 並通知舊的 email。 |
 | TOTP | 啟用後，成員以 passkey 以外的登入方法登入時，都要再輸入 TOTP 碼。輸入之前，server 只建立 10 分鐘有效的[等待驗證的登入](README.md#術語表)，不建立登入工作階段。Server 接受前一個、目前與下一個 30 秒的碼，每個碼只能使用一次。成員有 10 個單次使用的復原碼。停用 TOTP 或重新產生復原碼時，成員要輸入目前的 TOTP 碼或一個復原碼。 |
 | MFA | 管理者與編輯者必須用 MFA：以 passkey 登入，或以其他登入方法加 TOTP 登入。其他成員可選用。Server 不讓管理者與編輯者只以 passkey 以外的一種登入方法完成登入：這兩種權限角色的成員有 passkey 但沒有啟用 TOTP 時，只能以 passkey 登入。還沒有 passkey 也沒有 TOTP 的管理者或編輯者，登入後只能設定其中一種，設定完成前不能做其他操作；剛被改為這兩種權限角色的成員也一樣。以教會 provider 登入時見[教會 provider](#教會-provider)規則 4。 |
@@ -263,14 +263,15 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 | 資料 | 內容 | 保留期限 |
 | --- | --- | --- |
 | 成員 | 顯示名稱、email、服事角色 | 到管理者移除成員 |
-| 登入憑證與登入身分 | 密碼的 hash、passkey 的公鑰、加密的 TOTP secret、復原碼的 hash、provider 的 subject | 到管理者移除成員 |
+| 登入憑證與登入身分 | 密碼的 hash、passkey 的名稱、公鑰、credential ID、使用次數與時間、加密的 TOTP secret、復原碼的 hash、provider 的 subject | 到管理者移除成員；passkey 到成員移除它 |
 | 登入工作階段 | Token 的 hash、client 類型、user agent、時間 | 到絕對逾時 |
 | 邀請 | 受邀的 email、權限角色、連結的 token hash、期限 | 邀請的期限 30 天後，下一次有人建立邀請時刪除 |
 | 登入嘗試 | 要求登入連結的 email、瀏覽器 cookie 與連結的 token hash、到期時間 | 到期約 1 天後，下一次有人要求登入連結時刪除 |
 | 等待驗證的登入 | 成員 ID、瀏覽器 cookie 的 token hash、時間 | 到期後，下一次有啟用 TOTP 的成員登入時刪除 |
+| 等待裝置回應的 passkey 操作 | 瀏覽器 cookie 的 token hash、challenge、到期時間；登錄時另有成員 ID 與 passkey 的名稱 | 收到回應時刪除；沒有收到回應時，到期後下一次有人開始 passkey 操作時刪除 |
 | 活動紀錄 | 成員 ID、動作、對象、動作的細節、時間 | 5 年 |
 | 使用事件 | 成員 ID、事件種類、client 類型、client 的發行版、時間 | 25 個月；server 清除超過 13 個月的使用事件中的成員 ID |
-| 登入次數 | 密碼登入、Google 登入、要求登入連結、讀取邀請的連結與接受邀請的 client IP 與時間，存在 server 的記憶體 | 最多 1 小時；server 重新啟動時清除 |
+| 登入次數 | 密碼登入、Google 登入、開始 passkey 登入、要求登入連結、讀取邀請的連結與接受邀請的 client IP 與時間，存在 server 的記憶體 | 最多 1 小時；server 重新啟動時清除 |
 | Log | 成員 ID、route、status、時間 | 由維運者的 log 系統決定 |
 
 規則：

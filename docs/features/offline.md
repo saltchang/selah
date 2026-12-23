@@ -20,14 +20,13 @@
 Preconditions:
 
 - verify-selah 的 Launch 已完成，HTTP port 是 `18080`。
-- `SELAH_PSQL` 是以 superuser 連到 Launch 的 PostgreSQL 的 `psql` 指令，例如 `"$PG_BIN/psql --quiet --set ON_ERROR_STOP=1 --host 127.0.0.1 --port 15432 --username postgres --dbname selah"`。撤銷的 scenario 以它設定 `session.revoked_at`。
 - WebKit 的 scenario 需要 Playwright 的 WebKit 與它的系統套件。CI 的 `image-check` job 安裝它們。
 - 實機檢查表需要一支 Android 手機、一台 Android 平板，以及手機與平板都連得到、以 `https` 提供服務、執行這個 commit 的建置的 selah。
 
 Scenario：
 
-- **存到裝置後斷網開啟作品與 PDF 樂譜檔（Chromium）**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e -- --project member e2e/offline.spec.ts`。7 個測試都通過：斷網重新載入後，「已存到裝置」區塊的樂譜閱讀器顯示「第 1 頁」；作品詳情寫出背景說明與詮釋說明需要連線；作品的版本詳情顯示編號與版本類型，沒有可用的「編輯」按鈕；已存版本的純歌詞檢視顯示歌詞；先捲動列表再斷網時，恢復連線後 side panel 保持開啟；IndexedDB 的 `put` 失敗時頁面寫「「<標題>」無法離線使用。」；登出後與撤銷後的下一次連線，`selah-offline` 資料庫的 `works` 與 `score-files` 都是 0 筆，再登入時沒有「已存到裝置」區塊。
-- **同樣的 7 個測試在 WebKit 通過**：在 CI 的 `image-check` job 執行，`webkit` project 只跑 `e2e/offline.spec.ts`。在本機以 `--project webkit` 取代 `--project member` 重跑。
+- **存到裝置後斷網開啟作品與 PDF 樂譜檔（Chromium）**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e --project=member e2e/offline.spec.ts`。7 個測試都通過：斷網重新載入後，「已存到裝置」區塊的樂譜閱讀器顯示「第 1 頁」；作品詳情寫出背景說明與詮釋說明需要連線；作品的版本詳情顯示編號與版本類型，沒有可用的「編輯」按鈕；已存版本的純歌詞檢視顯示歌詞；先捲動列表再斷網時，恢復連線後 side panel 保持開啟；IndexedDB 的 `put` 失敗時頁面寫「「<標題>」無法離線使用。」；登出後與撤銷後的下一次連線，`selah-offline` 資料庫的 `works` 與 `score-files` 都是 0 筆，再登入時沒有「已存到裝置」區塊。
+- **同樣的 7 個測試在 WebKit 通過**：在 CI 的 `image-check` job 執行，`webkit` project 只跑 `e2e/offline.spec.ts`。在本機以 `--project=webkit` 取代 `--project=member` 重跑。
 - **App 斷網開啟已存的作品（Android 實機檢查表）**：在 Android 手機與 Android 平板各做一次下列步驟，並錄影：
   1. 從 `selah-app-android` artifact 安裝 APK，依 [Tauri App](tauri-app.md) 的實機檢查表登入。App 顯示作品列表。
   2. 按一件有 PDF 樂譜檔的作品的「把「<標題>」存到裝置」。畫面寫出「已把「<標題>」存到裝置。」。
@@ -41,7 +40,6 @@ Scenario：
 
 ## Gotchas
 
-- 沒有設定 `SELAH_PSQL` 時，撤銷的測試以 `deploy/compose.yaml` 的 PostgreSQL 執行 SQL；verify-selah 的 Launch 沒有那個 container，測試失敗，原因不在 feature。
 - Service worker 只在 secure context 註冊：`https` 或 `127.0.0.1`、`localhost`。以其他 `http` 網址開啟 web client 時，斷網重新載入顯示瀏覽器的錯誤頁，原因不在 feature。
 - Chromium 在憑證錯誤時不註冊 service worker，即使設了 `ignoreHTTPSErrors`。CI 經 Caddy 的自簽憑證連線，所以 `member` project 加上 `--ignore-certificate-errors`。
 - `vite dev` 不產生 `sw.js`，web client 也不註冊 service worker。在 `vite dev` 斷網重新載入失敗，這是正確的結果；離線的 scenario 要用建置後的 web client。

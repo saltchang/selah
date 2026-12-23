@@ -3,9 +3,11 @@ import type {
   AppSignInRequest,
   listSignInProviders,
   requestSignInLink,
+  SignInMethods,
   SignInProvider,
   signIn,
   signInMethods,
+  signInWithPasskey,
   SignInStep,
 } from "@selah/core/application/identity";
 import type { AppErrorKind } from "@selah/core/application/result";
@@ -13,9 +15,10 @@ import { Banner } from "@selah/ui/Banner";
 import { Button } from "@selah/ui/Button";
 import { Form } from "@selah/ui/Form";
 import { Link } from "@selah/ui/Link";
+import { StateView } from "@selah/ui/StateView";
 import { TextField } from "@selah/ui/TextField";
 import { useQuery } from "@tanstack/react-query";
-import { useActionState } from "react";
+import { useActionState, useOptimistic } from "react";
 import { errors, type Message } from "./errors";
 import { textOf } from "./form";
 import { PageTitle } from "./PageTitle";
@@ -25,10 +28,12 @@ export type SignInAction = ReturnType<typeof signIn>;
 export type ListSignInProviders = ReturnType<typeof listSignInProviders>;
 export type SignInMethodsAction = ReturnType<typeof signInMethods>;
 export type RequestSignInLinkAction = ReturnType<typeof requestSignInLink>;
+export type SignInWithPasskeyAction = ReturnType<typeof signInWithPasskey>;
 
 /** The sign-in methods that the server wrote into the page, so the page shows them without asking the API. */
 export interface SignInOffer {
   readonly signInLink: boolean;
+  readonly passkey: boolean;
   readonly providers: readonly SignInProvider[];
 }
 
@@ -57,6 +62,23 @@ const messages = {
   mismatch: /*i18n*/ {
     id: "identity.signIn.mismatch",
     message: "The email and the password do not match.",
+  },
+  passkey: /*i18n*/ {
+    id: "identity.signIn.passkey",
+    message: "Sign in with a passkey",
+  },
+  passkeyWaiting: /*i18n*/ {
+    id: "identity.signIn.passkeyWaiting",
+    message: "Waiting for your passkey…",
+  },
+  passkeyRefused: /*i18n*/ {
+    id: "identity.signIn.passkeyRefused",
+    message:
+      "selah did not accept this passkey. It may have been removed. Use another passkey, or sign in another way.",
+  },
+  passkeyRateLimited: /*i18n*/ {
+    id: "identity.signIn.passkeyRateLimited",
+    message: "Too many tries. Try again in 1 minute.",
   },
   requestLink: /*i18n*/ {
     id: "identity.signIn.requestLink",
@@ -98,28 +120,34 @@ const linkFailures: Record<AppErrorKind, Message> = {
   rateLimited: messages.tooManyLinks,
 };
 
+const passkeyFailures: Record<AppErrorKind, Message> = {
+  ...errors,
+  unauthenticated: messages.passkeyRefused,
+  rateLimited: messages.passkeyRateLimited,
+};
+
 interface Attempt {
   readonly email: string;
   readonly failure: Message | null;
   readonly linkSent: boolean;
 }
 
+const onlyPassword: SignInMethods = { signInLink: false, passkey: false };
+
 const noAttempt: Attempt = { email: "", failure: null, linkSent: false };
 
-function useOffersSignInLink(
-  signInMethods: SignInMethodsAction,
+function useSignInMethods(
+  load: SignInMethodsAction,
   offer: SignInOffer | null,
-): boolean {
+): SignInMethods {
   const { data } = useQuery({
     queryKey: ["sign-in-methods"],
-    queryFn: signInMethods,
+    queryFn: load,
     staleTime: Infinity,
     initialData:
-      offer === null
-        ? undefined
-        : { ok: true as const, value: { signInLink: offer.signInLink } },
+      offer === null ? undefined : { ok: true as const, value: offer },
   });
-  return data?.ok === true && data.value.signInLink;
+  return data?.ok === true ? data.value : onlyPassword;
 }
 
 // Without the list, the page offers only the password and the sign-in link, so a provider failure never blocks it.
@@ -140,14 +168,15 @@ export function useProviders(
 }
 
 interface Sent {
-  readonly method: "password" | "link";
+  readonly method: "password" | "link" | "passkey";
   readonly form: Readonly<FormData>;
 }
 
 interface Actions {
   readonly signIn: SignInAction;
   readonly requestSignInLink: RequestSignInLinkAction;
-  /** The email and the password are right. */
+  readonly signInWithPasskey: SignInWithPasskeyAction;
+  /** The password or the passkey is right. */
   readonly onAccepted: (next: SignInStep) => void;
   /**
    * The request of the Tauri App, which a sign-in with Google or with a link carries back to `/app-sign-in`. `unread`
@@ -168,7 +197,13 @@ const googleUrl = (
 };
 
 const attemptWith =
-  ({ signIn, requestSignInLink, onAccepted, appSignIn }: Actions) =>
+  ({
+    signIn,
+    requestSignInLink,
+    signInWithPasskey,
+    onAccepted,
+    appSignIn,
+  }: Actions) =>
   async (_previous: Attempt, { method, form }: Sent): Promise<Attempt> => {
     const email = textOf(form, "email");
     if (method === "link") {
@@ -178,6 +213,12 @@ const attemptWith =
       );
       const failure = result.ok ? null : linkFailures[result.error.kind];
       return { email, failure, linkSent: result.ok };
+    }
+    if (method === "passkey") {
+      const result = await signInWithPasskey();
+      if (result.ok) onAccepted("signedIn");
+      const failure = result.ok ? null : passkeyFailures[result.error.kind];
+      return { email, failure, linkSent: false };
     }
     const result = await signIn(email, textOf(form, "password"));
     if (result.ok) onAccepted(result.value);
@@ -191,6 +232,64 @@ function NoticeLine({ notice }: { readonly notice: SignInNotice }) {
   if (notice === "passwordSet")
     return <Banner>{_(messages.passwordSet)}</Banner>;
   return <Banner tone="danger">{_(messages[notice])}</Banner>;
+}
+
+/** A button for each sign-in method that reads the form or asks the device. */
+function Submits({
+  methods,
+  pending,
+  send,
+}: {
+  readonly methods: SignInMethods;
+  readonly pending: boolean;
+  readonly send: (sent: Sent) => void;
+}) {
+  const { _ } = useLingui();
+  const [waitsForPasskey, setWaitsForPasskey] = useOptimistic(false);
+  return (
+    <>
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" isDisabled={pending}>
+          {_(messages.submit)}
+        </Button>
+        {methods.signInLink && (
+          // formNoValidate: the password field is required only for a password sign-in.
+          <Button
+            variant="secondary"
+            type="submit"
+            formAction={(form: Readonly<FormData>) =>
+              send({ method: "link", form })
+            }
+            formNoValidate
+            isDisabled={pending}
+          >
+            {_(messages.requestLink)}
+          </Button>
+        )}
+        {methods.passkey && (
+          <Button
+            variant="secondary"
+            type="submit"
+            formAction={(form: Readonly<FormData>) => {
+              setWaitsForPasskey(true);
+              send({ method: "passkey", form });
+            }}
+            formNoValidate
+            isDisabled={pending}
+          >
+            {_(messages.passkey)}
+          </Button>
+        )}
+      </div>
+      {waitsForPasskey && (
+        <StateView
+          state="loading"
+          variant="row"
+          title={_(messages.passkeyWaiting)}
+        />
+      )}
+    </>
+  );
 }
 
 export function SignIn({
@@ -207,7 +306,7 @@ export function SignIn({
 }) {
   const { _ } = useLingui();
   useTypedBeforeHydration();
-  const offersSignInLink = useOffersSignInLink(signInMethods, offer);
+  const methods = useSignInMethods(signInMethods, offer);
   const providers = useProviders(listProviders, offer);
   const [attempt, send, pending] = useActionState(
     attemptWith(actions),
@@ -239,25 +338,7 @@ export function SignIn({
         autoComplete="current-password"
         isRequired
       />
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" isDisabled={pending}>
-          {_(messages.submit)}
-        </Button>
-        {offersSignInLink && (
-          // formNoValidate: the password field is required only for a password sign-in.
-          <Button
-            variant="secondary"
-            type="submit"
-            formAction={(form: Readonly<FormData>) =>
-              send({ method: "link", form })
-            }
-            formNoValidate
-            isDisabled={pending}
-          >
-            {_(messages.requestLink)}
-          </Button>
-        )}
-      </div>
+      <Submits methods={methods} pending={pending} send={send} />
       {providers.includes("google") && (
         <p className="font-sans text-fs-md">
           <Link

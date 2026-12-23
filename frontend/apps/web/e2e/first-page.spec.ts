@@ -2,19 +2,27 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { setPassword, setupLink, signIn } from "./admin";
 import { allowAndTrade, appSignInRequest } from "./app";
 
-const entryScript = /\/assets\/index-[^/]+\.js$/u;
+const entryScript = /\/assets\/initial-[^/]+\.js$/u;
 
-/** Holds the web client's JavaScript until the returned function runs, so the test sees the page before hydration. */
-const holdScript = async (page: Page): Promise<() => void> => {
+/**
+ * Holds the web client's JavaScript until the returned function runs, so the test sees the page before hydration. That
+ * function fails when no script was held, because then the client ran all along.
+ */
+const holdScript = async (page: Page): Promise<() => Promise<void>> => {
+  let held = false;
   let release = () => {};
   const released = new Promise<void>((resolve) => {
     release = resolve;
   });
   await page.route(entryScript, async (route: Readonly<Route>) => {
+    held = true;
     await released;
     await route.continue();
   });
-  return release;
+  return async () => {
+    await expect.poll(() => held, "the page asks for the script").toBe(true);
+    release();
+  };
 };
 
 const consoleErrors = (page: Page): readonly string[] => {
@@ -46,7 +54,7 @@ test("a visitor types into the sign-in page before the JavaScript runs, and the 
     page.getByRole("button", { name: "寄登入連結給我" }),
   ).toBeVisible();
   await page.getByLabel("Email").fill("before-hydration@selah.test");
-  release();
+  await release();
 
   await page.getByLabel(/^密碼/).fill("not the password!");
   await page.getByRole("button", { name: "登入", exact: true }).click();
@@ -73,7 +81,7 @@ test("the App sign-in page offers Google only after the client reads the App's r
   const google = page.getByRole("link", { name: "以 Google 登入" });
   await expect(google).toBeVisible();
   expect(await google.getAttribute("href")).toBeNull();
-  release();
+  await release();
 
   await expect(google).toHaveAttribute(
     "href",
@@ -103,7 +111,7 @@ test("a member who signs in on the App sign-in page before the JavaScript runs t
   const request = appSignInRequest("before-hydration");
   await page.goto(request.page, { waitUntil: "commit" });
   await signIn(page, email);
-  release();
+  await release();
 
   await expect(page.getByRole("button", { name: "允許 App 登入" })).toHaveCount(
     1,
@@ -119,13 +127,14 @@ test.describe("in a browser that asks for English", () => {
   }: {
     readonly page: Page;
   }) => {
-    await holdScript(page);
+    const release = await holdScript(page);
     await page.goto("/", { waitUntil: "commit" });
 
     await expect(
       page.getByRole("heading", { level: 1, name: "Sign in" }),
     ).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await release();
   });
 });
 
@@ -147,7 +156,7 @@ test.describe("in a browser whose languages differ from its Accept-Language", ()
       page.getByRole("heading", { level: 1, name: "Sign in" }),
     ).toBeVisible();
     await page.getByLabel("Email").fill("before-hydration@selah.test");
-    release();
+    await release();
 
     await page.getByLabel(/^Password/u).fill("not the password!");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();

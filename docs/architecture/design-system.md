@@ -396,7 +396,7 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 | `/versions/:versionId/lyrics` | 純歌詞檢視 | 所有成員 | Phase 1（#113） |
 | `/versions/:versionId/score?type=` | 樂譜頁 | 所有成員 | Phase 1（#117） |
 | `/versions/:versionId/service?type=` | 單一版本的服事模式 | 所有成員 | Phase 1（#118） |
-| `/settings` | 個人設定 | 所有成員 | Phase 1（#123） |
+| `/settings` | 個人設定 | 所有成員 | Phase 1（#123、#124） |
 | `/admin/members` | 後台的成員頁 | `administrator` | Phase 1（#122） |
 | `/admin` | 後台的 dashboard | `administrator` | Phase 2 以後 |
 | `/admin/settings` | 教會設定 | `administrator` | Phase 2 以後 |

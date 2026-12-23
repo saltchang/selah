@@ -20,6 +20,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import type { SearchLibrary } from "./queries";
+import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
@@ -111,6 +112,7 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
         ...library,
       },
       totp: refusedTotp,
+      passkeys: refusedPasskeys,
       membership: refusedMembership,
       identity: {
         setPassword: done,
@@ -118,9 +120,10 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
         finishSignIn: failing("unexpected"),
         signOut: done,
         listSignInProviders: () => ok([]),
-        signInMethods: () => ok({ signInLink: false }),
+        signInMethods: () => ok({ signInLink: false, passkey: false }),
         requestSignInLink: done,
         signInWithLink: failing("unexpected"),
+        signInWithPasskey: failing("unexpected"),
       },
       setupToken: null,
       signInLinkToken: null,

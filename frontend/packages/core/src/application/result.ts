@@ -1,5 +1,7 @@
 export type AppErrorKind =
   | "alreadyExists"
+  /** The member or the browser ended the passkey prompt. */
+  | "cancelled"
   | "catalogNumberTaken"
   | "conflict"
   | "forbidden"
@@ -10,7 +12,11 @@ export type AppErrorKind =
   | "storageFailed"
   | "unauthenticated"
   | "unavailable"
-  | "unexpected";
+  | "unexpected"
+  /** The browser has no passkeys. */
+  | "unsupported"
+  /** The browser opened selah at an address that its passkeys do not belong to. */
+  | "wrongAddress";
 
 export interface AppError {
   readonly kind: AppErrorKind;

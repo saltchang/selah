@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use api::{AppState, SecurityHeaders};
 use application::identity::membership::Membership;
+use application::identity::passkey::{OtherSignIns, Passkeys};
 use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, Mailer, SignInLinks, Totp};
 use application::job::{Outcome, Worker};
@@ -17,7 +18,7 @@ use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
 use infrastructure::identity::{
     Argon2Hasher, OpenIdClient, OpenIdSettings, PgIdentityStore, PgMemberStore, RandomTokens, SealedTotpSecrets,
-    TotpKey,
+    TotpKey, WebauthnVerifier,
 };
 use infrastructure::job::PgJobQueue;
 use infrastructure::library::PgMusicWorkRepository;
@@ -157,6 +158,35 @@ fn google(config: &Config, pool: &PgPool) -> Result<Option<Arc<ProviderSignIn>>,
     ))))
 }
 
+/// Passkeys, when `http.public_url` is set and has a domain that they can belong to.
+fn passkeys(config: &Config, pool: &PgPool) -> Result<Option<Arc<Passkeys>>, Failure> {
+    if config.http.public_url.is_none() {
+        tracing::info!("no http.public_url; members have no passkeys");
+        return Ok(None);
+    }
+    let public_url = config
+        .http
+        .public_url("passkeys")
+        .map_err(Failure::invalid("http.public_url"))?;
+    let Some(verifier) = WebauthnVerifier::new(public_url) else {
+        tracing::info!("the host of http.public_url is not a domain; members have no passkeys");
+        return Ok(None);
+    };
+    let store = Arc::new(PgIdentityStore::new(pool.clone()));
+    let others = OtherSignIns {
+        sign_in_link: config.smtp.is_some(),
+        google: config.auth.google.is_some(),
+    };
+    Ok(Some(Arc::new(Passkeys::new(
+        store,
+        Arc::new(verifier),
+        Arc::new(PgAuditLog::new(pool.clone())),
+        Arc::new(RandomTokens),
+        Arc::new(SystemClock),
+        others,
+    ))))
+}
+
 pub(crate) fn store(config: &Config) -> Arc<FsScoreFileStore> {
     Arc::new(FsScoreFileStore::new(config.storage.dir.clone()))
 }
@@ -284,6 +314,7 @@ fn build(config: &Config, pool: PgPool) -> Result<Router, Failure> {
         probes: vec![Arc::new(PostgresProbe::new(pool.clone()))],
         music_works: Arc::new(PgMusicWorkRepository::new(pool.clone())),
         google: google(config, &pool)?,
+        passkeys: passkeys(config, &pool)?,
         versions: Arc::new(PgVersionRepository::new(pool.clone())),
         score_files: Arc::new(PgScoreFileRepository::new(pool.clone())),
         score_store: store(config),

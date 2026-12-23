@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 import { memberSession } from "./e2e/admin";
 
-const baseURL = process.env["SELAH_URL"] ?? "http://127.0.0.1:8080";
+const baseURL = process.env["SELAH_URL"] ?? "http://localhost:8080";
 
 export default defineConfig({
   testDir: "e2e",

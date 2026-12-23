@@ -36,10 +36,11 @@ afterEach(() => {
 
 test("each path, locale and set of sign-in methods has its own file", () => {
   const files = signInPages.map(fileOf);
-  expect(files).toHaveLength(16);
-  expect(new Set(files).size).toBe(16);
+  expect(files).toHaveLength(32);
+  expect(new Set(files).size).toBe(32);
   expect(files).toContain("sign-in/zh-Hant-TW.html");
   expect(files).toContain("sign-in/en-link-google.html");
+  expect(files).toContain("sign-in/en-link-passkey-google.html");
   expect(files).toContain("sign-in/en-link-google-app.html");
 });
 
@@ -69,7 +70,7 @@ test("pages without inline code have no assets", () => {
 test("the page carries its locale, its sign-in methods and its assets", () => {
   const html = pageHtml(
     template,
-    { locale: "en", signInLink: true, providers: ["google"] },
+    { locale: "en", signInLink: true, passkey: true, providers: ["google"] },
     "<p>Sign in</p>",
     ["assets/prerender-a.css", "assets/prerender-b.js"],
   );
@@ -78,7 +79,7 @@ test("the page carries its locale, its sign-in methods and its assets", () => {
     '<link rel="stylesheet" href="/assets/prerender-a.css"><script src="/assets/prerender-b.js"></script></head>',
   );
   expect(html).toContain(
-    '<div id="root"><p>Sign in</p></div><script type="application/json" id="sign-in-page">{"locale":"en","signInLink":true,"providers":["google"]}</script>',
+    '<div id="root"><p>Sign in</p></div><script type="application/json" id="sign-in-page">{"locale":"en","signInLink":true,"passkey":true,"providers":["google"]}</script>',
   );
 });
 
@@ -86,7 +87,7 @@ test("a template without #root is an error", () => {
   expect(() =>
     pageHtml(
       '<html lang="zh-Hant-TW"></head>',
-      { locale: "en", signInLink: false, providers: [] },
+      { locale: "en", signInLink: false, passkey: false, providers: [] },
       "",
       [],
     ),
@@ -101,7 +102,7 @@ test("writeSignInPages writes every page and the assets they share", () => {
         `<p style="margin:0">${locale}</p><script>replay()</script>`,
     ),
   );
-  expect(readdirSync(join(dist, "sign-in"))).toHaveLength(16);
+  expect(readdirSync(join(dist, "sign-in"))).toHaveLength(32);
   const assets = readdirSync(join(dist, "assets"));
   expect(assets.filter((name) => name.endsWith(".js"))).toHaveLength(1);
   expect(assets.filter((name) => name.endsWith(".css"))).toHaveLength(1);

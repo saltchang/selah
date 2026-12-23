@@ -45,7 +45,7 @@ The README's `docker compose` command also starts selah, on ports 8080 and 9090.
 
    With `MAILPIT_BIN` set, the script starts Mailpit and configures selah's `smtp` to send to it. Without it, selah has no SMTP configuration and offers no sign-in link.
 
-   The script creates the migration role `selah_migrator` and the app role `selah_app`, runs `selah migrate`, loads `deploy/seed.sql` (5,000 music works with 4 versions each), then starts `selah serve` as the app role. It also writes `$STATE/create-admin`, which runs `selah create-admin` against this database with `http.public_url` set to the HTTP port. It starts `frontend/apps/web/e2e/oidc-mock.ts` on the mock Google port as a mock of Google, and configures `selah serve` to sign in with it; the log is `$STATE/oidc-mock.log`. It is ready when the script prints `{"checks":{"database":"pass"}}`. selah writes its log to `$STATE/selah.jsonl` and its process ID to `$STATE/selah.pid`.
+   The script creates the migration role `selah_migrator` and the app role `selah_app`, runs `selah migrate`, loads `deploy/seed.sql` (5,000 music works with 4 versions each), then starts `selah serve` as the app role. It also writes `$STATE/create-admin`, which runs `selah create-admin` against this database with `http.public_url` set to `http://localhost` and the HTTP port, because a passkey cannot belong to an IP address. Open the web client at `localhost`, not at `127.0.0.1`. It starts `frontend/apps/web/e2e/oidc-mock.ts` on the mock Google port as a mock of Google, and configures `selah serve` to sign in with it; the log is `$STATE/oidc-mock.log`. It is ready when the script prints `{"checks":{"database":"pass"}}`. selah writes its log to `$STATE/selah.jsonl` and its process ID to `$STATE/selah.pid`.
 
 ## Health check
 
@@ -58,12 +58,12 @@ Read-only. Both must hold before you drive:
 
 | What a scenario asks | Command |
 | --- | --- |
-| Open the web client, set a password, sign in with a password and with a sign-in link, check CSP violations and a11y | `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -- pnpm e2e` |
-| Get a setup link for an administrator | `"$STATE/create-admin" --email <email>` prints `http://127.0.0.1:18080/setup-password#token=<token>` |
-| Call the API as a signed-in member | Set a password and sign in with `curl` as [identity.md](../../../docs/features/identity.md) shows, then send the cookie in a header: `curl -sS -D - -H "Cookie: __Host-selah_session=<value>" http://127.0.0.1:18080/<path>` |
-| See the web client as a visitor | `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --wait-for-selector "main form" --full-page http://127.0.0.1:18080/ "$EVIDENCE/sign-in.png"` |
+| Open the web client, set a password, sign in with a password and with a sign-in link, check CSP violations and a11y | `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -- pnpm e2e` |
+| Get a setup link for an administrator | `"$STATE/create-admin" --email <email>` prints `http://localhost:18080/setup-password#token=<token>` |
+| Call the API as a signed-in member | Set a password and sign in with `curl` as [identity.md](../../../docs/features/identity.md) shows, then send the cookie in a header: `curl -sS -D - -H "Cookie: __Host-selah_session=<value>" http://localhost:18080/<path>` |
+| See the web client as a visitor | `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --wait-for-selector "main form" --full-page http://localhost:18080/ "$EVIDENCE/sign-in.png"` |
 | See a page as a signed-in member | `pnpm e2e` saves the session of `e2e@selah.test` in `frontend/apps/web/test-results/member-session.json`. Add `--load-storage frontend/apps/web/test-results/member-session.json` to `playwright screenshot`, with `--wait-for-selector "main li"` for the music work list |
-| Request a path and read the status, headers and body | `curl -sS -D - http://127.0.0.1:18080/<path>` |
+| Request a path and read the status, headers and body | `curl -sS -D - http://localhost:18080/<path>` |
 | Read the mails that selah sent | `curl -sS http://127.0.0.1:18025/api/v1/messages`, then `curl -sS http://127.0.0.1:18025/api/v1/message/<ID>` for one mail's `Text` |
 | Make the SMTP service fail, then recover | `kill -TERM $(cat "$STATE/mailpit.pid")`, then start Mailpit again with the command in `scripts/start.sh` and write its process ID to `$STATE/mailpit.pid` |
 | Read the metrics | `curl -sS http://127.0.0.1:19090/metrics` |

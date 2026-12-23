@@ -10,7 +10,7 @@
 
 ## How to get to it (user POV)
 
-- `http://127.0.0.1:18080/health/live` 與 `http://127.0.0.1:18080/health/ready`。
+- `http://localhost:18080/health/live` 與 `http://localhost:18080/health/ready`。
 - `http://127.0.0.1:19090/metrics`。
 
 ## Driving it with verify-selah
@@ -21,12 +21,12 @@ Preconditions:
 
 Scenario：
 
-- **Liveness**：執行 `curl -sS -w ' %{http_code}\n' http://127.0.0.1:18080/health/live`。回 `200`。
-- **Readiness 隨 PostgreSQL 改變**：依序執行下列步驟，每步之後執行 `curl -sS -w ' %{http_code} %{time_total}s\n' http://127.0.0.1:18080/health/ready`：
+- **Liveness**：執行 `curl -sS -w ' %{http_code}\n' http://localhost:18080/health/live`。回 `200`。
+- **Readiness 隨 PostgreSQL 改變**：依序執行下列步驟，每步之後執行 `curl -sS -w ' %{http_code} %{time_total}s\n' http://localhost:18080/health/ready`：
   1. 不做任何事。回 `{"checks":{"database":"pass"}} 200`。
   2. 以 `$PG_BIN/pg_ctl --pgdata "$STATE/pg" --mode fast stop` 停止 PostgreSQL。回 `{"checks":{"database":"fail"}} 503`，在 2 秒內回應。
   3. 以 `$PG_BIN/pg_ctl --pgdata "$STATE/pg" --log "$STATE/postgres.log" --wait start` 啟動 PostgreSQL。回 `{"checks":{"database":"pass"}} 200`。
-- **Metrics**：先執行一次 `curl -sS http://127.0.0.1:18080/health/live`，再執行 `curl -sS http://127.0.0.1:19090/metrics`。輸出有 `selah_build_info{version="...",commit="<git rev-parse HEAD>"} 1`，以及 `route="/health/live"` 的 `http_server_request_duration_seconds_bucket`。
+- **Metrics**：先執行一次 `curl -sS http://localhost:18080/health/live`，再執行 `curl -sS http://127.0.0.1:19090/metrics`。輸出有 `selah_build_info{version="...",commit="<git rev-parse HEAD>"} 1`，以及 `route="/health/live"` 的 `http_server_request_duration_seconds_bucket`。
 
 ## Gotchas
 
