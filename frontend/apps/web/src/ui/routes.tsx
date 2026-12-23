@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { MemberGateway } from "@selah/core/application/member";
-import { cleaned } from "@selah/core/domain/fields";
 import { canChangeMusicWorks } from "@selah/core/domain/role";
+import { searchFor, type SearchQuery } from "@selah/core/domain/search";
 import type { PasskeyGateway } from "@selah/core/application/passkey";
 import type { TotpGateway } from "@selah/core/application/totp";
 import { Link } from "@selah/ui/Link";
@@ -40,7 +40,14 @@ import type { CopyText } from "./Invitations";
 import type { LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { useRole, type CurrentRole } from "./queries";
-import type { Listed, PanelState, RecordLink } from "./recordLink";
+import type { PanelState, RecordLink } from "./recordLink";
+import {
+  paramsOf,
+  parseSearch,
+  queryOf,
+  stringifySearch,
+  type SearchParams,
+} from "./searchParams";
 import { PageMain, Shell } from "./Shell";
 import {
   googleSignIn,
@@ -169,6 +176,14 @@ const isPanelMove = (from?: HistoryState, to?: HistoryState): boolean => {
   return to.panel !== undefined || closes;
 };
 
+type SearchLocation = Readonly<{ pathname: string; search: SearchParams }>;
+
+// The focus stays on the filter that the member changes.
+const isFilterChange = (from?: SearchLocation, to?: SearchLocation): boolean =>
+  from?.pathname === "/search" &&
+  to?.pathname === "/search" &&
+  from.search.q === to.search.q;
+
 // Moves the focus to the new screen's heading after a navigation, so a screen reader reads where the member is.
 function FocusOnNavigation() {
   const router = useRouter();
@@ -183,9 +198,10 @@ function FocusOnNavigation() {
       waiting.disconnect();
       const next = router.state.resolvedLocation;
       const opened = shown === undefined || next?.href === shown.href;
-      const isPanel = isPanelMove(shown?.state, next?.state);
+      const stays =
+        isPanelMove(shown?.state, next?.state) || isFilterChange(shown, next);
       shown = next;
-      if (opened || isPanel || focusHeading()) return;
+      if (opened || stays || focusHeading()) return;
       waiting.observe(document.body, { childList: true, subtree: true });
     });
     return () => {
@@ -390,7 +406,6 @@ function Root() {
 const NotFound = lazy(() => import("./NotFound"));
 const MusicWorkList = lazy(() => import("./MusicWorkList"));
 const SearchResults = lazy(() => import("./SearchResults"));
-const ThemeWorks = lazy(() => import("./ThemeWorks"));
 const Settings = lazy(() => import("./Settings"));
 const SetUpMfa = lazy(() => import("./SetUpMfa"));
 const TotpStep = lazy(() => import("./TotpStep"));
@@ -432,37 +447,38 @@ function useOpenedRecord(): "panel" | "page" | null {
   return record.context.panel > 0 ? "panel" : "page";
 }
 
-/** What the URL lists, also under the side panel. Undefined for all the works. */
-function useListed(): Listed | undefined {
+/** The search of the URL, also under the side panel. Undefined for all the works. */
+function useSearched(): SearchParams | undefined {
   const search = useMatch({ from: searchRoute.id, shouldThrow: false });
   const record = useMatch({ from: recordRoute.id, shouldThrow: false });
   return search?.search ?? record?.context.under;
 }
 
-/** The list, the results of a search, or the works with a theme. */
+/** The list or the results of a search. */
 function Records(): ReactElement {
   const { library } = libraryRoute.useRouteContext();
   const navigate = useNavigate();
-  const listed = useListed();
-  const search = (q: string) => void navigate({ to: "/search", search: { q } });
+  const searched = useSearched();
+  const open = (query: SearchQuery, resetScroll = true) =>
+    void navigate({ to: "/search", search: paramsOf(query), resetScroll });
   // They share a route, so without a boundary of its own a screen whose code loads leaves the other in view, and the
   // focus moves to the heading that then goes away.
-  if (listed === undefined)
+  if (searched === undefined)
     return (
       <Suspense key="list">
-        <MusicWorkList library={library} onSearch={search} />
+        <MusicWorkList
+          library={library}
+          onSearch={(text) => open(searchFor(text))}
+        />
       </Suspense>
     );
-  return "theme" in listed ? (
-    <Suspense key="theme">
-      <ThemeWorks name={listed.theme} library={library} onSearch={search} />
-    </Suspense>
-  ) : (
+  return (
     <Suspense key="search">
       <SearchResults
-        text={listed.q}
-        search={library.search}
-        onSearch={search}
+        query={queryOf(searched)}
+        library={library}
+        onSearch={open}
+        onFilter={(query) => open(query, false)}
       />
     </Suspense>
   );
@@ -490,17 +506,11 @@ const homeRoute = createRoute({
   path: "/",
 });
 
-const searchParams = v.union([
-  v.object({ theme: v.pipe(v.string(), v.transform(cleaned), v.nonEmpty()) }),
-  v.object({
-    q: v.optional(v.fallback(v.pipe(v.string(), v.transform(cleaned)), ""), ""),
-  }),
-]);
-
 const searchRoute = createRoute({
   getParentRoute: () => libraryRoute,
   path: "/search",
-  validateSearch: searchParams,
+  validateSearch: (params: Readonly<Record<string, unknown>>) =>
+    paramsOf(queryOf(params)),
 });
 
 const recordRoute = createRoute({
@@ -936,11 +946,8 @@ export const clientRouter = (client: Client) =>
     routeTree,
     context: client,
     // The router's own format reads `?q=216` as a number and writes the text `216` in quotes.
-    parseSearch: (search) => Object.fromEntries(new URLSearchParams(search)),
-    stringifySearch: (search: Readonly<Record<string, string>>) => {
-      const params = new URLSearchParams(search).toString();
-      return params === "" ? "" : `?${params}`;
-    },
+    parseSearch,
+    stringifySearch,
     // The side panel opens by scrolling itself into view and takes the focus once that scroll ends. Restoring its scroll
     // position would skip the scroll, and the panel would never take the focus.
     scrollRestoration: ({

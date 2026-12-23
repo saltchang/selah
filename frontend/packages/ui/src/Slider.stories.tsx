@@ -51,6 +51,18 @@ export const CompactDark: Story = {
   ...dark,
 };
 
+export const Range: StoryObj<typeof Slider<number[]>> = {
+  args: {
+    label: "BPM",
+    defaultValue: [60, 90],
+    minValue: 40,
+    maxValue: 200,
+    step: 1,
+    thumbLabels: [text("最慢", "Slowest"), text("最快", "Fastest")],
+  },
+};
+export const RangeDark: typeof Range = { ...Range, ...dark };
+
 export const Hover: Story = {
   play: () => hover(thumbOf(() => screen.getByRole("slider"))),
 };
@@ -71,5 +83,30 @@ export const Keyboard: Story = {
     await expectTarget(thumb);
     await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     await expect(input()).toHaveValue("120");
+  },
+};
+
+/** Issue #120: where the two thumbs of a range meet at the end of the track, the first one stays on top. */
+export const RangeKeyboard: typeof Range = {
+  // Both thumbs end at the same value, which both languages write alike.
+  tags: ["!dev", "untranslated"],
+  args: { ...Range.args, defaultValue: [198, 200] },
+  play: async () => {
+    const slowest = () => screen.getByRole("slider", { name: /最慢|Slowest/u });
+    const fastest = () => screen.getByRole("slider", { name: /最快|Fastest/u });
+    await tabTo(slowest);
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
+    await expect(slowest()).toHaveValue("200");
+    const { x, y, width, height } = closest(
+      slowest,
+      ".selah-slider-thumb",
+    )().getBoundingClientRect();
+    await expect(
+      document
+        .elementFromPoint(x + width / 2, y + height / 2)
+        ?.closest(".selah-slider-thumb"),
+    ).toContainElement(slowest());
+    await userEvent.keyboard("{ArrowLeft}{Tab}{ArrowLeft}");
+    await expect(fastest()).toHaveValue("199");
   },
 };

@@ -4,12 +4,14 @@ import type {
   deleteMusicWork,
   updateMusicWork,
 } from "@selah/core/application/library";
-import type { MusicWorkSummary } from "@selah/core/domain/library";
+import type {
+  MusicWorkName,
+  MusicWorkSummary,
+} from "@selah/core/domain/library";
 import { Button } from "@selah/ui/Button";
 import { Card } from "@selah/ui/Card";
 import { useState } from "react";
 import { MusicWorkLink } from "./MusicWorkLink";
-import type { Listed } from "./recordLink";
 import { SaveToDevice, type OfflineActions } from "./Offline";
 import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
 
@@ -28,45 +30,60 @@ const messages = {
   },
 };
 
-export function MusicWorkItem({
+type WorkActions = Readonly<{
+  scoreFiles: ScoreFileActions;
+  offline: OfflineActions;
+}>;
+
+/** Opens the scores of a listed work and saves the work to the device. */
+export function MusicWorkActions({
   work,
   scoreFiles,
   offline,
-  under,
-}: {
-  readonly work: MusicWorkSummary;
-  readonly scoreFiles: ScoreFileActions;
-  readonly offline: OfflineActions;
-  /** What the page lists. Absent in the list of all the works. */
-  readonly under?: Listed;
-}) {
+}: Readonly<{ work: MusicWorkName }> & WorkActions) {
   const { _ } = useLingui();
   const [showingScores, setShowingScores] = useState(false);
-  const { id, title, versionCount } = work;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <Button
+          variant="secondary"
+          aria-expanded={showingScores}
+          onPress={() => setShowingScores((showing) => !showing)}
+        >
+          {_({ ...messages.scores, values: { title: work.title } })}
+        </Button>
+      </div>
+      <SaveToDevice work={work} offline={offline} />
+      {showingScores && (
+        <ScoreFiles musicWorkId={work.id} actions={scoreFiles} />
+      )}
+    </div>
+  );
+}
+
+export function MusicWorkItem({
+  work,
+  ...actions
+}: Readonly<{ work: MusicWorkSummary }> & WorkActions) {
+  const { _ } = useLingui();
 
   return (
     <li>
       <Card>
         <div className="flex flex-col gap-3">
           <p className="font-sans text-fs-lg font-semibold wrap-anywhere text-ink">
-            <MusicWorkLink work={work} under={under} />{" "}
+            <MusicWorkLink work={work} />{" "}
             <span className="text-fs-xs font-normal text-ink-mute">
-              · {_({ ...messages.versions, values: { count: versionCount } })}
+              ·{" "}
+              {_({
+                ...messages.versions,
+                values: { count: work.versionCount },
+              })}
             </span>
           </p>
-          <div>
-            <Button
-              variant="secondary"
-              aria-expanded={showingScores}
-              onPress={() => setShowingScores((showing) => !showing)}
-            >
-              {_({ ...messages.scores, values: { title } })}
-            </Button>
-          </div>
-          <SaveToDevice work={work} offline={offline} />
-          {showingScores && (
-            <ScoreFiles musicWorkId={id} actions={scoreFiles} />
-          )}
+          <MusicWorkActions work={work} {...actions} />
         </div>
       </Card>
     </li>

@@ -2,13 +2,13 @@ import type {
   NewVersion,
   Version,
   VersionFields,
-  VersionOfWork,
+  VersionDetails,
 } from "../domain/version";
 import type { Result } from "./result";
 
 export interface VersionReader {
   /** Fails with `notFound` when no version has the ID. */
-  readonly get: (id: string) => Promise<Result<VersionOfWork>>;
+  readonly get: (id: string) => Promise<Result<VersionDetails>>;
 }
 
 export interface VersionWriter {
@@ -20,7 +20,7 @@ export interface VersionWriter {
     musicWorkId: string,
     version: NewVersion,
     idempotencyKey: string,
-  ) => Promise<Result<VersionOfWork>>;
+  ) => Promise<Result<VersionDetails>>;
   /**
    * Keeps each field that `change` leaves out. Fails with `conflict` when `revision` is not the version's current
    * revision, and with `catalogNumberTaken` when another version has the catalog number.
@@ -28,14 +28,14 @@ export interface VersionWriter {
   readonly update: (
     version: Readonly<Pick<Version, "id" | "revision">>,
     change: Readonly<Partial<VersionFields>>,
-  ) => Promise<Result<VersionOfWork>>;
+  ) => Promise<Result<VersionDetails>>;
   /** Deletes the version with its score files. Fails with `alreadyExists` when the work has no other version. */
   readonly delete: (id: string) => Promise<Result<null>>;
 }
 
 export const getVersion =
   (reader: VersionReader) =>
-  (id: string): Promise<Result<VersionOfWork>> =>
+  (id: string): Promise<Result<VersionDetails>> =>
     reader.get(id);
 
 export const createVersion =
@@ -44,7 +44,7 @@ export const createVersion =
     musicWorkId: string,
     version: NewVersion,
     idempotencyKey: string,
-  ): Promise<Result<VersionOfWork>> =>
+  ): Promise<Result<VersionDetails>> =>
     writer.create(musicWorkId, version, idempotencyKey);
 
 export const updateVersion =
@@ -52,7 +52,7 @@ export const updateVersion =
   (
     version: Readonly<Pick<Version, "id" | "revision">>,
     change: Readonly<Partial<VersionFields>>,
-  ): Promise<Result<VersionOfWork>> =>
+  ): Promise<Result<VersionDetails>> =>
     writer.update(version, change);
 
 export const deleteVersion =

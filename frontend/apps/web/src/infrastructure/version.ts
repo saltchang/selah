@@ -5,7 +5,7 @@ import type {
 } from "@selah/core/application/version";
 import type { ScoreFile } from "@selah/core/domain/scoreFile";
 import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
-import type { Version, VersionOfWork } from "@selah/core/domain/version";
+import type { Version, VersionDetails } from "@selah/core/domain/version";
 import { toSummary } from "./library";
 import { toChange, toNewVersion } from "./versionBody";
 import { answered, done } from "./problem";
@@ -44,12 +44,12 @@ export const toVersion = (item: VersionItem): Version => ({
   scoreFiles: item.score_files.map(toScoreFile),
 });
 
-const toVersionOfWork = (
+const toVersionDetails = (
   record: VersionItem &
     Readonly<{
       music_work: Readonly<Schemas["VersionRecord"]["music_work"]>;
     }>,
-): VersionOfWork => ({
+): VersionDetails => ({
   work: toSummary(record.music_work),
   version: toVersion(record),
 });
@@ -63,7 +63,7 @@ export const versionReader = (
     get: (id) =>
       answered(
         client.GET("/api/v1/versions/{id}", { params: { path: { id } } }),
-        toVersionOfWork,
+        toVersionDetails,
       ),
   };
 };
@@ -83,7 +83,7 @@ export const versionWriter = (
           },
           body: toNewVersion(version),
         }),
-        toVersionOfWork,
+        toVersionDetails,
       ),
     update: ({ id, revision }, change) =>
       answered(
@@ -92,7 +92,7 @@ export const versionWriter = (
           headers: { "Content-Type": "application/merge-patch+json" },
           body: toChange(change),
         }),
-        toVersionOfWork,
+        toVersionDetails,
       ),
     delete: (id) =>
       done(

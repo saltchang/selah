@@ -80,6 +80,7 @@ const gateway = identityGateway(origin, apiFetch);
 const reader = musicWorkReader(origin, apiFetch);
 const writer = musicWorkWriter(origin, apiFetch);
 const versions = versionWriter(origin, apiFetch);
+const search = searchReader(origin, apiFetch);
 const versionsReader = scoreFileReader(origin, apiFetch);
 const content = scoreFileContent(origin, apiFetch);
 // The service worker keeps the app shell, so the web client opens without a connection (docs/architecture/architecture.md#離線).
@@ -87,7 +88,8 @@ if (import.meta.env.PROD) void navigator.serviceWorker?.register("/sw.js");
 const app = await webApp({
   library: {
     list: listMusicWorks(reader),
-    search: searchLibrary(searchReader(origin, apiFetch)),
+    search: searchLibrary(search),
+    searchFilters: search.filters,
     get: getMusicWork(reader),
     create: createMusicWork(writer),
     update: updateMusicWork(writer),

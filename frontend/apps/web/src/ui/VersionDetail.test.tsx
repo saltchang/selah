@@ -2,7 +2,7 @@ import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import type { Role } from "@selah/core/domain/role";
 import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
-import type { Version, VersionOfWork } from "@selah/core/domain/version";
+import type { Version, VersionDetails } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
 import {
   cleanup,
@@ -75,12 +75,13 @@ const recording: Version = {
   scoreFiles: [],
 };
 const versions = [version, arrangement, recording];
-const found: VersionOfWork = { work, version };
+const found: VersionDetails = { work, version };
 
 const readable: LibraryActions = {
   list: () => ok({ items: [work], nextCursor: null }),
   get: () => ok(details),
   search: failing("unexpected"),
+  searchFilters: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
   remove: failing("unexpected"),

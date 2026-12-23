@@ -51,6 +51,7 @@ const readable: LibraryActions = {
   list: () => ok({ items: [summary], nextCursor: null }),
   get: () => ok(hymn),
   search: failing("unexpected"),
+  searchFilters: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
   remove: failing("unexpected"),

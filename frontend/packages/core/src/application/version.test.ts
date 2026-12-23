@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { undescribedVersion } from "../domain/undescribedVersion";
-import type { VersionOfWork } from "../domain/version";
+import type { VersionDetails } from "../domain/version";
 import {
   createVersion,
   deleteVersion,
@@ -9,7 +9,7 @@ import {
   type VersionWriter,
 } from "./version";
 
-const record: VersionOfWork = {
+const record: VersionDetails = {
   work: { id: "w1", title: "Amazing Grace", versionCount: 1, revision: 1 },
   version: {
     ...undescribedVersion,

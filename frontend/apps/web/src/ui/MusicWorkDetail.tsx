@@ -104,10 +104,10 @@ function WorkLinks({
   );
 }
 
-/** The deletion of the work, or null when the member may not delete it. */
+/** The deletion of the work, or null when the member may not delete it or only the copy on the device is at hand. */
 const useWorkDeletion = (
   library: LibraryActions,
-  work: MusicWorkSummary | undefined,
+  work: MusicWorkSummary | null,
   id: string,
   onClose: () => void,
 ): Deletion | null => {
@@ -123,7 +123,7 @@ const useWorkDeletion = (
     ],
     refresh: [musicWorksKey, searchKey, workLinksKey, peopleCreditsKey],
   });
-  if (!canDelete || work === undefined) return null;
+  if (!canDelete || work === null) return null;
   const { title, versionCount } = work;
   return {
     ...deletion,
@@ -194,7 +194,7 @@ export default function MusicWorkDetail({
   const { edit, adding, bar, form } = useWorkForms(library, id);
   const { details, saved } = found;
   const work = details ?? saved?.work;
-  const deletion = useWorkDeletion(library, work, id, place.onClose);
+  const deletion = useWorkDeletion(library, details, id, place.onClose);
   const canChangeNow = canChange && !found.isOffline;
   const title = work?.title ?? _(messages.work);
   return (

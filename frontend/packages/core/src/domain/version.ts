@@ -1,5 +1,5 @@
 import { cleaned, isProse } from "./fields";
-import type { MusicWorkSummary } from "./library";
+import type { MusicWorkName, MusicWorkSummary } from "./library";
 import { areLyrics, cleanedSection, type LyricSection } from "./lyrics";
 import type { ScoreFile } from "./scoreFile";
 
@@ -48,8 +48,13 @@ export interface Version extends VersionFields {
 
 /** A version with the music work it belongs to. */
 export interface VersionOfWork {
-  readonly work: MusicWorkSummary;
+  readonly work: MusicWorkName;
   readonly version: Version;
+}
+
+/** A version as the server has it. The copy on a device does not say how many versions the work has. */
+export interface VersionDetails extends VersionOfWork {
+  readonly work: MusicWorkSummary;
 }
 
 const maxCatalogNumber = 2_147_483_647;
@@ -62,6 +67,10 @@ const isTimeSignature = (text: string): boolean => {
     /^([1-9]\d?)\/(1|2|4|8|16|32)$/.exec(text) ?? [];
   return unit !== "" && isWithin(beats, 1, 32);
 };
+
+/** Whether the text has the form of the BCP 47 tags that the server accepts. */
+export const isLanguageTag = (text: string): boolean =>
+  /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$/.test(text);
 
 const plainKey = (text: string): string =>
   text.replaceAll("♯", "#").replaceAll("♭", "b");
@@ -76,9 +85,7 @@ const acceptsText: Readonly<
 > = {
   catalogNumber: (text) => isWithin(text, 1, maxCatalogNumber),
   kind: (text) => versionKinds.some((kind) => kind === text),
-  language: orBlank((text) =>
-    /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$/.test(text),
-  ),
+  language: orBlank(isLanguageTag),
   key: orBlank((text) => /^[A-G][#b]?m?$/.test(plainKey(text))),
   timeSignature: orBlank(isTimeSignature),
   bpm: orBlank((text) => isWithin(text, 20, 400)),

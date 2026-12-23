@@ -171,6 +171,21 @@ const showsSearch = async (app: App) => {
   await expect
     .poll(async () => (await app.find("main li h2")).length)
     .toBeGreaterThan(0);
+  // The seeded versions have a key, beats per minute, a time signature and a language.
+  await app.open("/search?key=Eb&lang=zh-Hant");
+  await expect
+    .poll(async () => [
+      (await app.find("main section button[aria-expanded]")).length >= 4,
+      (await app.find("main li h2")).length,
+    ])
+    .toEqual([true, 50]);
+  // The key is the first filter. The URL has one key, so the others come from the server.
+  await app.click("main section button[aria-expanded]");
+  await expect
+    .poll(
+      async () => (await app.find("[role=dialog] input[type=checkbox]")).length,
+    )
+    .toBeGreaterThan(1);
 };
 
 const showsNewWork = async (app: App) => {

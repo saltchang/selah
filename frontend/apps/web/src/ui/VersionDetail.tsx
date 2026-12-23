@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react";
-import type { VersionOfWork } from "@selah/core/domain/version";
+import type { VersionDetails } from "@selah/core/domain/version";
 import { Credits } from "./Credits";
 import type { LibraryActions } from "./MusicWorkList";
 import { useVersion, VersionBreadcrumbs, versionStates } from "./FoundVersion";
@@ -47,7 +47,7 @@ const useVersionDeletion = (
   {
     details,
     title,
-  }: Readonly<{ details: VersionOfWork | null; title: string }>,
+  }: Readonly<{ details: VersionDetails | null; title: string }>,
   onClose: () => void,
 ): Deletion | null => {
   const { _ } = useLingui();

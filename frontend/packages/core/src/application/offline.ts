@@ -1,4 +1,4 @@
-import type { MusicWorkSummary } from "../domain/library";
+import type { MusicWorkName } from "../domain/library";
 import { isReadable } from "../domain/scoreFile";
 import type { Version } from "../domain/version";
 import type { Result } from "./result";
@@ -6,7 +6,7 @@ import type { ScoreFileReader } from "./scoreFile";
 
 /** A work as the device saved it for offline use. */
 export interface SavedMusicWork {
-  readonly work: MusicWorkSummary;
+  readonly work: MusicWorkName;
   readonly versions: readonly Version[];
 }
 
@@ -49,7 +49,7 @@ export const saveMusicWork =
     content: ScoreFileContent<Content>,
     storage: OfflineStorage<Content>,
   ) =>
-  async (work: MusicWorkSummary): Promise<Result<null>> => {
+  async (work: MusicWorkName): Promise<Result<null>> => {
     const versions = await reader.versions(work.id);
     if (!versions.ok) return versions;
     const readable = versions.value.flatMap((version) =>

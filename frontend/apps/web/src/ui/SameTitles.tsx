@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react";
 import { cleaned } from "@selah/core/domain/fields";
 import { worksTitled } from "@selah/core/domain/library";
-import { isSearchable } from "@selah/core/domain/search";
+import { isSearchable, searchFor } from "@selah/core/domain/search";
 import { Link } from "@selah/ui/Link";
 import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
@@ -39,7 +39,7 @@ export function SameTitles({
   // The search puts the works with this whole title first, so its first page holds them.
   const { data, error } = useQuery({
     queryKey: [...searchKey, "title", title],
-    queryFn: () => loaded(search(title, null)),
+    queryFn: () => loaded(search(searchFor(title), null)),
     enabled: isSought,
   });
   if (!isSought) return null;

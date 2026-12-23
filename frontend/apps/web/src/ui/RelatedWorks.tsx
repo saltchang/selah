@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react";
 import { cleaned } from "@selah/core/domain/fields";
+import { searchFor } from "@selah/core/domain/search";
 import type { RelatedWork } from "@selah/core/domain/link";
 import { Button } from "@selah/ui/Button";
 import { Link } from "@selah/ui/Link";
@@ -87,7 +88,7 @@ function WorkPicker({
   // shortcut: lists only the first page of the results, load more pages when a member cannot narrow the search enough.
   const { data, error, isLoading } = useQuery({
     queryKey: [...searchKey, "picker", text],
-    queryFn: () => loaded(search(text, null)),
+    queryFn: () => loaded(search(searchFor(text), null)),
     enabled: isOpen && text !== "",
   });
   const works = (data?.items ?? [])

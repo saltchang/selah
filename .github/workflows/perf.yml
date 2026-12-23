@@ -63,7 +63,9 @@ jobs:
           echo "SELAH_REQUIRE_MFA=$SELAH_REQUIRE_MFA" >> "$GITHUB_ENV"
           docker compose --file deploy/compose.yaml --file deploy/perf/compose.yaml up --detach --no-build --wait
       - name: Fill the library up to its scale limits
-        run: docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username postgres --dbname selah < deploy/seed.sql
+        run: |
+          cat deploy/seed.sql deploy/perf/seed.sql |
+            docker compose --file deploy/compose.yaml exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username postgres --dbname selah
       - name: Check the resource usage
         run: deploy/perf/resources.sh
       - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0

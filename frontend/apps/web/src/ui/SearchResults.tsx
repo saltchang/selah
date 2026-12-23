@@ -3,9 +3,13 @@ import type { Theme } from "@selah/core/domain/link";
 import type { SearchPage } from "@selah/core/application/search";
 import type { PersonSummary } from "@selah/core/domain/person";
 import {
+  canSearch,
+  countFilters,
   countNamed,
+  noFilters,
   versionsByLanguage,
   type SearchHit,
+  type SearchQuery,
   type VersionHit,
 } from "@selah/core/domain/search";
 import { Badge } from "@selah/ui/Badge";
@@ -24,11 +28,16 @@ import { Thumbnail } from "@selah/ui/Thumbnail";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { reasonOf } from "./errors";
+import { focusHeading } from "./focusHeading";
 import { linkLabels } from "./linkLabels";
+import { MusicWorkActions } from "./MusicWork";
+import type { LibraryActions } from "./MusicWorkList";
 import { PageTitle } from "./PageTitle";
-import { loaded, searchKey, type SearchLibrary } from "./queries";
+import { loaded, searchKey } from "./queries";
 import { inPanel } from "./recordLink";
+import { ResultTypes, SearchFilters } from "./SearchFilters";
 import { SearchForm } from "./SearchForm";
+import { paramsOf } from "./searchParams";
 import { ThemeLink } from "./Themes";
 import { VersionRow } from "./VersionList";
 import { languageName, versionLabels } from "./versionLabels";
@@ -50,6 +59,18 @@ const messages = {
     message:
       "Try other words of the title or the lyrics, a number, a name, a theme or a book of the Bible.",
   },
+  noMatch: /*i18n*/ {
+    id: "search.noMatch",
+    message: "Nothing matches these filters",
+  },
+  noMatchHint: /*i18n*/ {
+    id: "search.noMatchHint",
+    message: "Remove some filters, or clear them all.",
+  },
+  clearFilters: /*i18n*/ {
+    id: "search.clearFilters",
+    message: "Clear all filters",
+  },
   people: /*i18n*/ { id: "search.people", message: "People" },
   noLanguage: /*i18n*/ {
     id: "search.noLanguage",
@@ -61,11 +82,11 @@ const messages = {
 function LanguageGroup({
   language,
   versions,
-  text,
+  query,
 }: Readonly<{
   language: string | null;
   versions: readonly VersionHit[];
-  text: string;
+  query: SearchQuery;
 }>) {
   const { _, i18n } = useLingui();
   return (
@@ -82,7 +103,7 @@ function LanguageGroup({
               key={version.id}
               // The header above names the language.
               version={{ ...version, language: null }}
-              link={inPanel(1, { q: text })}
+              link={inPanel(1, paramsOf(query))}
             >
               {version.lyricsExcerpt === null ? null : (
                 <p className="flex flex-wrap items-baseline gap-2 text-fs-sm text-ink-soft">
@@ -91,7 +112,7 @@ function LanguageGroup({
                     <Highlight
                       text={version.lyricsExcerpt}
                       // The excerpt has one space for each run of spaces.
-                      match={text.replace(/\s+/gu, " ")}
+                      match={query.text.replace(/\s+/gu, " ")}
                     />
                   </span>
                 </p>
@@ -104,17 +125,21 @@ function LanguageGroup({
   );
 }
 
+type Searched = Readonly<{ query: SearchQuery; library: LibraryActions }>;
+
 function Hit({
   hit: { work, versions },
-  text,
-}: Readonly<{ hit: SearchHit; text: string }>) {
+  query,
+  library,
+}: Readonly<{ hit: SearchHit }> & Searched) {
+  const { text, filters } = query;
   return (
     <Card padding="none">
       <div className="flex flex-col gap-1 p-5">
         <h2 className="text-fs-xl wrap-anywhere text-ink">
           <Link
             href={`/works/${work.id}`}
-            routerOptions={inPanel(1, { q: text })}
+            routerOptions={inPanel(1, paramsOf(query))}
           >
             <Highlight text={work.title} match={text} />
           </Link>
@@ -124,10 +149,19 @@ function Hit({
             <Highlight text={work.subtitle} match={text} />
           </p>
         )}
+        {filters.themes.length === 0 ? null : (
+          <div className="pt-2">
+            <MusicWorkActions
+              work={work}
+              scoreFiles={library.scoreFiles}
+              offline={library.offline}
+            />
+          </div>
+        )}
       </div>
       <div>
         {versionsByLanguage(versions).map((group) => (
-          <LanguageGroup key={group.language} {...group} text={text} />
+          <LanguageGroup key={group.language} {...group} query={query} />
         ))}
       </div>
     </Card>
@@ -136,8 +170,8 @@ function Hit({
 
 function FoundPeople({
   people,
-  text,
-}: Readonly<{ people: readonly PersonSummary[]; text: string }>) {
+  query,
+}: Readonly<{ people: readonly PersonSummary[]; query: SearchQuery }>) {
   const { _ } = useLingui();
   return (
     <section aria-label={_(messages.people)} className="flex flex-col gap-3">
@@ -156,9 +190,9 @@ function FoundPeople({
             <span className="min-w-0 flex-1 wrap-anywhere">
               <Link
                 href={`/people/${id}`}
-                routerOptions={inPanel(1, { q: text })}
+                routerOptions={inPanel(1, paramsOf(query))}
               >
-                <Highlight text={name} match={text} />
+                <Highlight text={name} match={query.text} />
               </Link>
             </span>
           </li>
@@ -203,58 +237,90 @@ function ThemeHits({ themes }: Readonly<{ themes: readonly Theme[] }>) {
 
 function HitList({
   hits,
-  text,
-}: Readonly<{ hits: readonly SearchHit[]; text: string }>) {
+  ...searched
+}: Readonly<{ hits: readonly SearchHit[] }> & Searched) {
   if (hits.length === 0) return null;
   return (
     <ul className="flex flex-col gap-4">
       {hits.map((hit) => (
         <li key={hit.work.id}>
-          <Hit hit={hit} text={text} />
+          <Hit hit={hit} {...searched} />
         </li>
       ))}
     </ul>
   );
 }
 
+type ChangeFilters = Readonly<{
+  /** Shows the results of the text with other filters or another type. */
+  onFilter: (query: SearchQuery) => void;
+}>;
+
+function Nothing({
+  query,
+  onFilter,
+}: Readonly<{ query: SearchQuery }> & ChangeFilters) {
+  const { _ } = useLingui();
+  const { text, type, filters } = query;
+  return type === null && countFilters(filters) === 0 ? (
+    <StateView
+      state="empty"
+      variant="page"
+      title={_({ ...messages.empty, values: { text } })}
+      description={_(messages.emptyHint)}
+    />
+  ) : (
+    <StateView
+      state="empty"
+      variant="page"
+      title={_(messages.noMatch)}
+      description={_(messages.noMatchHint)}
+      action={
+        <Button
+          onPress={() => {
+            // The button goes away with the filters.
+            focusHeading();
+            onFilter({ text, type: null, filters: noFilters });
+          }}
+        >
+          {_(messages.clearFilters)}
+        </Button>
+      }
+    />
+  );
+}
+
 function Found({
   pages,
-  text,
-}: Readonly<{ pages: readonly SearchPage[]; text: string }>) {
-  const { _ } = useLingui();
+  query,
+  library,
+  onFilter,
+}: Readonly<{ pages: readonly SearchPage[] }> & Searched & ChangeFilters) {
   const themes = pages.flatMap((page) => page.themes);
   const people = pages.flatMap((page) => page.people);
   const hits = pages.flatMap((page) => page.items);
   if (themes.length === 0 && people.length === 0 && hits.length === 0)
-    return (
-      <StateView
-        state="empty"
-        variant="page"
-        title={_({ ...messages.empty, values: { text } })}
-        description={_(messages.emptyHint)}
-      />
-    );
+    return <Nothing query={query} onFilter={onFilter} />;
   // Only the first page sets the place of the people, so they do not move when the next page loads.
-  const named = countNamed(pages[0]?.items ?? [], text);
+  const named = countNamed(pages[0]?.items ?? [], query.text);
   return (
     <>
       {themes.length === 0 ? null : <ThemeHits themes={themes} />}
-      <HitList hits={hits.slice(0, named)} text={text} />
-      {people.length === 0 ? null : <FoundPeople people={people} text={text} />}
-      <HitList hits={hits.slice(named)} text={text} />
+      <HitList hits={hits.slice(0, named)} query={query} library={library} />
+      {people.length === 0 ? null : (
+        <FoundPeople people={people} query={query} />
+      )}
+      <HitList hits={hits.slice(named)} query={query} library={library} />
     </>
   );
 }
 
-function Hits({
-  text,
-  search,
-}: Readonly<{ text: string; search: SearchLibrary }>) {
+function Hits({ query: sought, library, onFilter }: Searched & ChangeFilters) {
   const { _ } = useLingui();
   const query = useInfiniteQuery({
-    queryKey: [...searchKey, text],
+    queryKey: [...searchKey, sought],
     queryFn: ({ pageParam }: Readonly<{ pageParam: string | null }>) =>
-      loaded(search(text, pageParam)),
+      loaded(library.search(sought, pageParam)),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });
@@ -267,7 +333,14 @@ function Hits({
       {query.isLoading && (
         <StateView state="loading" title={_(messages.loading)} />
       )}
-      {query.data && <Found pages={query.data.pages} text={text} />}
+      {query.data && (
+        <Found
+          pages={query.data.pages}
+          query={sought}
+          library={library}
+          onFilter={onFilter}
+        />
+      )}
       {query.isFetchingNextPage && (
         <StateView
           state="loading"
@@ -295,26 +368,43 @@ function Hits({
   );
 }
 
-/** The results of a search, or only the search box when `text` is empty. */
+/** The results of a search, or only the search box and the filters without anything to search for. */
 export default function SearchResults({
-  text,
-  search,
+  query,
+  library,
   onSearch,
-}: Readonly<{
-  text: string;
-  search: SearchLibrary;
-  onSearch: (text: string) => void;
-}>) {
+  onFilter,
+}: Readonly<{ onSearch: (query: SearchQuery) => void }> &
+  Searched &
+  ChangeFilters) {
   const { _ } = useLingui();
+  const { text, type, filters } = query;
   return (
     <>
-      <SearchForm key={text} text={text} onSearch={onSearch} />
+      <SearchForm
+        key={text}
+        text={text}
+        onSearch={(typed) => onSearch({ ...query, text: typed })}
+      />
       <PageTitle>
         {text === ""
           ? _(messages.title)
           : _({ ...messages.results, values: { text } })}
       </PageTitle>
-      {text === "" ? null : <Hits text={text} search={search} />}
+      {text === "" ? null : (
+        <ResultTypes
+          type={type}
+          onChange={(picked) => onFilter({ ...query, type: picked })}
+        />
+      )}
+      <SearchFilters
+        load={library.searchFilters}
+        filters={filters}
+        onChange={(changed) => onFilter({ ...query, filters: changed })}
+      />
+      {canSearch(query) && (
+        <Hits query={query} library={library} onFilter={onFilter} />
+      )}
     </>
   );
 }
