@@ -3834,6 +3834,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthenticated"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "408": {
             "$ref": "#/components/responses/Timeout"
           },

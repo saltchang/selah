@@ -84,6 +84,8 @@ paths:
                 $ref: "#/components/schemas/SuggestionList"
         "401":
           $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
