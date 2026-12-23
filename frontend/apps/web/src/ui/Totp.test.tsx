@@ -250,6 +250,24 @@ test("signs in with a recovery code and shows how many are left", async () => {
   await title("Music works");
 });
 
+test("shows how many recovery codes are left after one in the TOTP code field (#123)", async () => {
+  await show({ path: "/#totp", guest: true });
+  await enter(/^TOTP code/u, codes[0] ?? "");
+  await press("Finish signing in");
+
+  await title("You are signed in");
+  expect(screen.getByRole("status").textContent).toBe("Recovery codes left: 8");
+});
+
+test("does not say that a recovery code was used after a TOTP code in its field (#123)", async () => {
+  await show({ path: "/#totp", guest: true });
+  await press("Use a recovery code");
+  await enter(/^Recovery code/u, "123-456");
+  await press("Finish signing in");
+
+  await title("Music works");
+});
+
 test("says that a recovery code is wrong, and goes back to the TOTP code", async () => {
   await show({
     path: "/#totp",

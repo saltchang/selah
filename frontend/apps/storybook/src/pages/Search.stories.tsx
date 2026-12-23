@@ -66,13 +66,12 @@ const finds =
 const unreachable: LibraryActions["search"] = () =>
   Promise.resolve({ ok: false, error: { kind: "unavailable" } });
 
-const library: Omit<LibraryActions, "search"> = {
+const library: Omit<LibraryActions, "search" | "role"> = {
   list: fails,
   get: fails,
   create: fails,
   update: fails,
   version: { get: fails, update: fails },
-  role: () => Promise.resolve({ ok: true, value: "editor" }),
   scoreFiles: { versions: fails, upload: null, read: fails },
   offline: {
     save: succeeds,
@@ -81,13 +80,20 @@ const library: Omit<LibraryActions, "search"> = {
   },
 };
 
-type SearchPageProps = Readonly<{ search: LibraryActions["search"] }>;
+type SearchPageProps = Readonly<{
+  search: LibraryActions["search"];
+  role?: "administrator" | "editor";
+}>;
 
 /** The client at the URL of a search, with its own frame and routes. */
-function SearchPage({ search }: SearchPageProps) {
+function SearchPage({ search, role = "editor" }: SearchPageProps) {
   const [router] = useState(() =>
     clientRouter({
-      library: { ...library, search },
+      library: {
+        ...library,
+        search,
+        role: () => Promise.resolve({ ok: true, value: role }),
+      },
       totp,
       membership,
       signOut: succeeds,
@@ -123,6 +129,17 @@ const showsRetry: Story["play"] = async () => {
 };
 
 export const Default: Story = {};
+/** The top bar with the most links. Issue #123: it was wider than a page of 320 px in English. */
+export const Administrator: Story = {
+  args: { role: "administrator" },
+  play: async () => {
+    await screen.findByRole("link", { name: /^(後台|Administration)$/u });
+  },
+};
+export const AdministratorEnglish: Story = {
+  ...Administrator,
+  globals: { locale: "en" },
+};
 export const Loading: Story = {
   args: { search: () => new Promise(() => {}) },
   play: async () => {

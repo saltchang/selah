@@ -131,6 +131,10 @@ test("signs in with a recovery code once and shows how many are left", async ({
 
   await enter();
   await expect(page.getByRole("alert")).toHaveText(wrongRecoveryCode);
+
+  await page.getByRole("button", { name: "使用 TOTP 碼" }).click();
+  await enterCode(page, recoveryCodes[3] ?? "");
+  await expect(page.getByRole("status")).toHaveText("剩下的復原碼：8 個");
 });
 
 test("replaces the recovery codes and disables TOTP, each after a code", async ({
