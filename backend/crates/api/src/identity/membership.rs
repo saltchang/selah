@@ -117,6 +117,16 @@ pub async fn members(
     Ok(Json(MemberPage { items, next_cursor }))
 }
 
+pub async fn reset_mfa(
+    State(state): State<Arc<AppState>>,
+    Extension(actor): Extension<Actor>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, Problem> {
+    let member = Uuid::parse_str(&id).map_err(|_| Problem::not_found())?;
+    state.membership.reset_mfa(&actor, MemberId::new(member)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn invitations(
     State(state): State<Arc<AppState>>,
     Extension(actor): Extension<Actor>,

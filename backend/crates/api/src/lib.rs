@@ -197,6 +197,7 @@ fn passkey_settings() -> Router<Arc<AppState>> {
 fn member_administration() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/v1/members", get(membership::members))
+        .route("/api/v1/members/{id}/mfa-reset", post(membership::reset_mfa))
         .route(
             "/api/v1/invitations",
             get(membership::invitations).post(membership::invite),

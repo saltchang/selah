@@ -1,4 +1,5 @@
 use application::error::AppError;
+use application::identity::membership::MemberStore;
 use application::identity::passkey::{OtherSignIns, PasskeyCredential, PasskeyStore, Removal};
 use application::identity::{FirstFactor, IdentityStore, Proof, SignInLinkStore, TotpStore};
 use domain::audit::AuditAction;
@@ -7,6 +8,7 @@ use domain::shared::{MemberId, PasskeyId, Role, SignInAttemptId};
 use sqlx::PgPool;
 
 use super::PgIdentityStore;
+use super::membership::PgMemberStore;
 use super::tests::{MINUTE, NOW, actions, email, event, link, with_link};
 
 const SEALED: [u8; 61] = [7; 61];
@@ -186,4 +188,60 @@ async fn removing_both_mfa_at_the_same_time_leaves_one(pool: PgPool) {
         outcome == (Removal::Removed, Err(AppError::LastMfa)) || outcome == (Removal::LastMfa, Ok(true)),
         "{outcome:?}"
     );
+}
+
+#[sqlx::test]
+async fn a_reset_removes_all_mfa_and_every_session_of_the_member(pool: PgPool) {
+    let (store, member) = with_role(&pool, Role::Editor).await;
+    let administrator = sqlx::query_scalar(
+        "INSERT INTO member (email, role) VALUES ('admin@example.org', 'administrator') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let administrator = MemberId::new(administrator);
+    for (member, token) in [(administrator, 2), (member, 3), (member, 4)] {
+        sign_in(&store, member, link(token)).await.unwrap();
+    }
+    register(&store, administrator, 8).await;
+    register(&store, member, 7).await;
+    enable_totp(&store, member).await;
+    assert_eq!(sign_in(&store, member, link(5)).await, Ok(FirstFactor::NeedsCode));
+
+    let members = PgMemberStore::new(pool.clone());
+    let reset = event(administrator, AuditAction::MfaReset, NOW);
+    assert_eq!(members.reset_mfa(member, reset).await, Ok(true));
+
+    let status = store.status(member).await.unwrap();
+    assert_eq!((status.enabled, status.recovery_codes_left), (false, 0));
+    assert_eq!(store.passkeys(member).await.unwrap().len(), 0);
+    for token in [3, 4, 5] {
+        assert_eq!(needs_mfa(&store, link(token)).await, None);
+    }
+    assert_eq!(
+        needs_mfa(&store, link(2)).await,
+        Some(false),
+        "the administrator stays signed in"
+    );
+    assert_eq!(store.passkeys(administrator).await.unwrap().len(), 1);
+    let (actor, target): (uuid::Uuid, uuid::Uuid) =
+        sqlx::query_as("SELECT member_id, target_id FROM audit_event WHERE action = 'mfa.reset'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!((actor, target), (administrator.as_uuid(), member.as_uuid()));
+
+    assert_eq!(sign_in(&store, member, link(6)).await, Ok(FirstFactor::SignedIn));
+    assert_eq!(needs_mfa(&store, link(6)).await, Some(true));
+}
+
+#[sqlx::test]
+async fn a_reset_of_an_unknown_member_changes_nothing(pool: PgPool) {
+    let (_, administrator) = with_role(&pool, Role::Administrator).await;
+    let before = actions(&pool).await;
+    let reset = event(administrator, AuditAction::MfaReset, NOW);
+    let unknown = MemberId::new(uuid::Uuid::from_u128(9));
+    let members = PgMemberStore::new(pool.clone());
+    assert_eq!(members.reset_mfa(unknown, reset).await, Ok(false));
+    assert_eq!(actions(&pool).await, before);
 }

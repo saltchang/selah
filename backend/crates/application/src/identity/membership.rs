@@ -35,10 +35,14 @@ pub enum InvitationClaim<'a> {
 /// invitation whose stored status is `pending`.
 ///
 /// Each method that takes an event writes it to the activity log in the same transaction as its change, with the
-/// invitation as the event's target, and changes nothing when it does not find the invitation it needs.
+/// invitation or the member it changes as the event's target, and changes nothing when it does not find that
+/// invitation or member.
 pub trait MemberStore: Send + Sync {
     /// Up to `count` members in ID order, starting after the member `after`.
     fn members(&self, after: Option<MemberId>, count: usize) -> PortFuture<'_, Vec<Member>>;
+    /// Removes the member's TOTP, recovery codes and passkeys, and deletes the member's sessions. A client that uses a
+    /// deleted session keeps its offline storage.
+    fn reset_mfa(&self, member: MemberId, event: AuditEvent) -> PortFuture<'_, bool>;
     /// Up to `count` invitations, the newest first, starting after the invitation `after`.
     fn invitations(&self, after: Option<InvitationId>, count: usize) -> PortFuture<'_, Vec<Invitation>>;
     /// Stores an invitation without a link. Revokes the email's `pending` invitation, with an event of its own. When
@@ -138,6 +142,21 @@ impl Membership {
             })
             .collect();
         Ok(Page::from_lookahead(visible, request.limit))
+    }
+
+    /// Removes the MFA of another member and ends the member's sessions, so the member signs in another way and sets up
+    /// MFA again. An administrator cannot reset their own MFA, because that would skip the proof that disabling TOTP
+    /// asks for.
+    ///
+    /// # Errors
+    ///
+    /// Returns `AppError::Forbidden` when the actor is not an administrator or is the member, `AppError::NotFound` when
+    /// no member has the ID, or the store's error.
+    pub async fn reset_mfa(&self, actor: &Actor, member: MemberId) -> Result<(), AppError> {
+        let is_allowed = may_administer_members(actor) && actor.member != member;
+        is_allowed.then_some(()).ok_or(AppError::Forbidden)?;
+        let event = self.event_of(actor, AuditAction::MfaReset);
+        found(self.store.reset_mfa(member, event).await?)
     }
 
     /// Lists invitations, the newest first.

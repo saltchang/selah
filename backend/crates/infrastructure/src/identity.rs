@@ -73,19 +73,9 @@ impl PgIdentityStore {
         event: AuditEvent,
     ) -> Result<(), sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
-        totp::remove_totp(&mut transaction, member).await?;
+        remove_mfa_and_sessions(&mut transaction, member).await?;
         let member = member.as_uuid();
         sqlx::query!("UPDATE member SET password_hash = NULL WHERE id = $1", member)
-            .execute(&mut *transaction)
-            .await?;
-        // Before the sessions, so this waits for a sign-in with a passkey and then deletes its session.
-        sqlx::query!("DELETE FROM passkey WHERE member_id = $1", member)
-            .execute(&mut *transaction)
-            .await?;
-        sqlx::query!("DELETE FROM session WHERE member_id = $1", member)
-            .execute(&mut *transaction)
-            .await?;
-        sqlx::query!("DELETE FROM app_authorization WHERE member_id = $1", member)
             .execute(&mut *transaction)
             .await?;
         sqlx::query!("DELETE FROM external_identity WHERE member_id = $1", member)
@@ -418,16 +408,38 @@ fn provider_of(name: &str) -> Option<Provider> {
     (name == Provider::Google.as_str()).then_some(Provider::Google)
 }
 
-/// Locks the member until the end of the transaction. This lock mode lets a sign-in, whose session refers to the member,
-/// go on.
-async fn lock_member(transaction: &mut sqlx::PgTransaction<'_>, member: MemberId) -> Result<(), sqlx::Error> {
-    sqlx::query!(
+/// Removes the member's TOTP, recovery codes, passkeys, sessions and unfinished sign-ins, and tells whether the member
+/// exists. A client of a deleted session keeps its offline storage, unlike a client of a revoked one.
+async fn remove_mfa_and_sessions(
+    transaction: &mut sqlx::PgTransaction<'_>,
+    member: MemberId,
+) -> Result<bool, sqlx::Error> {
+    totp::remove_totp(transaction, member).await?;
+    let is_found = lock_member(transaction, member).await?;
+    let member = member.as_uuid();
+    // Before the sessions, so this waits for a sign-in with a passkey and then deletes its session.
+    sqlx::query!("DELETE FROM passkey WHERE member_id = $1", member)
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query!("DELETE FROM session WHERE member_id = $1", member)
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query!("DELETE FROM app_authorization WHERE member_id = $1", member)
+        .execute(&mut **transaction)
+        .await?;
+    Ok(is_found)
+}
+
+/// Locks the member until the end of the transaction, and tells whether the member exists. This lock mode lets a
+/// sign-in, whose session refers to the member, go on.
+async fn lock_member(transaction: &mut sqlx::PgTransaction<'_>, member: MemberId) -> Result<bool, sqlx::Error> {
+    let locked = sqlx::query!(
         "SELECT id FROM member WHERE id = $1 FOR NO KEY UPDATE",
         member.as_uuid()
     )
     .fetch_optional(&mut **transaction)
     .await?;
-    Ok(())
+    Ok(locked.is_some())
 }
 
 async fn insert_pending_sign_in(

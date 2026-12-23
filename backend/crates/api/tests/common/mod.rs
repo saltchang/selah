@@ -115,6 +115,8 @@ pub struct Members {
 }
 
 const MEMBER: MemberId = MemberId::new(Uuid::from_u128(1));
+/// A member whose MFA an administrator can reset.
+const OTHER_MEMBER: MemberId = MemberId::new(Uuid::from_u128(2));
 
 impl Members {
     /// The numbers of Google sign-in attempts and of sign-in link attempts that the use cases started.
@@ -644,6 +646,10 @@ impl MemberStore for Members {
         };
         let is_listed = after.is_none_or(|after| after < MEMBER);
         self.respond(move |_| [member].into_iter().filter(|_| is_listed).take(count).collect())
+    }
+
+    fn reset_mfa(&self, member: MemberId, _: AuditEvent) -> PortFuture<'_, bool> {
+        self.respond(move |_| member == OTHER_MEMBER)
     }
 
     fn invitations(&self, after: Option<InvitationId>, count: usize) -> PortFuture<'_, Vec<Invitation>> {
