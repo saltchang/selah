@@ -36,7 +36,7 @@ use domain::library::{
     ScriptureBook, ScripturePassage, ScriptureReference, Theme, ThemeName, Version, VersionDetails, VersionKind,
     WorkTitle,
 };
-use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
+use domain::search::{LyricsHit, PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
 use domain::shared::{
     Actor, InvitationId, Locale, MemberId, MusicWorkId, PersonId, Role, ScoreFileId, ScriptureReferenceId,
     SignInAttemptId, ThemeId, VersionId,
@@ -977,6 +977,17 @@ impl SearchRepository for Found {
             name: "John Newton".to_owned(),
         };
         Box::pin(async { Ok(vec![person]) })
+    }
+
+    fn lyrics<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<LyricsHit>> {
+        let lyrics = LyricsHit {
+            version: VERSION,
+            title: "Work 1".to_owned(),
+            catalog_number: 7,
+            language: Some("zh-Hant".to_owned()),
+            excerpt: "…清晨的光".to_owned(),
+        };
+        Box::pin(async { Ok(vec![lyrics]) })
     }
 }
 

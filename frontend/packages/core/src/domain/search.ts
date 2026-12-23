@@ -1,4 +1,6 @@
 import type { MusicWork } from "./library";
+import type { Theme } from "./link";
+import type { PersonSummary } from "./person";
 import type { Version } from "./version";
 
 export type VersionHit = Readonly<
@@ -12,6 +14,26 @@ export type VersionHit = Readonly<
 export interface SearchHit {
   readonly work: Readonly<Pick<MusicWork, "id" | "title" | "subtitle">>;
   readonly versions: readonly VersionHit[];
+}
+
+/** What the search box suggests for a text: the first matches of each kind. */
+export interface Suggested {
+  readonly works: readonly Readonly<
+    Pick<MusicWork, "id" | "title" | "subtitle"> & {
+      /** The catalog number that matches, or `null` when the title or the subtitle matches. */
+      catalogNumber: number | null;
+    }
+  >[];
+  readonly people: readonly PersonSummary[];
+  readonly themes: readonly Theme[];
+  readonly lyrics: readonly Readonly<
+    Pick<Version, "catalogNumber" | "language"> & {
+      versionId: string;
+      /** The title of the version's music work. */
+      title: string;
+      excerpt: string;
+    }
+  >[];
 }
 
 const searchTextMaxCharacters = 200;

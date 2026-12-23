@@ -108,6 +108,8 @@ paths:
     $ref: person.yaml#/paths/person-credits
   /api/v1/search:
     $ref: search.yaml#/paths/search
+  /api/v1/search/suggestions:
+    $ref: search.yaml#/paths/suggestions
 components:
   securitySchemes:
     session:

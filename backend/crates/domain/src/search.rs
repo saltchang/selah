@@ -55,6 +55,18 @@ pub struct VersionHit {
     pub lyrics_excerpt: Option<String>,
 }
 
+/// A version whose lyrics the text matches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LyricsHit {
+    pub version: VersionId,
+    /// The title of the version's music work.
+    pub title: String,
+    pub catalog_number: u32,
+    pub language: Option<String>,
+    /// The words around the text in the lyrics.
+    pub excerpt: String,
+}
+
 /// A theme whose name the text matches.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ThemeHit {

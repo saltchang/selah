@@ -33,6 +33,13 @@ type Page = Readonly<{
   next_cursor: string | null;
 }>;
 
+type Found = Readonly<{
+  music_works: readonly Readonly<Schemas["MusicWorkSuggestion"]>[];
+  people: readonly Readonly<Schemas["PersonItem"]>[];
+  themes: readonly Readonly<Schemas["Theme"]>[];
+  lyrics: readonly Readonly<Schemas["LyricsSuggestion"]>[];
+}>;
+
 export const searchReader = (baseUrl: string, fetch?: Fetch): SearchReader => {
   const client = createApiClient(baseUrl, fetch);
   return {
@@ -49,6 +56,29 @@ export const searchReader = (baseUrl: string, fetch?: Fetch): SearchReader => {
           people: (page.people ?? []).map(toPersonSummary),
           items: page.items.map(toHit),
           nextCursor: page.next_cursor,
+        }),
+      ),
+    suggest: (text) =>
+      answered(
+        client.GET("/api/v1/search/suggestions", {
+          params: { query: { q: text } },
+        }),
+        (found: Found) => ({
+          works: found.music_works.map((work) => ({
+            id: work.id,
+            title: work.title,
+            subtitle: work.subtitle,
+            catalogNumber: work.catalog_number,
+          })),
+          people: found.people.map(toPersonSummary),
+          themes: found.themes,
+          lyrics: found.lyrics.map((version) => ({
+            versionId: version.version_id,
+            title: version.title,
+            catalogNumber: version.catalog_number,
+            language: version.language,
+            excerpt: version.lyrics_excerpt,
+          })),
         }),
       ),
   };

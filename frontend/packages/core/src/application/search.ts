@@ -1,6 +1,6 @@
 import type { Theme } from "../domain/link";
 import type { PersonSummary } from "../domain/person";
-import type { SearchHit } from "../domain/search";
+import type { SearchHit, Suggested } from "../domain/search";
 import type { Page } from "./library";
 import type { Result } from "./result";
 
@@ -16,9 +16,15 @@ export interface SearchReader {
     text: string,
     cursor: string | null,
   ) => Promise<Result<SearchPage>>;
+  readonly suggest: (text: string) => Promise<Result<Suggested>>;
 }
 
 export const searchLibrary =
   (reader: SearchReader) =>
   (text: string, cursor: string | null): Promise<Result<SearchPage>> =>
     reader.search(text, cursor);
+
+export const suggestMatches =
+  (reader: SearchReader) =>
+  (text: string): Promise<Result<Suggested>> =>
+    reader.suggest(text);

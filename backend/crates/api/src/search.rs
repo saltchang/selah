@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
+use application::search::{Suggestions, WorkSuggestion};
 use axum::Json;
 use axum::extract::{Query, State};
-use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
+use domain::search::{LyricsHit, PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
 use domain::shared::MusicWorkId;
 use serde::Serialize;
 use uuid::Uuid;
@@ -11,7 +12,7 @@ use crate::AppState;
 use crate::link::ThemeItem;
 use crate::person::PersonItem;
 use crate::problem::Problem;
-use crate::request::{keyed_page_request, single};
+use crate::request::{keyed_page_request, only_text, single};
 
 #[derive(Serialize)]
 pub struct SearchPage {
@@ -108,6 +109,74 @@ pub async fn search(
         items,
         next_cursor,
     }))
+}
+
+#[derive(Serialize)]
+pub struct SuggestionList {
+    music_works: Vec<WorkSuggestionItem>,
+    people: Vec<PersonItem>,
+    themes: Vec<ThemeItem>,
+    lyrics: Vec<LyricsSuggestionItem>,
+}
+
+#[derive(Serialize)]
+pub struct WorkSuggestionItem {
+    id: Uuid,
+    title: String,
+    subtitle: Option<String>,
+    catalog_number: Option<u32>,
+}
+
+#[derive(Serialize)]
+pub struct LyricsSuggestionItem {
+    version_id: Uuid,
+    title: String,
+    catalog_number: u32,
+    language: Option<String>,
+    lyrics_excerpt: String,
+}
+
+impl From<WorkSuggestion> for WorkSuggestionItem {
+    fn from(work: WorkSuggestion) -> Self {
+        Self {
+            id: work.id.as_uuid(),
+            title: work.title,
+            subtitle: work.subtitle,
+            catalog_number: work.catalog_number,
+        }
+    }
+}
+
+impl From<LyricsHit> for LyricsSuggestionItem {
+    fn from(lyrics: LyricsHit) -> Self {
+        Self {
+            version_id: lyrics.version.as_uuid(),
+            title: lyrics.title,
+            catalog_number: lyrics.catalog_number,
+            language: lyrics.language,
+            lyrics_excerpt: lyrics.excerpt,
+        }
+    }
+}
+
+impl From<Suggestions> for SuggestionList {
+    fn from(suggestions: Suggestions) -> Self {
+        Self {
+            music_works: suggestions.works.into_iter().map(WorkSuggestionItem::from).collect(),
+            people: suggestions.people.into_iter().map(PersonItem::from).collect(),
+            themes: suggestions.themes.into_iter().map(ThemeItem::from).collect(),
+            lyrics: suggestions.lyrics.into_iter().map(LyricsSuggestionItem::from).collect(),
+        }
+    }
+}
+
+pub async fn suggest(
+    State(state): State<Arc<AppState>>,
+    Query(parameters): Query<Vec<(String, String)>>,
+) -> Result<Json<SuggestionList>, Problem> {
+    let text = only_text(parameters, SearchText::parse)?;
+    let suggestions = application::search::suggest(state.search.as_ref(), &text).await?;
+    Ok(Json(suggestions.into()))
 }
 
 fn cursor(key: SearchKey) -> String {

@@ -1,6 +1,6 @@
 use application::error::{AppError, PortFuture};
 use application::search::SearchRepository;
-use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
+use domain::search::{LyricsHit, PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
 use domain::shared::{MusicWorkId, PersonId, ThemeId, VersionId};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -149,6 +149,44 @@ impl PgSearchRepository {
         });
         Ok(people.collect())
     }
+
+    async fn matching_lyrics(&self, text: &SearchText, count: usize) -> Result<Vec<LyricsHit>, AppError> {
+        let rows = sqlx::query!(
+            r#"
+            WITH hit AS (
+                SELECT d.version_id, d.music_work_id, d.lyrics, v.catalog_number, v.language
+                FROM search_document d
+                JOIN version v ON v.id = d.version_id
+                WHERE search_tokens(d.lyrics) @@ search_query($1)
+                    AND strpos(lower(d.lyrics), lower(single_spaced($1))) > 0
+                ORDER BY d.music_work_id, v.catalog_number
+                LIMIT $2
+            )
+            SELECT hit.version_id AS "version_id!", w.title, hit.catalog_number, hit.language,
+                CASE WHEN first > 1 THEN '…' ELSE '' END || substr(lyrics, first, past - first)
+                    || CASE WHEN past <= length(lyrics) THEN '…' ELSE '' END AS "excerpt!"
+            FROM hit
+            JOIN music_work w ON w.id = hit.music_work_id,
+                LATERAL (SELECT single_spaced($1) AS phrase) AS spaced,
+                LATERAL (SELECT strpos(lower(lyrics), lower(phrase)) AS place) AS found,
+                LATERAL (SELECT greatest(place - $3::integer, 1) AS first, place + length(phrase) + $3 AS past) AS part
+            ORDER BY hit.music_work_id, hit.catalog_number
+            "#,
+            text.as_str(),
+            limit(count)?,
+            EXCERPT_MARGIN_CHARS,
+        )
+        .fetch_all(&self.pool)
+        .await;
+        let lyrics = port(rows)?.into_iter().map(|row| LyricsHit {
+            version: VersionId::new(row.version_id),
+            title: row.title,
+            catalog_number: row.catalog_number.unsigned_abs(),
+            language: row.language,
+            excerpt: row.excerpt,
+        });
+        Ok(lyrics.collect())
+    }
 }
 
 /// The hit of the rows of one music work.
@@ -193,6 +231,10 @@ impl SearchRepository for PgSearchRepository {
 
     fn people<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<PersonHit>> {
         Box::pin(self.find_people(text, count))
+    }
+
+    fn lyrics<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<LyricsHit>> {
+        Box::pin(self.matching_lyrics(text, count))
     }
 }
 

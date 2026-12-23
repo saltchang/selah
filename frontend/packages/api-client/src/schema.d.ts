@@ -1020,6 +1020,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest matches while a member types
+         * @description Returns the first matches of each kind for the text in a search box. `q` matches as it does in `search`, and each kind is in the order of the search results. It suggests a music work only when its title, its subtitle or a catalog number matches.
+         */
+        get: operations["suggest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1465,6 +1485,33 @@ export interface components {
             items: components["schemas"]["SearchHit"][];
             /** @description The cursor of the next page, or `null` on the last page. */
             next_cursor: string | null;
+        };
+        MusicWorkSuggestion: {
+            /** Format: uuid */
+            id: string;
+            title: components["schemas"]["Title"];
+            subtitle: components["schemas"]["Subtitle"];
+            /** @description The catalog number of the music work that matches, or `null` when the title or the subtitle matches. */
+            catalog_number: components["schemas"]["CatalogNumber"] | null;
+        };
+        /** @description A version whose lyrics match. */
+        LyricsSuggestion: {
+            /** Format: uuid */
+            version_id: string;
+            /** @description The title of the version's music work. */
+            title: components["schemas"]["Title"];
+            catalog_number: components["schemas"]["CatalogNumber"];
+            language: components["schemas"]["Language"];
+            /** @description The lyrics around the first match on one line, with `…` where the excerpt cuts them. */
+            lyrics_excerpt: string;
+        };
+        SuggestionList: {
+            music_works: components["schemas"]["MusicWorkSuggestion"][];
+            /** @description The people whose name matches. */
+            people: components["schemas"]["PersonItem"][];
+            /** @description The themes whose name matches and that a music work has. */
+            themes: components["schemas"]["Theme"][];
+            lyrics: components["schemas"]["LyricsSuggestion"][];
         };
     };
     responses: {
@@ -3633,6 +3680,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    suggest: {
+        parameters: {
+            query: {
+                /** @description The text to search for. The server ignores the spaces around it. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionList"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

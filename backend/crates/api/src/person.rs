@@ -20,7 +20,7 @@ use crate::AppState;
 use crate::json::JsonBody;
 use crate::library::{field_change, if_match, parsed, required, with_etag};
 use crate::problem::{FieldError, Problem};
-use crate::request::{idempotency_key, keyed_page_request, nfc, single};
+use crate::request::{idempotency_key, keyed_page_request, nfc, only_text};
 use crate::score_file::uuid;
 
 /// The body of `createPerson`.
@@ -135,11 +135,7 @@ pub async fn list(
     State(state): State<Arc<AppState>>,
     Query(parameters): Query<Vec<(String, String)>>,
 ) -> Result<Json<List<PersonItem>>, Problem> {
-    let (texts, others): (Vec<_>, Vec<_>) = parameters.into_iter().partition(|(name, _)| name == "q");
-    if let Some((name, _)) = others.first() {
-        return Err(Problem::validation(vec![FieldError::unknown(name)]));
-    }
-    let text = single(&texts, "/q", PersonName::parse)?;
+    let text = only_text(parameters, PersonName::parse)?;
     let people = suggest_people(state.people.as_ref(), &text).await?;
     Ok(Json(List {
         items: people.into_iter().map(PersonItem::from).collect(),
