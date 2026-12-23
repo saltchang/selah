@@ -206,13 +206,19 @@ jobs:
           BASE_REF: origin/${{ github.base_ref || 'main' }}
         run: openapi/breaking.sh "$BASE_REF"
 
-  # Compares the stories of the PR head with those of the merge-base in one Playwright container:
+  # Compares a third of the stories of the PR head with those of the merge-base, so each job ends within its limit of
+  # 10 minutes when the PR affects every story. ui-check merges the results:
   # docs/architecture/conventions/git.md#ci-的檢查
-  ui-check:
+  ui-compare:
     needs: quick-check
     if: needs.quick-check.outputs.ui == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      # The other shards still save the screenshots of their base for the next run.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       options: --ipc=host
@@ -230,12 +236,14 @@ jobs:
         id: base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SHARD_INDEX: ${{ matrix.shard }}
           SCRIPTS: ${{ hashFiles('frontend/apps/storybook/playwright.config.ts', 'frontend/apps/storybook/visual/**', 'frontend/apps/storybook/scripts/screens.ts', 'frontend/apps/storybook/scripts/story.ts', 'frontend/apps/storybook/scripts/visual.ts') }}
         run: |
           sha=$(git merge-base "$BASE_SHA" HEAD)
-          image=$(sed -n 's|^ *image: mcr\.microsoft\.com/playwright:.*@sha256:\([0-9a-f]*\)$|\1|p' .github/workflows/ci.yml)
+          # Two different digests make this step fail, so ui-compare and ui-check always use the same image.
+          image=$(sed -n 's|^ *image: mcr\.microsoft\.com/playwright:.*@sha256:\([0-9a-f]*\)$|\1|p' .github/workflows/ci.yml | sort -u)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "prefix=ui-base-$sha-$image-$SCRIPTS" >> "$GITHUB_OUTPUT"
+          echo "prefix=ui-base-$sha-$image-$SCRIPTS-$SHARD_INDEX" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: frontend/apps/storybook/test-results/base
@@ -246,9 +254,50 @@ jobs:
         env:
           MERGE_BASE: ${{ steps.base.outputs.sha }}
           CACHE_PREFIX: ${{ steps.base.outputs.prefix }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: pnpm --filter storybook visual compare
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.visual.outputs.cache-key != ''
+        with:
+          path: frontend/apps/storybook/test-results/base
+          key: ${{ steps.visual.outputs.cache-key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-part-${{ matrix.shard }}
+          path: frontend/apps/storybook/test-results/parts
+          retention-days: 7
+
+  # Merges the results of ui-compare, and tests the Storybook of the PR head:
+  # docs/architecture/conventions/git.md#ci-的檢查
+  ui-check:
+    needs: [quick-check, ui-compare]
+    # A skipped required check counts as passed, so it also runs when ui-compare failed, and then fails.
+    if: ${{ !cancelled() && needs.quick-check.result == 'success' && needs.quick-check.outputs.ui == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The PR head, not the merge commit, as in ui-compare.
+          ref: ${{ github.event.pull_request.head.sha }}
+      # The container runs as root, and git refuses a repo that another user owns.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ui-part-*
+          merge-multiple: true
+          path: frontend/apps/storybook/test-results/parts
+      - name: Merge the results of the comparison
+        env:
           UI_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'ui-change') }}
-        run: pnpm --filter storybook visual
-      # Runs on the Storybook that the comparison built, also when the comparison found a change without its label.
+        run: pnpm --filter storybook visual merge
+      # Runs on the Storybook that the step before built, also when the comparison found a change without its label.
       - name: Test the page stories at each width and the Board
         id: board
         if: "!cancelled() && hashFiles('frontend/apps/storybook/storybook-static/index.json') != ''"
@@ -274,11 +323,6 @@ jobs:
         run: |
           apt-get update -qq && apt-get install -qq --no-install-recommends jq >/dev/null
           .github/ci/ui-report.sh section frontend/apps/storybook/test-results/ui-result.json >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always() && steps.visual.outputs.cache-key != ''
-        with:
-          path: frontend/apps/storybook/test-results/base
-          key: ${{ steps.visual.outputs.cache-key }}
       # ui-report.yml reads this artifact and writes the section to the PR body.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

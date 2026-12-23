@@ -3,13 +3,20 @@ import { screen } from "storybook/test";
 import { dark } from "./play";
 import { QrCode } from "./QrCode";
 import { expectMeasures } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: QrCode,
-  args: { value: "https://selah.example.org/", label: "QR code of the URL" },
+  args: {
+    value: "https://selah.example.org/",
+    label: text("網址的 QR code", "QR code of the URL"),
+  },
   play: async () => {
     await expectMeasures(
-      () => screen.getByRole("img", { name: "QR code of the URL" }),
+      () =>
+        screen.getByRole("img", {
+          name: text("網址的 QR code", "QR code of the URL"),
+        }),
       { width: 192, height: 192 },
     );
   },

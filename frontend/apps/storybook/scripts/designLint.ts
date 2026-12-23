@@ -1,4 +1,5 @@
-// Checks that the design system uses design tokens only (docs/architecture/design-system.md, rule 5):
+// Checks that the name of a story has no issue number (docs/architecture/conventions/code.md), and that the design
+// system uses design tokens only (docs/architecture/design-system.md, rule 5):
 // - the CSS of @selah/styles must take its colors, lengths and durations from design tokens;
 // - a component of @selah/ui or @selah/ui-domain must use only the classes of @selah/styles;
 // - a Tailwind class in a story or a client's ui layer must compile from a semantic token, without an arbitrary value;
@@ -347,6 +348,24 @@ export const componentClassProblems = ({
         .map((problem) => `${file}:${lineOf(content, index)}: ${problem}`),
   );
 
+const STORY_NAME =
+  /^export const (\w+)|\bas (\w+)|(?:\b(?:id|name|title):|\.storyName =)\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/gmu;
+// "#" after a note name is a sharp, as in the chord C#7.
+const ISSUE_NUMBER = /issue[\s_#-]*\d|(?<!\b[A-G])#\d/iu;
+
+export const storyNameProblems = ({
+  file,
+  content,
+}: Source): readonly string[] =>
+  [...content.matchAll(STORY_NAME)].flatMap((match: Match) => {
+    const name = match.slice(1).find((group) => group !== undefined) ?? "";
+    return ISSUE_NUMBER.test(name)
+      ? [
+          `${file}:${lineOf(content, match.index)}: ${name} has an issue number; name the look of the story, and write the issue number in a comment`,
+        ]
+      : [];
+  });
+
 const files = (...patterns: readonly string[]): readonly string[] =>
   execFileSync(
     "git",
@@ -388,6 +407,7 @@ if (import.meta.main) {
       .map(source)
       .flatMap(styleSheetProblems),
     ...files("frontend/*.css").map(source).flatMap(cssProblems),
+    ...files("frontend/*.stories.tsx").map(source).flatMap(storyNameProblems),
   ];
   problems.forEach((problem) => console.error(problem));
   process.exitCode = problems.length === 0 ? 0 : 1;

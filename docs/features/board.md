@@ -5,7 +5,7 @@
 ## Sub-features
 
 - `board.pages`：Board 以六種畫面的代表尺寸顯示每個頁面的 story。`apps/web` 的每個 route 都有一個頁面的 story。
-- `board.components`：Board 顯示每個元件既有的 story。縮放低於 25% 時，Board 只顯示元件的名稱與空白的外框。
+- `board.components`：Board 顯示每個元件既有的 story。只用來測試的 story 不在 Board 上。縮放低於 25% 時，Board 只顯示元件的名稱與空白的外框。
 - `board.zoom`：使用者以滾輪、方向鍵或拖曳畫布的空白處平移畫布，以 Ctrl 或 ⌘ 加滾輪或工具列縮放。放大到 400% 時，畫面仍然是即時的 iframe，文字清楚。
 - `board.lazy`：畫布外的畫面不載入 iframe。
 - `board.height`：每個畫面的高度依內容調整，內容不被裁切。
@@ -34,7 +34,7 @@ Preconditions:
 
 Scenario：
 
-- **所有頁面與元件**：執行 `pnpm e2e board.spec.ts`。全部的測試通過：每個 route 的頁面出現六次，每個元件的 story 都在 Board 上，GridList 的畫面與它的內容同高。
+- **所有頁面與元件**：執行 `pnpm e2e board.spec.ts`。全部的測試通過：每個 route 的頁面出現六次，每個元件的 story 都在 Board 上，只用來測試的 story 不在 Board 上，GridList 的畫面與它的內容同高。
 - **放大後的文字清楚**：以瀏覽器開啟 `http://127.0.0.1:6007/iframe.html?id=board--default&viewMode=story`，在工具列把縮放設為 400%，再平移到一個頁面。頁面的文字邊緣清楚。頁面中的按鈕可以按。`document.querySelectorAll("[data-story] iframe").length` 只計入畫布上看得見的畫面。
 - **主題**：在同一個網址加上 `&globals=theme:dark`。Board 與每個載入的 iframe 都顯示深色主題。
 - **每個寬度**：執行 `pnpm e2e pages.spec.ts`。每個頁面的 story 在 141 個寬度都通過，測試在 30 秒內結束。

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { outcomesOf, problemsOf, resultOf, storiesToCheck } from "./visual.ts";
+import {
+  mergeResults,
+  outcomesOf,
+  problemsOf,
+  resultOf,
+  shardOf,
+  storiesToCheck,
+} from "./visual.ts";
 
 const stories = [
   {
@@ -19,6 +26,51 @@ describe("storiesToCheck", () => {
 
   it("checks no story when the change affects no story file", () => {
     expect(storiesToCheck(stories, [])).toEqual([]);
+  });
+});
+
+describe("shardOf", () => {
+  it("puts every story in one shard", () => {
+    expect(shardOf(stories, { index: 1, total: 2 })).toEqual([
+      "button--primary",
+      "icon--decorative",
+    ]);
+    expect(shardOf(stories, { index: 2, total: 2 })).toEqual(["button--ghost"]);
+  });
+});
+
+describe("mergeResults", () => {
+  const part = {
+    base: "abc",
+    checked: 2,
+    total: 3,
+    changed: ["button--primary"],
+    added: ["card--default"],
+    deleted: ["icon--old"],
+    errors: [],
+    shards: 2,
+  };
+
+  it("joins the stories of every shard, and keeps the added and deleted ones once", () => {
+    expect(
+      mergeResults([
+        part,
+        { ...part, checked: 1, changed: [], errors: ["button--ghost"] },
+      ]),
+    ).toEqual({
+      base: "abc",
+      checked: 3,
+      total: 3,
+      changed: ["button--primary"],
+      added: ["card--default"],
+      deleted: ["icon--old"],
+      errors: ["button--ghost"],
+    });
+  });
+
+  it("fails when a shard has no result", () => {
+    expect(() => mergeResults([part])).toThrow("1 of 2 shards have a result");
+    expect(() => mergeResults([])).toThrow("0 of the shards have a result");
   });
 });
 
@@ -70,6 +122,7 @@ describe("resultOf", () => {
 
 describe("outcomesOf", () => {
   const reportOf = (errors: readonly string[], images: readonly string[]) => ({
+    errors: [],
     suites: [
       {
         specs: [
@@ -121,6 +174,15 @@ describe("outcomesOf", () => {
     expect(
       outcomesOf(reportOf(["a differs"], ["a-previous", "a-actual", "a-diff"])),
     ).toEqual([{ id: "pages-signin--default", shots: [] }]);
+  });
+
+  it("fails when Playwright stopped before it ran the stories", () => {
+    expect(() =>
+      outcomesOf({
+        suites: [],
+        errors: [{ message: "config.webServer was not able to start" }],
+      }),
+    ).toThrow("config.webServer was not able to start");
   });
 });
 

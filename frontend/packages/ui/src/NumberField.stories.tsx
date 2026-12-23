@@ -10,9 +10,11 @@ import {
   hover,
   tabTo,
 } from "./storyChecks";
+import { text } from "./storyText";
 
 const meta = {
   component: NumberField,
+  tags: ["untranslated"],
   args: { label: "BPM", defaultValue: 72, minValue: 20, maxValue: 300 },
 } satisfies Meta<typeof NumberField>;
 
@@ -41,19 +43,35 @@ export const Pressed: Story = {
 export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Invalid: Story = {
-  args: { isInvalid: true, errorMessage: "BPM 介於 20 與 300 之間" },
+  tags: ["!untranslated"],
+  args: {
+    isInvalid: true,
+    errorMessage: text(
+      "BPM 介於 20 與 300 之間",
+      "The BPM is between 20 and 300",
+    ),
+  },
 };
-export const InvalidDark: Story = { ...Invalid, ...dark };
+export const InvalidDark: Story = {
+  tags: ["!untranslated"],
+  ...Invalid,
+  ...dark,
+};
 
 // The minus and plus buttons are not in the tab order; the arrow keys change the value.
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const input = () => screen.getByRole("textbox");
     await tabTo(input);
     await expectFocusRing(fieldOf(input));
     await expectTarget(fieldOf(input));
-    await expectTarget(() => screen.getByRole("button", { name: "放大 BPM" }));
-    await expectTarget(() => screen.getByRole("button", { name: "縮小 BPM" }));
+    await expectTarget(() =>
+      screen.getByRole("button", { name: text("放大 BPM", "Increase BPM") }),
+    );
+    await expectTarget(() =>
+      screen.getByRole("button", { name: text("縮小 BPM", "Decrease BPM") }),
+    );
     await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowDown}");
     await expect(input()).toHaveValue("73");
   },
@@ -61,6 +79,7 @@ export const Keyboard: Story = {
 
 // The buttons' names come from React Aria Components in the locale of the Storybook toolbar.
 export const TraditionalChinese: Story = {
+  tags: ["!dev"],
   globals: { locale: "zh-Hant-TW" },
   play: async () => {
     await expect(
@@ -73,6 +92,7 @@ export const TraditionalChinese: Story = {
 };
 
 export const English: Story = {
+  tags: ["!dev"],
   globals: { locale: "en" },
   play: async () => {
     await expect(
@@ -85,9 +105,10 @@ export const English: Story = {
 };
 
 // Issue #159: a year has no thousands separator and no minus and plus buttons.
-export const Issue159Year: Story = {
+export const Year: Story = {
+  tags: ["!untranslated"],
   args: {
-    label: "年份",
+    label: text("年份", "Year"),
     defaultValue: 2023,
     minValue: 1000,
     maxValue: 9999,
@@ -95,7 +116,7 @@ export const Issue159Year: Story = {
     hidesButtons: true,
   },
   play: async () => {
-    const input = screen.getByRole("textbox", { name: "年份" });
+    const input = screen.getByRole("textbox", { name: text("年份", "Year") });
     await expect(input).toHaveValue("2023");
     await expect(screen.queryByRole("button")).toBeNull();
     await expect(getComputedStyle(input).fontFamily).toContain(

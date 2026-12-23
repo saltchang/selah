@@ -11,13 +11,17 @@ import {
   tabTo,
 } from "./storyChecks";
 import { TextField } from "./TextField";
+import { text } from "./storyText";
 
 const meta = {
   component: TextField,
   args: {
-    label: "作品名稱",
-    placeholder: "如：奇異恩典",
-    description: "成員搜尋時看到的名稱",
+    label: text("作品名稱", "Name of the work"),
+    placeholder: text("如：奇異恩典", "For example, Amazing Grace"),
+    description: text(
+      "成員搜尋時看到的名稱",
+      "The name that members see in the search",
+    ),
   },
 } satisfies Meta<typeof TextField>;
 
@@ -30,7 +34,11 @@ export const SingleLine: Story = {};
 export const SingleLineDark: Story = { ...SingleLine, ...dark };
 
 export const Multiline: Story = {
-  args: { label: "歌詞", placeholder: undefined, multiline: true },
+  args: {
+    label: text("歌詞", "Lyrics"),
+    placeholder: undefined,
+    multiline: true,
+  },
 };
 export const MultilineDark: Story = { ...Multiline, ...dark };
 
@@ -48,21 +56,25 @@ export const Disabled: Story = { args: { isDisabled: true } };
 
 export const Invalid: Story = {
   args: {
-    defaultValue: "奇",
+    defaultValue: text("奇", "A"),
     isInvalid: true,
-    errorMessage: "名稱至少要有 2 個字",
+    errorMessage: text(
+      "名稱至少要有 2 個字",
+      "The name has at least 2 characters",
+    ),
   },
 };
 export const InvalidDark: Story = { ...Invalid, ...dark };
 
 export const Keyboard: Story = {
+  tags: ["!dev"],
   play: async () => {
     const input = () => screen.getByRole("textbox");
     await tabTo(input);
     await expectFocusRing(input);
     await expectTarget(input);
-    await userEvent.keyboard("奇異恩典");
-    await expect(input()).toHaveValue("奇異恩典");
+    await userEvent.keyboard(text("奇異恩典", "Amazing Grace"));
+    await expect(input()).toHaveValue(text("奇異恩典", "Amazing Grace"));
   },
 };
 
@@ -70,10 +82,11 @@ const submit = fn();
 
 // Enter that confirms the characters of an input method arrives as a keydown with isComposing and key code 229.
 export const EnterWhileComposing: Story = {
+  tags: ["!dev"],
   render: (args) => (
     <Form action={submit}>
       <TextField {...args} />
-      <Button type="submit">儲存</Button>
+      <Button type="submit">{text("儲存", "Save")}</Button>
     </Form>
   ),
   play: async () => {
@@ -86,7 +99,7 @@ export const EnterWhileComposing: Story = {
       keyCode: 229,
       isComposing: true,
     });
-    await fireEvent.compositionEnd(input(), { data: "奇" });
+    await fireEvent.compositionEnd(input(), { data: text("奇", "A") });
     await expect(submit).not.toHaveBeenCalled();
     await userEvent.keyboard("{Enter}");
     await expect(submit).toHaveBeenCalledOnce();
@@ -94,16 +107,19 @@ export const EnterWhileComposing: Story = {
 };
 
 // Issue #159: the title of an album or a work in its edit screen is a field with the size of the title.
-export const Issue159Title: Story = {
+export const Title: Story = {
   args: {
-    label: "專輯名稱",
+    label: text("專輯名稱", "Name of the album"),
     isLabelHidden: true,
     description: undefined,
-    defaultValue: "奇異恩典",
+    defaultValue: text("奇異恩典", "Amazing Grace"),
     variant: "title",
   },
   play: async () => {
-    const input = () => screen.getByRole("textbox", { name: "專輯名稱" });
+    const input = () =>
+      screen.getByRole("textbox", {
+        name: text("專輯名稱", "Name of the album"),
+      });
     await expectMeasures(input, {
       height: 60,
       fontSize: "fs-3xl",
@@ -112,28 +128,45 @@ export const Issue159Title: Story = {
       borderRadius: 6,
       paddingInline: 14,
     });
-    await expectMeasures(() => screen.getByText("專輯名稱"), {
-      height: 1,
-      width: 1,
-    });
+    await expectMeasures(
+      () => screen.getByText(text("專輯名稱", "Name of the album")),
+      {
+        height: 1,
+        width: 1,
+      },
+    );
   },
 };
-export const Issue159TitleDark: Story = { ...Issue159Title, ...dark };
+export const TitleDark: Story = { ...Title, ...dark };
 
 // Issue #159: the title of a version is smaller than the title of a work.
-export const Issue159TitleSmall: Story = {
-  args: { ...Issue159Title.args, label: "版本名稱", variant: "title-small" },
+export const TitleSmall: Story = {
+  args: {
+    ...Title.args,
+    label: text("版本名稱", "Name of the version"),
+    variant: "title-small",
+  },
   play: () =>
-    expectMeasures(() => screen.getByRole("textbox", { name: "版本名稱" }), {
-      height: 54,
-      fontSize: "fs-2xl",
-      fontWeight: 500,
-    }),
+    expectMeasures(
+      () =>
+        screen.getByRole("textbox", {
+          name: text("版本名稱", "Name of the version"),
+        }),
+      {
+        height: 54,
+        fontSize: "fs-2xl",
+        fontWeight: 500,
+      },
+    ),
 };
 
 // Issue #159: a key, a time signature and a year use the monospace font.
-export const Issue159Mono: Story = {
-  args: { label: "調性", placeholder: "如：G", isMono: true },
+export const Mono: Story = {
+  args: {
+    label: text("調性", "Key"),
+    placeholder: text("如：G", "For example, G"),
+    isMono: true,
+  },
   play: async () => {
     const { fontFamily } = getComputedStyle(screen.getByRole("textbox"));
     await expect(fontFamily).toContain("JetBrains Mono");
@@ -141,11 +174,17 @@ export const Issue159Mono: Story = {
 };
 
 // Issue #159: a multiline field shows all of its text.
-export const Issue159Grows: Story = {
+export const FiveLines: Story = {
   args: {
-    label: "歌詞",
+    label: text("歌詞", "Lyrics"),
     multiline: true,
-    defaultValue: ["第一行", "第二行", "第三行", "第四行", "第五行"].join("\n"),
+    defaultValue: [
+      text("第一行", "Line 1"),
+      text("第二行", "Line 2"),
+      text("第三行", "Line 3"),
+      text("第四行", "Line 4"),
+      text("第五行", "Line 5"),
+    ].join("\n"),
   },
   play: async () => {
     const input = screen.getByRole("textbox");
