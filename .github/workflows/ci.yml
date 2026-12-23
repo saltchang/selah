@@ -3,8 +3,8 @@ name: CI
 # Which job runs on which event: docs/architecture/conventions/git.md#ci-的檢查
 on:
   pull_request:
-    # ready_for_review starts image-check and security-check; edited checks a changed PR title; labeled and unlabeled
-    # run ui-check again when the label ui-change changes.
+    # A draft runs only quick-check, so ready_for_review starts the other checks; edited checks a changed PR title;
+    # labeled and unlabeled run ui-check again when the label ui-change changes.
     types:
       [
         opened,

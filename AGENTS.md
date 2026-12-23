@@ -4,7 +4,7 @@ This repo uses s10x. Each issue moves through build and ship. The AI stops only 
 
 ## 開發規範
 
-開發規範只寫工具無法檢查的規範；format、lint、coverage 門檻與 commit 格式[由工具檢查](docs/architecture/decisions.md#工具檢查的規範)，pre-commit hook 或 CI 失敗時依工具的訊息修正。做一項任務之前，只讀該任務的文件：
+開發規範只寫工具無法檢查的規範；format、lint、coverage 門檻與 commit 格式[由工具檢查](docs/architecture/decisions.md#工具檢查的規範)，git hook 或 CI 失敗時依工具的訊息修正。做一項任務之前，只讀該任務的文件：
 
 - 寫程式或測試：讀[程式設計與測試](docs/architecture/conventions/code.md)。開發採 TDD，並維護 unit、integration、E2E 與 regression 測試。程式結合 OOP 與 functional programming 的優點，減少 side effect，遵守 Clean Code；非必要盡量不寫巢狀的 `if` 與迴圈；非必要不寫 comment。
 - 寫文件：讀[文件](docs/architecture/conventions/docs.md)。文件遵守 Controlled Language 原則與 selah 的補充規則。
@@ -29,7 +29,6 @@ CI 的 [`ui-check`](docs/architecture/conventions/git.md#ci-的檢查) 比對 PR
 
 - Issue 新增或改變畫面時，在寫頁面的程式之前，先寫該畫面使用假資料的 story，並在 [Board](docs/architecture/design-system.md#六種畫面) 的六種畫面確認它。Story 放在 `frontend/apps/storybook/src/pages/`。
 - 修改 UI、CSS 或 client 端的 JavaScript 之前，執行 `modern-web-guidance` skill，並依[設計系統](docs/architecture/design-system.md)使用元件與 design token。分工見[決定總表](docs/architecture/decisions.md#前端)的「modern-web-guidance 與 React Aria Components 的分工」。
-- 執行 `s10x:review` 之前，以 `gh pr ready` 把 PR 轉成 ready，讓 `image-check` 與 `security-check` 執行。
 - Gate 卡片列出 PR head 的每個 required check 各自的結果：通過、失敗或 skipped。規則見 [CI 的檢查](docs/architecture/conventions/git.md#ci-的檢查)。
 - Gate 卡片附上 PR 的 Storybook artifact 的連結。連結在 `ui-check` 的 job summary。`ui-check` 是 skipped 時，寫明這個 PR 沒有 Storybook artifact。
 - Story 修改前後的截圖以 CI 的 `ui-diff` artifact 為準。PR 只附上 artifact 的連結與重點截圖，不把 `ui-diff` 的截圖複製到 `.s10x/evidence/`。

@@ -25,11 +25,11 @@
 Preconditions:
 
 - 這些 scenario 不需要 verify-selah 的 Launch。
-- 除了「PR body 的區塊」，每個 scenario 從 PR 的 branch 開一個測試 branch 與 draft PR，結束後刪除測試 branch。
+- 除了「PR body 的區塊」，每個 scenario 從 PR 的 branch 開一個測試 branch 與 PR，結束後刪除測試 branch。
 
 Scenario：
 
-- **外觀改變時 `ui-check` 失敗**：把 `frontend/packages/ui/src/Button.tsx` 的一個 variant 改用另一個 color token，push 並開 draft PR。`ui-compare` 的 log 有 `checking <N> of <M> stories`，N 小於 M。`ui-check` 失敗，log 有 `the story looks different, and the PR lacks the label ui-change: <story id>`。Artifact `ui-diff` 有該 story 的 `-expected.png`、`-actual.png` 與 `-diff.png`。
+- **外觀改變時 `ui-check` 失敗**：把 `frontend/packages/ui/src/Button.tsx` 的一個 variant 改用另一個 color token，push 並開 PR。`ui-compare` 的 log 有 `checking <N> of <M> stories`，N 小於 M。`ui-check` 失敗，log 有 `the story looks different, and the PR lacks the label ui-change: <story id>`。Artifact `ui-diff` 有該 story 的 `-expected.png`、`-actual.png` 與 `-diff.png`。
 - **加上 label 後 `ui-check` 通過**：在上一個 scenario 的 PR 加上 label `ui-change`。新的 `ui-check` 通過，job summary 的「外觀改變」列出同樣的 story ID。每個 story ID 的連結開啟 dev 環境的 Storybook 中同一個 story。
 - **頁面的每種畫面**：在 `frontend/apps/web/src/ui/NotFound.tsx` 的一個 element 加上只在 1600 px 以上生效的 class，push。`ui-check` 列出 `pages-notfound--default`，artifact `ui-diff` 只有這個頁面寬度 1600 與 2560 的圖，兩種主題都有。
 - **新增與刪除的 story**：在 `Button.stories.tsx` 新增一個 story，並刪除另一個 story 檔的一個 story，push。`ui-check` 通過，job summary 把前者列為新增，後者列為刪除。
@@ -46,4 +46,4 @@ Scenario：
 - 有人改寫整個 PR body 時，例如 s10x 寫交付報告，這個區塊消失。編輯 PR 觸發的 CI run 結束後，`UI report` 以同一個 head 最新的 `ui-result` 寫回這個區塊。
 - Actions cache 中 PR 寫入的 cache 只有同一個 PR 讀得到，所以另一個 PR 以同一個 merge-base 執行時，`ui-compare` 仍然建置 merge-base 的 Storybook。
 - PR 有 label `ui-change`，`ui-check` 在同一個 PR 較早的 commit 通過，而之後的 commit 沒有修改它的輸入時，`ui-check` 顯示 skipped。PR 沒有這個 label 時，`ui-check` 不沿用先前的通過。這時重跑要選 `ui-check` 實際執行的 run。
-- `quick-check` 失敗時，`ui-check` 也 skipped。「沒有前端的修改」只在 `quick-check` 通過時成立，例如修改的 Markdown 要符合 Prettier。
+- PR 是 draft 或 `quick-check` 失敗時，`ui-check` 也 skipped。「沒有前端的修改」只在 PR 不是 draft 而且 `quick-check` 通過時成立，例如修改的 Markdown 要符合 Prettier。
