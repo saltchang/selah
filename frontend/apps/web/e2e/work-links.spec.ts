@@ -87,8 +87,9 @@ test("adds themes to a work, finds the work by them, and removes one", async ({
 
   await themes.getByRole("link", { name: existing }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: `主題「${existing}」的作品` }),
+    page.getByRole("heading", { level: 1, name: "搜尋", exact: true }),
   ).toBeFocused();
+  await expect(page.getByText(`已套用 1 項篩選：${existing}`)).toBeVisible();
   await expect(page.getByRole("link", { name: title })).toBeVisible();
   await expect(page.getByRole("link", { name: other })).toBeVisible();
   await expectAccessible(page);

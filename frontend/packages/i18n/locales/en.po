@@ -988,14 +988,6 @@ msgid "library.themes.invalid"
 msgstr "Enter a theme of 1 to 50 characters."
 
 #. js-lingui-explicit-id
-msgid "library.themeWorks.empty"
-msgstr "No work has this theme."
-
-#. js-lingui-explicit-id
-msgid "library.themeWorks.title"
-msgstr "Works with the theme “{name}”"
-
-#. js-lingui-explicit-id
 msgid "library.title"
 msgstr "Library"
 
@@ -1468,12 +1460,56 @@ msgid "scripture.book.ZEP"
 msgstr "Zephaniah"
 
 #. js-lingui-explicit-id
+msgid "search.clearFilters"
+msgstr "Clear all filters"
+
+#. js-lingui-explicit-id
 msgid "search.empty"
 msgstr "Nothing found for “{text}”"
 
 #. js-lingui-explicit-id
 msgid "search.emptyHint"
 msgstr "Try other words of the title or the lyrics, a number, a name, a theme or a book of the Bible."
+
+#. js-lingui-explicit-id
+msgid "search.filters"
+msgstr "Filters"
+
+#. js-lingui-explicit-id
+msgid "search.filters.applied"
+msgstr "{count, plural, one {# filter} other {# filters}} applied: {filters}"
+
+#. js-lingui-explicit-id
+msgid "search.filters.clear"
+msgstr "Clear"
+
+#. js-lingui-explicit-id
+msgid "search.filters.clearAll"
+msgstr "Clear all"
+
+#. js-lingui-explicit-id
+msgid "search.filters.done"
+msgstr "Done"
+
+#. js-lingui-explicit-id
+msgid "search.filters.empty"
+msgstr "The library has nothing to filter by yet."
+
+#. js-lingui-explicit-id
+msgid "search.filters.fastest"
+msgstr "Fastest"
+
+#. js-lingui-explicit-id
+msgid "search.filters.loading"
+msgstr "Loading the filters…"
+
+#. js-lingui-explicit-id
+msgid "search.filters.separator"
+msgstr ", "
+
+#. js-lingui-explicit-id
+msgid "search.filters.slowest"
+msgstr "Slowest"
 
 #. js-lingui-explicit-id
 msgid "search.label"
@@ -1490,6 +1526,14 @@ msgstr "Loading more results…"
 #. js-lingui-explicit-id
 msgid "search.noLanguage"
 msgstr "Language not filled in"
+
+#. js-lingui-explicit-id
+msgid "search.noMatch"
+msgstr "Nothing matches these filters"
+
+#. js-lingui-explicit-id
+msgid "search.noMatchHint"
+msgstr "Remove some filters, or clear them all."
 
 #. js-lingui-explicit-id
 msgid "search.offline"
@@ -1518,6 +1562,18 @@ msgstr "Search"
 #. js-lingui-explicit-id
 msgid "search.tooLong"
 msgstr "Search for at most 200 characters."
+
+#. js-lingui-explicit-id
+msgid "search.type.all"
+msgstr "All"
+
+#. js-lingui-explicit-id
+msgid "search.type.work"
+msgstr "Works"
+
+#. js-lingui-explicit-id
+msgid "search.types"
+msgstr "Result type"
 
 #. js-lingui-explicit-id
 msgid "settings.locale"

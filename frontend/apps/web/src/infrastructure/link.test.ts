@@ -58,22 +58,6 @@ test("reads every theme, and the themes of a work", async () => {
   expect(await sent()).toEqual(["GET", `${works}/w1/themes`]);
 });
 
-test("reads a page of the works with a theme", async () => {
-  respond(200, {
-    items: [{ id: "w1", title: "Grace", version_count: 2, revision: 1 }],
-    next_cursor: "w1",
-  });
-
-  expect(await reader().worksWithTheme("a&b", "w0")).toEqual({
-    ok: true,
-    value: {
-      items: [{ id: "w1", title: "Grace", versionCount: 2, revision: 1 }],
-      nextCursor: "w1",
-    },
-  });
-  expect(await sent()).toEqual(["GET", `${works}?theme=a%26b&cursor=w0`]);
-});
-
 test("reads the scripture references and the related works of a work", async () => {
   respond(200, { items: [{ id: "r1", ...passageBody }] });
   expect(await reader().referencesOf("w1")).toEqual({

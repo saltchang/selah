@@ -88,6 +88,7 @@ const open = async (
         list: () => ok({ items: [], nextCursor: null }),
         get: refused,
         search: refused,
+        searchFilters: refused,
         create: refused,
         update: refused,
         version: { get: refused, update: refused },

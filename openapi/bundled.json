@@ -3311,17 +3311,99 @@
           "search"
         ],
         "summary": "Search the library",
-        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come after them. Those that match only in lyrics come last. The first page also has the themes and the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
+        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come after them. Those that match only in lyrics come last. The first page also has the themes and the people whose name matches. The filters narrow the results. A parameter that repeats, such as `key`, accepts any of its values, and a result meets the conditions of every parameter. `theme` is a condition on a music work, and the other filters are conditions on a version. With a condition on a version, the results have only the versions that meet it and their music works. With any filter, the results have no themes and no people. Without `q`, the results have every music work that meets the filters, and a request without `q` and without a filter is not valid. To read the next page, send the same parameters and the page's `next_cursor` as `cursor`.",
         "parameters": [
           {
             "name": "q",
             "in": "query",
-            "required": true,
-            "description": "The text to search for. The server ignores the spaces around it.",
+            "description": "The text to search for. The server ignores the spaces around it. It is required without a filter.",
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 200
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "The only type of result to return: `work` (music works that match by anything but the lyrics), `person`, `theme` or `lyrics` (versions whose lyrics match). It is not a filter, so it needs `q` or a filter.",
+            "schema": {
+              "$ref": "#/components/schemas/ResultType"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "The keys that a version may have.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/KeyFilter"
+              }
+            }
+          },
+          {
+            "name": "min_bpm",
+            "in": "query",
+            "description": "The least beats per minute of a version.",
+            "schema": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 400
+            }
+          },
+          {
+            "name": "max_bpm",
+            "in": "query",
+            "description": "The most beats per minute of a version. It is not less than `min_bpm`.",
+            "schema": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 400
+            }
+          },
+          {
+            "name": "time_signature",
+            "in": "query",
+            "description": "The time signatures that a version may have.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TimeSignatureFilter"
+              }
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The languages that a version may have. `zh` does not match `zh-Hant`.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/LanguageFilter"
+              }
+            }
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "description": "The names of the themes that a music work may have, in any letter case.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ThemeName"
+              }
+            }
+          },
+          {
+            "name": "score_type",
+            "in": "query",
+            "description": "The kinds of notation of which a version may have a score file.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ScoreType"
+              }
             }
           },
           {
@@ -3366,6 +3448,43 @@
           },
           "422": {
             "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/search/filters": {
+      "get": {
+        "operationId": "getSearchFilters",
+        "tags": [
+          "search"
+        ],
+        "summary": "Get the values to filter a search by",
+        "description": "Returns the values that the versions and the music works of the library have. A value that none has is absent.",
+        "responses": {
+          "200": {
+            "description": "The values to filter by.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilters"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -4944,6 +5063,30 @@
           }
         }
       },
+      "ResultType": {
+        "type": "string",
+        "enum": [
+          "work",
+          "person",
+          "theme",
+          "lyrics"
+        ]
+      },
+      "KeyFilter": {
+        "description": "A key such as `Bb` or `F#m`.",
+        "type": "string",
+        "pattern": "^[A-G][#b]?m?$"
+      },
+      "TimeSignatureFilter": {
+        "description": "A time signature such as `6/8`.",
+        "type": "string",
+        "pattern": "^([1-9]|[12][0-9]|3[0-2])/(1|2|4|8|16|32)$"
+      },
+      "LanguageFilter": {
+        "description": "The BCP 47 tag of a language, such as `zh-Hant`.",
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$"
+      },
       "MusicWorkHit": {
         "type": "object",
         "additionalProperties": false,
@@ -5014,7 +5157,7 @@
             "$ref": "#/components/schemas/MusicWorkHit"
           },
           "versions": {
-            "description": "Every version of the music work when its title, its subtitle, a person that it credits, its theme or its scripture reference matches. Otherwise, the versions whose catalog number or lyrics match, and the versions that credit a person who matches.",
+            "description": "Every version of the music work when its title, its subtitle, a person that it credits, its theme or its scripture reference matches. Otherwise, the versions whose catalog number or lyrics match, and the versions that credit a person who matches. With a condition on a version, only those that meet it.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VersionHit"
@@ -5060,6 +5203,82 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "BpmBounds": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "min",
+          "max"
+        ],
+        "properties": {
+          "min": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 400
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 400
+          }
+        }
+      },
+      "SearchFilters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "keys",
+          "bpm",
+          "time_signatures",
+          "languages",
+          "themes",
+          "score_types"
+        ],
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeyFilter"
+            }
+          },
+          "bpm": {
+            "description": "The least and the most beats per minute, or `null` when no version has them.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BpmBounds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "time_signatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeSignatureFilter"
+            }
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageFilter"
+            }
+          },
+          "themes": {
+            "description": "The names of the themes in their order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThemeName"
+            }
+          },
+          "score_types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreType"
+            }
           }
         }
       }

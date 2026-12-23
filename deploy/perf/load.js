@@ -72,6 +72,25 @@ const reads = [
     p95: 300,
     p99: 600,
   },
+  // The filters match a version of all 5,000 works.
+  {
+    name: "search-filters",
+    path: "/api/v1/search?key=Eb&key=D&language=zh-Hant&time_signature=3%2F4",
+    p95: 300,
+    p99: 600,
+  },
+  {
+    name: "search-text-and-filters",
+    path: `/api/v1/search?q=${encodeURIComponent("詩歌")}&language=nan&min_bpm=70&max_bpm=90`,
+    p95: 300,
+    p99: 600,
+  },
+  {
+    name: "search-filter-options",
+    path: "/api/v1/search/filters",
+    p95: 300,
+    p99: 600,
+  },
   {
     name: "score-file-first-byte",
     p95: 200,

@@ -31,6 +31,7 @@ import {
   type GetMusicWork,
   type GetVersion,
   type ListMusicWorks,
+  type LoadSearchFilters,
   type SearchLibrary,
   type WorkLinkActions,
 } from "./queries";
@@ -42,6 +43,7 @@ type UpdateVersion = ReturnType<typeof updateVersion>;
 export interface LibraryActions {
   readonly list: ListMusicWorks;
   readonly search: SearchLibrary;
+  readonly searchFilters: LoadSearchFilters;
   readonly get: GetMusicWork;
   readonly create: CreateMusicWork;
   readonly update: UpdateMusicWork;

@@ -59,6 +59,7 @@ const library: LibraryActions = {
   list: () => ok({ items: [summary], nextCursor: null }),
   get: () => ok(work),
   search: fails,
+  searchFilters: fails,
   create: fails,
   update: fails,
   version: { get: fails, update: fails },

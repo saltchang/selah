@@ -12,12 +12,12 @@ const library: LibraryActions = {
   list: unused,
   get: unused,
   search: unused,
+  searchFilters: unused,
   create: unused,
   update: unused,
   version: { get: unused, update: unused },
   links: {
     themes: unused,
-    worksWithTheme: unused,
     themesOf: unused,
     referencesOf: unused,
     relatedTo: unused,

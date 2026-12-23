@@ -51,6 +51,7 @@ const library: Omit<LibraryActions, "people" | "role"> = {
   list: () => ok({ items: [], nextCursor: null }),
   get: fails,
   search: fails,
+  searchFilters: fails,
   create: fails,
   update: fails,
   version: { get: fails, update: fails },
