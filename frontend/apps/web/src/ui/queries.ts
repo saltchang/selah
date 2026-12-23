@@ -11,7 +11,10 @@ import type { SavedMusicWork } from "@selah/core/application/offline";
 import type { PersonGateway } from "@selah/core/application/person";
 import type { Result } from "@selah/core/application/result";
 import type { listVersions } from "@selah/core/application/scoreFile";
-import type { searchLibrary } from "@selah/core/application/search";
+import type {
+  searchLibrary,
+  suggestMatches,
+} from "@selah/core/application/search";
 import type { getVersion } from "@selah/core/application/version";
 import type { CreditTarget } from "@selah/core/domain/person";
 import { canChangeMusicWorks } from "@selah/core/domain/role";
@@ -28,6 +31,7 @@ export type GetMusicWork = ReturnType<typeof getMusicWork>;
 export type GetVersion = ReturnType<typeof getVersion>;
 export type CurrentRole = ReturnType<typeof currentRole>;
 export type SearchLibrary = ReturnType<typeof searchLibrary>;
+export type SuggestMatches = ReturnType<typeof suggestMatches>;
 export type ListVersions = ReturnType<typeof listVersions>;
 export type WorkLinkActions = WorkLinkReader & WorkLinkWriter;
 

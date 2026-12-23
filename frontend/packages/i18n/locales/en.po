@@ -1540,6 +1540,30 @@ msgid "search.submit"
 msgstr "Search"
 
 #. js-lingui-explicit-id
+msgid "search.suggestions.close"
+msgstr "Close"
+
+#. js-lingui-explicit-id
+msgid "search.suggestions.count"
+msgstr "{count, plural, one {# suggestion} other {# suggestions}}"
+
+#. js-lingui-explicit-id
+msgid "search.suggestions.empty"
+msgstr "No suggestions for “{text}”"
+
+#. js-lingui-explicit-id
+msgid "search.suggestions.emptyHint"
+msgstr "Select Search to search the whole library."
+
+#. js-lingui-explicit-id
+msgid "search.suggestions.move"
+msgstr "Move"
+
+#. js-lingui-explicit-id
+msgid "search.suggestions.open"
+msgstr "Open"
+
+#. js-lingui-explicit-id
 msgid "search.title"
 msgstr "Search"
 

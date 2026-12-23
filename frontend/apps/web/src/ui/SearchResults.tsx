@@ -26,7 +26,12 @@ import { useEffect, useRef } from "react";
 import { reasonOf } from "./errors";
 import { linkLabels } from "./linkLabels";
 import { PageTitle } from "./PageTitle";
-import { loaded, searchKey, type SearchLibrary } from "./queries";
+import {
+  loaded,
+  searchKey,
+  type SearchLibrary,
+  type SuggestMatches,
+} from "./queries";
 import { inPanel } from "./recordLink";
 import { SearchForm } from "./SearchForm";
 import { ThemeLink } from "./Themes";
@@ -299,16 +304,24 @@ function Hits({
 export default function SearchResults({
   text,
   search,
+  suggest,
   onSearch,
 }: Readonly<{
   text: string;
   search: SearchLibrary;
+  suggest: SuggestMatches;
   onSearch: (text: string) => void;
 }>) {
   const { _ } = useLingui();
   return (
     <>
-      <SearchForm key={text} text={text} onSearch={onSearch} />
+      <SearchForm
+        key={text}
+        text={text}
+        suggest={suggest}
+        under={{ q: text }}
+        onSearch={onSearch}
+      />
       <PageTitle>
         {text === ""
           ? _(messages.title)

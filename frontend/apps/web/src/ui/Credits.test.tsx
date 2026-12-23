@@ -86,6 +86,7 @@ const show = async (
             interpretation: null,
           }),
         search: refused,
+        suggest: refused,
         create: refused,
         update: refused,
         version: { get: () => ok({ work, version }), update: refused },

@@ -53,6 +53,7 @@ const show = async ({
       library: {
         list: () => ok({ items: [], nextCursor: null }),
         search: unexpected,
+        suggest: unexpected,
         get: unexpected,
         create: unexpected,
         update: unexpected,

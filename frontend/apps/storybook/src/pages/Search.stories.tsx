@@ -1,19 +1,7 @@
-import { Button } from "@selah/ui/Button";
-import { Highlight } from "@selah/ui/Highlight";
-import { Music, Quote, Sparkles, User } from "@selah/ui/icons";
-import { Option } from "@selah/ui/Option";
-import {
-  SearchBox,
-  SuggestionList,
-  Suggestions as SuggestionPanel,
-  SuggestionSection,
-} from "@selah/ui/SearchBox";
-import { StateView } from "@selah/ui/StateView";
 import { text as inLocale } from "@selah/ui/storyText";
-import { Thumbnail } from "@selah/ui/Thumbnail";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { type ReactElement, useState } from "react";
+import { useState } from "react";
 import { screen, spyOn, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
@@ -22,7 +10,6 @@ import type { SignOutAction } from "web/ui/SignOut";
 import {
   fails,
   membership,
-  nothing,
   noPeople,
   page,
   passkeys,
@@ -32,6 +19,10 @@ import {
 
 type Read = Awaited<ReturnType<LibraryActions["search"]>>;
 type SearchHit = Extract<Read, { ok: true }>["value"]["items"][number];
+type Suggested = Extract<
+  Awaited<ReturnType<LibraryActions["suggest"]>>,
+  { ok: true }
+>["value"];
 
 const text = "示範";
 const versions = [
@@ -113,7 +104,7 @@ const unreachable = () =>
     error: { kind: "unavailable" as const },
   });
 
-const library: Omit<LibraryActions, "search" | "role"> = {
+const library: Omit<LibraryActions, "search" | "suggest" | "role"> = {
   list: fails,
   get: fails,
   create: fails,
@@ -131,6 +122,8 @@ const library: Omit<LibraryActions, "search" | "role"> = {
 
 type SearchPageProps = Readonly<{
   search: LibraryActions["search"];
+  suggest?: LibraryActions["suggest"];
+  path?: string;
   role?: "administrator" | "editor";
   signOut?: SignOutAction;
 }>;
@@ -138,6 +131,8 @@ type SearchPageProps = Readonly<{
 /** The client at the URL of a search, with its own frame and routes. */
 function SearchPage({
   search,
+  suggest = fails,
+  path = `/search?q=${encodeURIComponent(text)}`,
   role = "editor",
   signOut = succeeds,
 }: SearchPageProps) {
@@ -146,6 +141,7 @@ function SearchPage({
       library: {
         ...library,
         search,
+        suggest,
         role: () => Promise.resolve({ ok: true, value: role }),
       },
       totp,
@@ -158,9 +154,7 @@ function SearchPage({
     }),
   );
   const [history] = useState(() =>
-    createMemoryHistory({
-      initialEntries: [`/search?q=${encodeURIComponent(text)}`],
-    }),
+    createMemoryHistory({ initialEntries: [path] }),
   );
   return <RouterProvider router={router} history={history} />;
 }
@@ -230,101 +224,48 @@ export const Offline: Story = {
   play: showsRetry,
 };
 
-const longTitle = hits[1]?.work.title ?? "";
-type SuggestedSection = Readonly<{
-  title: string;
-  start: Readonly<ReactElement>;
-  items: readonly Readonly<{
-    id: string;
-    label: string;
-    description?: string;
-  }>[];
-}>;
-const sections: readonly SuggestedSection[] = [
-  {
-    title: inLocale("作品", "Works"),
-    start: <Thumbnail icon={Music} shape="circle" />,
-    items: [
-      { id: "w1", label: "示範詩歌一", description: "A Sample Hymn" },
-      { id: "w2", label: longTitle },
-    ],
-  },
-  {
-    title: inLocale("人物", "People"),
-    start: <Thumbnail icon={User} shape="circle" tone="neutral" />,
-    items: people.slice(0, 2).map(({ id, name }) => ({ id, label: name })),
-  },
-  {
-    title: inLocale("主題", "Themes"),
-    start: <Thumbnail icon={Sparkles} shape="circle" tone="gold" />,
-    items: [{ id: "t1", label: "示範主題" }],
-  },
-  {
-    title: inLocale("歌詞", "Lyrics"),
-    start: <Thumbnail icon={Quote} shape="circle" />,
-    items: [
-      {
-        id: "v101",
-        label: "清晨的光照進小窗 示範的歌，一起唱…",
-        description: inLocale(
-          "示範詩歌一 · 編號 101",
-          "示範詩歌一 · Number 101",
-        ),
-      },
-    ],
-  },
-];
-const suggested = (
-  <SuggestionList>
-    {sections.map(({ title, start, items }) => (
-      <SuggestionSection key={title} title={title}>
-        {items.map(({ id, label, description }) => (
-          <Option
-            key={id}
-            id={id}
-            href={`#${id}`}
-            textValue={label}
-            start={start}
-            description={description}
-          >
-            <Highlight text={label} match={text} />
-          </Option>
-        ))}
-      </SuggestionSection>
-    ))}
-  </SuggestionList>
-);
+const suggested: Suggested = {
+  works: [
+    {
+      id: "w1",
+      title: "示範詩歌一",
+      subtitle: "A Sample Hymn",
+      catalogNumber: 101,
+    },
+    {
+      id: "w2",
+      title: hits[1]?.work.title ?? "",
+      subtitle: null,
+      catalogNumber: null,
+    },
+  ],
+  people: people.slice(0, 2),
+  themes: [{ id: "t1", name: "示範主題" }],
+  lyrics: [
+    {
+      versionId: "v101",
+      title: "示範詩歌一",
+      catalogNumber: 101,
+      language: "zh-Hant",
+      excerpt: "清晨的光照進小窗 示範的歌，一起唱…",
+    },
+  ],
+};
+const suggests =
+  (value: Suggested): LibraryActions["suggest"] =>
+  () =>
+    Promise.resolve({ ok: true, value });
 
 const searchLabel = inLocale("搜尋曲庫", "Search the library");
 
-/** The design of the suggestions with made-up data, before the client loads them. */
-const suggesting = (content: Readonly<ReactElement>, shown: string): Story => ({
-  decorators: page.decorators,
-  render: () => (
-    <SearchBox
-      label={searchLabel}
-      placeholder={inLocale(
-        "標題、編號、人物、主題、書卷或歌詞",
-        "Title, number, name, theme, book or lyrics",
-      )}
-      submitLabel={inLocale("搜尋", "Search")}
-      backLabel={inLocale("返回", "Back")}
-      onSubmit={nothing}
-      suggestions={() => (
-        <SuggestionPanel
-          announcement=""
-          hints={[
-            { keys: ["↑", "↓"], label: inLocale("移動", "Move") },
-            { keys: ["Enter"], label: inLocale("開啟", "Open") },
-            { keys: ["Esc"], label: inLocale("關閉", "Close") },
-          ]}
-        >
-          {content}
-        </SuggestionPanel>
-      )}
-    />
-  ),
+/** The client after a member typed in the search box of a page without results. */
+const suggesting = (
+  suggest: LibraryActions["suggest"],
+  shown: Readonly<RegExp>,
+): Story => ({
+  args: { suggest, path: "/search" },
   play: async () => {
+    await screen.findByRole("heading", { level: 1 });
     const trigger = screen.queryByRole("button", {
       name: new RegExp(searchLabel, "u"),
     });
@@ -335,47 +276,26 @@ const suggesting = (content: Readonly<ReactElement>, shown: string): Story => ({
 });
 
 export const Suggestions: Story = suggesting(
-  suggested,
-  inLocale("歌詞", "Lyrics"),
+  suggests(suggested),
+  /^(歌詞|Lyrics)$/u,
 );
 export const SuggestionsLoading: Story = suggesting(
-  <StateView state="loading" title={inLocale("搜尋中…", "Searching…")} />,
-  inLocale("搜尋中…", "Searching…"),
+  () => new Promise(() => {}),
+  /^(搜尋中…|Searching…)$/u,
 );
 export const SuggestionsEmpty: Story = suggesting(
-  <StateView
-    state="empty"
-    title={inLocale(`沒有「${text}」的建議`, `No suggestions for “${text}”`)}
-    description={inLocale(
-      "按「搜尋」搜尋整個曲庫。",
-      "Select Search to search the whole library.",
-    )}
-  />,
-  inLocale(`沒有「${text}」的建議`, `No suggestions for “${text}”`),
+  suggests({ works: [], people: [], themes: [], lyrics: [] }),
+  /的建議$|^No suggestions for/u,
 );
 export const SuggestionsError: Story = suggesting(
-  <StateView
-    state="error"
-    title={inLocale("無法載入建議", "The suggestions did not load")}
-    action={
-      <Button variant="secondary">{inLocale("再試一次", "Try again")}</Button>
-    }
-  />,
-  inLocale("無法載入建議", "The suggestions did not load"),
+  unreachable,
+  /^(再試一次|Try again)$/u,
 );
 export const SuggestionsOffline: Story = {
-  render: () => (
-    <SearchBox
-      label={searchLabel}
-      submitLabel={inLocale("搜尋", "Search")}
-      backLabel={inLocale("返回", "Back")}
-      isDisabled
-      description={inLocale("搜尋需要連線。", "Searching needs a connection.")}
-      onSubmit={nothing}
-      suggestions={() => <></>}
-    />
-  ),
-  decorators: page.decorators,
+  args: { path: "/search" },
+  beforeEach: () => {
+    spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  },
   play: async () => {
     await screen.findByText(
       inLocale("搜尋需要連線。", "Searching needs a connection."),

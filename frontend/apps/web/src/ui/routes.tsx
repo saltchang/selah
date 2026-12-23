@@ -428,6 +428,7 @@ function Records(): ReactElement {
       <SearchResults
         text={listed.q}
         search={library.search}
+        suggest={library.suggest}
         onSearch={search}
       />
     </Suspense>

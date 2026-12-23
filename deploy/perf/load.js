@@ -73,6 +73,25 @@ const reads = [
     p95: 300,
     p99: 600,
   },
+  // The same texts as the searches above.
+  {
+    name: "suggest-english",
+    path: "/api/v1/search/suggestions?q=music",
+    p95: 300,
+    p99: 600,
+  },
+  {
+    name: "suggest-chinese",
+    path: `/api/v1/search/suggestions?q=${encodeURIComponent("詩歌")}`,
+    p95: 300,
+    p99: 600,
+  },
+  {
+    name: "suggest-lyrics",
+    path: `/api/v1/search/suggestions?q=${encodeURIComponent("唱")}`,
+    p95: 300,
+    p99: 600,
+  },
   {
     name: "score-file-first-byte",
     p95: 200,

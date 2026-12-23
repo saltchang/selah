@@ -1,9 +1,10 @@
 import { useLingui } from "@lingui/react";
 import { cleaned } from "@selah/core/domain/fields";
 import { isSearchable } from "@selah/core/domain/search";
-import { Button } from "@selah/ui/Button";
-import { SearchField } from "@selah/ui/SearchField";
-import { textOf } from "./form";
+import { SearchBox } from "@selah/ui/SearchBox";
+import type { SuggestMatches } from "./queries";
+import type { Listed } from "./recordLink";
+import { SearchSuggestions } from "./SearchSuggestions";
 import { useOnline } from "./useOnline";
 
 const messages = {
@@ -13,6 +14,7 @@ const messages = {
     message: "Title, number, name, theme, book or lyrics",
   },
   submit: /*i18n*/ { id: "search.submit", message: "Search" },
+  back: /*i18n*/ { id: "common.back", message: "Back" },
   offline: /*i18n*/ {
     id: "search.offline",
     message: "Searching needs a connection.",
@@ -23,40 +25,35 @@ const messages = {
   },
 };
 
-/** The search box of the library. The browser submits the form, so the Enter that ends an IME composition does not. */
+/** The search box of the library, with suggestions while the member types. `under` is what the page of the box lists. */
 export function SearchForm({
   text = "",
+  suggest,
+  under,
   onSearch,
-}: Readonly<{ text?: string; onSearch: (text: string) => void }>) {
+}: Readonly<{
+  text?: string;
+  suggest: SuggestMatches;
+  under?: Listed;
+  onSearch: (text: string) => void;
+}>) {
   const { _ } = useLingui();
   const online = useOnline();
   return (
-    <search>
-      <form
-        className="flex items-start gap-3"
-        action={(data: Readonly<FormData>) => {
-          const typed = cleaned(textOf(data, "q"));
-          if (typed !== "") onSearch(typed);
-        }}
-      >
-        <div className="min-w-0 flex-1">
-          <SearchField
-            name="q"
-            label={_(messages.label)}
-            isLabelHidden
-            placeholder={_(messages.placeholder)}
-            defaultValue={text}
-            validate={(typed) =>
-              isSearchable(typed) ? null : _(messages.tooLong)
-            }
-            isDisabled={!online}
-            description={online ? undefined : _(messages.offline)}
-          />
-        </div>
-        <Button type="submit" isDisabled={!online}>
-          {_(messages.submit)}
-        </Button>
-      </form>
-    </search>
+    <SearchBox
+      name="q"
+      label={_(messages.label)}
+      placeholder={_(messages.placeholder)}
+      submitLabel={_(messages.submit)}
+      backLabel={_(messages.back)}
+      defaultValue={text}
+      validate={(typed) => (isSearchable(typed) ? null : _(messages.tooLong))}
+      isDisabled={!online}
+      description={online ? undefined : _(messages.offline)}
+      onSubmit={(typed) => onSearch(cleaned(typed))}
+      suggestions={(typed) => (
+        <SearchSuggestions typed={typed} suggest={suggest} under={under} />
+      )}
+    />
   );
 }

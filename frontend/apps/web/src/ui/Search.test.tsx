@@ -1,6 +1,6 @@
 import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWork } from "@selah/core/domain/library";
-import type { SearchHit } from "@selah/core/domain/search";
+import type { SearchHit, Suggested } from "@selah/core/domain/search";
 import { activate } from "@selah/i18n";
 import {
   act,
@@ -14,7 +14,7 @@ import {
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
-import type { SearchLibrary } from "./queries";
+import type { SearchLibrary, SuggestMatches } from "./queries";
 import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
@@ -56,6 +56,12 @@ const grace: MusicWork = {
   background: null,
   interpretation: null,
 };
+const noSuggestions: Suggested = {
+  works: [],
+  people: [],
+  themes: [],
+  lyrics: [],
+};
 const finds =
   (...items: readonly SearchHit[]): SearchLibrary =>
   () =>
@@ -69,6 +75,7 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
       library: {
         list: () => ok({ items: [grace], nextCursor: null }),
         search: finds(hit(1, grace.title)),
+        suggest: () => ok(noSuggestions),
         get: () => ok(grace),
         create: failing("unexpected"),
         update: failing("unexpected"),
@@ -121,6 +128,12 @@ const title = (name: string) =>
   screen.findByRole("heading", { level: 1, name });
 const box = () =>
   screen.findByRole<HTMLInputElement>("searchbox", { name: "搜尋曲庫" });
+const type = async (text: string) => {
+  const input = await box();
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: text } });
+  return input;
+};
 const searchFor = async (text: string) => {
   const input = await box();
   fireEvent.change(input, { target: { value: text } });
@@ -393,4 +406,119 @@ test("searches again after an editor changed a work in the side panel", async ()
   await press("儲存");
 
   await waitFor(() => expect(search).toHaveBeenCalledTimes(2));
+});
+
+const suggested: Suggested = {
+  works: [
+    { id: "w1", title: "奇異恩典", subtitle: "恩典之歌", catalogNumber: 101 },
+  ],
+  people: [{ id: "p1", name: "恩典詩班" }],
+  themes: [{ id: "t1", name: "恩典 & 平安" }],
+  lyrics: [
+    {
+      versionId: "v1",
+      title: "示範詩歌",
+      catalogNumber: 102,
+      language: "zh-Hant",
+      excerpt: "…恩典何等奇妙",
+    },
+  ],
+};
+
+test("suggests by kind while the member types, with the text marked and the count announced", async () => {
+  const suggest = vi.fn<SuggestMatches>(() => ok(suggested));
+  await show({ suggest }, "/");
+
+  await type(" 恩典 ");
+
+  const list = await screen.findByRole("listbox");
+  expect(suggest).toHaveBeenCalledWith("恩典");
+  const links = [
+    ["作品", "/works/w1"],
+    ["人物", "/people/p1"],
+    ["主題", `/search?${new URLSearchParams({ theme: "恩典 & 平安" })}`],
+    ["歌詞", "/versions/v1"],
+  ] as const;
+  for (const [kind, href] of links) {
+    const group = within(list).getByRole("group", { name: kind });
+    const option = within(group).getByRole("option");
+    expect(option.getAttribute("href")).toBe(href);
+    expect(within(option).getAllByText("恩典")[0]?.className).toBe(
+      "selah-highlight",
+    );
+  }
+  expect(screen.getByText("4 筆建議")).toBeDefined();
+});
+
+test("opens a suggested work with the arrow and Enter keys, in the side panel", async () => {
+  await show({ suggest: () => ok(suggested) }, "/");
+  const input = await type("恩典");
+  await screen.findByRole("listbox");
+
+  fireEvent.keyDown(input, { key: "ArrowDown" });
+  await waitFor(() =>
+    expect(input.getAttribute("aria-activedescendant")).toBeTruthy(),
+  );
+  fireEvent.keyDown(input, { key: "Enter" });
+  fireEvent.keyUp(input, { key: "Enter" });
+
+  await screen.findByRole("dialog", { name: "奇異恩典" });
+  expect(window.location.pathname).toBe("/works/w1");
+});
+
+test("asks once for five letters typed fast, and a late answer does not replace the last one", async () => {
+  const answers = new Map<string, (found: Suggested) => void>();
+  const suggest = vi.fn<SuggestMatches>(
+    (text) =>
+      new Promise((resolve) => {
+        answers.set(text, (value) => resolve({ ok: true, value }));
+      }),
+  );
+  const named = (title: string): Suggested => ({
+    ...noSuggestions,
+    works: [{ id: title, title, subtitle: null, catalogNumber: null }],
+  });
+  await show({ suggest }, "/");
+  await type("old");
+  await waitFor(() => expect(suggest).toHaveBeenCalledTimes(1));
+
+  for (const text of ["g", "gr", "gra", "grac", "grace"]) await type(text);
+  await waitFor(() => expect(suggest).toHaveBeenCalledTimes(2));
+  expect(suggest).toHaveBeenLastCalledWith("grace");
+  answers.get("grace")?.(named("grace"));
+  await screen.findByRole("option", { name: "grace" });
+  await act(async () => answers.get("old")?.(named("old")));
+
+  expect(screen.getAllByRole("option")).toHaveLength(1);
+  expect(screen.getByRole("option", { name: "grace" })).toBeDefined();
+});
+
+test("shows that suggestions load, why they fail, and that there are none", async () => {
+  const suggest = vi
+    .fn<SuggestMatches>()
+    .mockImplementationOnce(failing("unavailable"))
+    .mockReturnValueOnce(ok(noSuggestions));
+  await show({ suggest }, "/");
+
+  await type("none");
+
+  expect(await screen.findByText("搜尋中…")).toBeDefined();
+  expect(await screen.findByText(/無法連上 selah/u)).toBeDefined();
+  await press("再試一次");
+  expect(await screen.findByText("沒有「none」的建議")).toBeDefined();
+});
+
+test("does not ask for suggestions for a text that is too long", async () => {
+  const suggest = vi.fn<SuggestMatches>(() => ok(suggested));
+  await show({ suggest }, "/");
+
+  await type("a".repeat(201));
+
+  expect(
+    (await screen.findAllByText("搜尋的文字最多 200 個字元。")).length,
+  ).toBeGreaterThan(0);
+  await new Promise((resolve) => {
+    setTimeout(resolve, 200);
+  });
+  expect(suggest).not.toHaveBeenCalled();
 });

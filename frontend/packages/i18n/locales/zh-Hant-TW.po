@@ -1540,6 +1540,30 @@ msgid "search.submit"
 msgstr "搜尋"
 
 #. js-lingui-explicit-id
+msgid "search.suggestions.close"
+msgstr "關閉"
+
+#. js-lingui-explicit-id
+msgid "search.suggestions.count"
+msgstr "{count, plural, other {# 筆建議}}"
+
+#. js-lingui-explicit-id
+msgid "search.suggestions.empty"
+msgstr "沒有「{text}」的建議"
+
+#. js-lingui-explicit-id
+msgid "search.suggestions.emptyHint"
+msgstr "按「搜尋」搜尋整個曲庫。"
+
+#. js-lingui-explicit-id
+msgid "search.suggestions.move"
+msgstr "移動"
+
+#. js-lingui-explicit-id
+msgid "search.suggestions.open"
+msgstr "開啟"
+
+#. js-lingui-explicit-id
 msgid "search.title"
 msgstr "搜尋"
 

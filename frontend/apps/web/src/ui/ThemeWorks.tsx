@@ -35,7 +35,11 @@ export default function ThemeWorks({
   const { _ } = useLingui();
   return (
     <>
-      <SearchForm onSearch={onSearch} />
+      <SearchForm
+        suggest={library.suggest}
+        under={{ theme: name }}
+        onSearch={onSearch}
+      />
       <PageTitle>{_({ ...messages.title, values: { name } })}</PageTitle>
       <PagedSection
         title={messages.works}

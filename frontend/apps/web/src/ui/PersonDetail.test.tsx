@@ -57,6 +57,7 @@ const show = async (
         list: () => ok({ items: [], nextCursor: null }),
         get: refused,
         search: refused,
+        suggest: refused,
         create: refused,
         update: refused,
         version: { get: refused, update: refused },
