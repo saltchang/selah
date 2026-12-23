@@ -76,6 +76,10 @@ msgid "common.retry"
 msgstr "Try again"
 
 #. js-lingui-explicit-id
+msgid "error.catalogNumberTaken"
+msgstr "Another version already has this number."
+
+#. js-lingui-explicit-id
 msgid "error.conflict"
 msgstr "Someone else changed this in the meantime. The page now shows their change. Try again."
 

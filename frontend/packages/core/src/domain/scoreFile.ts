@@ -13,12 +13,6 @@ export interface ScoreFile {
   readonly size: number;
 }
 
-export interface Version {
-  readonly id: string;
-  readonly catalogNumber: number;
-  readonly scoreFiles: readonly ScoreFile[];
-}
-
 /** The score reader shows only PDF score files. */
 export const isReadable = (file: Readonly<ScoreFile>): boolean =>
   file.format === "pdf";

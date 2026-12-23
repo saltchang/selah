@@ -1,0 +1,138 @@
+import { cleaned, isProse } from "./fields";
+import type { MusicWorkSummary } from "./library";
+import type { ScoreFile } from "./scoreFile";
+
+export const versionKinds = [
+  "translation",
+  "arrangement",
+  "recording",
+] as const;
+
+/** How a version differs from the music work. */
+export type VersionKind = (typeof versionKinds)[number];
+
+/** What editors write about a version. Each field besides the catalog number and the kind may be absent. */
+export interface VersionFields {
+  readonly catalogNumber: number;
+  readonly kind: VersionKind;
+  /** A BCP 47 tag, such as `zh-Hant`. */
+  readonly language: string | null;
+  /** A note, an optional `#` or `b`, and `m` for a minor key, such as `Bb` or `F#m`. */
+  readonly key: string | null;
+  /** Such as `6/8`. */
+  readonly timeSignature: string | null;
+  readonly bpm: number | null;
+  readonly copyright: string | null;
+}
+
+export type VersionField = keyof VersionFields;
+
+export interface Version extends VersionFields {
+  readonly id: string;
+  readonly revision: number;
+  readonly scoreFiles: readonly ScoreFile[];
+}
+
+/** A version with the music work it belongs to. */
+export interface VersionOfWork {
+  readonly work: MusicWorkSummary;
+  readonly version: Version;
+}
+
+/** What a server or an offline copy from before versions had these fields leaves out. */
+export const undescribedVersion = {
+  kind: "translation",
+  language: null,
+  key: null,
+  timeSignature: null,
+  bpm: null,
+  copyright: null,
+  revision: 1,
+} as const satisfies Partial<Version>;
+
+const maxCatalogNumber = 2_147_483_647;
+
+const isWithin = (text: string, least: number, most: number): boolean =>
+  /^\d+$/.test(text) && Number(text) >= least && Number(text) <= most;
+
+const isTimeSignature = (text: string): boolean => {
+  const [, beats = "", unit = ""] =
+    /^([1-9]\d?)\/(1|2|4|8|16|32)$/.exec(text) ?? [];
+  return unit !== "" && isWithin(beats, 1, 32);
+};
+
+const plainKey = (text: string): string =>
+  text.replaceAll("♯", "#").replaceAll("♭", "b");
+
+const orBlank =
+  (accepts: (text: string) => boolean) =>
+  (text: string): boolean =>
+    text === "" || accepts(text);
+
+const accepts: Readonly<Record<VersionField, (text: string) => boolean>> = {
+  catalogNumber: (text) => isWithin(text, 1, maxCatalogNumber),
+  kind: (text) => versionKinds.some((kind) => kind === text),
+  language: orBlank((text) =>
+    /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$/.test(text),
+  ),
+  key: orBlank((text) => /^[A-G][#b]?m?$/.test(plainKey(text))),
+  timeSignature: orBlank(isTimeSignature),
+  bpm: orBlank((text) => isWithin(text, 20, 400)),
+  copyright: isProse,
+};
+
+const fieldsInOrder: readonly VersionField[] = [
+  "catalogNumber",
+  "kind",
+  "language",
+  "key",
+  "timeSignature",
+  "bpm",
+  "copyright",
+];
+
+/** Checks what an editor typed by the rules of the server. A blank field besides the number and the kind becomes `null`. */
+export const parseVersionFields = (
+  typed: Readonly<Record<VersionField, string>>,
+):
+  | { readonly ok: true; readonly value: VersionFields }
+  | { readonly ok: false; readonly invalid: readonly VersionField[] } => {
+  const invalid = fieldsInOrder.filter(
+    (field) => !accepts[field](cleaned(typed[field])),
+  );
+  if (invalid.length > 0) return { ok: false, invalid };
+  return {
+    ok: true,
+    value: {
+      catalogNumber: Number(cleaned(typed.catalogNumber)),
+      kind: cleaned(typed.kind) as VersionKind,
+      language: cleaned(typed.language) || null,
+      key: plainKey(cleaned(typed.key)) || null,
+      timeSignature: cleaned(typed.timeSignature) || null,
+      bpm: Number(cleaned(typed.bpm)) || null,
+      copyright: cleaned(typed.copyright) || null,
+    },
+  };
+};
+
+export type VersionGroup = "language" | "arrangement";
+
+const groupOf = ({ kind }: Readonly<Pick<Version, "kind">>): VersionGroup =>
+  kind === "translation" ? "language" : "arrangement";
+
+/** The versions of a work by their group, without a group that has no version. */
+export const groupedVersions = (
+  versions: readonly Version[],
+): readonly {
+  readonly group: VersionGroup;
+  readonly versions: readonly Version[];
+}[] =>
+  (["language", "arrangement"] as const)
+    .map((group) => ({
+      group,
+      versions: versions.filter((version) => groupOf(version) === group),
+    }))
+    .filter(
+      (grouped: Readonly<{ versions: readonly Version[] }>) =>
+        grouped.versions.length > 0,
+    );

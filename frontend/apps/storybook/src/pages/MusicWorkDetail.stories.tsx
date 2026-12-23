@@ -24,6 +24,13 @@ const work: MusicWork = {
   interpretation: "這是示範的詮釋說明，寫這件作品要表達的內容。",
 };
 const versions = [101, 102, 215].map((catalogNumber) => ({
+  kind: "translation" as const,
+  language: null,
+  key: null,
+  timeSignature: null,
+  bpm: null,
+  copyright: null,
+  revision: 1,
   id: `v${catalogNumber}`,
   catalogNumber,
   scoreFiles: [],

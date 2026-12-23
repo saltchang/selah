@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { MusicWorkSummary } from "../domain/library";
-import type { Version } from "../domain/scoreFile";
+import { undescribedVersion, type Version } from "../domain/version";
 import type { OfflineStorage } from "./offline";
 import { saveMusicWork, savedVersions } from "./offline";
 import type { Result } from "./result";
@@ -15,7 +15,12 @@ const work: MusicWorkSummary = {
 const pdf = { id: "f1", scoreType: "staff", format: "pdf", size: 3 } as const;
 const musicXml = { ...pdf, id: "f2", format: "musicxml" };
 const versions: readonly Version[] = [
-  { id: "v1", catalogNumber: 7, scoreFiles: [pdf, musicXml] },
+  {
+    ...undescribedVersion,
+    id: "v1",
+    catalogNumber: 7,
+    scoreFiles: [pdf, musicXml],
+  },
 ];
 const unavailable = { ok: false, error: { kind: "unavailable" } } as const;
 

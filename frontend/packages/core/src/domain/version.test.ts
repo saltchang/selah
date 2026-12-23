@@ -1,0 +1,145 @@
+import { expect, test } from "vitest";
+import {
+  groupedVersions,
+  parseVersionFields,
+  undescribedVersion,
+  type Version,
+  type VersionKind,
+} from "./version";
+
+const typed = {
+  catalogNumber: "101",
+  kind: "arrangement",
+  language: "zh-Hant",
+  key: "Bb",
+  timeSignature: "6/8",
+  bpm: "72",
+  copyright: "First line\nSecond line",
+};
+
+test("reads the seven fields that an editor typed", () => {
+  expect(parseVersionFields(typed)).toEqual({
+    ok: true,
+    value: { ...typed, catalogNumber: 101, bpm: 72 },
+  });
+});
+
+test("reads an empty or blank field as null", () => {
+  expect(
+    parseVersionFields({
+      ...typed,
+      language: "",
+      key: " ",
+      timeSignature: "",
+      bpm: " ",
+      copyright: "\n",
+    }),
+  ).toEqual({
+    ok: true,
+    value: {
+      catalogNumber: 101,
+      kind: "arrangement",
+      language: null,
+      key: null,
+      timeSignature: null,
+      bpm: null,
+      copyright: null,
+    },
+  });
+});
+
+test.each([
+  [" F♯m ", "F#m"],
+  ["B♭", "Bb"],
+])("reads the key %j as %s", (key, read) => {
+  expect(parseVersionFields({ ...typed, key })).toMatchObject({
+    ok: true,
+    value: { key: read },
+  });
+});
+
+test.each([
+  ["catalogNumber", "1"],
+  ["catalogNumber", "2147483647"],
+  ["kind", "translation"],
+  ["kind", "recording"],
+  ["language", "nan"],
+  ["language", "zh-Hant-TW"],
+  ["key", "Am"],
+  ["timeSignature", "1/1"],
+  ["timeSignature", "32/32"],
+  ["bpm", "20"],
+  ["bpm", "400"],
+  ["copyright", "a".repeat(10_000)],
+])("accepts the %s %j", (field, text) => {
+  expect(parseVersionFields({ ...typed, [field]: text }).ok).toBe(true);
+});
+
+test.each([
+  ["catalogNumber", ""],
+  ["catalogNumber", "0"],
+  ["catalogNumber", "-1"],
+  ["catalogNumber", "1.5"],
+  ["catalogNumber", "2147483648"],
+  ["kind", ""],
+  ["kind", "cover"],
+  ["language", "Chinese"],
+  ["key", "H"],
+  ["key", "bb"],
+  ["key", "C##"],
+  ["key", "C major"],
+  ["timeSignature", "4"],
+  ["timeSignature", "0/4"],
+  ["timeSignature", "33/4"],
+  ["timeSignature", "4/3"],
+  ["timeSignature", "04/4"],
+  ["timeSignature", "4 / 4"],
+  ["bpm", "19"],
+  ["bpm", "401"],
+  ["bpm", "72.5"],
+  ["bpm", "fast"],
+  ["copyright", "a".repeat(10_001)],
+  ["copyright", "a\u0007b"],
+])("refuses the %s %j", (field, text) => {
+  expect(parseVersionFields({ ...typed, [field]: text })).toEqual({
+    ok: false,
+    invalid: [field],
+  });
+});
+
+test("names every invalid field in the order of the form", () => {
+  expect(
+    parseVersionFields({ ...typed, bpm: "x", key: "x", catalogNumber: "" }),
+  ).toEqual({ ok: false, invalid: ["catalogNumber", "key", "bpm"] });
+});
+
+const version = (id: string, kind: VersionKind): Version => ({
+  ...undescribedVersion,
+  id,
+  kind,
+  catalogNumber: 1,
+  scoreFiles: [],
+});
+
+test("puts translations in the language group, and arrangements and recordings in the arrangement group", () => {
+  const [recording, first, arrangement, second] = [
+    version("v1", "recording"),
+    version("v2", "translation"),
+    version("v3", "arrangement"),
+    version("v4", "translation"),
+  ] as const;
+
+  expect(groupedVersions([recording, first, arrangement, second])).toEqual([
+    { group: "language", versions: [first, second] },
+    { group: "arrangement", versions: [recording, arrangement] },
+  ]);
+});
+
+test("leaves out a group without a version", () => {
+  const arrangement = version("v1", "arrangement");
+
+  expect(groupedVersions([arrangement])).toEqual([
+    { group: "arrangement", versions: [arrangement] },
+  ]);
+  expect(groupedVersions([])).toEqual([]);
+});

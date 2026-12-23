@@ -1,5 +1,5 @@
 import type { AppErrorKind } from "@selah/core/application/result";
-import type { Version } from "@selah/core/domain/scoreFile";
+import { undescribedVersion, type Version } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
 import {
   cleanup,
@@ -22,6 +22,7 @@ const pdf = {
   size: 1867,
 } as const;
 const version = (scoreFiles: Version["scoreFiles"]): Version => ({
+  ...undescribedVersion,
   id: "v1",
   catalogNumber: 7,
   scoreFiles,

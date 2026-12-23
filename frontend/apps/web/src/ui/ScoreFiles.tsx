@@ -5,8 +5,8 @@ import {
   scoreTypes,
   type ScoreFile,
   type ScoreType,
-  type Version,
 } from "@selah/core/domain/scoreFile";
+import type { Version } from "@selah/core/domain/version";
 import { Banner } from "@selah/ui/Banner";
 import { Button } from "@selah/ui/Button";
 import { DropZone } from "@selah/ui/DropZone";

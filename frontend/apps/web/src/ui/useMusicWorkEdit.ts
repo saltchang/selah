@@ -1,8 +1,9 @@
 import { useLingui } from "@lingui/react";
+import { changedFields } from "@selah/core/domain/fields";
 import {
-  changedFields,
   parseMusicWorkFields,
   type MusicWork,
+  type MusicWorkFields,
 } from "@selah/core/domain/library";
 import type { DetailEdit } from "@selah/ui/DetailLayout";
 import { useQueryClient } from "@tanstack/react-query";
@@ -84,7 +85,7 @@ export const useMusicWorkEdit = (update: UpdateMusicWork) => {
       setDraft(rejected(current, parsed.invalid));
       return;
     }
-    const changed = changedFields(current.work, parsed.value);
+    const changed = changedFields<MusicWorkFields>(current.work, parsed.value);
     if (Object.keys(changed).length === 0) {
       stop();
       return;

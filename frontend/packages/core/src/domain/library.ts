@@ -1,3 +1,5 @@
+import { cleaned, isProse } from "./fields";
+
 export interface MusicWorkSummary {
   readonly id: string;
   readonly title: string;
@@ -20,14 +22,9 @@ export type MusicWorkField = keyof MusicWorkFields;
 export interface MusicWork extends MusicWorkSummary, MusicWorkFields {}
 
 const lineMaxCharacters = 200;
-const proseMaxCharacters = 10_000;
 
 const isLine = (text: string): boolean =>
   Array.from(text).length <= lineMaxCharacters && !/\p{Cc}/u.test(text);
-
-const isProse = (text: string): boolean =>
-  Array.from(text).length <= proseMaxCharacters &&
-  !/\p{Cc}/u.test(text.replaceAll("\n", ""));
 
 const isYear = (text: string): boolean =>
   /^\d{1,4}$/.test(text) && Number(text) > 0;
@@ -47,14 +44,6 @@ const fieldsInOrder: readonly MusicWorkField[] = [
   "background",
   "interpretation",
 ];
-
-const cleaned = (text: string): string =>
-  text
-    .replaceAll("\r\n", "\n")
-    // The server refuses a tab, which pasted text can hold.
-    .replaceAll("\t", " ")
-    .normalize("NFC")
-    .trim();
 
 /** Checks what a member typed by the rules of the server. A blank field besides the title becomes `null`. */
 export const parseMusicWorkFields = (
@@ -77,14 +66,3 @@ export const parseMusicWorkFields = (
     },
   };
 };
-
-/** The fields whose value differs from the work. A server without the other fields still accepts the change. */
-export const changedFields = (
-  work: MusicWorkFields,
-  value: MusicWorkFields,
-): Partial<MusicWorkFields> =>
-  Object.fromEntries(
-    fieldsInOrder
-      .filter((field) => value[field] !== work[field])
-      .map((field) => [field, value[field]]),
-  );

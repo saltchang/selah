@@ -2,14 +2,13 @@ import type {
   MusicWorkReader,
   MusicWorkWriter,
 } from "@selah/core/application/library";
-import type { Result } from "@selah/core/application/result";
 import type { MusicWork } from "@selah/core/domain/library";
 import { createApiClient, type Fetch, type Schemas } from "@selah/api-client";
-import { failure, unreachable } from "./problem";
+import { failure, resultOf, unreachable } from "./problem";
 
 type Item = Readonly<Schemas["MusicWorkItem"]>;
 
-const toSummary = ({ id, title, version_count, revision }: Item) => ({
+export const toSummary = ({ id, title, version_count, revision }: Item) => ({
   id,
   title,
   versionCount: version_count,
@@ -24,26 +23,6 @@ const toWork = (work: Readonly<Schemas["MusicWork"]>): MusicWork => ({
   background: work.background ?? null,
   interpretation: work.interpretation ?? null,
 });
-
-const workOf = async <Body, Work>(
-  request: Readonly<
-    Promise<{
-      data?: Body;
-      error?: Readonly<{ request_id?: string }>;
-      response: Response;
-    }>
-  >,
-  toValue: (body: Body) => Work,
-): Promise<Result<Work>> => {
-  try {
-    const { data, error, response } = await request;
-    return data
-      ? { ok: true, value: toValue(data) }
-      : failure(response.status, error);
-  } catch {
-    return unreachable;
-  }
-};
 
 export const musicWorkReader = (
   baseUrl: string,
@@ -73,7 +52,7 @@ export const musicWorkReader = (
       }
     },
     get: (id) =>
-      workOf(
+      resultOf(
         client.GET("/api/v1/music-works/{id}", { params: { path: { id } } }),
         toWork,
       ),
@@ -87,7 +66,7 @@ export const musicWorkWriter = (
   const client = createApiClient(baseUrl, fetch);
   return {
     create: (title, idempotencyKey) =>
-      workOf(
+      resultOf(
         client.POST("/api/v1/music-works", {
           params: { header: { "Idempotency-Key": idempotencyKey } },
           body: { title },
@@ -95,7 +74,7 @@ export const musicWorkWriter = (
         toSummary,
       ),
     update: ({ id, revision }, change) =>
-      workOf(
+      resultOf(
         client.PATCH("/api/v1/music-works/{id}", {
           params: { path: { id }, header: { "If-Match": `"${revision}"` } },
           headers: { "Content-Type": "application/merge-patch+json" },

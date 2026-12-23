@@ -23,13 +23,30 @@ const isRevoked = (problem: unknown): boolean =>
   "type" in problem &&
   problem.type === sessionRevoked;
 
+type ProblemBody = Readonly<{
+  type?: string;
+  request_id?: string;
+  errors?: readonly Readonly<{ code: string }>[];
+}>;
+
+const kindOfProblem = (
+  status: number,
+  problem: ProblemBody | undefined,
+): AppErrorKind => {
+  if (isRevoked(problem)) return "sessionRevoked";
+  // Only the catalog number of a version has the code `taken`.
+  return problem?.errors?.some(({ code }) => code === "taken") === true
+    ? "catalogNumberTaken"
+    : kindOf(status);
+};
+
 export const failure = (
   status: number,
-  problem: Readonly<{ type?: string; request_id?: string }> | undefined,
+  problem: ProblemBody | undefined,
 ): Result<never> => ({
   ok: false,
   error: {
-    kind: isRevoked(problem) ? "sessionRevoked" : kindOf(status),
+    kind: kindOfProblem(status, problem),
     requestId: problem?.request_id,
   },
 });
@@ -37,6 +54,27 @@ export const failure = (
 export const unreachable: Result<never> = {
   ok: false,
   error: { kind: "unavailable" },
+};
+
+/** The value of a response, or the error that its problem stands for. */
+export const resultOf = async <Body, Value>(
+  request: Readonly<
+    Promise<{
+      data?: Body;
+      error?: ProblemBody;
+      response: Response;
+    }>
+  >,
+  toValue: (body: Body) => Value,
+): Promise<Result<Value>> => {
+  try {
+    const { data, error, response } = await request;
+    return data
+      ? { ok: true, value: toValue(data) }
+      : failure(response.status, error);
+  } catch {
+    return unreachable;
+  }
 };
 
 /**

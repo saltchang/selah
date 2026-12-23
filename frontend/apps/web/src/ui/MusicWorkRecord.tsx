@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react";
 import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
-import type { Version } from "@selah/core/domain/scoreFile";
+import type { Version } from "@selah/core/domain/version";
 import { Button } from "@selah/ui/Button";
 import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";

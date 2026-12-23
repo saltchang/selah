@@ -1,6 +1,7 @@
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
+import { undescribedVersion } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
 import {
   act,
@@ -755,6 +756,7 @@ test("sends the same idempotency key again after a failed create", async () => {
 });
 
 const savedVersion = {
+  ...undescribedVersion,
   id: "v1",
   catalogNumber: 7,
   scoreFiles: [{ id: "f1", scoreType: "staff", format: "pdf", size: 3 }],
