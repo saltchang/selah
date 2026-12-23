@@ -119,8 +119,8 @@ impl Prose {
     }
 }
 
-/// The number of the state of a music work or a version. Each change adds 1, so a client that sends an older revision has not seen
-/// the latest change.
+/// The number of the state of a music work or a version. Each change adds 1, so a client that sends an older revision
+/// has not seen the latest change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Revision(pub u32);
 
