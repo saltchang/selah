@@ -11,6 +11,7 @@ import {
   signIn,
   signInMethods,
   signInWithLink,
+  signInWithPasskey,
   signOut,
 } from "./identity";
 import type { Result } from "./result";
@@ -53,7 +54,10 @@ const recording = (result: Result<null>) => {
     },
     signInMethods: () => {
       calls.push(["signInMethods"]);
-      return Promise.resolve({ ok: true, value: { signInLink: true } });
+      return Promise.resolve({
+        ok: true,
+        value: { signInLink: true, passkey: true },
+      });
     },
     currentRole: () => {
       calls.push(["currentRole"]);
@@ -67,6 +71,7 @@ const recording = (result: Result<null>) => {
         value: { next: "signedIn", app: null },
       });
     },
+    signInWithPasskey: answer("signInWithPasskey"),
   };
   return { calls, gateway };
 };
@@ -175,7 +180,7 @@ test("reads the sign-in methods, requests a link and signs in with it through th
 
   expect(await signInMethods(gateway)()).toEqual({
     ok: true,
-    value: { signInLink: true },
+    value: { signInLink: true, passkey: true },
   });
   expect(await requestSignInLink(gateway)("a@selah.test", app)).toEqual({
     ok: true,
@@ -190,6 +195,13 @@ test("reads the sign-in methods, requests a link and signs in with it through th
     ["requestSignInLink", "a@selah.test", app],
     ["signInWithLink", "t1"],
   ]);
+});
+
+test("signs in with a passkey through the gateway", async () => {
+  const { calls, gateway } = recording({ ok: true, value: null });
+
+  expect(await signInWithPasskey(gateway)()).toEqual({ ok: true, value: null });
+  expect(calls).toEqual([["signInWithPasskey"]]);
 });
 
 test("finishes a sign-in that needs a code through the gateway", async () => {

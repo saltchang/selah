@@ -5,6 +5,7 @@ import type { SignInPage } from "./signInPage";
 import { hydrate } from "./hydrate";
 import { renderSignInPage } from "./prerender";
 import { webApp } from "./App";
+import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
@@ -36,6 +37,7 @@ const client = (offer: SignInPage) =>
       },
     },
     totp: refusedTotp,
+    passkeys: refusedPasskeys,
     membership: refusedMembership,
     identity: {
       setPassword: failing,
@@ -46,6 +48,7 @@ const client = (offer: SignInPage) =>
       signInMethods: failing,
       requestSignInLink: failing,
       signInWithLink: failing,
+      signInWithPasskey: failing,
     },
     setupToken: null,
     signInLinkToken: null,
@@ -56,6 +59,7 @@ const client = (offer: SignInPage) =>
 const everything: SignInPage = {
   locale: "en",
   signInLink: true,
+  passkey: true,
   providers: ["google"],
 };
 
@@ -84,6 +88,7 @@ test("prerenders no sign-in link or Google sign-in that the deployment does not 
   document.body.innerHTML = await renderSignInPage({
     locale: "zh-Hant-TW",
     signInLink: false,
+    passkey: false,
     providers: [],
   });
 

@@ -41,7 +41,10 @@ tower-http = { version = "0.7.1", features = ["catch-panic", "fs", "limit", "req
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["time"] }
 unicode-normalization = "0.1.26"
+url = "2.5.9"
 uuid = "1.29.3"
+webauthn-rs = { version = "0.6.3", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation", "danger-credential-internals"] }
+webauthn-rs-core = { version = "0.6.3", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

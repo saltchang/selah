@@ -83,6 +83,12 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     // The CSP allows fonts only from selah's origin, so Vite does not inline small fonts as data: URLs.
     assetsInlineLimit: 0,
+    // Every page loads these modules, and one file compresses better than the many that the bundler splits them into.
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [{ name: "initial", tags: ["$initial"] }] },
+      },
+    },
   },
   test: {
     environment: "jsdom",

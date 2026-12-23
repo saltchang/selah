@@ -18,7 +18,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://127.0.0.1:18080/` 並登入，按一件作品的標題，或開啟 `http://127.0.0.1:18080/works/<id>`。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，按一件作品的標題，或開啟 `http://localhost:18080/works/<id>`。
 
 ## Driving it with verify-selah
 
@@ -31,11 +31,11 @@ Preconditions:
 
 以下的 `curl` 都帶 `-H "Cookie: $(cat "$STATE/cookie")"`，scenario 中省略不寫。`<id>` 是 `GET /api/v1/music-works?limit=1` 的作品的 ID。Scenario：
 
-- **在 side panel 修改並以全頁開啟**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member music-work-changes.spec.ts`。`creates a music work and changes its details in the side panel` 通過：side panel 顯示新的副標題與年份，並把 `<b>First</b>` 顯示為文字；開啟 `/works/<id>` 時，全頁顯示新的標題；axe 沒有回報違規。
-- **斷網後開啟已存的作品**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member offline.spec.ts`。`opens the detail of a saved work offline, without its background and without editing` 通過：畫面寫出「背景說明需要連線。」與「詮釋說明需要連線。」，沒有可用的「編輯」按鈕；恢復連線後不重新載入頁面，「編輯」按鈕可用。
-- **不合法的值**：對 `http://127.0.0.1:18080/api/v1/music-works/<id>` 送出 `PATCH`，帶 `-H 'Content-Type: application/merge-patch+json'` 與 `-H 'If-Match: "<revision>"'`。Body 依序是 `{"year":0}`、`{"year":10000}` 與 201 個字元的 `subtitle`。每個回應都是 `422`，body 的 `type` 是 `/problems/validation`。
+- **在 side panel 修改並以全頁開啟**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member music-work-changes.spec.ts`。`creates a music work and changes its details in the side panel` 通過：side panel 顯示新的副標題與年份，並把 `<b>First</b>` 顯示為文字；開啟 `/works/<id>` 時，全頁顯示新的標題；axe 沒有回報違規。
+- **斷網後開啟已存的作品**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member offline.spec.ts`。`opens the detail of a saved work offline, without its background and without editing` 通過：畫面寫出「背景說明需要連線。」與「詮釋說明需要連線。」，沒有可用的「編輯」按鈕；恢復連線後不重新載入頁面，「編輯」按鈕可用。
+- **不合法的值**：對 `http://localhost:18080/api/v1/music-works/<id>` 送出 `PATCH`，帶 `-H 'Content-Type: application/merge-patch+json'` 與 `-H 'If-Match: "<revision>"'`。Body 依序是 `{"year":0}`、`{"year":10000}` 與 201 個字元的 `subtitle`。每個回應都是 `422`，body 的 `type` 是 `/problems/validation`。
 - **清空欄位**：以同一個指令送出 `{"subtitle":null,"year":null}`。回應是 `200`，body 的 `subtitle` 與 `year` 是 `null`。
-- **權限角色**：以 `$PG_BIN/psql` 把 `curl@selah.test` 的 `role` 依序改為 `contributor` 與 `viewer`。每次執行 `curl -sS http://127.0.0.1:18080/api/v1/me`，回應的 `role` 是同一個值。同一個 `PATCH` 回 `403`。執行後把 `role` 改回 `administrator`。
+- **權限角色**：以 `$PG_BIN/psql` 把 `curl@selah.test` 的 `role` 依序改為 `contributor` 與 `viewer`。每次執行 `curl -sS http://localhost:18080/api/v1/me`，回應的 `role` 是同一個值。同一個 `PATCH` 回 `403`。執行後把 `role` 改回 `administrator`。
 - **三種寬度的外觀**：執行 `e2e/appearance.spec.ts` 中名稱含 `music-work` 的測試。`music-work` 與 `music-work-edit` 在 360、768 與 1,200 px 寬沒有水平捲動，axe 沒有回報違規。截圖在 `frontend/apps/web/test-results/`。
 
 ## Gotchas

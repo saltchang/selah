@@ -78,7 +78,7 @@
    docker compose run --rm --no-deps -T selah create-admin --email <管理者的 email>
    ```
 
-   這個指令印出一個設定連結，開頭是 `.env` 的 `SELAH_PUBLIC_URL`。設定連結只能用一次，30 分鐘後失效。管理者在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。管理者忘記密碼時，對同一個 email 再執行一次：selah 移除這位管理者的密碼、TOTP、復原碼與登入工作階段，再印出新的設定連結。
+   這個指令印出一個設定連結，開頭是 `.env` 的 `SELAH_PUBLIC_URL`。設定連結只能用一次，30 分鐘後失效。管理者在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。管理者忘記密碼時，對同一個 email 再執行一次：selah 移除這位管理者的密碼、passkey、TOTP、復原碼與登入工作階段，再印出新的設定連結。
 
 PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env` 的密碼不會改變 PostgreSQL 中的密碼：修改 `SELAH_MIGRATOR_PASSWORD` 使 migration 失敗，修改 `SELAH_APP_PASSWORD` 使 selah 無法連線。
 
@@ -92,6 +92,16 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 - 成員能以復原碼登入，再於個人設定以另一個復原碼停用 TOTP，並重新啟用。
 - 沒有復原碼的管理者由維運者執行 `selah create-admin`。selah 移除這位管理者的 TOTP 與復原碼。
 - 沒有啟用 TOTP 的成員不受影響。
+
+## Passkey
+
+成員能在個人設定登錄 passkey，之後以 passkey 登入。Passkey 屬於 `.env` 的 `SELAH_PUBLIC_URL` 的網域，如 `selah.example.org`。`SELAH_PUBLIC_URL` 的 host 是 IP 位址時，selah 不提供 passkey，登入頁也不顯示「以 passkey 登入」。
+
+換網域後，舊網域的 passkey 不能登入 selah。沒有任何方法能把 passkey 移到新的網域。換網域之前與之後依下列步驟進行：
+
+1. 換網域之前，請每位成員確認能以 passkey 以外的方法登入，如密碼或登入連結。
+2. 換網域之後，請成員以這個方法登入，在個人設定移除舊的 passkey，再登錄新的 passkey。
+3. 管理者沒有其他登入方法時，維運者對這位管理者執行 `selah create-admin`。
 
 ## Google 登入
 

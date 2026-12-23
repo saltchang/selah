@@ -103,3 +103,22 @@ fn mails_only_with_an_smtp_configuration() {
         Ok(())
     });
 }
+
+#[tokio::test]
+async fn offers_passkeys_only_when_the_public_url_has_a_domain() {
+    let pool = lazy_pool("postgres://127.0.0.1:1/selah", 1).unwrap();
+    figment::Jail::expect_with(|jail| {
+        jail.set_env("SELAH_DATABASE__URL", "postgres://127.0.0.1:1/selah");
+        assert!(passkeys(&config::load(None).unwrap(), &pool).ok().unwrap().is_none());
+        for (url, is_offered) in [
+            ("https://selah.example.org", true),
+            ("http://localhost:8080", true),
+            ("http://127.0.0.1:8080", false),
+        ] {
+            jail.set_env("SELAH_HTTP__PUBLIC_URL", url);
+            let offered = passkeys(&config::load(None).unwrap(), &pool).ok().unwrap();
+            assert_eq!(offered.is_some(), is_offered, "{url}");
+        }
+        Ok(())
+    });
+}

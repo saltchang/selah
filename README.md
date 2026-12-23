@@ -28,8 +28,8 @@ docker compose --file deploy/compose.yaml exec -T postgres psql --username postg
 
 | 網址 | 內容 |
 | --- | --- |
-| http://127.0.0.1:8080 | Web client |
-| http://127.0.0.1:8080/health/ready | Readiness |
+| http://localhost:8080 | Web client |
+| http://localhost:8080/health/ready | Readiness |
 | http://127.0.0.1:9090/metrics | Prometheus metrics |
 
 ### 建立管理者
@@ -40,9 +40,9 @@ docker compose --file deploy/compose.yaml exec -T postgres psql --username postg
 docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-admin --email <管理者的 email>
 ```
 
-這個指令印出一個設定連結。設定連結只能用一次，30 分鐘後失效。在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。對同一個 email 再執行一次時，selah 移除這位管理者的密碼、TOTP、復原碼與登入工作階段，再印出新的設定連結。
+這個指令印出一個設定連結。設定連結只能用一次，30 分鐘後失效。在瀏覽器開啟它，設定密碼，再以這個 email 與密碼登入。對同一個 email 再執行一次時，selah 移除這位管理者的密碼、passkey、TOTP、復原碼與登入工作階段，再印出新的設定連結。
 
-設定連結的開頭是設定 `http.public_url` 的值。沒有 `deploy/.env` 時，`deploy/compose.yaml` 把它設為 `http://127.0.0.1:8080`。
+設定連結的開頭是設定 `http.public_url` 的值。沒有 `deploy/.env` 時，`deploy/compose.yaml` 把它設為 `http://localhost:8080`。Passkey 不能屬於 IP 位址，所以在 `localhost` 開啟 web client，不在 `127.0.0.1` 開啟。
 
 ## 開發
 
@@ -52,6 +52,6 @@ docker compose --file deploy/compose.yaml run --rm --no-deps -T selah create-adm
 | --- | --- |
 | `pnpm install` | 安裝前端的依賴與 git hook |
 | `pnpm lint`、`pnpm lint:layers`、`pnpm format:check`、`pnpm typecheck`、`pnpm test` | 前端的檢查、分層檢查與含 coverage 的測試 |
-| `pnpm e2e` | 對 `http://127.0.0.1:8080` 執行 Playwright 的 E2E 測試；`SELAH_URL` 可改成其他網址。測試在 `deploy/compose.yaml` 的部署中執行 `selah create-admin`，建立 `e2e@selah.test` 與 `e2e-identity@selah.test` 兩位管理者 |
+| `pnpm e2e` | 對 `http://localhost:8080` 執行 Playwright 的 E2E 測試；`SELAH_URL` 可改成其他網址。測試在 `deploy/compose.yaml` 的部署中執行 `selah create-admin`，建立 `e2e@selah.test` 與 `e2e-identity@selah.test` 兩位管理者 |
 | `cargo clippy --workspace --all-targets -- -D warnings` | 後端的檢查 |
 | `cargo llvm-cov nextest --workspace` | 後端的測試與 coverage |

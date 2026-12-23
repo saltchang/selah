@@ -21,7 +21,7 @@ Preconditions:
 
 Scenario：
 
-- **套用 migration**：讀 `$STATE/migrate.jsonl`，再執行 `curl -sS http://127.0.0.1:18080/health/ready`。Log 的 `message` 是 `migrated`；readiness 回 `{"checks":{"database":"pass"}}`。
+- **套用 migration**：讀 `$STATE/migrate.jsonl`，再執行 `curl -sS http://localhost:18080/health/ready`。Log 的 `message` 是 `migrated`；readiness 回 `{"checks":{"database":"pass"}}`。
 - **缺少 migration role 的 URL**：執行 `env -i PATH="$PATH" SELAH_DATABASE__URL=postgres://selah_app@127.0.0.1:15432/selah target/release/selah migrate; echo "exit $?"`。輸出一行 JSON，`level` 是 `ERROR`，`key` 是 `database.migration_url`；最後一行是 `exit 1`。
 - **App role 不能修改 schema**：執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username selah_app --dbname selah --command 'CREATE TABLE extra (id int)'`，再以 `--command 'ALTER TABLE music_work ADD COLUMN extra int'` 執行一次。PostgreSQL 兩次都回 `permission denied` 或 `must be owner` 的錯誤。
 - **App role 能讀資料列**：執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username selah_app --dbname selah --tuples-only --command 'SELECT count(*) FROM music_work'`。輸出 `5000`。

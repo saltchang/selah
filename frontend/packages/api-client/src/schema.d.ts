@@ -274,7 +274,7 @@ export interface paths {
         };
         /**
          * Read which sign-in methods the deployment offers
-         * @description Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP.
+         * @description Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP. Passkeys are offered only when the host of the server's public URL is a domain.
          */
         get: operations["getSignInMethods"];
         put?: never;
@@ -320,6 +320,112 @@ export interface paths {
          */
         post: operations["signInWithLink"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in/passkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a sign-in with a passkey
+         * @description Starts a sign-in that expires in 5 minutes, and binds it to the browser with the cookie `__Host-selah_passkey`. It needs no email, because the authenticator tells which member signs in. After 20 requests from one client address in a minute, the response is `429` until a minute after the oldest one.
+         */
+        post: operations["startPasskeySignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/session/passkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with a passkey
+         * @description Starts a session and sets its cookie when the credential answers the sign-in in the cookie `__Host-selah_passkey`. It asks for no TOTP code, because the authenticator verified the member. The server ends the sign-in at the first answer, so no answer works twice.
+         */
+        post: operations["signInWithPasskey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the passkeys of the member
+         * @description Lists the passkeys of the signed-in member, the oldest first. When `passkey` of `getSignInMethods` is false, every operation of passkeys is `404`.
+         */
+        get: operations["listPasskeys"];
+        put?: never;
+        /**
+         * Register the passkey that the authenticator created
+         * @description Checks the credential against the registration in the cookie `__Host-selah_passkey` and stores its public key. The server ends the registration at the first answer. When this member has no registration in this browser, it is older than 5 minutes, or the credential fails a check, such as a missing user verification, the response is `422` with the pointer `/credential`.
+         */
+        post: operations["finishPasskeyRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/passkeys/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the registration of a passkey
+         * @description Starts a registration that expires in 5 minutes, and binds it to the browser with the cookie `__Host-selah_passkey`. The browser creates the passkey with `options`, and `finishPasskeyRegistration` stores it under the name.
+         */
+        post: operations["startPasskeyRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/passkeys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PasskeyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a passkey
+         * @description Removes the passkey, which can then no longer sign in.
+         */
+        delete: operations["removePasskey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1100,6 +1206,8 @@ export interface components {
         SignInMethods: {
             /** @description Whether members can sign in with a link sent by email. */
             sign_in_link: boolean;
+            /** @description Whether members can register passkeys and sign in with them. */
+            passkey: boolean;
         };
         /** @description What the Tauri App asks for when it opens `/app-sign-in#code_challenge=<challenge>&state=<state>`. */
         AppSignInRequest: {
@@ -1116,6 +1224,38 @@ export interface components {
         };
         PendingSignIn: {
             app_sign_in?: components["schemas"]["AppSignInRequest"];
+        };
+        PasskeyOptions: {
+            /** @description The JSON of WebAuthn that `PublicKeyCredential.parseCreationOptionsFromJSON` reads for a registration, and `PublicKeyCredential.parseRequestOptionsFromJSON` for a sign-in. */
+            options: {
+                [key: string]: unknown;
+            };
+        };
+        PasskeyAnswer: {
+            /** @description The JSON that `PublicKeyCredential.toJSON` returns for the answer of the authenticator. */
+            credential: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description The name that the member gives the passkey. */
+        PasskeyName: string;
+        Passkey: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["PasskeyName"];
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Null before the first sign-in with the passkey.
+             */
+            last_used_at: string | null;
+        };
+        PasskeyList: {
+            items: components["schemas"]["Passkey"][];
+        };
+        NewPasskey: {
+            name: components["schemas"]["PasskeyName"];
         };
         /** @enum {string} */
         Role: "administrator" | "editor" | "contributor" | "viewer";
@@ -1561,6 +1701,15 @@ export interface components {
             };
             content?: never;
         };
+        /** @description The deployment has no domain that a passkey can belong to. */
+        NoPasskeys: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description No invitation has the ID, the invitation is accepted, revoked or, for a new link, expired, or the member is not an administrator. */
         InvitationNotFound: {
             headers: {
@@ -1671,6 +1820,7 @@ export interface components {
         };
     };
     parameters: {
+        PasskeyId: string;
         /** @description The most items the page holds. */
         Limit: number;
         /** @description The `next_cursor` of the page before. Clients treat it as an opaque string. */
@@ -2298,6 +2448,223 @@ export interface operations {
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    startPasskeySignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-in started. */
+            200: {
+                headers: {
+                    /** @description The cookie `__Host-selah_passkey` of the sign-in. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyOptions"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NoPasskeys"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    signInWithPasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyAnswer"];
+            };
+        };
+        responses: {
+            /** @description The member is signed in. */
+            204: {
+                headers: {
+                    /** @description The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of `__Host-selah_passkey`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description This browser started no sign-in in the last 5 minutes, the passkey is unknown, or the credential fails a check. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NoPasskeys"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listPasskeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member's passkeys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NoPasskeys"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    finishPasskeyRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyAnswer"];
+            };
+        };
+        responses: {
+            /** @description The passkey is registered. */
+            204: {
+                headers: {
+                    /** @description The removal of `__Host-selah_passkey`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NoPasskeys"];
+            408: components["responses"]["Timeout"];
+            /** @description The passkey is already registered. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    startPasskeyRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPasskey"];
+            };
+        };
+        responses: {
+            /** @description The registration started. */
+            200: {
+                headers: {
+                    /** @description The cookie `__Host-selah_passkey` of the registration. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyOptions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NoPasskeys"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removePasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PasskeyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The passkey is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The member has no such passkey, or the deployment has no domain that a passkey can belong to. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            /** @description The member has no other way to sign in. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };

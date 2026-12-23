@@ -18,7 +18,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://127.0.0.1:18080/` 並登入，按一件作品的標題，再按一個編號。歌詞在樂譜檔的上方。按「只看歌詞」開啟純歌詞檢視，或直接開啟 `http://127.0.0.1:18080/versions/<id>/lyrics`。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，按一件作品的標題，再按一個編號。歌詞在樂譜檔的上方。按「只看歌詞」開啟純歌詞檢視，或直接開啟 `http://localhost:18080/versions/<id>/lyrics`。
 
 ## Driving it with verify-selah
 
@@ -32,7 +32,7 @@ Preconditions:
 
 Scenario：
 
-- **編輯、閱讀與搜尋歌詞**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="$SELAH_PSQL" pnpm --filter web exec playwright test --project=member lyrics.spec.ts`。測試都通過：
+- **編輯、閱讀與搜尋歌詞**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="$SELAH_PSQL" pnpm --filter web exec playwright test --project=member lyrics.spec.ts`。測試都通過：
   - 編輯者新增三個段落，以拖曳與鍵盤各移動一次段落，再修改一個段落並刪除一個段落。版本詳情在每次儲存後顯示新的順序與內容。
   - 純歌詞檢視只顯示歌詞。按標籤 `C` 後，副歌在畫面內，並且有 focus。
   - 以歌詞搜尋時，標題符合的作品排在歌詞符合的作品之前，片段中符合的文字有標示。修改歌詞後，新的歌詞立刻找得到版本。
@@ -40,7 +40,7 @@ Scenario：
   - 兩個畫面在 640、768 與 1,200 px 寬沒有水平溢出。截圖在 `frontend/apps/web/test-results/`。
   - `contributor` 與 `viewer` 看得到歌詞，看不到「編輯」按鈕。API 對他們的 `PATCH` 回 `403`。
 - **離線的歌詞**：以同一個指令執行 `offline.spec.ts`。`shows the lyrics of a saved version offline` 通過。
-- **活動紀錄**：以 `curl` 對 `http://127.0.0.1:18080/api/v1/versions/<id>` 送出 `PATCH`，帶 `$STATE/cookie` 的 cookie、`-H 'Content-Type: application/merge-patch+json'`、`-H 'If-Match: "<revision>"'` 與 body `{"lyrics":[{"kind":"verse","label":"V1","text":"窗邊有光"}]}`。回應是 `200`。以 `$PG_BIN/psql` 讀活動紀錄，它比之前多一筆這個版本的 `version.updated`。
+- **活動紀錄**：以 `curl` 對 `http://localhost:18080/api/v1/versions/<id>` 送出 `PATCH`，帶 `$STATE/cookie` 的 cookie、`-H 'Content-Type: application/merge-patch+json'`、`-H 'If-Match: "<revision>"'` 與 body `{"lyrics":[{"kind":"verse","label":"V1","text":"窗邊有光"}]}`。回應是 `200`。以 `$PG_BIN/psql` 讀活動紀錄，它比之前多一筆這個版本的 `version.updated`。
 - **不合法的歌詞**：以同一個指令送出 `{"lyrics":[{"kind":"verse","label":"","text":"光"}]}` 與 `{"lyrics":null}`。每個回應都是 `422`，body 的 `type` 是 `/problems/validation`。
 
 ## Gotchas

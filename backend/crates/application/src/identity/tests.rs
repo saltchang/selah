@@ -2,10 +2,11 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use domain::identity::DisplayName;
+use domain::identity::{DisplayName, Passkey};
 use domain::shared::Role;
 use uuid::Uuid;
 
+use super::passkey::{PasskeyAttempt, StoredPasskey};
 use super::*;
 use crate::tests::block_on;
 
@@ -48,6 +49,8 @@ pub(crate) struct State {
     pub(super) identities: HashMap<(Provider, String), MemberId>,
     app_authorizations: HashMap<TokenHash, (MemberId, CodeChallenge, SystemTime)>,
     pub(super) totps: HashMap<MemberId, StoredTotp>,
+    pub(super) passkeys: Vec<(StoredPasskey, Passkey)>,
+    pub(super) passkey_attempts: HashMap<TokenHash, PasskeyAttempt>,
     pub(super) pending: HashMap<TokenHash, (MemberId, SystemTime)>,
     pub(super) events: Vec<(Option<MemberId>, AuditAction)>,
     pub(super) invitations: Vec<super::membership::tests::Stored>,
@@ -118,6 +121,7 @@ impl IdentityStore for InMemory {
             state.app_authorizations.retain(|_, (owner, _, _)| *owner != member);
             state.links.retain(|_, (owner, _, _)| *owner != member);
             state.identities.retain(|_, owner| *owner != member);
+            state.passkeys.retain(|(passkey, _)| passkey.member != member);
             state.links.insert(link, (member, expires_at, false));
             state.events.push((event.member, event.action));
         })

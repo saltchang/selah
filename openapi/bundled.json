@@ -825,7 +825,7 @@
           "identity"
         ],
         "summary": "Read which sign-in methods the deployment offers",
-        "description": "Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP.",
+        "description": "Password sign-in is always offered. A sign-in link is offered only when the operator configured SMTP. Passkeys are offered only when the host of the server's public URL is a domain.",
         "security": [],
         "responses": {
           "200": {
@@ -1003,6 +1003,359 @@
           },
           "422": {
             "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/sign-in/passkey": {
+      "post": {
+        "operationId": "startPasskeySignIn",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Start a sign-in with a passkey",
+        "description": "Starts a sign-in that expires in 5 minutes, and binds it to the browser with the cookie `__Host-selah_passkey`. It needs no email, because the authenticator tells which member signs in. After 20 requests from one client address in a minute, the response is `429` until a minute after the oldest one.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The sign-in started.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The cookie `__Host-selah_passkey` of the sign-in.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptions"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoPasskeys"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/session/passkey": {
+      "post": {
+        "operationId": "signInWithPasskey",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Sign in with a passkey",
+        "description": "Starts a session and sets its cookie when the credential answers the sign-in in the cookie `__Host-selah_passkey`. It asks for no TOTP code, because the authenticator verified the member. The server ends the sign-in at the first answer, so no answer works twice.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The member is signed in.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The session cookie `__Host-selah_session`, as `signIn` sets it, and the removal of `__Host-selah_passkey`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "This browser started no sign-in in the last 5 minutes, the passkey is unknown, or the credential fails a check.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoPasskeys"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys": {
+      "get": {
+        "operationId": "listPasskeys",
+        "tags": [
+          "identity"
+        ],
+        "summary": "List the passkeys of the member",
+        "description": "Lists the passkeys of the signed-in member, the oldest first. When `passkey` of `getSignInMethods` is false, every operation of passkeys is `404`.",
+        "responses": {
+          "200": {
+            "description": "The member's passkeys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoPasskeys"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "finishPasskeyRegistration",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Register the passkey that the authenticator created",
+        "description": "Checks the credential against the registration in the cookie `__Host-selah_passkey` and stores its public key. The server ends the registration at the first answer. When this member has no registration in this browser, it is older than 5 minutes, or the credential fails a check, such as a missing user verification, the response is `422` with the pointer `/credential`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The passkey is registered.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The removal of `__Host-selah_passkey`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoPasskeys"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "409": {
+            "description": "The passkey is already registered.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys/registration": {
+      "post": {
+        "operationId": "startPasskeyRegistration",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Start the registration of a passkey",
+        "description": "Starts a registration that expires in 5 minutes, and binds it to the browser with the cookie `__Host-selah_passkey`. The browser creates the passkey with `options`, and `finishPasskeyRegistration` stores it under the name.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPasskey"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The registration started.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The cookie `__Host-selah_passkey` of the registration.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoPasskeys"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PasskeyId"
+        }
+      ],
+      "delete": {
+        "operationId": "removePasskey",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Remove a passkey",
+        "description": "Removes the passkey, which can then no longer sign in.",
+        "responses": {
+          "204": {
+            "description": "The passkey is removed."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The member has no such passkey, or the deployment has no domain that a passkey can belong to.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "409": {
+            "description": "The member has no other way to sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -3383,7 +3736,7 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "__Host-selah_session",
-        "description": "The cookie of a web session, which `signIn`, `signInWithLink`, `finishGoogleSignIn` and `finishSignIn` set."
+        "description": "The cookie of a web session, which `signIn`, `signInWithLink`, `finishGoogleSignIn`, `finishSignIn` and `signInWithPasskey` set."
       },
       "bearer": {
         "type": "http",
@@ -3664,11 +4017,16 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "sign_in_link"
+          "sign_in_link",
+          "passkey"
         ],
         "properties": {
           "sign_in_link": {
             "description": "Whether members can sign in with a link sent by email.",
+            "type": "boolean"
+          },
+          "passkey": {
+            "description": "Whether members can register passkeys and sign in with them.",
             "type": "boolean"
           }
         }
@@ -3725,6 +4083,98 @@
         "properties": {
           "app_sign_in": {
             "$ref": "#/components/schemas/AppSignInRequest"
+          }
+        }
+      },
+      "PasskeyOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "options"
+        ],
+        "properties": {
+          "options": {
+            "description": "The JSON of WebAuthn that `PublicKeyCredential.parseCreationOptionsFromJSON` reads for a registration, and `PublicKeyCredential.parseRequestOptionsFromJSON` for a sign-in.",
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "PasskeyAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "credential"
+        ],
+        "properties": {
+          "credential": {
+            "description": "The JSON that `PublicKeyCredential.toJSON` returns for the answer of the authenticator.",
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "PasskeyName": {
+        "description": "The name that the member gives the passkey.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "Passkey": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "last_used_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/PasskeyName"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "description": "Null before the first sign-in with the passkey.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "PasskeyList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Passkey"
+            }
+          }
+        }
+      },
+      "NewPasskey": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/PasskeyName"
           }
         }
       },
@@ -5180,6 +5630,16 @@
           }
         }
       },
+      "NoPasskeys": {
+        "description": "The deployment has no domain that a passkey can belong to.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
       "InvitationNotFound": {
         "description": "No invitation has the ID, the invitation is accepted, revoked or, for a new link, expired, or the member is not an administrator.",
         "content": {
@@ -5302,6 +5762,15 @@
       }
     },
     "parameters": {
+      "PasskeyId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
       "Limit": {
         "name": "limit",
         "in": "query",
