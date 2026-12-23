@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
-import { expect, screen, spyOn, userEvent } from "storybook/test";
+import { expect, screen, spyOn, userEvent, within } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { noLinks } from "web/ui/testLinks";
@@ -62,7 +62,8 @@ const library: LibraryActions = {
   search: fails,
   create: fails,
   update: fails,
-  version: { get: fails, update: fails },
+  remove: fails,
+  version: { get: fails, create: fails, update: fails, remove: fails },
   links: {
     ...noLinks,
     themesOf: () =>
@@ -292,4 +293,41 @@ export const Stale: Story = {
     await save();
     await screen.findByRole("button", { name: /^(重新載入|Reload)$/u });
   },
+};
+
+const administrator = { role: () => ok("administrator" as const) };
+const pressDelete = async () =>
+  userEvent.click(
+    await screen.findByRole("button", { name: /^(刪除|Delete)$/u }),
+  );
+export const Administrator: Story = { args: { actions: administrator } };
+export const DeleteQuestion: Story = {
+  args: { actions: administrator },
+  play: async () => {
+    await pressDelete();
+    await screen.findByRole("alertdialog");
+  },
+};
+export const DeleteFailed: Story = {
+  args: { actions: administrator },
+  play: async () => {
+    await pressDelete();
+    const question = within(await screen.findByRole("alertdialog"));
+    await userEvent.click(
+      question.getByRole("button", { name: /^(刪除|Delete)$/u }),
+    );
+    await screen.findByRole("alert");
+  },
+};
+export const AddingVersion: Story = {
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^(新增版本|New version)$/u }),
+    );
+    await screen.findByRole("textbox", { name: /^(編號|Catalog number)/u });
+  },
+};
+export const PanelAddingVersion: Story = {
+  ...AddingVersion,
+  args: { isPanel: true },
 };

@@ -540,16 +540,36 @@ msgid "identity.totp.title"
 msgstr "輸入 TOTP 碼"
 
 #. js-lingui-explicit-id
-msgid "library.createMusicWork.created"
-msgstr "已新增「{title}」。"
+msgid "library.create.unchanged"
+msgstr "還沒有輸入內容"
 
 #. js-lingui-explicit-id
-msgid "library.createMusicWork.submit"
-msgstr "新增"
+msgid "library.createMusicWork.done"
+msgstr "建立作品"
 
 #. js-lingui-explicit-id
 msgid "library.createMusicWork.title"
 msgstr "新增作品"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.unsaved"
+msgstr "作品尚未建立"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.version"
+msgstr "第一個版本"
+
+#. js-lingui-explicit-id
+msgid "library.createVersion.done"
+msgstr "新增版本"
+
+#. js-lingui-explicit-id
+msgid "library.createVersion.title"
+msgstr "新增版本"
+
+#. js-lingui-explicit-id
+msgid "library.createVersion.unsaved"
+msgstr "版本尚未新增"
 
 #. js-lingui-explicit-id
 msgid "library.credit.arranger"
@@ -634,6 +654,26 @@ msgstr "署名角色"
 #. js-lingui-explicit-id
 msgid "library.credits.title"
 msgstr "署名"
+
+#. js-lingui-explicit-id
+msgid "library.delete.action"
+msgstr "刪除"
+
+#. js-lingui-explicit-id
+msgid "library.delete.question"
+msgstr "刪除「{title}」？"
+
+#. js-lingui-explicit-id
+msgid "library.deleteMusicWork.consequence"
+msgstr "{count, plural, other {作品的 # 個版本、歌詞與樂譜檔會一起刪除，而且不能復原。}}"
+
+#. js-lingui-explicit-id
+msgid "library.deleteVersion.consequence"
+msgstr "版本的歌詞與樂譜檔會一起刪除，而且不能復原。"
+
+#. js-lingui-explicit-id
+msgid "library.deleteVersion.onlyVersion"
+msgstr "這是作品唯一的版本，所以 selah 不能刪除它。"
 
 #. js-lingui-explicit-id
 msgid "library.language.hak"
@@ -796,10 +836,6 @@ msgid "library.musicWork.year"
 msgstr "年份"
 
 #. js-lingui-explicit-id
-msgid "library.musicWorks.created"
-msgstr "在這個頁面新增的作品"
-
-#. js-lingui-explicit-id
 msgid "library.musicWorks.empty"
 msgstr "還沒有作品。"
 
@@ -906,6 +942,22 @@ msgstr "搜尋要加入的作品。"
 #. js-lingui-explicit-id
 msgid "library.related.title"
 msgstr "選擇相關的作品"
+
+#. js-lingui-explicit-id
+msgid "library.sameTitle.failed"
+msgstr "selah 無法檢查標題相同的作品。"
+
+#. js-lingui-explicit-id
+msgid "library.sameTitle.none"
+msgstr "沒有標題相同的作品。"
+
+#. js-lingui-explicit-id
+msgid "library.sameTitle.searching"
+msgstr "正在尋找標題相同的作品…"
+
+#. js-lingui-explicit-id
+msgid "library.sameTitle.title"
+msgstr "標題相同的作品"
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.choose"
@@ -1130,6 +1182,10 @@ msgstr "只看歌詞"
 #. js-lingui-explicit-id
 msgid "library.version.name"
 msgstr "版本"
+
+#. js-lingui-explicit-id
+msgid "library.version.nextNumber"
+msgstr "不填時，selah 使用最大的編號加 1。"
 
 #. js-lingui-explicit-id
 msgid "library.version.notFilledIn"

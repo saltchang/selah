@@ -3,17 +3,13 @@ import type { MemberAdministration } from "@selah/core/application/member";
 import type { Member, MemberStatus } from "@selah/core/domain/member";
 import { Avatar } from "@selah/ui/Avatar";
 import { Badge, type BadgeProps } from "@selah/ui/Badge";
-import { Breadcrumb, Breadcrumbs } from "@selah/ui/Breadcrumbs";
 import { DataTable, type DataTableColumn } from "@selah/ui/DataTable";
-import { Users } from "@selah/ui/icons";
-import { Link } from "@selah/ui/Link";
-import { ManageLayout } from "@selah/ui/ManageLayout";
 import { ToastRegion } from "@selah/ui/Toast";
-import { Logo } from "@selah/ui-domain/Logo";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Message } from "./errors";
 import { Invitations, invitationsKey, type CopyText } from "./Invitations";
 import { InviteMember } from "./InviteMember";
+import { ManageArea } from "./ManageArea";
 import { PagedSection } from "./PagedSection";
 import { PageTitle } from "./PageTitle";
 import { roleNames } from "./roles";
@@ -26,10 +22,6 @@ export interface AdminActions {
 const membersKey = ["members"];
 
 const messages = {
-  area: /*i18n*/ { id: "admin.title", message: "Administration" },
-  menu: /*i18n*/ { id: "admin.menu", message: "Menu" },
-  back: /*i18n*/ { id: "admin.back", message: "Back to selah" },
-  title: /*i18n*/ { id: "admin.members.title", message: "Church members" },
   list: /*i18n*/ { id: "admin.members.list", message: "Members" },
   loading: /*i18n*/ {
     id: "admin.members.loading",
@@ -117,61 +109,41 @@ export default function AdminMembers({ members, copy }: AdminActions) {
     void queryClient.invalidateQueries({ queryKey });
 
   return (
-    <ManageLayout
-      navigationLabel={_(messages.area)}
-      menuLabel={_(messages.menu)}
-      items={[
-        {
-          id: "members",
-          label: _(messages.title),
-          href: "/admin/members",
-          icon: Users,
-        },
-      ]}
-      currentId="members"
-      railHeader={<Logo />}
-      railFooter={
-        <Link variant="plain" href="/">
-          {_(messages.back)}
-        </Link>
-      }
-      header={
-        <Breadcrumbs>
-          <Breadcrumb>{_(messages.area)}</Breadcrumb>
-          <Breadcrumb>{_(messages.title)}</Breadcrumb>
-        </Breadcrumbs>
-      }
-    >
-      <div className="flex flex-col gap-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <PageTitle>{_(messages.title)}</PageTitle>
-          <InviteMember
-            invite={members.invite}
-            onInvited={() => refresh(invitationsKey)}
-          />
-        </div>
-        <PagedSection
-          title={messages.list}
-          loading={messages.loading}
-          empty={messages.empty}
-          queryKey={membersKey}
-          load={members.members}
-        >
-          {(items) => (
-            <DataTable
-              aria-label={_(messages.list)}
-              columns={columns}
-              rows={items}
+    <ManageArea current="members" isAdministrator>
+      {(title) => (
+        <>
+          <div className="flex flex-col gap-8">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <PageTitle>{title}</PageTitle>
+              <InviteMember
+                invite={members.invite}
+                onInvited={() => refresh(invitationsKey)}
+              />
+            </div>
+            <PagedSection
+              title={messages.list}
+              loading={messages.loading}
+              empty={messages.empty}
+              queryKey={membersKey}
+              load={members.members}
+            >
+              {(items) => (
+                <DataTable
+                  aria-label={_(messages.list)}
+                  columns={columns}
+                  rows={items}
+                />
+              )}
+            </PagedSection>
+            <Invitations
+              administration={members}
+              copy={copy}
+              onChanged={() => refresh(invitationsKey)}
             />
-          )}
-        </PagedSection>
-        <Invitations
-          administration={members}
-          copy={copy}
-          onChanged={() => refresh(invitationsKey)}
-        />
-      </div>
-      <ToastRegion />
-    </ManageLayout>
+          </div>
+          <ToastRegion />
+        </>
+      )}
+    </ManageArea>
   );
 }

@@ -1,14 +1,29 @@
 import { useLingui } from "@lingui/react";
 import type { SavedMusicWork } from "@selah/core/application/offline";
+import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import { Breadcrumb, Breadcrumbs } from "@selah/ui/Breadcrumbs";
+import { Button } from "@selah/ui/Button";
 import { useQuery } from "@tanstack/react-query";
 import { Credits } from "./Credits";
 import { MusicWorkFields, musicWorkEdit } from "./MusicWorkFields";
 import type { LibraryActions } from "./MusicWorkList";
 import { MusicWorkRecord } from "./MusicWorkRecord";
-import { musicWorkQuery, useCanChangeMusicWorks } from "./queries";
+import { NewVersionForm, newVersionTitle, useNewVersion } from "./NewVersion";
+import {
+  musicWorkKey,
+  musicWorkQuery,
+  musicWorksKey,
+  peopleCreditsKey,
+  searchKey,
+  useCanChangeMusicWorks,
+  useCanDeleteMusicWorks,
+  versionRecordsKey,
+  versionsKey,
+  workLinksKey,
+} from "./queries";
 import { RelatedWorks } from "./RelatedWorks";
 import { RecordDetail, type RecordPlace } from "./RecordDetail";
+import { deletionQuestion, useDeletion, type Deletion } from "./useDeletion";
 import { useRecord } from "./useRecord";
 import { useRecordEdit } from "./useRecordEdit";
 import { ScriptureReferences } from "./ScriptureReferences";
@@ -26,6 +41,11 @@ const messages = {
     id: "library.musicWork.notFound",
     message: "selah cannot find this music work.",
   },
+  consequence: /*i18n*/ {
+    id: "library.deleteMusicWork.consequence",
+    message:
+      "{count, plural, one {The work's version, its lyrics and its scores are deleted with it.} other {The work's # versions, their lyrics and their scores are deleted with it.}} You cannot undo this.",
+  },
 };
 
 export type MusicWorkDetailProps = RecordPlace &
@@ -34,17 +54,39 @@ export type MusicWorkDetailProps = RecordPlace &
 function Versions({
   id,
   library,
-  saved,
+  found,
+  canChange,
+  onAdd,
 }: Readonly<{
   id: string;
   library: LibraryActions;
-  /** The copy on the device, or null when the server sent the work. */
-  saved: SavedMusicWork | null;
+  found: Readonly<{
+    details: MusicWork | null;
+    /** The copy on the device. */
+    saved: SavedMusicWork | null;
+    isOffline: boolean;
+  }>;
+  canChange: boolean;
+  onAdd: () => void;
 }>) {
-  return saved === null ? (
-    <ServerVersions musicWorkId={id} versions={library.scoreFiles.versions} />
-  ) : (
-    <VersionList versions={saved.versions} />
+  const { _ } = useLingui();
+  const { details, saved, isOffline } = found;
+  return (
+    <>
+      {details !== null || saved === null ? (
+        <ServerVersions
+          musicWorkId={id}
+          versions={library.scoreFiles.versions}
+        />
+      ) : (
+        <VersionList versions={saved.versions} />
+      )}
+      {canChange && details !== null && !isOffline && (
+        <Button variant="dashed" onPress={onAdd}>
+          {_(newVersionTitle)}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -62,6 +104,80 @@ function WorkLinks({
   );
 }
 
+/** The deletion of the work, or null when the member may not delete it. */
+const useWorkDeletion = (
+  library: LibraryActions,
+  work: MusicWorkSummary | undefined,
+  id: string,
+  onClose: () => void,
+): Deletion | null => {
+  const { _ } = useLingui();
+  const canDelete = useCanDeleteMusicWorks(library.role);
+  const deletion = useDeletion({
+    remove: () => library.remove(id),
+    onClose,
+    forget: [
+      musicWorkKey(id),
+      [...versionsKey, "server", id],
+      versionRecordsKey,
+    ],
+    refresh: [musicWorksKey, searchKey, workLinksKey, peopleCreditsKey],
+  });
+  if (!canDelete || work === undefined) return null;
+  const { title, versionCount } = work;
+  return {
+    ...deletion,
+    question: _({ ...deletionQuestion, values: { title } }),
+    consequence: _({
+      ...messages.consequence,
+      values: { count: versionCount },
+    }),
+  };
+};
+
+/** The forms that take the place of the record: the edit of the work, or a new version. */
+const useWorkForms = (library: LibraryActions, id: string) => {
+  const edit = useRecordEdit(musicWorkEdit, library.update);
+  const adding = useNewVersion(id, library.version.create);
+  const forms = { edit, adding };
+  if (adding.draft)
+    return {
+      ...forms,
+      bar: adding,
+      form: (
+        <NewVersionForm
+          draft={adding.draft}
+          isSaving={adding.isSaving}
+          onChange={adding.change}
+        />
+      ),
+    };
+  return {
+    ...forms,
+    bar: edit,
+    form: edit.draft && (
+      <MusicWorkFields
+        draft={edit.draft}
+        isSaving={edit.isSaving}
+        onChange={edit.change}
+        onReload={edit.reload}
+      />
+    ),
+  };
+};
+
+function WorkBreadcrumbs({ title }: Readonly<{ title: string }>) {
+  const { _ } = useLingui();
+  return (
+    <Breadcrumbs>
+      <Breadcrumb id="library" href="/">
+        {_(messages.library)}
+      </Breadcrumb>
+      <Breadcrumb id="work">{title}</Breadcrumb>
+    </Breadcrumbs>
+  );
+}
+
 /** One work with its versions, which an editor changes in the same place. */
 export default function MusicWorkDetail({
   id,
@@ -75,22 +191,17 @@ export default function MusicWorkDetail({
     library.offline.works,
     (works) => works.find(({ work }) => work.id === id),
   );
-  const edit = useRecordEdit(musicWorkEdit, library.update);
+  const { edit, adding, bar, form } = useWorkForms(library, id);
   const { details, saved } = found;
   const work = details ?? saved?.work;
+  const deletion = useWorkDeletion(library, work, id, place.onClose);
+  const canChangeNow = canChange && !found.isOffline;
   const title = work?.title ?? _(messages.work);
   return (
     <RecordDetail
       {...place}
       title={title}
-      breadcrumbs={
-        <Breadcrumbs>
-          <Breadcrumb id="library" href="/">
-            {_(messages.library)}
-          </Breadcrumb>
-          <Breadcrumb id="work">{title}</Breadcrumb>
-        </Breadcrumbs>
-      }
+      breadcrumbs={<WorkBreadcrumbs title={title} />}
       found={found}
       loading={messages.loading}
       notFound={messages.notFound}
@@ -99,7 +210,7 @@ export default function MusicWorkDetail({
           <MusicWorkRecord
             work={work}
             details={details}
-            takesFocus={edit.edited}
+            takesFocus={edit.edited || adding.edited}
             credits={
               <Credits
                 key={id}
@@ -112,32 +223,26 @@ export default function MusicWorkDetail({
               <Versions
                 id={id}
                 library={library}
-                saved={details === null ? saved : null}
+                found={found}
+                canChange={canChange}
+                onAdd={adding.start}
               />
             }
             links={
               <WorkLinks
                 workId={id}
                 library={library}
-                canChange={canChange && !found.isOffline}
+                canChange={canChangeNow}
               />
             }
           />
         )
       }
       canChange={canChange}
+      deletion={deletion}
       onEdit={details && (() => edit.start(details))}
-      edit={edit}
-      form={
-        edit.draft && (
-          <MusicWorkFields
-            draft={edit.draft}
-            isSaving={edit.isSaving}
-            onChange={edit.change}
-            onReload={edit.reload}
-          />
-        )
-      }
+      edit={bar}
+      form={form}
     />
   );
 }

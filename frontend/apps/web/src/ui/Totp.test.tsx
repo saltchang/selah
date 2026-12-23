@@ -56,7 +56,13 @@ const show = async ({
         get: unexpected,
         create: unexpected,
         update: unexpected,
-        version: { get: unexpected, update: unexpected },
+        remove: unexpected,
+        version: {
+          get: unexpected,
+          create: unexpected,
+          update: unexpected,
+          remove: unexpected,
+        },
         people: noPeople,
         role: unexpected,
         scoreFiles: {

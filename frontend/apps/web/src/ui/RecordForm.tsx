@@ -58,7 +58,8 @@ export interface FieldState<Value = string> {
   readonly value: Value;
   readonly isInvalid: boolean;
   readonly errorMessage: string;
-  readonly onChange: (value: Value) => void;
+  // The type of a method, so the reader of a form with more fields also serves a group of them.
+  readonly onChange: { change(this: void, value: Value): void }["change"];
 }
 
 /** The state of the field with the name, and the message that shows when the check of the fields refuses it. */

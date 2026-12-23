@@ -3,6 +3,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { errors, type Message } from "./errors";
 
+export const deletionQuestion = /*i18n*/ {
+  id: "library.delete.question",
+  message: "Delete “{title}”?",
+};
+
 /** The deletion of the record on the screen. */
 export type Deletion = Readonly<{
   /** The question that the member confirms. */

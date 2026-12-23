@@ -6,6 +6,7 @@ import {
   library,
   offlineCopy,
   ok,
+  version,
   VersionPage,
   withVersion,
   work,
@@ -85,7 +86,12 @@ export const Offline: Story = {
 export const Loading: Story = {
   args: {
     actions: {
-      version: { get: () => new Promise(() => undefined), update: fails },
+      version: {
+        get: () => new Promise(() => undefined),
+        create: fails,
+        update: fails,
+        remove: fails,
+      },
     },
   },
   play: async () => {
@@ -94,14 +100,30 @@ export const Loading: Story = {
 };
 export const Failed: Story = {
   args: {
-    actions: { version: { get: failsAs("unexpected"), update: fails } },
+    actions: {
+      version: {
+        get: failsAs("unexpected"),
+        create: fails,
+        update: fails,
+        remove: fails,
+      },
+    },
   },
   play: async () => {
     await screen.findByRole("button", { name: /^(再試一次|Try again)$/u });
   },
 };
 export const NotFound: Story = {
-  args: { actions: { version: { get: failsAs("notFound"), update: fails } } },
+  args: {
+    actions: {
+      version: {
+        get: failsAs("notFound"),
+        create: fails,
+        update: fails,
+        remove: fails,
+      },
+    },
+  },
   play: async () => {
     await screen.findByText(/找不到這個版本|cannot find this version/u);
   },
@@ -129,7 +151,9 @@ export const NumberTaken: Story = {
     actions: {
       version: {
         get: library.version.get,
+        create: fails,
         update: failsAs("catalogNumberTaken"),
+        remove: fails,
       },
     },
   },
@@ -143,7 +167,12 @@ export const NumberTaken: Story = {
 export const Stale: Story = {
   args: {
     actions: {
-      version: { get: library.version.get, update: failsAs("conflict") },
+      version: {
+        get: library.version.get,
+        create: fails,
+        update: failsAs("conflict"),
+        remove: fails,
+      },
     },
   },
   play: async () => {
@@ -151,5 +180,22 @@ export const Stale: Story = {
     await retype(/^BPM/u, "80");
     await save();
     await screen.findByRole("button", { name: /^(重新載入|Reload)$/u });
+  },
+};
+
+/** A version that is not the only one of its work, which an administrator can delete. */
+export const DeleteQuestion: Story = {
+  args: {
+    actions: {
+      role: () => ok("administrator" as const),
+      version: {
+        ...library.version,
+        get: () => ok({ work: { ...work, versionCount: 2 }, version }),
+      },
+    },
+  },
+  play: async () => {
+    await press(/^(刪除|Delete)$/u);
+    await screen.findByRole("alertdialog");
   },
 };

@@ -73,7 +73,12 @@ export const Offline: Story = {
 export const Loading: Story = {
   args: {
     actions: {
-      version: { get: () => new Promise(() => undefined), update: fails },
+      version: {
+        get: () => new Promise(() => undefined),
+        create: fails,
+        update: fails,
+        remove: fails,
+      },
     },
   },
   play: async () => {
@@ -82,7 +87,14 @@ export const Loading: Story = {
 };
 export const Failed: Story = {
   args: {
-    actions: { version: { get: failsAs("unexpected"), update: fails } },
+    actions: {
+      version: {
+        get: failsAs("unexpected"),
+        create: fails,
+        update: fails,
+        remove: fails,
+      },
+    },
   },
   play: async () => {
     await screen.findByRole("button", { name: /^(再試一次|Try again)$/u });

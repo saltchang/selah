@@ -12,6 +12,24 @@ import { useEffect, useState, type ReactElement } from "react";
 import { endsSession, kindOf, type Message } from "./errors";
 import { LocalePicker } from "./LocalePicker";
 
+/** The main landmark of a page. */
+export function PageMain({
+  isFilled = false,
+  children,
+}: Readonly<{ isFilled?: boolean; children: Readonly<ReactElement> }>) {
+  return (
+    <main
+      className={
+        isFilled
+          ? undefined
+          : "mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 pt-4 pb-10 md:px-9 xl:px-14"
+      }
+    >
+      {children}
+    </main>
+  );
+}
+
 /** The page frame of a client. It calls `onUnauthenticated` when a query finds no signed-in member. */
 export function Shell({
   onUnauthenticated,
@@ -68,15 +86,7 @@ export function Shell({
           {isManagePage ? (
             children
           ) : (
-            <main
-              className={
-                isRecordPage
-                  ? undefined
-                  : "mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 pt-4 pb-10 md:px-9 xl:px-14"
-              }
-            >
-              {children}
-            </main>
+            <PageMain isFilled={isRecordPage}>{children}</PageMain>
           )}
           {isFilled ? null : (
             <footer className="mx-auto w-full max-w-3xl px-5 pb-8 md:px-9 xl:px-14">

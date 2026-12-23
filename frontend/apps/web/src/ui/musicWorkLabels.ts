@@ -20,3 +20,9 @@ export const invalidTitle: Message = /*i18n*/ {
   id: "library.musicWork.invalidTitle",
   message: "Enter a title of 1 to 200 characters.",
 };
+
+/** The name of the screen that adds a work, and of the links to it. */
+export const newWorkTitle: Message = /*i18n*/ {
+  id: "library.createMusicWork.title",
+  message: "New music work",
+};
