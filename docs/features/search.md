@@ -1,17 +1,18 @@
 # 搜尋
 
-成員在作品列表或搜尋結果的上方輸入標題、副標題或編號，看到符合的作品。每件作品之下有它的版本，依語言分組。符合的文字有標示。
+成員在作品列表或搜尋結果的上方輸入標題、副標題、編號或人物的名稱，看到符合的人物與作品。每件作品之下有它的版本，依語言分組。符合的文字有標示。
 
 ## Sub-features
 
 - `search.text`：成員輸入標題或副標題中的文字。中文從任何一個字開始比對。英文單字從單字的開頭比對，不分大小寫，例如「gra」找得到「Grace」，「race」找不到它。
 - `search.number`：成員輸入編號。編號完全相同的版本排在最前面，其次是標題或副標題符合的作品，最後是編號以這些數字開頭的版本。
+- `search.people`：成員輸入[人物](people.md)的名稱。畫面先列出符合的人物，最多 20 位，再列出作品。他署名的作品排在標題、副標題或編號符合的作品之後。人物的名稱開啟人物頁的 side panel。
 - `search.results`：標題開啟[作品詳情](music-work-detail.md)的 side panel，編號開啟[版本詳情](version-detail.md)的 side panel。關閉 side panel 後，搜尋結果還在。
 - `search.next-page`：一頁最多 50 件作品。成員捲到接近底部時，client 載入下一頁。
 - `search.url`：網址 `/search?q=<文字>` 保留搜尋字串。在新分頁開啟同一個網址時，畫面顯示同一個搜尋字串與結果。
 - `search.fresh`：建立或修改作品與版本後，下一次搜尋讀到新的內容。
 - `search.states`：畫面顯示「搜尋中…」、「找不到「<文字>」」，或失敗的原因與「再試一次」按鈕。斷網時，搜尋欄位與按鈕停用，欄位下方寫出「搜尋需要連線。」。
-- `search.api`：`GET /api/v1/search?q=<文字>` 回傳一頁結果與 `next_cursor`。`%`、`_`、引號與反斜線沒有特殊意義。文字是空的或超過 200 個字元時，API 回 `422`。
+- `search.api`：`GET /api/v1/search?q=<文字>` 回傳一頁結果與 `next_cursor`。第一頁的 `people` 是符合的人物。`%`、`_`、引號與反斜線沒有特殊意義。文字是空的或超過 200 個字元時，API 回 `422`。
 
 ## How to get to it (user POV)
 
@@ -36,6 +37,7 @@ Scenario：
   - 捲到底時，結果超過 50 件。
   - 斷網時，搜尋欄位停用。
   - 畫面在 640、768 與 1,200 px 寬沒有水平溢出。
+- **以人物的名稱搜尋**：執行 `curl -sS -G -H "Cookie: $(cat "$STATE/cookie")" --data-urlencode 'q=示範作者12' http://127.0.0.1:18080/api/v1/search`。`people` 的每個 `name` 含「示範作者12」，`items` 有這些人物署名的作品。`people.spec.ts` 檢查畫面的順序，見 [people.md](people.md)。
 - **特殊字元與長度上限**：執行 `curl -sS -w '\n%{http_code}\n' -G -H "Cookie: $(cat "$STATE/cookie")" --data-urlencode 'q=%' http://127.0.0.1:18080/api/v1/search`。回應是 `200`，`items` 只有原文含 `%` 的作品。把 `q` 改成 201 個 `a` 時，回應是 `422`，`content-type` 是 `application/problem+json`。
 - **升級既有的資料庫**：以 `$PG_BIN` 的工具建立一個資料庫，套用 `0013` 之前的 migration 並寫入作品，再執行 `selah migrate`。每件作品與每個版本在 `search_document` 各有一列。再以 `psql` 修改一件作品的標題，它的列有新的標題。`cargo test -p infrastructure search` 有同一個檢查。
 
