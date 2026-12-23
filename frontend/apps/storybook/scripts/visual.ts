@@ -179,6 +179,8 @@ const affectedStoryFiles = (base: string): readonly string[] => {
 };
 
 type Report = Readonly<{
+  /** The errors outside a test, such as a web server that did not start. */
+  errors: readonly Readonly<{ message?: string }>[];
   suites: readonly Readonly<{
     specs: readonly Readonly<{
       title: string;
@@ -206,8 +208,12 @@ const isComparison = ({ errors, attachments }: Run): boolean => {
 };
 
 /** The failed stories of a run. A story that could not be compared at every size has no shots. */
-export const outcomesOf = (report: Report): readonly Outcome[] =>
-  report.suites
+export const outcomesOf = (report: Report): readonly Outcome[] => {
+  if (report.errors.length > 0)
+    throw new Error(
+      report.errors.map(({ message = "" }) => message).join("\n"),
+    );
+  return report.suites
     .flatMap(({ specs }) => specs)
     .filter(({ ok }) => !ok)
     .map(({ title, tests }) => {
@@ -223,6 +229,7 @@ export const outcomesOf = (report: Report): readonly Outcome[] =>
           })),
       };
     });
+};
 
 // Takes a screenshot of each story into the folder of expected screenshots that has none, and returns the failed ones.
 const screenshot = (

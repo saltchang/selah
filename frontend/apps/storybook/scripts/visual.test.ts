@@ -122,6 +122,7 @@ describe("resultOf", () => {
 
 describe("outcomesOf", () => {
   const reportOf = (errors: readonly string[], images: readonly string[]) => ({
+    errors: [],
     suites: [
       {
         specs: [
@@ -173,6 +174,15 @@ describe("outcomesOf", () => {
     expect(
       outcomesOf(reportOf(["a differs"], ["a-previous", "a-actual", "a-diff"])),
     ).toEqual([{ id: "pages-signin--default", shots: [] }]);
+  });
+
+  it("fails when Playwright stopped before it ran the stories", () => {
+    expect(() =>
+      outcomesOf({
+        suites: [],
+        errors: [{ message: "config.webServer was not able to start" }],
+      }),
+    ).toThrow("config.webServer was not able to start");
   });
 });
 

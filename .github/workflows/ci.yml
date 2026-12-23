@@ -215,6 +215,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
+      # The other shards still save the screenshots of their base for the next run.
+      fail-fast: false
       matrix:
         shard: [1, 2, 3]
     container:
