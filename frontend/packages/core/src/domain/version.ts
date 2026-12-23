@@ -1,5 +1,5 @@
 import { cleaned, isProse } from "./fields";
-import type { MusicWorkSummary } from "./library";
+import type { MusicWorkName } from "./library";
 import { areLyrics, cleanedSection, type LyricSection } from "./lyrics";
 import type { ScoreFile } from "./scoreFile";
 
@@ -44,7 +44,7 @@ export interface Version extends VersionFields {
 
 /** A version with the music work it belongs to. */
 export interface VersionOfWork {
-  readonly work: MusicWorkSummary;
+  readonly work: MusicWorkName;
   readonly version: Version;
 }
 

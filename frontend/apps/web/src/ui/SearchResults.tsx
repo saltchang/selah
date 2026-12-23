@@ -30,13 +30,10 @@ import { useEffect, useRef } from "react";
 import { reasonOf } from "./errors";
 import { focusHeading } from "./focusHeading";
 import { linkLabels } from "./linkLabels";
+import { MusicWorkActions } from "./MusicWork";
+import type { LibraryActions } from "./MusicWorkList";
 import { PageTitle } from "./PageTitle";
-import {
-  loaded,
-  searchKey,
-  type LoadSearchFilters,
-  type SearchLibrary,
-} from "./queries";
+import { loaded, searchKey } from "./queries";
 import { inPanel } from "./recordLink";
 import { ResultTypes, SearchFilters } from "./SearchFilters";
 import { SearchForm } from "./SearchForm";
@@ -128,11 +125,14 @@ function LanguageGroup({
   );
 }
 
+type Searched = Readonly<{ query: SearchQuery; library: LibraryActions }>;
+
 function Hit({
   hit: { work, versions },
   query,
-}: Readonly<{ hit: SearchHit; query: SearchQuery }>) {
-  const { text } = query;
+  library,
+}: Readonly<{ hit: SearchHit }> & Searched) {
+  const { text, filters } = query;
   return (
     <Card padding="none">
       <div className="flex flex-col gap-1 p-5">
@@ -148,6 +148,13 @@ function Hit({
           <p className="text-fs-sm wrap-anywhere text-ink-mute">
             <Highlight text={work.subtitle} match={text} />
           </p>
+        )}
+        {filters.themes.length === 0 ? null : (
+          <MusicWorkActions
+            work={work}
+            scoreFiles={library.scoreFiles}
+            offline={library.offline}
+          />
         )}
       </div>
       <div>
@@ -228,14 +235,14 @@ function ThemeHits({ themes }: Readonly<{ themes: readonly Theme[] }>) {
 
 function HitList({
   hits,
-  query,
-}: Readonly<{ hits: readonly SearchHit[]; query: SearchQuery }>) {
+  ...searched
+}: Readonly<{ hits: readonly SearchHit[] }> & Searched) {
   if (hits.length === 0) return null;
   return (
     <ul className="flex flex-col gap-4">
       {hits.map((hit) => (
         <li key={hit.work.id}>
-          <Hit hit={hit} query={query} />
+          <Hit hit={hit} {...searched} />
         </li>
       ))}
     </ul>
@@ -284,9 +291,9 @@ function Nothing({
 function Found({
   pages,
   query,
+  library,
   onFilter,
-}: Readonly<{ pages: readonly SearchPage[]; query: SearchQuery }> &
-  ChangeFilters) {
+}: Readonly<{ pages: readonly SearchPage[] }> & Searched & ChangeFilters) {
   const themes = pages.flatMap((page) => page.themes);
   const people = pages.flatMap((page) => page.people);
   const hits = pages.flatMap((page) => page.items);
@@ -297,25 +304,21 @@ function Found({
   return (
     <>
       {themes.length === 0 ? null : <ThemeHits themes={themes} />}
-      <HitList hits={hits.slice(0, named)} query={query} />
+      <HitList hits={hits.slice(0, named)} query={query} library={library} />
       {people.length === 0 ? null : (
         <FoundPeople people={people} query={query} />
       )}
-      <HitList hits={hits.slice(named)} query={query} />
+      <HitList hits={hits.slice(named)} query={query} library={library} />
     </>
   );
 }
 
-function Hits({
-  query: sought,
-  search,
-  onFilter,
-}: Readonly<{ query: SearchQuery; search: SearchLibrary }> & ChangeFilters) {
+function Hits({ query: sought, library, onFilter }: Searched & ChangeFilters) {
   const { _ } = useLingui();
   const query = useInfiniteQuery({
     queryKey: [...searchKey, sought],
     queryFn: ({ pageParam }: Readonly<{ pageParam: string | null }>) =>
-      loaded(search(sought, pageParam)),
+      loaded(library.search(sought, pageParam)),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });
@@ -329,7 +332,12 @@ function Hits({
         <StateView state="loading" title={_(messages.loading)} />
       )}
       {query.data && (
-        <Found pages={query.data.pages} query={sought} onFilter={onFilter} />
+        <Found
+          pages={query.data.pages}
+          query={sought}
+          library={library}
+          onFilter={onFilter}
+        />
       )}
       {query.isFetchingNextPage && (
         <StateView
@@ -361,16 +369,11 @@ function Hits({
 /** The results of a search, or only the search box and the filters without anything to search for. */
 export default function SearchResults({
   query,
-  search,
-  loadFilters,
+  library,
   onSearch,
   onFilter,
-}: Readonly<{
-  query: SearchQuery;
-  search: SearchLibrary;
-  loadFilters: LoadSearchFilters;
-  onSearch: (query: SearchQuery) => void;
-}> &
+}: Readonly<{ onSearch: (query: SearchQuery) => void }> &
+  Searched &
   ChangeFilters) {
   const { _ } = useLingui();
   const { text, type, filters } = query;
@@ -393,12 +396,12 @@ export default function SearchResults({
         />
       )}
       <SearchFilters
-        load={loadFilters}
+        load={library.searchFilters}
         filters={filters}
         onChange={(changed) => onFilter({ ...query, filters: changed })}
       />
       {canSearch(query) && (
-        <Hits query={query} search={search} onFilter={onFilter} />
+        <Hits query={query} library={library} onFilter={onFilter} />
       )}
     </>
   );

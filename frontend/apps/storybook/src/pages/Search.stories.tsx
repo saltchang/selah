@@ -251,6 +251,10 @@ export const FilteredEnglish: Story = {
 };
 /** Filters without a text. The results have no type to pick. */
 export const FiltersAlone: Story = { args: { url: "key=Eb&score=chord" } };
+/** The works with a theme, each with the buttons of the list of works. */
+export const ThemeFiltered: Story = {
+  args: { url: `theme=${encodeURIComponent("恩典")}` },
+};
 
 const opens =
   (name: Readonly<RegExp>): Story["play"] =>

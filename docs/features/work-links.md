@@ -5,7 +5,7 @@
 ## Sub-features
 
 - `work-links.themes`：作品詳情列出作品的主題。管理者與編輯者按「編輯主題」後，選一個既有的主題，或輸入新的主題，再按「新增」。選單只列出名稱符合輸入文字的主題，並且不列出作品已有的主題。主題是 1 到 50 個字元。
-- `work-links.theme-works`：成員按一個主題後，[搜尋](search.md)以這個主題為篩選條件，列出有這個主題的作品。網址是 `/search?theme=<主題>`。成員從結果開啟作品的 side panel，關閉它後，結果還在。
+- `work-links.theme-works`：成員按一個主題後，[搜尋](search.md)以這個主題為篩選條件，列出有這個主題的作品。網址是 `/search?theme=<主題>`。每件作品有「「<標題>」的樂譜」與「把「<標題>」存到裝置」按鈕。成員從結果開啟作品的 side panel，關閉它後，結果還在。
 - `work-links.references`：作品詳情列出經文出處，例如「以弗所書 2:8–9」。書卷名稱以介面語系顯示。管理者與編輯者選書卷，輸入開始的章。書卷的選單只列出名稱符合輸入文字的書卷。節與結束的章可以不填。畫面不顯示經文內容。
 - `work-links.reference-errors`：沒有選書卷、書卷沒有這一章、節超出 1 到 176，或結束在開始之前時，表單在欄位旁顯示錯誤，並把 focus 移到這個欄位。API 對同樣的值回 `422`。
 - `work-links.related`：管理者與編輯者按「從曲庫選擇作品」，搜尋作品後選擇它。兩件作品的詳情都列出對方。選單不列出作品自己。API 對作品自己的 ID 回 `422`。
@@ -30,7 +30,7 @@ Preconditions:
 以下的 `curl` 都帶 `-H "Cookie: $(cat "$STATE/cookie")"`，scenario 中省略不寫。`<id>` 是 `GET /api/v1/music-works?limit=1` 的作品的 ID。Scenario：
 
 - **成員的流程**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm --filter web exec playwright test --project=member work-links.spec.ts`。每個測試都通過：
-  - 作品加上一個既有的主題與一個新的主題。按主題與搜尋主題都找到這件作品。移除主題後，搜尋找不到它。
+  - 作品加上一個既有的主題與一個新的主題。按主題與搜尋主題都找到這件作品。按主題後，把這件作品存到裝置，畫面寫出「已把「<標題>」存到裝置。」。移除主題後，搜尋找不到它。
   - 結束在開始之前的經文出處在欄位旁顯示錯誤。修正後，詳情以中文與英文顯示書卷名稱，搜尋「俄巴底亞書」找到這件作品。
   - 兩件相關的作品互相列出對方。從其中一件移除後，兩件都不再列出對方。
   - `contributor` 與 `viewer` 看得到主題，看不到編輯的按鈕，`POST` 回 `403`。

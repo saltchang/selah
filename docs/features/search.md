@@ -12,16 +12,16 @@
 - `search.results`：標題開啟[作品詳情](music-work-detail.md)的 side panel，編號開啟[版本詳情](version-detail.md)的 side panel。關閉 side panel 後，搜尋結果還在。
 - `search.next-page`：一頁最多 50 件作品。成員捲到接近底部時，client 載入下一頁。
 - `search.url`：網址 `/search?q=<文字>` 保留搜尋字串。在新分頁開啟同一個網址時，畫面顯示同一個搜尋字串與結果。
-- `search.filters`：搜尋結果的上方有調、BPM、拍號、語言、主題與譜種的 chip。選項只有曲庫中使用過的值。沒有選項的篩選條件沒有 chip。成員改變條件時，結果立刻更新。同一種條件的多個值，符合其中一個就算符合。不同種的條件要全部符合。
+- `search.filters`：搜尋結果的上方有調、BPM、拍號、語言、主題與譜種的 chip。選項只有曲庫中使用過的值。沒有選項的篩選條件沒有 chip。成員改變條件時，結果立刻更新。同一種條件的多個值，符合其中一個就算符合。不同種的條件要全部符合。以主題篩選時，每件作品有打開樂譜與存到裝置的按鈕。
 - `search.filters-alone`：成員不輸入文字就按「搜尋」時，畫面開啟 `/search`。成員只選篩選條件，就看到符合的版本與它們的作品。
-- `search.type`：有搜尋字串時，成員以 chip 只看作品、人物、主題或歌詞片段。
+- `search.type`：有搜尋字串時，成員以 chip 只看作品、人物、主題或歌詞片段。有篩選條件時，結果不含人物與主題。
 - `search.filter-panel`：篩選條件的內容在 1,200 px 以上是 chip 旁的浮層，在 768 px 到 1,199 px 是 dialog，在 767 px 以下是底部的 sheet。
 - `search.filter-url`：網址保留類型與篩選條件，例如 `/search?q=恩典&type=work&key=Eb&key=D&bpm=60-90&lang=nan`。按上一頁回到前一組條件。輸入新的文字時，類型與篩選條件不變。
 - `search.clear`：「清除」清除一種條件，「清除全部」清除所有篩選條件。沒有結果時，「清除全部條件」清除類型與篩選條件，並保留搜尋字串。
 - `search.filter-states`：選項載入中、載入失敗與曲庫沒有選項時，篩選列各顯示它的狀態。失敗時有「再試一次」按鈕。Server 比 App 舊而沒有篩選條件時，畫面不顯示篩選列。
 - `search.fresh`：建立或修改作品與版本後，下一次搜尋讀到新的內容。
 - `search.states`：畫面顯示「搜尋中…」、「找不到「<文字>」」，或失敗的原因與「再試一次」按鈕。斷網時，搜尋欄位與按鈕停用，欄位下方寫出「搜尋需要連線。」。
-- `search.api`：`GET /api/v1/search?q=<文字>` 回傳一頁結果與 `next_cursor`。第一頁的 `themes` 是符合的主題，`people` 是符合的人物。`%`、`_`、引號與反斜線沒有特殊意義。參數 `type`、`key`、`min_bpm`、`max_bpm`、`time_signature`、`language`、`theme` 與 `score_type` 縮小結果。文字與篩選條件都沒有，或其中一個值不合法時，API 回 `422`。`GET /api/v1/search/filters` 回傳篩選條件的選項。文字超過 200 個字元時，API 回 `422`。
+- `search.api`：`GET /api/v1/search?q=<文字>` 回傳一頁結果與 `next_cursor`。第一頁的 `themes` 是符合的主題，`people` 是符合的人物。`%`、`_`、引號與反斜線沒有特殊意義。參數 `type`、`key`、`min_bpm`、`max_bpm`、`time_signature`、`language`、`theme` 與 `score_type` 縮小結果。文字與篩選條件都沒有、文字超過 200 個字元，或其中一個值不合法時，API 回 `422`。`GET /api/v1/search/filters` 回傳篩選條件的選項。
 
 ## How to get to it (user POV)
 

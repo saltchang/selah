@@ -442,8 +442,7 @@ function Records(): ReactElement {
     <Suspense key="search">
       <SearchResults
         query={queryOf(searched)}
-        search={library.search}
-        loadFilters={library.searchFilters}
+        library={library}
         onSearch={open}
         onFilter={(query) => open(query, false)}
       />
