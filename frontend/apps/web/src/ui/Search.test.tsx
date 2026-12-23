@@ -508,6 +508,39 @@ test("shows that suggestions load, why they fail, and that there are none", asyn
   expect(await screen.findByText("沒有「none」的建議")).toBeDefined();
 });
 
+test("keeps the focus in the box after the member tries again, so Esc closes the suggestions", async () => {
+  const suggest = vi
+    .fn<SuggestMatches>()
+    .mockImplementationOnce(failing("unavailable"))
+    .mockReturnValueOnce(ok(suggested));
+  await show({ suggest }, "/");
+  const input = await type("恩典");
+  const retry = await screen.findByRole("button", { name: "再試一次" });
+  act(() => retry.focus());
+
+  fireEvent.click(retry);
+
+  await screen.findByRole("listbox");
+  expect(document.activeElement).toBe(input);
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
+
+test("closes the suggestions when the connection drops, and keeps them closed when it returns", async () => {
+  await show({ suggest: () => ok(suggested) }, "/");
+  await type("恩典");
+  await screen.findByRole("listbox");
+
+  const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  act(() => void dispatchEvent(new Event("offline")));
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(screen.getByText("搜尋需要連線。")).toBeDefined();
+
+  onLine.mockReturnValue(true);
+  act(() => void dispatchEvent(new Event("online")));
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
+
 test("does not ask for suggestions for a text that is too long", async () => {
   const suggest = vi.fn<SuggestMatches>(() => ok(suggested));
   await show({ suggest }, "/");

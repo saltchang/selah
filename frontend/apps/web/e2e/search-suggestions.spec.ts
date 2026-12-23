@@ -229,6 +229,43 @@ test("shows that it loads the suggestions, why it failed, and that there are non
   await page.unroute(suggestionsUrl);
   await page.getByRole("button", { name: "再試一次" }).click();
   await expect(page.getByRole("option").first()).toBeVisible();
+  await expect(searchBox(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
+});
+
+test("closes the suggestions with Esc after the screen became wider", async ({
+  page,
+}: WithPage) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "搜尋曲庫" }).click();
+  await searchBox(page).fill("0001");
+  await expect(page.getByRole("option").first()).toBeVisible();
+
+  await page.setViewportSize({ width: 1200, height: 900 });
+
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await expect(searchBox(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
+});
+
+test("closes the suggestions when the connection drops in 1200 px", async ({
+  page,
+}: WithPage) => {
+  await page.goto("/");
+  await searchBox(page).fill("0001");
+  await expect(page.getByRole("option").first()).toBeVisible();
+
+  await page.context().setOffline(true);
+
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(page.getByText("搜尋需要連線。")).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(searchBox(page)).toBeEnabled();
+  await expect(page.getByRole("option")).toHaveCount(0);
 });
 
 test("says below 1,200 px that searching needs a connection", async ({
