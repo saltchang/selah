@@ -251,7 +251,9 @@ async fn credit(pool: &PgPool, name: &str, work: MusicWorkId, catalog_number: Op
 }
 
 #[sqlx::test]
-async fn the_works_that_credit_a_matching_person_come_last(pool: PgPool) {
+async fn the_works_that_credit_a_matching_person_come_after_titles_and_before_lyrics(pool: PgPool) {
+    insert(&pool, "A Song", None, &[6]).await;
+    sing(&pool, 6, &["Newton sang"]).await;
     let of_work = insert(&pool, "Amazing Grace", None, &[1, 2]).await;
     let of_version = insert(&pool, "Glorious Things", None, &[3, 4]).await;
     let both = insert(&pool, "Newton's Hymn", None, &[5]).await;
@@ -262,10 +264,11 @@ async fn the_works_that_credit_a_matching_person_come_last(pool: PgPool) {
         ("Newton's Hymn".to_owned(), vec![5]),
         ("Amazing Grace".to_owned(), vec![1, 2]),
         ("Glorious Things".to_owned(), vec![4]),
+        ("A Song".to_owned(), vec![6]),
     ];
     assert_eq!(found(&pool, "newton").await, expected);
     let ranks: Vec<u8> = hits(&pool, "newton").await.iter().map(|hit| hit.key.rank).collect();
-    assert_eq!(ranks, [1, 3, 3]);
+    assert_eq!(ranks, [1, 3, 3, 4]);
 }
 
 #[sqlx::test]
