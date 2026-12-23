@@ -61,13 +61,22 @@ frontend_push_skips_backend_after_backend_passed() {
   first=$(commit backend/src/main.rs)
   passed "$first" quick-check backend-check
   second=$(commit frontend/src/app.ts)
-  check "backend=false frontend=true ui=true" HEAD_SHA="$second" DRAFT=true
+  check "backend=false frontend=true ui=true" HEAD_SHA="$second"
 }
 
-draft_skips_image_and_security() {
+draft_runs_only_quick() {
   local head
-  head=$(commit backend/src/draft.rs)
-  check "backend=true frontend=false ui=false image=false security=false" HEAD_SHA="$head" DRAFT=true
+  head=$(commit .github/ci/changes.sh)
+  check "quick=true secrets=true backend=false frontend=false ui=false image=false image_scan=false app=false android=false security=false dependencies=false workflows=false perf=false" \
+    HEAD_SHA="$head" DRAFT=true
+}
+
+ready_runs_the_jobs_that_the_draft_skipped() {
+  local head
+  head=$(commit .github/ci/changes.sh)
+  passed "$head" quick-check
+  check "quick=false backend=true frontend=true ui=true image=true app=true android=true security=true" \
+    HEAD_SHA="$head" ACTION=ready_for_review
 }
 
 ui_reruns_only_when_its_own_pass_is_older() {
@@ -132,12 +141,6 @@ android_runs_again_after_a_run_that_passed_only_image() {
   passed "$first" "${all_jobs[@]}"
   second=$(commit docs/after_app.md)
   check "app=false android=true" HEAD_SHA="$second" BEFORE_SHA="$first"
-}
-
-draft_skips_the_tauri_app_checks() {
-  local head
-  head=$(commit frontend/apps/app/src/main.tsx)
-  check "app=false android=false" HEAD_SHA="$head" DRAFT=true
 }
 
 lockfile_runs_dependency_and_image_scans() {
