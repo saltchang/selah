@@ -18,7 +18,7 @@
 - [membership.md](membership.md)：後台的成員頁、以 email 邀請、接受邀請、撤銷與重新寄出、信沒有寄出時的連結、權限角色與活動紀錄。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 - [people.md](people.md)：作品與版本的署名、加入既有或新的人物、移除署名、人物頁、修改人物的名稱、權限角色與活動紀錄。
-- [search.md](search.md)：以標題、副標題、編號、人物的名稱、主題、書卷或歌詞搜尋作品與版本、搜尋人物、結果的分頁、網址中的搜尋字串、輸入時的建議、斷網時的停用，以及 `GET /api/v1/search` 與 `GET /api/v1/search/suggestions`。
+- [search.md](search.md)：以標題、副標題、編號、人物的名稱、主題、書卷或歌詞搜尋作品與版本、以調、BPM、拍號、語言、主題與譜種篩選、搜尋人物、結果的分頁、網址中的搜尋字串與篩選條件、輸入時的建議、斷網時的停用，以及 `GET /api/v1/search` 與 `GET /api/v1/search/suggestions`。
 - [music-work-detail.md](music-work-detail.md)：作品詳情的 side panel 與全頁、依版本類型分組的版本、修改五個欄位、欄位的錯誤、同時編輯的訊息、離線的畫面，以及權限角色看得到的操作。
 - [work-links.md](work-links.md)：作品的主題、經文出處與相關的作品、有同一個主題的作品、以主題與書卷搜尋，以及權限角色看得到的操作。
 - [version-detail.md](version-detail.md)：版本詳情的 side panel 與全頁、打開樂譜、修改歌詞以外的七個欄位、重複的編號、同時編輯的訊息、離線的畫面，以及權限角色看得到的操作。

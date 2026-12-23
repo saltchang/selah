@@ -104,7 +104,30 @@ const unreachable = () =>
     error: { kind: "unavailable" as const },
   });
 
-const library: Omit<LibraryActions, "search" | "suggest" | "role"> = {
+type Filters = Extract<
+  Awaited<ReturnType<LibraryActions["searchFilters"]>>,
+  { ok: true }
+>["value"];
+
+const options: Filters = {
+  keys: ["C", "D", "Eb", "E", "F", "F#m", "G", "A", "Bb"],
+  bpm: { min: 62, max: 138 },
+  timeSignatures: ["3/4", "4/4", "6/8"],
+  languages: ["zh-Hant", "nan", "en"],
+  themes: [
+    "恩典",
+    "敬拜",
+    "名稱很長的主題，用來確認窄的畫面會換行而不會超出畫面的寬度",
+  ],
+  scoreTypes: ["staff", "numbered", "chord"],
+};
+const offers = (value: Filters) => () =>
+  Promise.resolve({ ok: true as const, value });
+
+const library: Omit<
+  LibraryActions,
+  "search" | "suggest" | "searchFilters" | "role"
+> = {
   list: fails,
   get: fails,
   create: fails,
@@ -123,7 +146,9 @@ const library: Omit<LibraryActions, "search" | "suggest" | "role"> = {
 type SearchPageProps = Readonly<{
   search: LibraryActions["search"];
   suggest?: LibraryActions["suggest"];
-  path?: string;
+  searchFilters?: LibraryActions["searchFilters"];
+  /** The parameters of the URL. */
+  url?: string;
   role?: "administrator" | "editor";
   signOut?: SignOutAction;
 }>;
@@ -132,7 +157,8 @@ type SearchPageProps = Readonly<{
 function SearchPage({
   search,
   suggest = fails,
-  path = `/search?q=${encodeURIComponent(text)}`,
+  searchFilters = offers(options),
+  url = `q=${encodeURIComponent(text)}`,
   role = "editor",
   signOut = succeeds,
 }: SearchPageProps) {
@@ -142,6 +168,7 @@ function SearchPage({
         ...library,
         search,
         suggest,
+        searchFilters,
         role: () => Promise.resolve({ ok: true, value: role }),
       },
       totp,
@@ -154,7 +181,9 @@ function SearchPage({
     }),
   );
   const [history] = useState(() =>
-    createMemoryHistory({ initialEntries: [path] }),
+    createMemoryHistory({
+      initialEntries: [`/search?${url}`],
+    }),
   );
   return <RouterProvider router={router} history={history} />;
 }
@@ -263,7 +292,7 @@ const suggesting = (
   suggest: LibraryActions["suggest"],
   shown: Readonly<RegExp>,
 ): Story => ({
-  args: { suggest, path: "/search" },
+  args: { suggest, url: "" },
   play: async () => {
     await screen.findByRole("heading", { level: 1 });
     const trigger = screen.queryByRole("button", {
@@ -292,7 +321,7 @@ export const SuggestionsError: Story = suggesting(
   /^(再試一次|Try again)$/u,
 );
 export const SuggestionsOffline: Story = {
-  args: { path: "/search" },
+  args: { url: "" },
   beforeEach: () => {
     spyOn(navigator, "onLine", "get").mockReturnValue(false);
   },
@@ -301,4 +330,64 @@ export const SuggestionsOffline: Story = {
       inLocale("搜尋需要連線。", "Searching needs a connection."),
     );
   },
+};
+
+const picked = `q=${encodeURIComponent(text)}&type=work&key=Eb&key=D&bpm=60-90&lang=zh-Hant`;
+
+export const Filtered: Story = { args: { url: picked } };
+export const FilteredEnglish: Story = {
+  ...Filtered,
+  globals: { locale: "en" },
+};
+/** Filters without a text. The results have no type to pick. */
+export const FiltersAlone: Story = { args: { url: "key=Eb&score=chord" } };
+/** The works with a theme, each with the buttons of the list of works. */
+export const ThemeFiltered: Story = {
+  args: {
+    search: finds(hits.slice(0, 2)),
+    url: `theme=${encodeURIComponent("恩典")}`,
+  },
+};
+
+const opens =
+  (name: Readonly<RegExp>): Story["play"] =>
+  async () => {
+    await userEvent.click(await screen.findByRole("button", { name }));
+    await screen.findByRole("dialog");
+  };
+
+export const KeyFilter: Story = {
+  args: { url: picked },
+  play: opens(/^(調|Key)/u),
+};
+export const BpmFilter: Story = {
+  args: { url: picked },
+  play: opens(/^BPM/u),
+};
+export const NoMatch: Story = {
+  args: { search: finds([]), url: picked },
+  play: async () => {
+    await screen.findByRole("button", {
+      name: /^(清除全部條件|Clear all filters)$/u,
+    });
+  },
+};
+export const FiltersLoading: Story = {
+  args: { searchFilters: () => new Promise(() => {}) },
+};
+export const FiltersEmpty: Story = {
+  args: {
+    searchFilters: offers({
+      keys: [],
+      bpm: null,
+      timeSignatures: [],
+      languages: [],
+      themes: [],
+      scoreTypes: [],
+    }),
+  },
+};
+export const FiltersError: Story = {
+  args: { searchFilters: unreachable },
+  play: showsRetry,
 };

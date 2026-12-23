@@ -47,6 +47,7 @@ const fetch = forgettingRevokedSession(appFetch(), storage.clear);
 const gateway = identityGateway(origin, fetch);
 const reader = musicWorkReader(origin, fetch);
 const writer = musicWorkWriter(origin, fetch);
+const search = searchReader(origin, fetch);
 const versionsReader = scoreFileReader(origin, fetch);
 const content = scoreFileContent(origin, fetch);
 const connection = appConnection();
@@ -61,8 +62,9 @@ if (root) {
       <App
         library={{
           list: listMusicWorks(reader),
-          search: searchLibrary(searchReader(origin, fetch)),
-          suggest: suggestMatches(searchReader(origin, fetch)),
+          search: searchLibrary(search),
+          suggest: suggestMatches(search),
+          searchFilters: search.filters,
           get: getMusicWork(reader),
           create: createMusicWork(writer),
           update: updateMusicWork(writer),

@@ -31,6 +31,7 @@ import {
   type GetMusicWork,
   type GetVersion,
   type ListMusicWorks,
+  type LoadSearchFilters,
   type SearchLibrary,
   type SuggestMatches,
   type WorkLinkActions,
@@ -44,6 +45,7 @@ export interface LibraryActions {
   readonly list: ListMusicWorks;
   readonly search: SearchLibrary;
   readonly suggest: SuggestMatches;
+  readonly searchFilters: LoadSearchFilters;
   readonly get: GetMusicWork;
   readonly create: CreateMusicWork;
   readonly update: UpdateMusicWork;

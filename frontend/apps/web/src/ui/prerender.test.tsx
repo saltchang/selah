@@ -24,6 +24,7 @@ const client = (offer: SignInPage) =>
       get: failing,
       search: failing,
       suggest: failing,
+      searchFilters: failing,
       create: failing,
       update: failing,
       version: { get: failing, update: failing },

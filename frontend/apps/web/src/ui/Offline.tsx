@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react";
 import type { SavedMusicWork } from "@selah/core/application/offline";
 import type { Result } from "@selah/core/application/result";
-import type { MusicWorkSummary } from "@selah/core/domain/library";
+import type { MusicWorkName } from "@selah/core/domain/library";
 import { Banner } from "@selah/ui/Banner";
 import { Button } from "@selah/ui/Button";
 import { Card } from "@selah/ui/Card";
@@ -15,7 +15,7 @@ import { savedMusicWorksQuery } from "./queries";
 import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
 
 export interface OfflineActions {
-  readonly save: (work: MusicWorkSummary) => Promise<Result<null>>;
+  readonly save: (work: MusicWorkName) => Promise<Result<null>>;
   readonly works: () => Promise<Result<readonly SavedMusicWork[]>>;
   /** Reads the versions and score files from the device. */
   readonly scoreFiles: ScoreFileActions;
@@ -47,7 +47,7 @@ export function SaveToDevice({
   work,
   offline,
 }: {
-  readonly work: MusicWorkSummary;
+  readonly work: MusicWorkName;
   readonly offline: OfflineActions;
 }) {
   const { _ } = useLingui();

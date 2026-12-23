@@ -1,6 +1,9 @@
 use application::error::{AppError, PortFuture};
 use application::search::SearchRepository;
-use domain::search::{LyricsHit, PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
+use domain::search::{
+    FilterOptions, LyricsHit, PersonHit, ResultType, SearchHit, SearchKey, SearchQuery, SearchText, ThemeHit,
+    VersionHit,
+};
 use domain::shared::{MusicWorkId, PersonId, ThemeId, VersionId};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -42,16 +45,18 @@ impl PgSearchRepository {
     /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number,
     /// rank 3 the name of a person whom the work or a version credits, rank 4 a theme or a book, which an empty line
     /// separates from the title in the document, and rank 5 the lyrics, which the document holds single-spaced.
+    /// Without a text, every work has rank 1.
     async fn find(
         &self,
-        text: &SearchText,
+        query: &SearchQuery,
         after: Option<SearchKey>,
         count: usize,
     ) -> Result<Vec<SearchHit>, AppError> {
+        let filters = query.filters();
         let rows = sqlx::query_as!(
             Row,
             r#"
-            WITH matched AS MATERIALIZED (
+            WITH found AS (
                 SELECT music_work_id, version_id,
                     CASE
                         WHEN version_id IS NOT NULL THEN CASE WHEN content = $1 THEN 0 ELSE 2 END
@@ -70,6 +75,32 @@ impl PgSearchRepository {
                 SELECT music_work_id, version_id, 5
                 FROM search_document
                 WHERE search_tokens(lyrics) @@ search_query($1) AND strpos(lower(lyrics), lower(single_spaced($1))) > 0
+                UNION ALL
+                SELECT id, NULL, 1 FROM music_work WHERE $1 IS NULL
+            ), allowed AS MATERIALIZED (
+                SELECT id, music_work_id
+                FROM version v
+                WHERE (cardinality($8::text[]) = 0 OR musical_key = ANY($8))
+                    AND (cardinality($9::text[]) = 0 OR time_signature = ANY($9))
+                    AND (cardinality($10::text[]) = 0 OR language = ANY($10))
+                    AND (cardinality($11::text[]) = 0 OR EXISTS (
+                        SELECT 1 FROM score_file s WHERE s.version_id = v.id AND s.score_type = ANY($11)
+                    ))
+                    AND ($12::integer IS NULL OR bpm >= $12)
+                    AND ($13::integer IS NULL OR bpm <= $13)
+            ), matched AS MATERIALIZED (
+                SELECT * FROM found
+                WHERE ($6::boolean IS NULL OR (rank = 5) = $6)
+                    AND (cardinality($14::text[]) = 0 OR music_work_id IN (
+                        SELECT mt.music_work_id
+                        FROM music_work_theme mt
+                        JOIN theme t ON t.id = mt.theme_id
+                        WHERE lower(t.name) IN (SELECT lower(name) FROM unnest($14) AS name)
+                    ))
+                    AND (NOT $7::boolean OR CASE
+                        WHEN version_id IS NULL THEN music_work_id IN (SELECT music_work_id FROM allowed)
+                        ELSE version_id IN (SELECT id FROM allowed)
+                    END)
             ), hit AS (
                 SELECT music_work_id, bool_or(version_id IS NULL) AS has_work, min(rank) AS rank
                 FROM matched
@@ -87,6 +118,7 @@ impl PgSearchRepository {
             JOIN music_work w ON w.id = page.music_work_id
             LEFT JOIN version v ON v.music_work_id = w.id
                 AND (page.has_work OR v.id IN (SELECT version_id FROM matched))
+                AND (NOT $7 OR v.id IN (SELECT id FROM allowed))
             LEFT JOIN LATERAL (
                 SELECT CASE WHEN first > 1 THEN '…' ELSE '' END || substr(lyrics, first, past - first)
                     || CASE WHEN past <= length(lyrics) THEN '…' ELSE '' END AS content
@@ -98,18 +130,24 @@ impl PgSearchRepository {
             ) AS excerpt ON true
             ORDER BY page.rank, w.id, (v.catalog_number::text = $1) DESC, v.catalog_number
             "#,
-            text.as_str(),
+            query.text().map(SearchText::as_str),
             after.map(|key| i32::from(key.rank)),
             after.map(|key| key.work.as_uuid()),
             limit(count)?,
             EXCERPT_MARGIN_CHARS,
+            query.only().map(|only| only == ResultType::Lyrics),
+            filters.narrows_versions(),
+            &filters.keys,
+            &filters.time_signatures,
+            &filters.languages,
+            &filters.score_types,
+            filters.min_bpm.map(i32::from),
+            filters.max_bpm.map(i32::from),
+            &filters.themes,
         )
         .fetch_all(&self.pool)
         .await;
-        port(rows)?
-            .chunk_by(|one, next| one.music_work_id == next.music_work_id)
-            .map(hit)
-            .collect()
+        hits(&port(rows)?)
     }
 
     async fn matching_themes(&self, text: &SearchText, count: usize) -> Result<Vec<ThemeHit>, AppError> {
@@ -187,6 +225,54 @@ impl PgSearchRepository {
         });
         Ok(lyrics.collect())
     }
+
+    // shortcut: reads every version each time; keep the values in a table when the load test misses its target.
+    async fn used_values(&self) -> Result<FilterOptions, AppError> {
+        let row = sqlx::query!(
+            r#"
+            SELECT
+                ARRAY(
+                    SELECT musical_key FROM version WHERE musical_key IS NOT NULL
+                    GROUP BY musical_key ORDER BY musical_key COLLATE "C"
+                ) AS "keys!",
+                ARRAY(
+                    SELECT time_signature FROM version WHERE time_signature IS NOT NULL
+                    GROUP BY time_signature
+                    ORDER BY split_part(time_signature, '/', 2)::integer, split_part(time_signature, '/', 1)::integer
+                ) AS "time_signatures!",
+                ARRAY(
+                    SELECT language FROM version WHERE language IS NOT NULL
+                    GROUP BY language ORDER BY language COLLATE "C"
+                ) AS "languages!",
+                ARRAY(SELECT score_type FROM score_file GROUP BY score_type ORDER BY score_type) AS "score_types!",
+                ARRAY(
+                    SELECT name FROM theme t
+                    WHERE EXISTS (SELECT 1 FROM music_work_theme mt WHERE mt.theme_id = t.id)
+                    ORDER BY lower(name)
+                ) AS "themes!",
+                (SELECT min(bpm)::integer FROM version) AS min_bpm,
+                (SELECT max(bpm)::integer FROM version) AS max_bpm
+            "#,
+        )
+        .fetch_one(&self.pool)
+        .await;
+        let row = port(row)?;
+        let beats = |bpm: Option<i32>| bpm.and_then(|bpm| u16::try_from(bpm).ok());
+        Ok(FilterOptions {
+            keys: row.keys,
+            time_signatures: row.time_signatures,
+            languages: row.languages,
+            score_types: row.score_types,
+            themes: row.themes,
+            bpm: beats(row.min_bpm).zip(beats(row.max_bpm)),
+        })
+    }
+}
+
+fn hits(rows: &[Row]) -> Result<Vec<SearchHit>, AppError> {
+    rows.chunk_by(|one, next| one.music_work_id == next.music_work_id)
+        .map(hit)
+        .collect()
 }
 
 /// The hit of the rows of one music work.
@@ -218,11 +304,11 @@ fn version(row: &Row) -> Option<VersionHit> {
 impl SearchRepository for PgSearchRepository {
     fn search<'a>(
         &'a self,
-        text: &'a SearchText,
+        query: &'a SearchQuery,
         after: Option<SearchKey>,
         count: usize,
     ) -> PortFuture<'a, Vec<SearchHit>> {
-        Box::pin(self.find(text, after, count))
+        Box::pin(self.find(query, after, count))
     }
 
     fn themes<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<ThemeHit>> {
@@ -235,6 +321,10 @@ impl SearchRepository for PgSearchRepository {
 
     fn lyrics<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<LyricsHit>> {
         Box::pin(self.matching_lyrics(text, count))
+    }
+
+    fn filter_options(&self) -> PortFuture<'_, FilterOptions> {
+        Box::pin(self.used_values())
     }
 }
 

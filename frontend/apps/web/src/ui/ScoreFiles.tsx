@@ -19,7 +19,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { errors, LoadError, type Message } from "./errors";
 import { textOf } from "./form";
-import { versionsQuery, type ListVersions } from "./queries";
+import { searchKey, versionsQuery, type ListVersions } from "./queries";
 
 export type UploadScoreFile = (
   versionId: string,
@@ -303,7 +303,11 @@ export function ScoreFiles({
             key={version.id}
             version={version}
             actions={actions}
-            onUploaded={() => void queryClient.invalidateQueries(versions)}
+            onUploaded={() => {
+              void queryClient.invalidateQueries(versions);
+              // A search can filter by the score type.
+              void queryClient.invalidateQueries({ queryKey: searchKey });
+            }}
           />
         ))}
       </ul>

@@ -120,6 +120,8 @@ paths:
     $ref: search.yaml#/paths/search
   /api/v1/search/suggestions:
     $ref: search.yaml#/paths/suggestions
+  /api/v1/search/filters:
+    $ref: search.yaml#/paths/search-filters
 components:
   securitySchemes:
     session:

@@ -167,7 +167,6 @@ export function SearchBox({
       if (composed !== null) seek(composed);
     },
     onSubmit: () => {
-      if (text.trim() === "") return;
       close();
       onSubmit(text);
     },

@@ -17,8 +17,9 @@ import type { ReactElement } from "react";
 import { reasonOf } from "./errors";
 import { linkLabels } from "./linkLabels";
 import { loaded, searchKey, type SuggestMatches } from "./queries";
-import { inPanel, type Listed, type RecordLink } from "./recordLink";
+import { inPanel, type RecordLink } from "./recordLink";
 import { versionName } from "./ScoreFiles";
+import type { SearchParams } from "./searchParams";
 import { themeHref } from "./Themes";
 import { versionLabels } from "./versionLabels";
 
@@ -75,7 +76,7 @@ type Section = Readonly<{
 
 function useSections(
   { works, people, themes, lyrics }: Suggested,
-  under: Listed | undefined,
+  under: SearchParams | undefined,
 ): readonly Section[] {
   const { _ } = useLingui();
   const link = inPanel(1, under);
@@ -169,7 +170,7 @@ function Found({
 
 const nothing: Suggested = { works: [], people: [], themes: [], lyrics: [] };
 
-/** What the library suggests for the text in the search box, by kind. `under` is what the page of the box lists. */
+/** What the library suggests for the text in the search box, by kind. `under` is the search of the page of the box. */
 export function SearchSuggestions({
   typed,
   suggest,
@@ -177,7 +178,7 @@ export function SearchSuggestions({
 }: Readonly<{
   typed: string;
   suggest: SuggestMatches;
-  under: Listed | undefined;
+  under: SearchParams | undefined;
 }>) {
   const { _ } = useLingui();
   const text = cleaned(typed);

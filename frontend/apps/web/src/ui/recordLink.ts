@@ -1,7 +1,5 @@
 import { useLocation } from "@tanstack/react-router";
-
-/** What the library lists in place of all the works: the results of a search, or the works with a theme. */
-export type Listed = Readonly<{ q: string } | { theme: string }>;
+import type { SearchParams } from "./searchParams";
 
 export type PanelState = Readonly<{
   /**
@@ -9,20 +7,20 @@ export type PanelState = Readonly<{
    * them all. Absent on a page.
    */
   panel?: number;
-  /** What the page under the side panel lists. Absent over the list of all the works. */
-  under?: Listed;
+  /** The search under the side panel. Absent over the list of all the works. */
+  under?: SearchParams;
 }>;
 
 export type RecordLink = Readonly<{
-  state: Readonly<{ panel: number; under?: Listed }>;
+  state: Readonly<{ panel: number; under?: SearchParams }>;
   resetScroll: boolean;
 }>;
 
 /**
- * The options of a link that opens the `depth`-th record in the side panel, over the page as it is: what `under`
- * lists, or all the works without it.
+ * The options of a link that opens the `depth`-th record in the side panel, over the page as it is: the results of
+ * the search `under`, or all the works without it.
  */
-export const inPanel = (depth: number, under?: Listed): RecordLink => ({
+export const inPanel = (depth: number, under?: SearchParams): RecordLink => ({
   state: { panel: depth, ...(under === undefined ? {} : { under }) },
   resetScroll: false,
 });

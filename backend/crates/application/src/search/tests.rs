@@ -1,4 +1,4 @@
-use domain::search::VersionHit;
+use domain::search::{SearchFilters, VersionHit};
 use domain::shared::{PersonId, ThemeId, VersionId};
 use uuid::Uuid;
 
@@ -31,7 +31,7 @@ fn theme() -> ThemeHit {
 impl SearchRepository for Three {
     fn search<'a>(
         &'a self,
-        _: &'a SearchText,
+        _: &'a SearchQuery,
         after: Option<SearchKey>,
         count: usize,
     ) -> PortFuture<'a, Vec<SearchHit>> {
@@ -53,6 +53,17 @@ impl SearchRepository for Three {
     fn lyrics<'a>(&'a self, _: &'a SearchText, count: usize) -> PortFuture<'a, Vec<LyricsHit>> {
         assert_eq!(count, SUGGESTION_COUNT);
         Box::pin(async { Ok(vec![lyrics()]) })
+    }
+
+    fn filter_options(&self) -> PortFuture<'_, FilterOptions> {
+        Box::pin(async { Ok(options()) })
+    }
+}
+
+fn options() -> FilterOptions {
+    FilterOptions {
+        bpm: Some((60, 90)),
+        ..FilterOptions::default()
     }
 }
 
@@ -76,7 +87,7 @@ fn lyrics() -> LyricsHit {
 struct Down;
 
 impl SearchRepository for Down {
-    fn search<'a>(&'a self, _: &'a SearchText, _: Option<SearchKey>, _: usize) -> PortFuture<'a, Vec<SearchHit>> {
+    fn search<'a>(&'a self, _: &'a SearchQuery, _: Option<SearchKey>, _: usize) -> PortFuture<'a, Vec<SearchHit>> {
         Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
     }
 
@@ -91,12 +102,25 @@ impl SearchRepository for Down {
     fn lyrics<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<LyricsHit>> {
         Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
     }
+
+    fn filter_options(&self) -> PortFuture<'_, FilterOptions> {
+        Box::pin(async { Err(AppError::Unavailable("database".to_owned())) })
+    }
 }
 
 fn page(repository: &dyn SearchRepository, after: Option<SearchKey>) -> Result<SearchResults, AppError> {
+    page_of(repository, None, after)
+}
+
+fn page_of(
+    repository: &dyn SearchRepository,
+    only: Option<ResultType>,
+    after: Option<SearchKey>,
+) -> Result<SearchResults, AppError> {
     let limit = Limit::new(2).unwrap();
-    let text = SearchText::parse("work").unwrap();
-    block_on(search(repository, &text, PageRequest { after, limit }))
+    let text = SearchText::parse("work").ok();
+    let query = SearchQuery::new(text, only, SearchFilters::default()).unwrap();
+    block_on(search(repository, &query, PageRequest { after, limit }))
 }
 
 #[test]
@@ -122,7 +146,7 @@ fn a_failing_repository_fails_the_search() {
 struct Ranked(std::ops::Range<u8>);
 
 impl SearchRepository for Ranked {
-    fn search<'a>(&'a self, _: &'a SearchText, _: Option<SearchKey>, count: usize) -> PortFuture<'a, Vec<SearchHit>> {
+    fn search<'a>(&'a self, _: &'a SearchQuery, _: Option<SearchKey>, count: usize) -> PortFuture<'a, Vec<SearchHit>> {
         assert_eq!(count, SUGGESTION_COUNT);
         let version = |catalog_number| VersionHit {
             id: VersionId::new(Uuid::from_u128(u128::from(catalog_number))),
@@ -151,6 +175,10 @@ impl SearchRepository for Ranked {
 
     fn lyrics<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<LyricsHit>> {
         Box::pin(async { Ok(vec![]) })
+    }
+
+    fn filter_options(&self) -> PortFuture<'_, FilterOptions> {
+        Box::pin(async { Ok(options()) })
     }
 }
 
@@ -184,6 +212,27 @@ fn suggests_a_work_by_its_title_or_with_the_catalog_number_that_matches() {
 fn a_failing_repository_fails_the_suggestions() {
     assert_eq!(
         suggestions(&Down, "work"),
+        Err(AppError::Unavailable("database".to_owned()))
+    );
+}
+
+#[test]
+fn a_page_of_one_type_has_only_that_type() {
+    let counts = |only| {
+        let page = page_of(&Three, Some(only), None).unwrap();
+        (page.themes.len(), page.people.len(), page.works.items.len())
+    };
+    assert_eq!(counts(ResultType::Theme), (1, 0, 0));
+    assert_eq!(counts(ResultType::Person), (0, 1, 0));
+    assert_eq!(counts(ResultType::Work), (0, 0, 2));
+    assert_eq!(counts(ResultType::Lyrics), (0, 0, 2));
+}
+
+#[test]
+fn reads_the_values_to_filter_by() {
+    assert_eq!(block_on(filter_options(&Three)), Ok(options()));
+    assert_eq!(
+        block_on(filter_options(&Down)),
         Err(AppError::Unavailable("database".to_owned()))
     );
 }

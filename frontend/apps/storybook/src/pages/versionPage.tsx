@@ -54,6 +54,7 @@ export const library: LibraryActions = {
   get: fails,
   search: fails,
   suggest: fails,
+  searchFilters: fails,
   create: fails,
   update: fails,
   version: { get: () => ok({ work, version }), update: fails },

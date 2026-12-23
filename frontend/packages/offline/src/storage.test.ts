@@ -20,7 +20,7 @@ const version = (fileIds: readonly string[]): Version => ({
 });
 
 const saved = (fileIds: readonly string[]): SavedMusicWork => ({
-  work: { id: "w1", title: "Amazing Grace", versionCount: 1, revision: 1 },
+  work: { id: "w1", title: "Amazing Grace" },
   versions: [version(fileIds)],
 });
 

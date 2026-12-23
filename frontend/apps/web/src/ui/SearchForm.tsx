@@ -3,7 +3,7 @@ import { cleaned } from "@selah/core/domain/fields";
 import { isSearchable } from "@selah/core/domain/search";
 import { SearchBox } from "@selah/ui/SearchBox";
 import type { SuggestMatches } from "./queries";
-import type { Listed } from "./recordLink";
+import type { SearchParams } from "./searchParams";
 import { SearchSuggestions } from "./SearchSuggestions";
 import { useOnline } from "./useOnline";
 
@@ -25,7 +25,10 @@ const messages = {
   },
 };
 
-/** The search box of the library, with suggestions while the member types. `under` is what the page of the box lists. */
+/**
+ * The search box of the library, with suggestions while the member types. Without a text, it opens the filters alone.
+ * `under` is the search of the page of the box.
+ */
 export function SearchForm({
   text = "",
   suggest,
@@ -34,7 +37,7 @@ export function SearchForm({
 }: Readonly<{
   text?: string;
   suggest: SuggestMatches;
-  under?: Listed;
+  under?: SearchParams;
   onSearch: (text: string) => void;
 }>) {
   const { _ } = useLingui();

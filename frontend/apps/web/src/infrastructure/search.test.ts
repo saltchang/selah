@@ -1,3 +1,4 @@
+import { noFilters, searchFor } from "@selah/core/domain/search";
 import { afterEach, expect, test, vi } from "vitest";
 import { searchReader } from "./search";
 
@@ -42,7 +43,10 @@ test("reads a page of hits with the text as it is", async () => {
   });
 
   expect(
-    await searchReader("http://selah.test").search(`100% "a_b" \\ &`, "c1"),
+    await searchReader("http://selah.test").search(
+      searchFor(`100% "a_b" \\ &`),
+      "c1",
+    ),
   ).toEqual({
     ok: true,
     value: {
@@ -77,7 +81,10 @@ test("sends no cursor for the first page, and reports a text that is too long", 
   respond(422, { request_id: "r1" });
 
   expect(
-    await searchReader("http://selah.test").search("a".repeat(201), null),
+    await searchReader("http://selah.test").search(
+      searchFor("a".repeat(201)),
+      null,
+    ),
   ).toEqual({ ok: false, error: { kind: "invalid", requestId: "r1" } });
   expect(sentUrl().searchParams.has("cursor")).toBe(false);
 });
@@ -85,12 +92,85 @@ test("sends no cursor for the first page, and reports a text that is too long", 
 test("finds no theme and no person on a server that sends none", async () => {
   respond(200, { items: [], next_cursor: null });
 
-  expect(await searchReader("http://selah.test").search("grace", null)).toEqual(
+  expect(
+    await searchReader("http://selah.test").search(searchFor("grace"), null),
+  ).toEqual({
+    ok: true,
+    value: { themes: [], people: [], items: [], nextCursor: null },
+  });
+});
+
+test("sends each filter that has a value, and a parameter for each value of a list", async () => {
+  respond(200, { items: [], next_cursor: null });
+  const { search } = searchReader("http://selah.test");
+
+  await search(
     {
-      ok: true,
-      value: { themes: [], people: [], items: [], nextCursor: null },
+      text: "",
+      type: null,
+      filters: {
+        keys: ["Eb", "F#m"],
+        timeSignatures: ["6/8"],
+        languages: ["zh-Hant"],
+        themes: ["恩典, 救恩"],
+        scoreTypes: ["chord"],
+        bpm: { min: 60, max: 90 },
+      },
     },
+    null,
   );
+  expect([...sentUrl().searchParams]).toEqual([
+    ["key", "Eb"],
+    ["key", "F#m"],
+    ["time_signature", "6/8"],
+    ["language", "zh-Hant"],
+    ["theme", "恩典, 救恩"],
+    ["score_type", "chord"],
+    ["min_bpm", "60"],
+    ["max_bpm", "90"],
+  ]);
+});
+
+test("sends the type, and only the end of the beats per minute that is there", async () => {
+  respond(200, { items: [], next_cursor: null });
+
+  await searchReader("http://selah.test").search(
+    {
+      text: "grace",
+      type: "lyrics",
+      filters: { ...noFilters, bpm: { min: null, max: 90 } },
+    },
+    null,
+  );
+  expect([...sentUrl().searchParams]).toEqual([
+    ["q", "grace"],
+    ["type", "lyrics"],
+    ["max_bpm", "90"],
+  ]);
+});
+
+test("reads the values to filter by", async () => {
+  respond(200, {
+    keys: ["D"],
+    bpm: { min: 60, max: 90 },
+    time_signatures: ["6/8"],
+    languages: ["nan"],
+    themes: ["恩典"],
+    score_types: ["staff"],
+  });
+
+  expect(await searchReader("http://selah.test").filters()).toEqual({
+    ok: true,
+    value: {
+      keys: ["D"],
+      bpm: { min: 60, max: 90 },
+      timeSignatures: ["6/8"],
+      languages: ["nan"],
+      themes: ["恩典"],
+      scoreTypes: ["staff"],
+    },
+  });
+  expect(sentUrl().pathname).toBe("/api/v1/search/filters");
 });
 
 test("reads the suggestions of each kind for the text as it is", async () => {

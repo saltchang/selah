@@ -40,7 +40,10 @@ use domain::library::{
     ScriptureBook, ScripturePassage, ScriptureReference, Theme, ThemeName, Version, VersionDetails, VersionKind,
     WorkTitle,
 };
-use domain::search::{LyricsHit, PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
+use domain::search::{
+    FilterOptions, LyricsHit, PersonHit, SearchFilters, SearchHit, SearchKey, SearchQuery, SearchText, ThemeHit,
+    VersionHit,
+};
 use domain::shared::{
     Actor, InvitationId, Locale, MemberId, MusicWorkId, PasskeyId, PersonId, Role, ScoreFileId, ScriptureReferenceId,
     SignInAttemptId, ThemeId, VersionId,
@@ -1094,7 +1097,7 @@ impl VersionRepository for Scores {
 }
 
 /// Finds works 1 to 51 for every text. The text is the catalog number of the first one. The texts `down` and `broken`
-/// fail.
+/// fail. Without a text, it finds work 1 for `every_filter` only.
 pub struct Found;
 
 fn found(n: u32) -> SearchHit {
@@ -1117,17 +1120,31 @@ fn found(n: u32) -> SearchHit {
     }
 }
 
+pub fn every_filter() -> SearchFilters {
+    let owned = |values: &[&str]| values.iter().map(|&value| value.to_owned()).collect();
+    SearchFilters {
+        keys: owned(&["Eb", "F#m"]),
+        time_signatures: owned(&["6/8"]),
+        languages: owned(&["zh-Hant"]),
+        score_types: owned(&["chord", "lead"]),
+        min_bpm: Some(60),
+        max_bpm: Some(90),
+        themes: owned(&["Caf\u{e9}"]),
+    }
+}
+
 impl SearchRepository for Found {
     fn search<'a>(
         &'a self,
-        text: &'a SearchText,
+        query: &'a SearchQuery,
         after: Option<SearchKey>,
         count: usize,
     ) -> PortFuture<'a, Vec<SearchHit>> {
         let hits = (1..=51).map(found);
-        let result = match text.as_str() {
-            "down" => Err(AppError::Unavailable("connection refused".to_owned())),
-            "broken" => Err(AppError::Unexpected("invalid row".to_owned())),
+        let result = match query.text().map(SearchText::as_str) {
+            Some("down") => Err(AppError::Unavailable("connection refused".to_owned())),
+            Some("broken") => Err(AppError::Unexpected("invalid row".to_owned())),
+            None => Ok(hits.take(usize::from(*query.filters() == every_filter())).collect()),
             _ => Ok(hits
                 .filter(|hit| after.is_none_or(|after| hit.key > after))
                 .take(count)
@@ -1159,6 +1176,19 @@ impl SearchRepository for Found {
             excerpt: "…清晨的光".to_owned(),
         };
         Box::pin(async { Ok(vec![lyrics]) })
+    }
+
+    fn filter_options(&self) -> PortFuture<'_, FilterOptions> {
+        let filters = every_filter();
+        let options = FilterOptions {
+            keys: filters.keys,
+            time_signatures: filters.time_signatures,
+            languages: filters.languages,
+            score_types: filters.score_types,
+            themes: filters.themes,
+            bpm: Some((60, 90)),
+        };
+        Box::pin(async { Ok(options) })
     }
 }
 

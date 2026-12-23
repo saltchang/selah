@@ -3,16 +3,17 @@ use std::sync::Arc;
 use application::search::{Suggestions, WorkSuggestion};
 use axum::Json;
 use axum::extract::{Query, State};
-use domain::search::{LyricsHit, PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
+use domain::search::{FilterOptions, LyricsHit, PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
 use domain::shared::MusicWorkId;
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::AppState;
+use crate::filter::search_query;
 use crate::link::ThemeItem;
 use crate::person::PersonItem;
 use crate::problem::Problem;
-use crate::request::{keyed_page_request, only_text, single};
+use crate::request::{keyed_page_request, only_text};
 
 #[derive(Serialize)]
 pub struct SearchPage {
@@ -43,6 +44,35 @@ pub struct VersionHitItem {
     language: Option<String>,
     key: Option<String>,
     lyrics_excerpt: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct SearchFiltersItem {
+    keys: Vec<String>,
+    bpm: Option<BpmBounds>,
+    time_signatures: Vec<String>,
+    languages: Vec<String>,
+    themes: Vec<String>,
+    score_types: Vec<String>,
+}
+
+#[derive(Serialize)]
+pub struct BpmBounds {
+    min: u16,
+    max: u16,
+}
+
+impl From<FilterOptions> for SearchFiltersItem {
+    fn from(options: FilterOptions) -> Self {
+        Self {
+            keys: options.keys,
+            bpm: options.bpm.map(|(min, max)| BpmBounds { min, max }),
+            time_signatures: options.time_signatures,
+            languages: options.languages,
+            themes: options.themes,
+            score_types: options.score_types,
+        }
+    }
 }
 
 impl From<SearchHit> for SearchItem {
@@ -91,12 +121,11 @@ impl From<ThemeHit> for ThemeItem {
 
 pub async fn search(
     State(state): State<Arc<AppState>>,
-    Query(parameters): Query<Vec<(String, String)>>,
+    Query(mut parameters): Query<Vec<(String, String)>>,
 ) -> Result<Json<SearchPage>, Problem> {
-    let (texts, paging): (Vec<_>, Vec<_>) = parameters.into_iter().partition(|(name, _)| name == "q");
-    let text = single(&texts, "/q", SearchText::parse)?;
-    let request = keyed_page_request(paging, key)?;
-    let results = application::search::search(state.search.as_ref(), &text, request).await?;
+    let query = search_query(&mut parameters)?;
+    let request = keyed_page_request(parameters, key)?;
+    let results = application::search::search(state.search.as_ref(), &query, request).await?;
     let themes = results.themes.into_iter().map(ThemeItem::from).collect();
     let people = results.people.into_iter().map(PersonItem::from).collect();
     let page = results.works;
@@ -177,6 +206,11 @@ pub async fn suggest(
     let text = only_text(parameters, SearchText::parse)?;
     let suggestions = application::search::suggest(state.search.as_ref(), &text).await?;
     Ok(Json(suggestions.into()))
+}
+
+pub async fn filters(State(state): State<Arc<AppState>>) -> Result<Json<SearchFiltersItem>, Problem> {
+    let options = application::search::filter_options(state.search.as_ref()).await?;
+    Ok(Json(options.into()))
 }
 
 fn cursor(key: SearchKey) -> String {

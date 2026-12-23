@@ -1,0 +1,63 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                ARRAY(\n                    SELECT musical_key FROM version WHERE musical_key IS NOT NULL\n                    GROUP BY musical_key ORDER BY musical_key COLLATE \"C\"\n                ) AS \"keys!\",\n                ARRAY(\n                    SELECT time_signature FROM version WHERE time_signature IS NOT NULL\n                    GROUP BY time_signature\n                    ORDER BY split_part(time_signature, '/', 2)::integer, split_part(time_signature, '/', 1)::integer\n                ) AS \"time_signatures!\",\n                ARRAY(\n                    SELECT language FROM version WHERE language IS NOT NULL\n                    GROUP BY language ORDER BY language COLLATE \"C\"\n                ) AS \"languages!\",\n                ARRAY(SELECT score_type FROM score_file GROUP BY score_type ORDER BY score_type) AS \"score_types!\",\n                ARRAY(\n                    SELECT name FROM theme t\n                    WHERE EXISTS (SELECT 1 FROM music_work_theme mt WHERE mt.theme_id = t.id)\n                    ORDER BY lower(name)\n                ) AS \"themes!\",\n                (SELECT min(bpm)::integer FROM version) AS min_bpm,\n                (SELECT max(bpm)::integer FROM version) AS max_bpm\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "keys!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "time_signatures!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "languages!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "score_types!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "themes!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "min_bpm",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "max_bpm",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "9bc40849332e55437e53d9e595c9ae0f58ed4bf5d06083724b41da342b9e3815"
+}

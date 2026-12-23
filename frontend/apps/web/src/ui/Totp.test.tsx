@@ -54,6 +54,7 @@ const show = async ({
         list: () => ok({ items: [], nextCursor: null }),
         search: unexpected,
         suggest: unexpected,
+        searchFilters: unexpected,
         get: unexpected,
         create: unexpected,
         update: unexpected,

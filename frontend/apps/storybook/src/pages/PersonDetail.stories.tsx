@@ -60,6 +60,7 @@ const library: Omit<LibraryActions, "people" | "role"> = {
   get: fails,
   search: fails,
   suggest: fails,
+  searchFilters: fails,
   create: fails,
   update: fails,
   version: { get: fails, update: fails },

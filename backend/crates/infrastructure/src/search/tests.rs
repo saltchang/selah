@@ -1,3 +1,4 @@
+use domain::search::SearchFilters;
 use sqlx::Executor;
 
 use super::*;
@@ -22,22 +23,29 @@ async fn insert(pool: &PgPool, title: &str, subtitle: Option<&str>, catalog_numb
     MusicWorkId::new(work)
 }
 
-async fn hits(pool: &PgPool, text: &str) -> Vec<SearchHit> {
-    let text = SearchText::parse(text).unwrap();
+fn about(text: &str) -> SearchQuery {
+    SearchQuery::new(SearchText::parse(text).ok(), None, SearchFilters::default()).unwrap()
+}
+
+async fn hits_of(pool: &PgPool, query: &SearchQuery) -> Vec<SearchHit> {
     PgSearchRepository::new(pool.clone())
-        .search(&text, None, 51)
+        .search(query, None, 51)
         .await
         .unwrap()
 }
 
+async fn hits(pool: &PgPool, text: &str) -> Vec<SearchHit> {
+    hits_of(pool, &about(text)).await
+}
+
+fn titles_and_numbers(hits: &[SearchHit]) -> Vec<(String, Vec<u32>)> {
+    let numbers = |hit: &SearchHit| hit.versions.iter().map(|version| version.catalog_number).collect();
+    hits.iter().map(|hit| (hit.title.clone(), numbers(hit))).collect()
+}
+
 /// The title and the catalog numbers of each hit.
 async fn found(pool: &PgPool, text: &str) -> Vec<(String, Vec<u32>)> {
-    let numbers = |hit: &SearchHit| hit.versions.iter().map(|version| version.catalog_number).collect();
-    hits(pool, text)
-        .await
-        .iter()
-        .map(|hit| (hit.title.clone(), numbers(hit)))
-        .collect()
+    titles_and_numbers(&hits(pool, text).await)
 }
 
 async fn titles(pool: &PgPool, text: &str) -> Vec<String> {
@@ -127,7 +135,7 @@ async fn the_next_page_starts_after_the_last_hit(pool: PgPool) {
     insert(&pool, "Title 3", None, &[4]).await;
     insert(&pool, "Longer", None, &[30]).await;
     let repository = PgSearchRepository::new(pool);
-    let text = SearchText::parse("3").unwrap();
+    let text = about("3");
     let mut after = None;
     for expected in ["Number", "Title 3", "Longer"] {
         let page = repository.search(&text, after, 1).await.unwrap();
@@ -364,7 +372,9 @@ async fn a_closed_pool_is_unavailable(pool: PgPool) {
     pool.close().await;
     let text = SearchText::parse("a").unwrap();
     let repository = PgSearchRepository::new(pool);
-    let error = repository.search(&text, None, 1).await.unwrap_err();
+    let error = repository.search(&about("a"), None, 1).await.unwrap_err();
+    assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
+    let error = repository.filter_options().await.unwrap_err();
     assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
     let error = repository.people(&text, 1).await.unwrap_err();
     assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
@@ -396,4 +406,196 @@ async fn finds_a_theme_that_a_work_has_and_its_works_after_those_with_the_text_i
         name: "Grace".to_owned(),
     };
     assert_eq!(themes, Ok(vec![grace]));
+}
+
+/// Three works with one theme each, and the versions that the tests of the filters narrow.
+async fn library(pool: &PgPool) {
+    insert(pool, "Morning", None, &[1, 2, 3]).await;
+    insert(pool, "Evening", None, &[4]).await;
+    insert(pool, "Noon", None, &[]).await;
+    pool.execute(
+        "UPDATE version SET musical_key = v.musical_key, time_signature = v.time_signature, bpm = v.bpm,
+             language = v.language
+         FROM (VALUES (1, 'D', '4/4', 60, 'zh-Hant'), (2, 'Eb', '12/8', 90, 'zh-Hant'), (3, 'D', '3/4', 120, 'en'),
+             (4, 'D', '4/4', NULL, NULL)) AS v (catalog_number, musical_key, time_signature, bpm, language)
+         WHERE version.catalog_number = v.catalog_number;
+         INSERT INTO theme (name) VALUES ('Light'), ('grace'), ('Unused');
+         INSERT INTO music_work_theme (music_work_id, theme_id)
+         SELECT w.id, t.id FROM music_work w
+         JOIN theme t ON (w.title, t.name) IN (('Morning', 'Light'), ('Evening', 'grace'), ('Noon', 'Light'));
+         INSERT INTO stored_file (sha256, size) VALUES (decode(repeat('ab', 32), 'hex'), 1);
+         INSERT INTO score_file (version_id, score_type, format, sha256, uploaded_at)
+         SELECT id, CASE catalog_number WHEN 1 THEN 'staff' ELSE 'chord' END, 'pdf', decode(repeat('ab', 32), 'hex'),
+             now()
+         FROM version WHERE catalog_number IN (1, 3)",
+    )
+    .await
+    .unwrap();
+}
+
+fn owned(values: &[&str]) -> Vec<String> {
+    values.iter().map(|&value| value.to_owned()).collect()
+}
+
+fn filtered(filters: SearchFilters) -> SearchQuery {
+    SearchQuery::new(None, None, filters).unwrap()
+}
+
+#[sqlx::test]
+async fn filters_alone_find_the_versions_that_meet_all_of_them_and_their_works(pool: PgPool) {
+    library(&pool).await;
+    let none = SearchFilters::default;
+    let d = || SearchFilters {
+        keys: owned(&["D"]),
+        ..none()
+    };
+    for (name, filters, expected) in [
+        ("key", d(), vec![("Morning", vec![1, 3]), ("Evening", vec![4])]),
+        (
+            "either key",
+            SearchFilters {
+                keys: owned(&["Eb", "G"]),
+                ..none()
+            },
+            vec![("Morning", vec![2])],
+        ),
+        (
+            "key and language",
+            SearchFilters {
+                languages: owned(&["zh-Hant"]),
+                ..d()
+            },
+            vec![("Morning", vec![1])],
+        ),
+        (
+            "BPM, with both ends",
+            SearchFilters {
+                min_bpm: Some(60),
+                max_bpm: Some(90),
+                ..none()
+            },
+            vec![("Morning", vec![1, 2])],
+        ),
+        (
+            "time signature",
+            SearchFilters {
+                time_signatures: owned(&["3/4", "12/8"]),
+                ..none()
+            },
+            vec![("Morning", vec![2, 3])],
+        ),
+        (
+            "score type",
+            SearchFilters {
+                score_types: owned(&["chord"]),
+                ..none()
+            },
+            vec![("Morning", vec![3])],
+        ),
+        (
+            "theme, also of a work without versions",
+            SearchFilters {
+                themes: owned(&["LIGHT"]),
+                ..none()
+            },
+            vec![("Morning", vec![1, 2, 3]), ("Noon", vec![])],
+        ),
+        (
+            "theme and key",
+            SearchFilters {
+                themes: owned(&["Grace"]),
+                ..d()
+            },
+            vec![("Evening", vec![4])],
+        ),
+        (
+            "nothing",
+            SearchFilters {
+                languages: owned(&["zh"]),
+                ..none()
+            },
+            vec![],
+        ),
+    ] {
+        let expected: Vec<_> = expected
+            .into_iter()
+            .map(|(title, numbers)| (title.to_owned(), numbers))
+            .collect();
+        let hits = hits_of(&pool, &filtered(filters)).await;
+        assert_eq!(titles_and_numbers(&hits), expected, "{name}");
+    }
+}
+
+#[sqlx::test]
+async fn filters_narrow_the_versions_that_a_text_finds(pool: PgPool) {
+    library(&pool).await;
+    sing(&pool, 2, &["the evening light"]).await;
+    let found = async |text: &str, key: &str| {
+        let filters = SearchFilters {
+            keys: owned(&[key]),
+            ..SearchFilters::default()
+        };
+        let query = SearchQuery::new(SearchText::parse(text).ok(), None, filters).unwrap();
+        let hits = hits_of(&pool, &query).await;
+        let ranks: Vec<u8> = hits.iter().map(|hit| hit.key.rank).collect();
+        (titles_and_numbers(&hits), ranks)
+    };
+    assert_eq!(
+        found("morning", "D").await,
+        (vec![("Morning".to_owned(), vec![1, 3])], vec![1])
+    );
+    assert_eq!(
+        found("evening", "Eb").await,
+        (vec![("Morning".to_owned(), vec![2])], vec![5])
+    );
+    assert_eq!(found("2", "D").await, (vec![], vec![]));
+}
+
+#[sqlx::test]
+async fn a_type_of_result_leaves_out_the_other_matches_of_a_work(pool: PgPool) {
+    insert(&pool, "Grace", None, &[1, 2]).await;
+    insert(&pool, "Song", None, &[3]).await;
+    for number in [2, 3] {
+        sing(&pool, number, &["grace"]).await;
+    }
+    let found = async |only| {
+        let query = SearchQuery::new(SearchText::parse("grace").ok(), Some(only), SearchFilters::default());
+        let hits = hits_of(&pool, &query.unwrap()).await;
+        let versions = hits.into_iter().flat_map(|hit| hit.versions);
+        versions
+            .map(|version| (version.catalog_number, version.lyrics_excerpt.is_some()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(found(ResultType::Work).await, [(1, false), (2, false)]);
+    assert_eq!(found(ResultType::Lyrics).await, [(2, true), (3, true)]);
+}
+
+#[sqlx::test]
+async fn the_next_page_of_filtered_works_starts_after_the_last_hit(pool: PgPool) {
+    library(&pool).await;
+    let repository = PgSearchRepository::new(pool);
+    let query = filtered(SearchFilters {
+        keys: owned(&["D"]),
+        ..SearchFilters::default()
+    });
+    let first = repository.search(&query, None, 1).await.unwrap();
+    let next = repository.search(&query, Some(first[0].key), 2).await.unwrap();
+    assert_eq!(titles_and_numbers(&first), [("Morning".to_owned(), vec![1, 3])]);
+    assert_eq!(titles_and_numbers(&next), [("Evening".to_owned(), vec![4])]);
+}
+
+#[sqlx::test]
+async fn offers_only_the_values_that_the_library_has(pool: PgPool) {
+    let repository = PgSearchRepository::new(pool.clone());
+    assert_eq!(repository.filter_options().await, Ok(FilterOptions::default()));
+    library(&pool).await;
+    let expected = FilterOptions {
+        keys: owned(&["D", "Eb"]),
+        time_signatures: owned(&["3/4", "4/4", "12/8"]),
+        languages: owned(&["en", "zh-Hant"]),
+        score_types: owned(&["chord", "staff"]),
+        themes: owned(&["grace", "Light"]),
+        bpm: Some((60, 120)),
+    };
+    assert_eq!(repository.filter_options().await, Ok(expected));
 }
