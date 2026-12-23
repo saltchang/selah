@@ -141,6 +141,8 @@ export function SearchBox({
       // Autocomplete opens the chosen suggestion on key up, so the browser must not submit the form before that.
       if (opensSuggestion(event)) event.preventDefault();
       if (event.key === "Escape" && isOpen && (hasSuggestions || !isWide)) {
+        // Chromium clears a search input on Escape.
+        event.preventDefault();
         event.stopPropagation();
         close();
       }
