@@ -1,5 +1,4 @@
 import { useLingui } from "@lingui/react";
-import type { VersionHit } from "@selah/core/domain/search";
 import {
   groupedVersions,
   type Version,
@@ -12,6 +11,7 @@ import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
 import { Thumbnail } from "@selah/ui/Thumbnail";
 import { useQuery } from "@tanstack/react-query";
+import type { ReactElement } from "react";
 import { reasonOf, type Message } from "./errors";
 import { versionsQuery, type ListVersions } from "./queries";
 import { useRecordLink, type RecordLink } from "./recordLink";
@@ -64,7 +64,13 @@ const kindMarks: Record<VersionKind, Message> = {
 export function VersionRow({
   version: { id, catalogNumber, kind, language, key },
   link,
-}: Readonly<{ version: VersionHit; link: RecordLink | undefined }>) {
+  children,
+}: Readonly<{
+  version: Pick<Version, "id" | "catalogNumber" | "kind" | "language" | "key">;
+  link: RecordLink | undefined;
+  /** What to show under the version, such as the lyrics that a search found. */
+  children?: Readonly<ReactElement> | null;
+}>) {
   const { _, i18n } = useLingui();
   return (
     <li className="flex items-center gap-3 py-3">
@@ -76,6 +82,7 @@ export function VersionRow({
         <span className="text-fs-xs text-ink-mute">
           {aboutVersion({ kind, language }, i18n)}
         </span>
+        {children}
       </div>
       {key === null ? null : (
         <span className="font-mono text-fs-md">{keyName(key)}</span>

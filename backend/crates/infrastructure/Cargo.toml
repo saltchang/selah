@@ -15,7 +15,7 @@ jsonwebtoken.workspace = true
 lettre.workspace = true
 reqwest.workspace = true
 serde.workspace = true
-sqlx = { workspace = true, features = ["macros", "migrate", "time", "uuid"] }
+sqlx = { workspace = true, features = ["json", "macros", "migrate", "time", "uuid"] }
 time.workspace = true
 tokio.workspace = true
 totp-rs.workspace = true

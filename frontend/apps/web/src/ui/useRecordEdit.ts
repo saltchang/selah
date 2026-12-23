@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
-import { changedFields } from "@selah/core/domain/fields";
+import { changedFields, isSame } from "@selah/core/domain/fields";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useTransition } from "react";
 import { searchKey } from "./queries";
@@ -8,10 +8,8 @@ import {
   draftOf,
   failed,
   rejected,
-  sameTyped,
   type Draft,
   type FieldOf,
-  type Typed,
 } from "./recordDraft";
 
 const messages = {
@@ -59,26 +57,30 @@ export const useDiscardLabels = () => {
 };
 
 /** What an edit needs to know about a kind of record, such as a work or a version. */
-export interface EditableRecord<Kept, Fields extends object> {
+export interface EditableRecord<
+  Kept,
+  Fields extends object,
+  Typed extends object,
+> {
   readonly fieldsOf: (record: Kept) => Fields;
-  readonly typedOf: (fields: Fields) => Typed<FieldOf<Fields>>;
+  readonly typedOf: (fields: Fields) => Typed;
   readonly parse: (
-    typed: Typed<FieldOf<Fields>>,
+    typed: Typed,
   ) =>
     | { readonly ok: true; readonly value: Fields }
-    | { readonly ok: false; readonly invalid: readonly FieldOf<Fields>[] };
+    | { readonly ok: false; readonly invalid: readonly FieldOf<Typed>[] };
   /** The field that is the reason of a failed save, which the form then shows beside the field. */
-  readonly refusedField?: (kind: AppErrorKind) => FieldOf<Fields> | undefined;
+  readonly refusedField?: (kind: AppErrorKind) => FieldOf<Typed> | undefined;
   /** The query of the record, and the lists that show a part of it. */
   readonly queryKey: (record: Kept) => readonly string[];
   readonly listsKey: readonly string[];
 }
 
 /** Puts what an edit saved in place of what the client read before. */
-const useSavedReads = <Kept, Fields extends object>({
+const useSavedReads = <Kept>({
   queryKey,
   listsKey,
-}: Pick<EditableRecord<Kept, Fields>, "queryKey" | "listsKey">) => {
+}: Pick<EditableRecord<Kept, object, object>, "queryKey" | "listsKey">) => {
   const queryClient = useQueryClient();
   const refreshLists = () => {
     void queryClient.invalidateQueries({ queryKey: listsKey });
@@ -112,23 +114,22 @@ const useEditBar = (isChanged: boolean, isSaving: boolean) => {
 };
 
 /** The edit of one record: the draft, its save, and the edit bar of DetailLayout. */
-export const useRecordEdit = <Kept, Fields extends object>(
-  {
-    fieldsOf,
-    typedOf,
-    parse,
-    refusedField,
-    ...keys
-  }: EditableRecord<Kept, Fields>,
+export const useRecordEdit = <
+  Kept,
+  Fields extends object,
+  Typed extends object,
+>(
+  record: EditableRecord<Kept, Fields, Typed>,
   update: (record: Kept, change: Partial<Fields>) => Promise<Result<Kept>>,
 ) => {
-  type EditDraft = Draft<Kept, FieldOf<Fields>>;
-  const reads = useSavedReads(keys);
+  type EditDraft = Draft<Kept, Typed>;
+  const { fieldsOf, typedOf, parse, refusedField } = record;
+  const reads = useSavedReads(record);
   const [draft, setDraft] = useState<EditDraft | null>(null);
   const [edited, setEdited] = useState(false);
   const [isSaving, startSaving] = useTransition();
   const isChanged =
-    draft !== null && !sameTyped(draft.typed, typedOf(fieldsOf(draft.record)));
+    draft !== null && !isSame(draft.typed, typedOf(fieldsOf(draft.record)));
   const bar = useEditBar(isChanged, isSaving);
 
   const change = (next: (draft: EditDraft) => EditDraft) =>

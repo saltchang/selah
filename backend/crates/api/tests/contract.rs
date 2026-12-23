@@ -1105,6 +1105,10 @@ async fn reads_and_changes_a_version(checker: &mut Checker) {
     let details = json!({
         "catalog_number": 9, "kind": "arrangement", "language": "zh-Hant", "key": "Bb", "time_signature": "6/8",
         "bpm": 72, "copyright": "Cafe\u{301}",
+        "lyrics": [
+            { "kind": "verse", "label": "V1", "text": "清晨的光\n照進小窗" },
+            { "kind": "chorus", "label": "C", "text": "再唱一次" },
+        ],
     });
     let (status, updated, answered) = checker
         .write(Works::Count(1), update, &headers("\"1\""), &details.to_string())
@@ -1112,15 +1116,28 @@ async fn reads_and_changes_a_version(checker: &mut Checker) {
     assert_eq!((status, &updated["revision"]), (200, &json!(2)));
     assert_eq!(answered[header::ETAG], "\"2\"");
     assert_eq!(updated["copyright"], json!("Caf\u{e9}"));
-    for field in ["catalog_number", "kind", "language", "key", "time_signature", "bpm"] {
+    for field in [
+        "catalog_number",
+        "kind",
+        "language",
+        "key",
+        "time_signature",
+        "bpm",
+        "lyrics",
+    ] {
         assert_eq!(updated[field], details[field], "{field}");
     }
     let (status, cleared, _) = checker
-        .write(Works::Count(1), update, &headers("\"2\""), r#"{"bpm":null}"#)
+        .write(
+            Works::Count(1),
+            update,
+            &headers("\"2\""),
+            r#"{"bpm":null,"lyrics":[]}"#,
+        )
         .await;
     assert_eq!(
-        (status, &cleared["bpm"], &cleared["key"]),
-        (200, &Value::Null, &json!("Bb"))
+        (status, &cleared["bpm"], &cleared["key"], &cleared["lyrics"]),
+        (200, &Value::Null, &json!("Bb"), &json!([]))
     );
 
     let taken = json!({ "catalog_number": common::TAKEN_NUMBER }).to_string();
@@ -1132,15 +1149,19 @@ async fn reads_and_changes_a_version(checker: &mut Checker) {
     refuses_an_invalid_change_of_a_version(checker, update).await;
 }
 
+fn section(label: &str, text: &str) -> Value {
+    json!({ "kind": "verse", "label": label, "text": text })
+}
+
 /// Calls `updateVersion` with invalid fields, without the current revision, and as a viewer.
 async fn refuses_an_invalid_change_of_a_version(checker: &mut Checker, update: (&str, &str, &str)) {
     let merge_patch = ("content-type", "application/merge-patch+json");
     let invalid = [
         json!({
             "catalog_number": 0, "kind": "x", "language": "?", "key": "H", "time_signature": "4/5", "bpm": 401,
-            "copyright": "恩".repeat(10_001),
+            "copyright": "恩".repeat(10_001), "lyrics": vec![section("V1", "恩"); 51],
         }),
-        json!({ "catalog_number": null, "kind": null }),
+        json!({ "catalog_number": null, "kind": null, "lyrics": null }),
     ];
     for body in invalid {
         let (status, problem, _) = checker
@@ -1160,6 +1181,12 @@ async fn refuses_an_invalid_change_of_a_version(checker: &mut Checker, update: (
         let sent: BTreeSet<_> = body.as_object().unwrap().keys().cloned().collect();
         assert_eq!((status, named), (422, sent));
     }
+    let sections = json!({ "lyrics": [section("V1", "恩"), { "kind": "x", "label": "", "text": " " }] }).to_string();
+    let headers = [merge_patch, ("if-match", "\"3\"")];
+    let (status, problem, _) = checker.write(Works::Count(1), update, &headers, &sections).await;
+    let invalid =
+        ["kind", "label", "text"].map(|name| json!({ "pointer": format!("/lyrics/1/{name}"), "code": "invalid" }));
+    assert_eq!((status, &problem["errors"]), (422, &json!(invalid)));
     for (if_match, expected) in [(None, 428), (Some("\"1\""), 412)] {
         let headers: Vec<_> = [Some(merge_patch), if_match.map(|value| ("if-match", value))]
             .into_iter()

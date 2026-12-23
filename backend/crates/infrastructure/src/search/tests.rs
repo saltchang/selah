@@ -160,6 +160,81 @@ async fn a_search_finds_a_changed_work_and_version_by_their_current_content_only
     }
 }
 
+/// Sets the lyrics of the version with the catalog number to sections with these texts.
+async fn sing(pool: &PgPool, catalog_number: i32, texts: &[&str]) {
+    sqlx::query(
+        "UPDATE version SET lyrics = (SELECT jsonb_agg(jsonb_build_object('kind', 'verse', 'label', 'V', 'text', text))
+             FROM unnest($2::text[]) AS text)
+         WHERE catalog_number = $1",
+    )
+    .bind(catalog_number)
+    .bind(texts)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// The catalog number and the excerpt of each version of each hit.
+async fn excerpts(pool: &PgPool, text: &str) -> Vec<(u32, Option<String>)> {
+    let hits = hits(pool, text).await;
+    let versions = hits.into_iter().flat_map(|hit| hit.versions);
+    versions
+        .map(|version| (version.catalog_number, version.lyrics_excerpt))
+        .collect()
+}
+
+#[sqlx::test]
+async fn lyrics_match_after_titles_and_numbers_with_an_excerpt(pool: PgPool) {
+    insert(&pool, "Lyrics", None, &[1, 2]).await;
+    insert(&pool, "清晨的光", None, &[3]).await;
+    sing(&pool, 1, &["清晨的光\n照進小窗", "再唱一次"]).await;
+    assert_eq!(titles(&pool, "清晨").await, ["清晨的光", "Lyrics"]);
+    let whole = Some("清晨的光 照進小窗 再唱一次".to_owned());
+    assert_eq!(excerpts(&pool, "清晨").await, [(3, None), (1, whole.clone())]);
+    for across_lines in ["光 照進", "小窗 再唱"] {
+        assert_eq!(
+            excerpts(&pool, across_lines).await,
+            [(1, whole.clone())],
+            "{across_lines}"
+        );
+    }
+    sing(&pool, 1, &["傍晚的雨"]).await;
+    assert_eq!(titles(&pool, "照進").await, Vec::<String>::new());
+    assert_eq!(excerpts(&pool, "傍晚").await, [(1, Some("傍晚的雨".to_owned()))]);
+}
+
+#[sqlx::test]
+async fn a_phrase_of_lyrics_matches_with_the_spaces_that_the_page_shows(pool: PgPool) {
+    insert(&pool, "Lyrics", None, &[1]).await;
+    for (lyrics, whole) in [
+        ("青石板路　慢慢走過", "青石板路 慢慢走過"),
+        ("paper boats  drifting", "paper boats drifting"),
+        ("paper\u{a0}boats", "paper boats"),
+        ("paper\u{202f}\u{2007}boats", "paper boats"),
+    ] {
+        sing(&pool, 1, &[lyrics]).await;
+        for text in [lyrics, whole] {
+            assert_eq!(excerpts(&pool, text).await, [(1, Some(whole.to_owned()))], "{text}");
+        }
+    }
+}
+
+#[sqlx::test]
+async fn finds_lyrics_by_the_start_of_a_word_that_is_longer_than_a_token(pool: PgPool) {
+    insert(&pool, "Lyrics", None, &[1]).await;
+    sing(&pool, 1, &["x".repeat(10_000).as_str()]).await;
+    assert_eq!(titles(&pool, &"x".repeat(200)).await, ["Lyrics"]);
+}
+
+#[sqlx::test]
+async fn an_excerpt_of_a_matching_title_shows_only_the_versions_whose_lyrics_match(pool: PgPool) {
+    insert(&pool, "Grace", None, &[1, 2]).await;
+    let text = format!("{}GRACE{}", "a ".repeat(40), " b".repeat(40));
+    sing(&pool, 2, &[&text]).await;
+    let cut = format!("…{}GRACE{}…", "a ".repeat(15), " b".repeat(15));
+    assert_eq!(excerpts(&pool, "grace").await, [(1, None), (2, Some(cut))]);
+}
+
 #[sqlx::test(migrations = false)]
 async fn an_upgrade_writes_the_document_of_each_existing_work_and_version(pool: PgPool) {
     let migrations = sqlx::migrate!();
@@ -199,7 +274,9 @@ async fn credit(pool: &PgPool, name: &str, work: MusicWorkId, catalog_number: Op
 }
 
 #[sqlx::test]
-async fn the_works_that_credit_a_matching_person_come_after_the_titles_and_before_the_themes(pool: PgPool) {
+async fn the_works_that_credit_a_matching_person_come_after_titles_then_themes_then_lyrics(pool: PgPool) {
+    insert(&pool, "A Song", None, &[7]).await;
+    sing(&pool, 7, &["Newton sang"]).await;
     let of_work = insert(&pool, "Amazing Grace", None, &[1, 2]).await;
     let of_version = insert(&pool, "Glorious Things", None, &[3, 4]).await;
     let both = insert(&pool, "Newton's Hymn", None, &[5]).await;
@@ -220,10 +297,11 @@ async fn the_works_that_credit_a_matching_person_come_after_the_titles_and_befor
         ("Amazing Grace".to_owned(), vec![1, 2]),
         ("Glorious Things".to_owned(), vec![4]),
         ("One".to_owned(), vec![6]),
+        ("A Song".to_owned(), vec![7]),
     ];
     assert_eq!(found(&pool, "newton").await, expected);
     let ranks: Vec<u8> = hits(&pool, "newton").await.iter().map(|hit| hit.key.rank).collect();
-    assert_eq!(ranks, [1, 3, 3, 4]);
+    assert_eq!(ranks, [1, 3, 3, 4, 5]);
 }
 
 #[sqlx::test]

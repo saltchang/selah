@@ -6,13 +6,14 @@ paths:
       summary: Search the library
       description: >-
         Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a
-        theme or the Chinese or English name of a book in a scripture reference when the text contains `q` in any
-        letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a
-        catalog number, the music work of that version comes first, with that version first. The music works whose
-        title or subtitle matches come next. The music works that credit a person whose name matches follow, also when
-        only a version credits the person. The music works that only a theme or a book matches come last. The first page
-        also has the themes and the people whose name matches. To read the next page, send the same `q` and the page's
-        `next_cursor` as `cursor`.
+        theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in
+        any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one
+        space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog
+        number, the music work of that version comes first, with that version first. The music works whose title or
+        subtitle matches come next. The music works that credit a person whose name matches follow, also when only a
+        version credits the person. The music works that only a theme or a book matches come after them. Those that
+        match only in lyrics come last. The first page also has the themes and the people whose name matches. To read
+        the next page, send the same `q` and the page's `next_cursor` as `cursor`.
       parameters:
         - name: q
           in: query
@@ -94,8 +95,8 @@ components:
         versions:
           description: >-
             Every version of the music work when its title, its subtitle, a person that it credits, its theme or its
-            scripture reference matches. Otherwise, the versions whose catalog number matches, or the versions that
-            credit a person who matches.
+            scripture reference matches. Otherwise, the versions whose catalog number or lyrics match, and the versions
+            that credit a person who matches.
           type: array
           items:
             $ref: "#/components/schemas/VersionHit"
@@ -114,7 +115,7 @@ components:
     VersionHit:
       type: object
       additionalProperties: false
-      required: [id, catalog_number, kind, language, key]
+      required: [id, catalog_number, kind, language, key, lyrics_excerpt]
       properties:
         id:
           type: string
@@ -127,3 +128,8 @@ components:
           $ref: library.yaml#/components/schemas/Language
         key:
           $ref: library.yaml#/components/schemas/Key
+        lyrics_excerpt:
+          description: >-
+            The lyrics around the first match on one line, with `…` where the excerpt cuts them, or `null` when the
+            lyrics do not match.
+          type: [string, "null"]

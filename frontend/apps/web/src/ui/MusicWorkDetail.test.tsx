@@ -1,7 +1,7 @@
 import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import type { Role } from "@selah/core/domain/role";
-import { undescribedVersion } from "@selah/core/domain/version";
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 import { activate } from "@selah/i18n";
 import {
   act,

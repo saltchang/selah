@@ -15,12 +15,14 @@ const toHit = ({ music_work, versions }: HitItem): SearchHit => ({
     title: music_work.title,
     subtitle: music_work.subtitle,
   },
-  versions: versions.map(({ id, catalog_number, kind, language, key }) => ({
-    id,
-    catalogNumber: catalog_number,
-    kind,
-    language,
-    key,
+  versions: versions.map((version) => ({
+    id: version.id,
+    catalogNumber: version.catalog_number,
+    kind: version.kind,
+    language: version.language,
+    key: version.key,
+    // A server that is older than the App does not search the lyrics.
+    lyricsExcerpt: version.lyrics_excerpt ?? null,
   })),
 });
 

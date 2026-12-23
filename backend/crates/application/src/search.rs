@@ -30,7 +30,7 @@ pub struct SearchResults {
 }
 
 /// Finds the themes and the people whose name matches the text, and the music works whose title, subtitle, catalog
-/// number, credited person, theme or scripture reference matches it, the best matches first.
+/// number, credited person, theme, scripture reference or lyrics match it, the best matches first.
 ///
 /// # Errors
 ///

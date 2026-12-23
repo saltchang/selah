@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react";
 import {
   parseVersionFields,
   versionKinds,
+  type TypedVersion,
   type VersionField,
   type VersionFields as Fields,
   type VersionOfWork,
@@ -10,6 +11,7 @@ import { Option } from "@selah/ui/Option";
 import { Select } from "@selah/ui/Select";
 import { TextField, type TextFieldProps } from "@selah/ui/TextField";
 import { errors, type Message } from "./errors";
+import { LyricsFields, typedLyrics, type TypedSection } from "./LyricsFields";
 import { versionKey, versionsKey } from "./queries";
 import {
   invalidProse,
@@ -25,7 +27,9 @@ import {
   versionLabels,
 } from "./versionLabels";
 
-export const versionEdit: EditableRecord<VersionOfWork, Fields> = {
+type Typed = TypedVersion & Readonly<{ lyrics: readonly TypedSection[] }>;
+
+export const versionEdit: EditableRecord<VersionOfWork, Fields, Typed> = {
   fieldsOf: ({ version }) => version,
   typedOf: (version) => ({
     catalogNumber: version.catalogNumber.toString(),
@@ -35,6 +39,7 @@ export const versionEdit: EditableRecord<VersionOfWork, Fields> = {
     timeSignature: version.timeSignature ?? "",
     bpm: version.bpm?.toString() ?? "",
     copyright: version.copyright ?? "",
+    lyrics: typedLyrics(version.lyrics),
   }),
   parse: parseVersionFields,
   refusedField: (kind) =>
@@ -55,7 +60,7 @@ const code = { isMono: true, spellCheck: "false" } as const;
 
 const textFields: Readonly<
   Record<
-    Exclude<VersionField, "kind" | "language">,
+    Exclude<VersionField, "kind" | "language" | "lyrics">,
     Readonly<{
       error: Message;
       look: Pick<
@@ -152,7 +157,7 @@ function LanguageField({
 export function VersionFields({
   isSaving,
   ...form
-}: RecordFormProps<VersionOfWork, VersionField>) {
+}: RecordFormProps<VersionOfWork, Typed>) {
   const { _ } = useLingui();
   return (
     <RecordForm {...form} stale={messages.stale}>
@@ -181,6 +186,10 @@ export function VersionFields({
             {text("timeSignature")}
             {text("bpm")}
             {text("copyright")}
+            <LyricsFields
+              field={field("lyrics", errors.invalid)}
+              isSaving={isSaving}
+            />
           </>
         );
       }}

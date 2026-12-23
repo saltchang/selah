@@ -3,9 +3,13 @@ import { isReadable, type ScoreFile } from "@selah/core/domain/scoreFile";
 import type { VersionField, VersionOfWork } from "@selah/core/domain/version";
 import { Badge } from "@selah/ui/Badge";
 import { Button } from "@selah/ui/Button";
+import { Link } from "@selah/ui/Link";
+import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
 import { useState, type ReactElement } from "react";
 import { creditsTitle } from "./creditLabels";
+import { LyricsSection } from "./Lyrics";
+import { useRecordLink } from "./recordLink";
 import { noText, Prose, RecordTitle, Section } from "./RecordParts";
 import { ScoreReader, scoreTypeNames, type ReadScoreFile } from "./ScoreFiles";
 import {
@@ -17,6 +21,10 @@ import {
 } from "./versionLabels";
 
 const messages = {
+  lyricsOnly: /*i18n*/ {
+    id: "library.version.lyricsOnly",
+    message: "Lyrics only",
+  },
   scores: /*i18n*/ { id: "library.version.scores", message: "Scores" },
   noScores: /*i18n*/ {
     id: "library.scoreFiles.none",
@@ -90,6 +98,44 @@ function Scores({
   );
 }
 
+function Lyrics({
+  version: { id, language, lyrics },
+}: Readonly<Pick<VersionOfWork, "version">>) {
+  const { _ } = useLingui();
+  const link = useRecordLink();
+  const title = _(versionLabels.lyrics);
+  if (lyrics.length === 0)
+    return (
+      <Section title={title}>
+        <StateView
+          state="empty"
+          variant="row"
+          title={_({ ...noText.missing, values: { field: title } })}
+        />
+      </Section>
+    );
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <SectionHeading title={title} size="label" />
+        <Link
+          variant="plain"
+          href={`/versions/${id}/lyrics`}
+          routerOptions={link}
+        >
+          {_(messages.lyricsOnly)}
+        </Link>
+      </div>
+      <div lang={language ?? undefined} className="wrap-anywhere">
+        {lyrics.map((section, index) => (
+          // A section has no id, and two sections can have the same label.
+          <LyricsSection key={index} section={section} size="page" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** The record of a version. */
 export function VersionRecord({
   found: { work, version },
@@ -131,6 +177,7 @@ export function VersionRecord({
           empty={noText.needsConnection}
         />
       )}
+      <Lyrics version={version} />
       <Section title={_(messages.scores)}>
         <Scores files={version.scoreFiles} read={read} />
       </Section>

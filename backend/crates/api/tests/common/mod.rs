@@ -31,7 +31,7 @@ use domain::identity::{
     Password, Provider, RecoveryCode, Token, TokenHash, TotpCode,
 };
 use domain::library::{
-    CatalogNumber, ContentHash, Credit, CreditRole, CreditTarget, CreditedVersion, MusicWorkSummary, Person,
+    CatalogNumber, ContentHash, Credit, CreditRole, CreditTarget, CreditedVersion, Lyrics, MusicWorkSummary, Person,
     PersonCredit, PersonCreditKey, PersonName, RelatedPair, RelatedWork, Revision, ScoreFile, ScoreFormat,
     ScriptureBook, ScripturePassage, ScriptureReference, Theme, ThemeName, Version, VersionDetails, VersionKind,
     WorkTitle,
@@ -878,6 +878,7 @@ impl Scores {
                 time_signature: None,
                 bpm: None,
                 copyright: None,
+                lyrics: Lyrics::default(),
             };
             (Revision(1), details)
         });
@@ -932,6 +933,7 @@ fn found(n: u32) -> SearchHit {
         kind: "translation".to_owned(),
         language: Some("zh-Hant".to_owned()),
         key: None,
+        lyrics_excerpt: Some("…清晨的光".to_owned()),
     };
     SearchHit {
         key: SearchKey {

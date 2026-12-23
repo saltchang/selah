@@ -51,6 +51,8 @@ pub struct VersionHit {
     pub kind: String,
     pub language: Option<String>,
     pub key: Option<String>,
+    /// The words around the text in the lyrics, when the lyrics match.
+    pub lyrics_excerpt: Option<String>,
 }
 
 /// A theme whose name the text matches.

@@ -656,6 +656,50 @@ msgid "library.links.themes"
 msgstr "Themes"
 
 #. js-lingui-explicit-id
+msgid "library.lyrics.add"
+msgstr "Add a section"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.invalidLabel"
+msgstr "Enter a label of 1 to 20 characters."
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.invalidText"
+msgstr "Enter a text. All the sections together have at most 10,000 characters."
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.kind"
+msgstr "Section type"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.label"
+msgstr "Label"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.moved"
+msgstr "{section}, section {position} of {count}"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.order"
+msgstr "Order of the sections"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.remove"
+msgstr "Delete {section}"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.section"
+msgstr "Section {position}"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.sections"
+msgstr "Sections"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.text"
+msgstr "Text"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.background"
 msgstr "Background"
 
@@ -908,6 +952,26 @@ msgid "library.scoreType.staff"
 msgstr "staff notation"
 
 #. js-lingui-explicit-id
+msgid "library.sectionKind.bridge"
+msgstr "Bridge"
+
+#. js-lingui-explicit-id
+msgid "library.sectionKind.chorus"
+msgstr "Chorus"
+
+#. js-lingui-explicit-id
+msgid "library.sectionKind.intro"
+msgstr "Intro"
+
+#. js-lingui-explicit-id
+msgid "library.sectionKind.tag"
+msgstr "Tag"
+
+#. js-lingui-explicit-id
+msgid "library.sectionKind.verse"
+msgstr "Verse"
+
+#. js-lingui-explicit-id
 msgid "library.themes.add"
 msgstr "Add"
 
@@ -1026,6 +1090,14 @@ msgstr "Language"
 #. js-lingui-explicit-id
 msgid "library.version.loading"
 msgstr "Loading the version…"
+
+#. js-lingui-explicit-id
+msgid "library.version.lyrics"
+msgstr "Lyrics"
+
+#. js-lingui-explicit-id
+msgid "library.version.lyricsOnly"
+msgstr "Lyrics only"
 
 #. js-lingui-explicit-id
 msgid "library.version.name"
@@ -1401,7 +1473,7 @@ msgstr "Nothing found for “{text}”"
 
 #. js-lingui-explicit-id
 msgid "search.emptyHint"
-msgstr "Try other words of the title, a number, a name, a theme or a book of the Bible."
+msgstr "Try other words of the title or the lyrics, a number, a name, a theme or a book of the Bible."
 
 #. js-lingui-explicit-id
 msgid "search.label"
@@ -1429,7 +1501,7 @@ msgstr "People"
 
 #. js-lingui-explicit-id
 msgid "search.placeholder"
-msgstr "Title, number, name, theme or book"
+msgstr "Title, number, name, theme, book or lyrics"
 
 #. js-lingui-explicit-id
 msgid "search.results"

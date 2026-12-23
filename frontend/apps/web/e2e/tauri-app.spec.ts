@@ -135,6 +135,20 @@ const atSignIn = async (app: App) =>
     )
     .toEqual([1, 0, 0]);
 
+const showsLyrics = async (app: App) => {
+  const sections = "[role=dialog] article [lang=zh-Hant] [role=group]";
+  // The seeded version has four sections of lyrics.
+  await expect.poll(async () => (await app.find(sections)).length).toBe(4);
+  await app.click("[role=dialog] article a[href$='/lyrics']");
+  await expect
+    .poll(async () => [
+      (await app.find("[role=dialog] article nav [role=link]")).length,
+      (await app.find(sections)).length,
+    ])
+    .toEqual([4, 4]);
+  await app.panelIsOpen();
+};
+
 const showsMembers = async (app: App) => {
   await app.click('header a[href="/admin/members"]');
   // The members and the invitations each have a table with at least one row.
@@ -249,7 +263,7 @@ test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs a member with TOTP in to the Tauri App in the system browser after the App's process ended, opens a work and the membership pages, and signs out", async ({
+test("signs a member with TOTP in to the Tauri App in the system browser after the App's process ended, opens a work, its lyrics and the membership pages, and signs out", async ({
   page,
 }: {
   readonly page: Page;
@@ -302,6 +316,7 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
       .poll(async () => (await app.find("[role=dialog] article dd")).length)
       .toBe(6);
     await app.panelIsOpen();
+    await showsLyrics(app);
     await app.click("[role=dialog] .selah-page-bar-actions button:last-child");
     await expect
       .poll(async () => (await app.find("[role=dialog]")).length)

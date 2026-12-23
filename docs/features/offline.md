@@ -5,7 +5,7 @@
 ## Sub-features
 
 - `offline.save`：作品列表的每件作品有「把「<標題>」存到裝置」按鈕。按下後，client 在一個 IndexedDB transaction 中存作品、它的每個版本與每個 PDF 樂譜檔，頁面寫出「已把「<標題>」存到裝置。」。
-- `offline.open`：作品列表上方的「已存到裝置」區塊只讀離線儲存。每件已存的作品有「「<標題>」已存的樂譜」按鈕，樂譜閱讀器從離線儲存讀樂譜檔，斷網時也能開啟。斷網時開啟已存作品的網址，[作品詳情](music-work-detail.md)顯示標題與版本，[版本詳情](version-detail.md)顯示版本的全部欄位。
+- `offline.open`：作品列表上方的「已存到裝置」區塊只讀離線儲存。每件已存的作品有「「<標題>」已存的樂譜」按鈕，樂譜閱讀器從離線儲存讀樂譜檔，斷網時也能開啟。斷網時開啟已存作品的網址，[作品詳情](music-work-detail.md)顯示標題與版本，[版本詳情](version-detail.md)顯示版本的全部欄位，[純歌詞檢視](lyrics.md)顯示版本的歌詞。
 - `offline.app-shell`：Web client 在連線時開過一次後，斷網時重新載入仍顯示頁面。Service worker 不快取 `/api/` 與 `/health/` 的回應；頁面的導覽先走網路，斷網時才用快取的 `index.html`。
 - `offline.save-failed`：裝置無法儲存（如空間不足）時，頁面寫出「「<標題>」無法離線使用。」，離線儲存沒有這件作品。
 - `offline.sign-out`：成員登出後，client 刪除整個離線儲存。登出時連不上 server，成員仍在登入狀態，client 保留離線儲存。
@@ -26,8 +26,8 @@ Preconditions:
 
 Scenario：
 
-- **存到裝置後斷網開啟作品與 PDF 樂譜檔（Chromium）**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e -- --project member e2e/offline.spec.ts`。6 個測試都通過：斷網重新載入後，「已存到裝置」區塊的樂譜閱讀器顯示「第 1 頁」；作品詳情寫出背景說明與詮釋說明需要連線；作品的版本詳情顯示編號與版本類型，沒有可用的「編輯」按鈕；先捲動列表再斷網時，恢復連線後 side panel 保持開啟；IndexedDB 的 `put` 失敗時頁面寫「「<標題>」無法離線使用。」；登出後與撤銷後的下一次連線，`selah-offline` 資料庫的 `works` 與 `score-files` 都是 0 筆，再登入時沒有「已存到裝置」區塊。
-- **同樣的 6 個測試在 WebKit 通過**：在 CI 的 `image-check` job 執行，`webkit` project 只跑 `e2e/offline.spec.ts`。在本機以 `--project webkit` 取代 `--project member` 重跑。
+- **存到裝置後斷網開啟作品與 PDF 樂譜檔（Chromium）**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e -- --project member e2e/offline.spec.ts`。7 個測試都通過：斷網重新載入後，「已存到裝置」區塊的樂譜閱讀器顯示「第 1 頁」；作品詳情寫出背景說明與詮釋說明需要連線；作品的版本詳情顯示編號與版本類型，沒有可用的「編輯」按鈕；已存版本的純歌詞檢視顯示歌詞；先捲動列表再斷網時，恢復連線後 side panel 保持開啟；IndexedDB 的 `put` 失敗時頁面寫「「<標題>」無法離線使用。」；登出後與撤銷後的下一次連線，`selah-offline` 資料庫的 `works` 與 `score-files` 都是 0 筆，再登入時沒有「已存到裝置」區塊。
+- **同樣的 7 個測試在 WebKit 通過**：在 CI 的 `image-check` job 執行，`webkit` project 只跑 `e2e/offline.spec.ts`。在本機以 `--project webkit` 取代 `--project member` 重跑。
 - **App 斷網開啟已存的作品（Android 實機檢查表）**：在 Android 手機與 Android 平板各做一次下列步驟，並錄影：
   1. 從 `selah-app-android` artifact 安裝 APK，依 [Tauri App](tauri-app.md) 的實機檢查表登入。App 顯示作品列表。
   2. 按一件有 PDF 樂譜檔的作品的「把「<標題>」存到裝置」。畫面寫出「已把「<標題>」存到裝置。」。

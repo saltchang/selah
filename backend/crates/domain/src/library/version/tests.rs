@@ -1,4 +1,14 @@
 use super::*;
+use crate::library::{LyricSection, SectionKind, SectionLabel};
+
+fn lyrics(texts: &[&str]) -> Lyrics {
+    let section = |text: &&str| LyricSection {
+        kind: SectionKind::Verse,
+        label: SectionLabel::parse("V1").unwrap(),
+        text: Prose::parse(text).unwrap(),
+    };
+    Lyrics::new(texts.iter().map(section).collect()).unwrap()
+}
 
 #[test]
 fn a_catalog_number_is_a_positive_integer_of_the_database() {
@@ -97,6 +107,7 @@ fn details() -> VersionDetails {
         time_signature: Some(TimeSignature::parse("3/4").unwrap()),
         bpm: Some(Bpm::new(72).unwrap()),
         copyright: Some(Prose::parse("Public domain").unwrap()),
+        lyrics: lyrics(&["清晨的光"]),
     }
 }
 
@@ -112,6 +123,7 @@ fn a_change_sets_and_clears_the_fields_it_names() {
         kind: Some(VersionKind::Recording),
         language: FieldChange::Clear,
         bpm: FieldChange::Set(Bpm::new(90).unwrap()),
+        lyrics: Some(lyrics(&["再唱一次", "清晨的光"])),
         ..VersionChange::default()
     };
     let expected = VersionDetails {
@@ -119,6 +131,7 @@ fn a_change_sets_and_clears_the_fields_it_names() {
         kind: VersionKind::Recording,
         language: None,
         bpm: Some(Bpm::new(90).unwrap()),
+        lyrics: lyrics(&["再唱一次", "清晨的光"]),
         ..details()
     };
     assert_eq!(change.apply(details()), expected);

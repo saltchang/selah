@@ -1,3 +1,4 @@
+import type { SectionKind } from "@selah/core/domain/lyrics";
 import type {
   Version,
   VersionField,
@@ -24,6 +25,7 @@ export const versionLabels: Record<VersionField, Message> = {
     id: "library.version.copyright",
     message: "Copyright notice",
   },
+  lyrics: /*i18n*/ { id: "library.version.lyrics", message: "Lyrics" },
 };
 
 export const kindNames: Record<VersionKind, Message> = {
@@ -39,6 +41,14 @@ export const kindNames: Record<VersionKind, Message> = {
     id: "library.versionKind.recording",
     message: "Recording",
   },
+};
+
+export const sectionNames: Record<SectionKind, Message> = {
+  verse: /*i18n*/ { id: "library.sectionKind.verse", message: "Verse" },
+  chorus: /*i18n*/ { id: "library.sectionKind.chorus", message: "Chorus" },
+  bridge: /*i18n*/ { id: "library.sectionKind.bridge", message: "Bridge" },
+  tag: /*i18n*/ { id: "library.sectionKind.tag", message: "Tag" },
+  intro: /*i18n*/ { id: "library.sectionKind.intro", message: "Intro" },
 };
 
 export const notFilledIn: Message = /*i18n*/ {

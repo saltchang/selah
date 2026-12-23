@@ -656,6 +656,50 @@ msgid "library.links.themes"
 msgstr "主題"
 
 #. js-lingui-explicit-id
+msgid "library.lyrics.add"
+msgstr "新增段落"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.invalidLabel"
+msgstr "請輸入 1 到 20 個字元的標籤。"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.invalidText"
+msgstr "請輸入文字。所有段落合計最多 10,000 個字元。"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.kind"
+msgstr "段落類型"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.label"
+msgstr "標籤"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.moved"
+msgstr "{section}，第 {position} 段，共 {count} 段"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.order"
+msgstr "段落的順序"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.remove"
+msgstr "刪除 {section}"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.section"
+msgstr "段落 {position}"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.sections"
+msgstr "段落"
+
+#. js-lingui-explicit-id
+msgid "library.lyrics.text"
+msgstr "文字"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.background"
 msgstr "背景說明"
 
@@ -908,6 +952,26 @@ msgid "library.scoreType.staff"
 msgstr "五線譜"
 
 #. js-lingui-explicit-id
+msgid "library.sectionKind.bridge"
+msgstr "橋段"
+
+#. js-lingui-explicit-id
+msgid "library.sectionKind.chorus"
+msgstr "副歌"
+
+#. js-lingui-explicit-id
+msgid "library.sectionKind.intro"
+msgstr "前奏"
+
+#. js-lingui-explicit-id
+msgid "library.sectionKind.tag"
+msgstr "尾句"
+
+#. js-lingui-explicit-id
+msgid "library.sectionKind.verse"
+msgstr "主歌"
+
+#. js-lingui-explicit-id
 msgid "library.themes.add"
 msgstr "新增"
 
@@ -1026,6 +1090,14 @@ msgstr "語言"
 #. js-lingui-explicit-id
 msgid "library.version.loading"
 msgstr "正在載入版本…"
+
+#. js-lingui-explicit-id
+msgid "library.version.lyrics"
+msgstr "歌詞"
+
+#. js-lingui-explicit-id
+msgid "library.version.lyricsOnly"
+msgstr "只看歌詞"
 
 #. js-lingui-explicit-id
 msgid "library.version.name"
@@ -1401,7 +1473,7 @@ msgstr "找不到「{text}」"
 
 #. js-lingui-explicit-id
 msgid "search.emptyHint"
-msgstr "試試標題的其他字、編號、人物的名稱、主題或書卷。"
+msgstr "試試標題或歌詞的其他字、編號、人物的名稱、主題或書卷。"
 
 #. js-lingui-explicit-id
 msgid "search.label"
@@ -1429,7 +1501,7 @@ msgstr "人物"
 
 #. js-lingui-explicit-id
 msgid "search.placeholder"
-msgstr "標題、編號、人物、主題或書卷"
+msgstr "標題、編號、人物、主題、書卷或歌詞"
 
 #. js-lingui-explicit-id
 msgid "search.results"

@@ -2,10 +2,12 @@ use application::error::{AppError, PortFuture};
 use application::library::version::VersionRepository;
 use domain::audit::AuditEvent;
 use domain::library::{
-    Bpm, CatalogNumber, Language, MusicalKey, Prose, Revision, ScoreFile, TimeSignature, Version, VersionDetails,
-    VersionKind,
+    Bpm, CatalogNumber, Language, LibraryError, LyricSection, Lyrics, MusicalKey, Prose, Revision, ScoreFile,
+    SectionKind, SectionLabel, TimeSignature, Version, VersionDetails, VersionKind,
 };
 use domain::shared::{MusicWorkId, VersionId};
+use serde::{Deserialize, Serialize};
+use sqlx::types::Json;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
@@ -30,7 +32,38 @@ struct Row {
     time_signature: Option<String>,
     bpm: Option<i32>,
     copyright: Option<String>,
+    lyrics: Json<Vec<SectionRow>>,
     revision: i32,
+}
+
+/// A section as the `lyrics` column holds it.
+#[derive(Deserialize, Serialize)]
+struct SectionRow {
+    kind: String,
+    label: String,
+    text: String,
+}
+
+impl From<&LyricSection> for SectionRow {
+    fn from(section: &LyricSection) -> Self {
+        Self {
+            kind: section.kind.as_str().to_owned(),
+            label: section.label.as_str().to_owned(),
+            text: section.text.as_str().to_owned(),
+        }
+    }
+}
+
+impl TryFrom<SectionRow> for LyricSection {
+    type Error = LibraryError;
+
+    fn try_from(row: SectionRow) -> Result<Self, LibraryError> {
+        Ok(Self {
+            kind: SectionKind::parse(&row.kind)?,
+            label: SectionLabel::parse(&row.label)?,
+            text: Prose::parse(&row.text)?,
+        })
+    }
 }
 
 impl PgVersionRepository {
@@ -67,10 +100,11 @@ impl PgVersionRepository {
             .execute(&mut *transaction)
             .await
             .map_err(|error| to_app_error(&error))?;
+        let sections: Vec<SectionRow> = details.lyrics.sections().iter().map(SectionRow::from).collect();
         let updated = sqlx::query!(
             "UPDATE version
              SET catalog_number = $3, kind = $4, language = $5, musical_key = $6, time_signature = $7, bpm = $8,
-                 copyright = $9, revision = revision + 1
+                 copyright = $9, lyrics = $10, revision = revision + 1
              WHERE id = $1 AND revision = $2",
             id.as_uuid(),
             revision,
@@ -81,6 +115,7 @@ impl PgVersionRepository {
             details.time_signature.map(|signature| signature.to_string()),
             details.bpm.map(|bpm| i32::from(bpm.get())),
             details.copyright.as_ref().map(Prose::as_str),
+            Json(sections) as _,
         )
         .execute(&mut *transaction)
         .await
@@ -126,10 +161,11 @@ async fn only(connection: &mut PgConnection, id: VersionId) -> Result<Version, A
 async fn select(connection: &mut PgConnection, id: Option<Uuid>, work: Option<Uuid>) -> Result<Vec<Version>, AppError> {
     let rows = sqlx::query_as!(
         Row,
-        "SELECT id, music_work_id, catalog_number, kind, language, musical_key, time_signature, bpm, copyright, revision
+        r#"SELECT id, music_work_id, catalog_number, kind, language, musical_key, time_signature, bpm, copyright,
+             lyrics AS "lyrics: Json<Vec<SectionRow>>", revision
          FROM version
          WHERE id = $1 OR music_work_id = $2
-         ORDER BY catalog_number",
+         ORDER BY catalog_number"#,
         id,
         work,
     )
@@ -184,6 +220,14 @@ fn version(row: Row, files: &[ScoreFile]) -> Result<Version, AppError> {
             .map(|text| Prose::parse(&text))
             .transpose()
             .map_err(|_| invalid("copyright"))?,
+        lyrics: row
+            .lyrics
+            .0
+            .into_iter()
+            .map(LyricSection::try_from)
+            .collect::<Result<_, _>>()
+            .and_then(Lyrics::new)
+            .map_err(|_| invalid("section of its lyrics"))?,
     };
     Ok(Version {
         id,

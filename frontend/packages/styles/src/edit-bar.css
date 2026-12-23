@@ -19,6 +19,16 @@
   }
 }
 
+/* The browser scrolls a focused field above the bar, which covers the bottom of the screen or the panel. The buttons of
+   the bar take the padding back, so a scroll to them does not move the content. */
+:is(html, .selah-sheet-content):has(.selah-edit-bar[data-variant="sticky"]) {
+  scroll-padding-bottom: calc(var(--spacing) * 16);
+}
+
+.selah-edit-bar[data-variant="sticky"] button {
+  scroll-margin-bottom: calc(var(--spacing) * -16);
+}
+
 /* Decoration: the text beside it says the state. */
 .selah-edit-bar-dot {
   flex-shrink: 0;
