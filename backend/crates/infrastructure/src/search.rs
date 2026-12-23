@@ -1,7 +1,7 @@
 use application::error::{AppError, PortFuture};
 use application::search::SearchRepository;
-use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
-use domain::shared::{MusicWorkId, VersionId};
+use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, VersionHit};
+use domain::shared::{MusicWorkId, PersonId, VersionId};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -30,7 +30,8 @@ impl PgSearchRepository {
         Self { pool }
     }
 
-    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, and rank 2 the start of a catalog number.
+    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number, and
+    /// rank 3 the name of a person whom the work or a version credits.
     async fn find(
         &self,
         text: &SearchText,
@@ -42,12 +43,18 @@ impl PgSearchRepository {
             Row,
             r#"
             WITH matched AS MATERIALIZED (
-                SELECT music_work_id, version_id, version_id IS NULL AS is_work, content = $1 AS is_exact
+                SELECT music_work_id, version_id,
+                    CASE WHEN version_id IS NULL THEN 1 WHEN content = $1 THEN 0 ELSE 2 END AS rank
                 FROM search_document
                 WHERE search_tokens(content) @@ search_query($1) AND strpos(lower(content), lower($1)) > 0
+                UNION ALL
+                SELECT coalesce(c.music_work_id, v.music_work_id), c.version_id, 3
+                FROM person p
+                JOIN credit c ON c.person_id = p.id
+                LEFT JOIN version v ON v.id = c.version_id
+                WHERE search_tokens(p.name) @@ search_query($1) AND strpos(lower(p.name), lower($1)) > 0
             ), hit AS (
-                SELECT music_work_id, bool_or(is_work) AS has_work,
-                    min(CASE WHEN is_work THEN 1 WHEN is_exact THEN 0 ELSE 2 END) AS rank
+                SELECT music_work_id, bool_or(version_id IS NULL) AS has_work, min(rank) AS rank
                 FROM matched
                 GROUP BY music_work_id
             ), page AS (
@@ -75,6 +82,25 @@ impl PgSearchRepository {
             .chunk_by(|one, next| one.music_work_id == next.music_work_id)
             .map(hit)
             .collect()
+    }
+
+    async fn find_people(&self, text: &SearchText, count: usize) -> Result<Vec<PersonHit>, AppError> {
+        let count = i64::try_from(count).map_err(|error| AppError::Unexpected(error.to_string()))?;
+        let rows = sqlx::query!(
+            "SELECT id, name FROM person
+             WHERE search_tokens(name) @@ search_query($1) AND strpos(lower(name), lower($1)) > 0
+             ORDER BY lower(name) <> lower($1), name, id
+             LIMIT $2",
+            text.as_str(),
+            count,
+        )
+        .fetch_all(&self.pool)
+        .await;
+        let people = port(rows)?.into_iter().map(|row| PersonHit {
+            id: PersonId::new(row.id),
+            name: row.name,
+        });
+        Ok(people.collect())
     }
 }
 
@@ -111,6 +137,10 @@ impl SearchRepository for PgSearchRepository {
         count: usize,
     ) -> PortFuture<'a, Vec<SearchHit>> {
         Box::pin(self.find(text, after, count))
+    }
+
+    fn people<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<PersonHit>> {
+        Box::pin(self.find_people(text, count))
     }
 }
 

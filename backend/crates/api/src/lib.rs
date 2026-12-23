@@ -5,6 +5,7 @@ mod health;
 mod identity;
 mod json;
 mod library;
+mod person;
 mod problem;
 mod request;
 mod score_file;
@@ -23,6 +24,7 @@ use application::identity::membership::Membership;
 use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks};
 use application::library::MusicWorkRepository;
+use application::library::person::PersonRepository;
 use application::library::score_file::{ScoreFileRepository, ScoreFileStore};
 use application::library::version::VersionRepository;
 use application::readiness::DependencyProbe;
@@ -53,6 +55,7 @@ pub struct AppState {
     pub probes: Vec<Arc<dyn DependencyProbe>>,
     pub music_works: Arc<dyn MusicWorkRepository>,
     pub versions: Arc<dyn VersionRepository>,
+    pub people: Arc<dyn PersonRepository>,
     pub score_files: Arc<dyn ScoreFileRepository>,
     pub search: Arc<dyn SearchRepository>,
     pub score_store: Arc<dyn ScoreFileStore>,
@@ -168,7 +171,20 @@ fn music_library() -> Router<Arc<AppState>> {
         .route("/api/v1/music-works", get(library::list).post(library::create))
         .route("/api/v1/music-works/{id}", get(library::get).patch(library::update))
         .route("/api/v1/music-works/{id}/versions", get(version::list))
+        .route("/api/v1/music-works/{id}/credits", get(person::work_credits))
+        .route(
+            "/api/v1/music-works/{id}/credits/{role}/{person_id}",
+            put(person::add_work_credit).delete(person::remove_work_credit),
+        )
         .route("/api/v1/versions/{id}", get(version::get).patch(version::update))
+        .route("/api/v1/versions/{id}/credits", get(person::version_credits))
+        .route(
+            "/api/v1/versions/{id}/credits/{role}/{person_id}",
+            put(person::add_version_credit).delete(person::remove_version_credit),
+        )
+        .route("/api/v1/people", get(person::list).post(person::create))
+        .route("/api/v1/people/{id}", get(person::get).patch(person::update))
+        .route("/api/v1/people/{id}/credits", get(person::credits))
         .route("/api/v1/score-files/{id}/content", get(score_file::download))
         .route("/api/v1/search", get(search::search))
 }

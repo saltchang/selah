@@ -14,6 +14,7 @@ use crate::audit;
 use crate::postgres::to_app_error;
 
 pub mod file_store;
+pub mod person;
 pub mod score_file;
 pub mod version;
 
