@@ -1,4 +1,5 @@
 import type { VersionField, VersionKind } from "@selah/core/domain/version";
+import type { i18n as clientI18n } from "@selah/i18n";
 import type { Message } from "./errors";
 
 /** The names of a version's fields. */
@@ -45,6 +46,21 @@ export const notFilledIn: Message = /*i18n*/ {
 export const keyName = (key: string): string =>
   key.replace("#", "♯").replace("b", "♭");
 
+// Chromium leaves the names of these languages out of Intl.DisplayNames:
+// https://chromium.googlesource.com/chromium/deps/icu/+/refs/heads/main/filters/common.json
+const unnamedLanguages: Partial<Record<string, Message>> = {
+  nan: /*i18n*/ { id: "library.language.nan", message: "Min Nan Chinese" },
+  hak: /*i18n*/ { id: "library.language.hak", message: "Hakka Chinese" },
+};
+
 /** The name of a language in the member's language, such as `閩南語` for `nan`. */
-export const languageName = (tag: string, locale: string): string =>
-  new Intl.DisplayNames([locale], { type: "language" }).of(tag) ?? tag;
+export const languageName = (
+  tag: string,
+  i18n: Readonly<Pick<typeof clientI18n, "_" | "locale">>,
+): string => {
+  const name = unnamedLanguages[tag];
+  if (name !== undefined) return i18n._(name);
+  return (
+    new Intl.DisplayNames([i18n.locale], { type: "language" }).of(tag) ?? tag
+  );
+};

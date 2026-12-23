@@ -116,7 +116,7 @@ export function VersionRecord({
           <Fact field="kind" value={_(kindNames[version.kind])} />
           <Fact
             field="language"
-            value={language && languageName(language, i18n.locale)}
+            value={language && languageName(language, i18n)}
           />
         </dl>
       </header>

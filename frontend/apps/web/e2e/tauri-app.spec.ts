@@ -68,8 +68,20 @@ const startApp = async () => {
     const [element] = await find(css);
     return `${session}/element/${element?.[elementKey] ?? ""}`;
   };
+  // The driver cannot click in the side panel while it slides in.
+  const panelIsOpen = async () =>
+    expect
+      .poll(() =>
+        webDriver("POST", `${session}/execute/sync`, {
+          script:
+            "const panel = document.querySelector('[role=dialog]'); return panel !== null && Math.round(panel.getBoundingClientRect().right) <= innerWidth;",
+          args: [],
+        }),
+      )
+      .toBe(true);
   return {
     find,
+    panelIsOpen,
     type: async (css: string, text: string) =>
       webDriver("POST", `${await one(css)}/value`, { text }),
     click: async (css: string) =>
@@ -164,11 +176,13 @@ test("signs in to the Tauri App in the system browser after the App's process en
       .poll(async () => (await app.find("[role=dialog] article li")).length)
       .toBe(4);
 
+    await app.panelIsOpen();
     await app.click("[role=dialog] article li a");
     // The first list has the key, the time signature and the BPM, and the second one the other three fields.
     await expect
       .poll(async () => (await app.find("[role=dialog] article dd")).length)
       .toBe(6);
+    await app.panelIsOpen();
     await app.click("[role=dialog] .selah-page-bar-actions button:last-child");
     await expect
       .poll(async () => (await app.find("[role=dialog]")).length)

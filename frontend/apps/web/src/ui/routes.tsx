@@ -153,6 +153,48 @@ function FocusOnNavigation() {
   return null;
 }
 
+type PanelLocation = Readonly<{ state: Readonly<{ panel?: number }> }>;
+type PanelNavigation = Readonly<{
+  fromLocation?: PanelLocation;
+  toLocation: PanelLocation;
+}>;
+
+// The side panel of a record opened from another gives the focus back to a link of the closed record, so this gives it
+// to the link that opened the first one.
+function ReturnFocusOnClose() {
+  const router = useRouter();
+  useEffect(() => {
+    let opener: Element | null = null;
+    const isOpening = ({ fromLocation, toLocation }: PanelNavigation) =>
+      fromLocation?.state.panel === undefined &&
+      toLocation.state.panel !== undefined;
+    const giveBack = () => {
+      const link = opener;
+      opener = null;
+      if (document.activeElement !== document.body) return;
+      if (link instanceof HTMLElement) link.focus({ preventScroll: true });
+    };
+    const stopRemembering = router.subscribe(
+      "onBeforeNavigate",
+      (event: PanelNavigation) => {
+        if (isOpening(event)) opener = document.activeElement;
+      },
+    );
+    const stopReturning = router.subscribe(
+      "onResolved",
+      ({ toLocation }: PanelNavigation) => {
+        if (toLocation.state.panel === undefined)
+          requestAnimationFrame(giveBack);
+      },
+    );
+    return () => {
+      stopRemembering();
+      stopReturning();
+    };
+  }, [router]);
+  return null;
+}
+
 // The router restores the scroll position before a screen's data arrives when the client opens on a back navigation,
 // so this scrolls there once the page is tall enough, unless the member scrolls, presses or types first. It leaves the
 // page as it is under the side panel, which a scroll of the page closes.
@@ -240,6 +282,7 @@ function Root() {
           <>
             <Outlet />
             <FocusOnNavigation />
+            <ReturnFocusOnClose />
             <RestoreScrollOnOpen />
           </>
         </Shell>

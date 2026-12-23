@@ -66,7 +66,7 @@ function VersionRow({
   const link = useRecordLink();
   const about = [
     _(kindNames[kind]),
-    language && languageName(language, i18n.locale),
+    language && languageName(language, i18n),
   ].filter(Boolean);
   return (
     <li className="flex items-center gap-3 py-3">

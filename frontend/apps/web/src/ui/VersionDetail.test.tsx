@@ -251,9 +251,13 @@ test("opens a version from a full page as a full page", async () => {
 
 const openFromPanel = async () => {
   await show({}, "/");
-  fireEvent.click(await screen.findByRole("link", { name: "Work 1" }));
+  const work = await screen.findByRole("link", { name: "Work 1" });
+  work.focus();
+  fireEvent.click(work);
   const panel = await screen.findByRole("dialog", { name: "Work 1" });
-  fireEvent.click(await within(panel).findByRole("link", { name: "編號 101" }));
+  const opened = await within(panel).findByRole("link", { name: "編號 101" });
+  opened.focus();
+  fireEvent.click(opened);
   return screen.findByRole("dialog", { name: "Work 1，編號 101" });
 };
 
@@ -266,6 +270,26 @@ test("opens a version from the side panel in the side panel, and closes to the l
 
   await waitFor(() => expect(window.location.pathname).toBe("/"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("returns the focus to the link in the list when the member closes a version (#111)", async () => {
+  await openFromPanel();
+
+  await press("關閉");
+
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("link", { name: "Work 1" }),
+    ),
+  );
+});
+
+test("names a language that the browser has no name for (#111)", async () => {
+  vi.spyOn(Intl.DisplayNames.prototype, "of").mockImplementation((tag) => tag);
+  await show();
+
+  await recordTitle("Work 1");
+  expect(valueOf("語言")).toBe("閩南語");
 });
 
 test("goes back to the work in the side panel, which also closes to the list", async () => {

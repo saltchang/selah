@@ -232,6 +232,14 @@ msgid "library.createMusicWork.title"
 msgstr "新增作品"
 
 #. js-lingui-explicit-id
+msgid "library.language.hak"
+msgstr "客家話"
+
+#. js-lingui-explicit-id
+msgid "library.language.nan"
+msgstr "閩南語"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.background"
 msgstr "背景說明"
 

@@ -232,6 +232,14 @@ msgid "library.createMusicWork.title"
 msgstr "New music work"
 
 #. js-lingui-explicit-id
+msgid "library.language.hak"
+msgstr "Hakka Chinese"
+
+#. js-lingui-explicit-id
+msgid "library.language.nan"
+msgstr "Min Nan Chinese"
+
+#. js-lingui-explicit-id
 msgid "library.musicWork.background"
 msgstr "Background"
 

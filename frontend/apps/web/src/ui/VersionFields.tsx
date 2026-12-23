@@ -140,7 +140,7 @@ function LanguageField({
         <Option id={noLanguage}>{_(notFilledIn)}</Option>
         {[...offered].map((tag) => (
           <Option key={tag} id={tag}>
-            {languageName(tag, i18n.locale)}
+            {languageName(tag, i18n)}
           </Option>
         ))}
       </>

@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
 import { createWorkWithScore as createScoredWork } from "./fields";
 
+// Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 /** Creates a work with a PDF score file on the page, and resolves once the service worker keeps the app shell. */
 const createWorkWithScore = async (page: Page, title: string) => {
   await page.goto("/");
