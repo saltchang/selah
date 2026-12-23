@@ -12,7 +12,7 @@ const credentials = JSON.stringify({ email: "perf@selah.test", password });
 const scorePdf = open("../../frontend/apps/web/e2e/scores/jbig2-jpx.pdf", "b");
 
 // Targets come from docs/architecture/README.md#後端回應時間. Each issue that adds an operation adds it here.
-// A read without a path reads the score file that the setup uploaded; `metric` names what its targets measure.
+// A read without a path has it in the `paths` of the setup, by its name; `metric` names what its targets measure.
 const reads = [
   { name: "health-live", path: "/health/live", p95: 100, p99: 250 },
   { name: "health-ready", path: "/health/ready", p95: 100, p99: 250 },
@@ -22,6 +22,7 @@ const reads = [
     p95: 150,
     p99: 300,
   },
+  { name: "get-music-work", p95: 100, p99: 250 },
   {
     name: "list-members",
     path: "/api/v1/members?limit=50",
@@ -36,7 +37,6 @@ const reads = [
   },
   {
     name: "score-file-first-byte",
-    path: null,
     p95: 200,
     p99: 400,
     metric: "http_req_waiting",
@@ -46,12 +46,13 @@ const update = { name: "update-music-work", p95: 200, p99: 400 };
 const resend = { name: "resend-invitation", p95: 200, p99: 400 };
 const signIn = { name: "sign-in", p95: 500, p99: 1000 };
 
-// The scenarios add up to the peak request rate of 50 requests per second. One of them is a sign-in.
-const atRate = (rate, run) => ({
+// The scenarios add up to the peak request rate of 50 requests per second. The server admits 20 sign-ins per minute from
+// one client address (CLIENT_LIMIT in backend/crates/api/src/lib.rs), and the setup signs in once.
+const atRate = (rate, run, timeUnit = "1s") => ({
   executor: "constant-arrival-rate",
   exec: run,
   rate,
-  timeUnit: "1s",
+  timeUnit,
   duration: "1m",
   preAllocatedVUs: rate,
   maxVUs: rate * 4,
@@ -59,10 +60,10 @@ const atRate = (rate, run) => ({
 
 export const options = {
   scenarios: {
-    reads: atRate(37, "read"),
+    reads: atRate(38, "read"),
     updates: atRate(6, "updateOwnWork"),
     resends: atRate(6, "resendOwnInvitation"),
-    signIns: atRate(1, "signInOnce"),
+    signIns: atRate(15, "signInOnce", "1m"),
   },
   thresholds: Object.fromEntries([
     ["http_req_failed", ["rate==0"]],
@@ -89,11 +90,11 @@ export function setup() {
   if (!session) fail("sign-in set no session cookie");
   // k6 does not send a Secure cookie over http, so each request carries the header.
   const cookie = `__Host-selah_session=${session[0].value}`;
-  return { cookie, scoreFilePath: uploadScore(cookie) };
+  return { cookie, paths: setupPaths(cookie) };
 }
 
-// Uploads the test score to the first version of the first work, and returns the path that downloads it.
-const uploadScore = (cookie) => {
+// Uploads the test score to the first version of the first work. Returns the paths that read the work and the score.
+const setupPaths = (cookie) => {
   const headers = { Cookie: cookie };
   const [work] = http
     .get(`${baseUrl}/api/v1/music-works?limit=1`, { headers })
@@ -107,12 +108,15 @@ const uploadScore = (cookie) => {
     { headers: { ...headers, "Content-Type": "application/pdf" } },
   );
   if (uploaded.status !== 200) fail(`upload answered ${uploaded.status}`);
-  return `/api/v1/score-files/${uploaded.json("id")}/content`;
+  return {
+    "get-music-work": `/api/v1/music-works/${work.id}`,
+    "score-file-first-byte": `/api/v1/score-files/${uploaded.json("id")}/content`,
+  };
 };
 
-export function read({ cookie, scoreFilePath }) {
+export function read({ cookie, paths }) {
   const { name, path } = reads[exec.scenario.iterationInTest % reads.length];
-  http.get(`${baseUrl}${path ?? scoreFilePath}`, {
+  http.get(`${baseUrl}${path ?? paths[name]}`, {
     headers: { Cookie: cookie },
     tags: { operation: name },
   });
@@ -124,6 +128,8 @@ export function signInOnce() {
     tags: { operation: signIn.name },
   });
 }
+
+const background = "A paragraph of the background.\n\n".repeat(30);
 
 // Each VU changes only the work it created, so no two requests race for one revision and none answers 412.
 let ownWork = null;
@@ -145,7 +151,13 @@ export function updateOwnWork({ cookie }) {
   ownWork ??= createOwnWork(cookie);
   const changed = http.patch(
     `${baseUrl}/api/v1/music-works/${ownWork.id}`,
-    JSON.stringify({ title: `perf ${exec.scenario.iterationInTest}` }),
+    JSON.stringify({
+      title: `perf ${exec.scenario.iterationInTest}`,
+      subtitle: "perf subtitle",
+      year: 1779,
+      background,
+      interpretation: background,
+    }),
     {
       headers: {
         "Content-Type": "application/merge-patch+json",

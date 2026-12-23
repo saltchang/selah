@@ -5,6 +5,7 @@ import type { SignInPage } from "./signInPage";
 import { hydrate } from "./hydrate";
 import { renderSignInPage } from "./prerender";
 import { webApp } from "./App";
+import { refusedMembership } from "./testMembership";
 
 const failing = () =>
   Promise.resolve({
@@ -19,6 +20,7 @@ const client = (offer: SignInPage) =>
       get: failing,
       create: failing,
       update: failing,
+      role: failing,
       scoreFiles: { versions: failing, upload: failing, read: failing },
       offline: {
         save: failing,
@@ -26,21 +28,7 @@ const client = (offer: SignInPage) =>
         scoreFiles: { versions: failing, upload: null, read: failing },
       },
     },
-    membership: {
-      members: {
-        ownRole: failing,
-        members: failing,
-        invitations: failing,
-        invite: failing,
-        revoke: failing,
-        resend: failing,
-        createLink: failing,
-        heldInvitation: failing,
-        accept: failing,
-      },
-      copy: () => Promise.resolve(false),
-      invitationToken: null,
-    },
+    membership: refusedMembership,
     identity: {
       setPassword: failing,
       signIn: failing,

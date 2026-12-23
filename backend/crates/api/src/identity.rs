@@ -132,11 +132,6 @@ pub struct SignInMethods {
     sign_in_link: bool,
 }
 
-#[derive(Serialize)]
-pub struct Session {
-    role: &'static str,
-}
-
 /// Both values, or a validation problem that lists each invalid field.
 fn fields<A, B>(
     first: (&str, Result<A, IdentityError>),
@@ -246,11 +241,6 @@ pub async fn sign_in(
     let session = state.identity.sign_in(&email, &password).await?;
     let cookie = session_cookie(session.expose(), SESSION_ABSOLUTE_TIMEOUT.as_secs());
     Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie)]))
-}
-
-pub async fn session(Extension(actor): Extension<Actor>) -> Json<Session> {
-    let role = actor.role.as_str();
-    Json(Session { role })
 }
 
 pub async fn sign_out(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<impl IntoResponse, Problem> {
@@ -415,6 +405,17 @@ pub async fn sign_in_with_link(
     Ok(match AppSignInRequest::of(&headers) {
         Some(app) => (StatusCode::OK, cookies, Json(app)).into_response(),
         None => (StatusCode::NO_CONTENT, cookies).into_response(),
+    })
+}
+
+#[derive(Serialize)]
+pub struct CurrentMember {
+    role: &'static str,
+}
+
+pub async fn current_member(Extension(actor): Extension<Actor>) -> Json<CurrentMember> {
+    Json(CurrentMember {
+        role: actor.role.as_str(),
     })
 }
 

@@ -1,5 +1,6 @@
 import {
   authorizeApp,
+  currentRole,
   listSignInProviders,
   requestSignInLink,
   setPassword,
@@ -72,6 +73,7 @@ const app = await webApp({
     get: getMusicWork(reader),
     create: createMusicWork(writer),
     update: updateMusicWork(writer),
+    role: currentRole(gateway),
     scoreFiles: {
       versions: listVersions(versionReader),
       upload: uploadScoreFile(scoreFileWriter(origin, apiFetch)),

@@ -19,7 +19,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, header};
 use domain::audit::AuditEvent;
-use domain::library::{MusicWorkSummary, Revision, WorkTitle};
+use domain::library::{MusicWork, MusicWorkSummary, Revision, Subtitle, WorkDetails, WorkTitle};
 use domain::shared::MusicWorkId;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -57,16 +57,25 @@ fn work(n: u32) -> MusicWorkSummary {
 }
 
 impl Works {
-    /// Work 1 with `title`, after the change from `revision`, when the works hold work 1 at revision 1.
-    fn change(&self, id: MusicWorkId, revision: Revision, title: &WorkTitle) -> Result<MusicWorkSummary, AppError> {
+    /// Work 1 with `title` and `details`, after the change from `revision`, when the works hold work 1 at revision 1.
+    fn change(
+        &self,
+        id: MusicWorkId,
+        revision: Revision,
+        title: &WorkTitle,
+        details: &WorkDetails,
+    ) -> Result<MusicWork, AppError> {
         match self {
             Self::Failing(error) => Err(error()),
             Self::Count(total) if *total == 0 || id != work(1).id => Err(AppError::NotFound),
             Self::Count(_) if revision != Revision(1) => Err(AppError::PreconditionFailed),
-            Self::Count(_) => Ok(MusicWorkSummary {
-                title: title.clone(),
-                revision: Revision(2),
-                ..work(1)
+            Self::Count(_) => Ok(MusicWork {
+                summary: MusicWorkSummary {
+                    title: title.clone(),
+                    revision: Revision(2),
+                    ..work(1)
+                },
+                details: details.clone(),
             }),
         }
     }
@@ -85,12 +94,19 @@ impl MusicWorkRepository for Works {
         Box::pin(async { result })
     }
 
-    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+    fn find(&self, id: MusicWorkId) -> PortFuture<'_, MusicWork> {
         let result = match self {
             Self::Failing(error) => Err(error()),
             Self::Count(total) => (1..=*total)
                 .map(work)
                 .find(|work| work.id == id)
+                .map(|summary| MusicWork {
+                    summary,
+                    details: WorkDetails {
+                        subtitle: Subtitle::parse("Subtitle").ok(),
+                        ..WorkDetails::default()
+                    },
+                })
                 .ok_or(AppError::NotFound),
         };
         Box::pin(async { result })
@@ -118,9 +134,10 @@ impl MusicWorkRepository for Works {
         id: MusicWorkId,
         revision: Revision,
         title: &'a WorkTitle,
+        details: &'a WorkDetails,
         _: AuditEvent,
-    ) -> PortFuture<'a, MusicWorkSummary> {
-        let result = self.change(id, revision, title);
+    ) -> PortFuture<'a, MusicWork> {
+        let result = self.change(id, revision, title, details);
         Box::pin(async { result })
     }
 }
@@ -638,6 +655,8 @@ async fn creates_and_updates_a_music_work(checker: &mut Checker) {
         (200, &json!("Two"), &json!(2))
     );
     assert_eq!(headers[header::ETAG], "\"2\"");
+    assert_eq!(updated["subtitle"], json!("Subtitle"));
+    changes_the_details_of_a_music_work(checker, update).await;
     for (if_match, expected) in [(None, 428), (Some("\"2\""), 412), (Some("W/\"1\""), 412)] {
         let headers: Vec<_> = [Some(merge_patch), if_match.map(|value| ("if-match", value))]
             .into_iter()
@@ -787,14 +806,8 @@ async fn revokes_an_invitation(checker: &mut Checker) {
 
 /// Calls the operations of members and invitations as a viewer.
 async fn hides_invitations_from_a_viewer(checker: &mut Checker) {
-    let session = "/api/v1/session";
     let members = "/api/v1/members";
-    let role = |body: Value| body["role"].clone();
-    let (status, body) = checker.get(Works::Count(0), session, session).await;
-    assert_eq!((status, role(body)), (200, json!("administrator")));
     checker.members.viewer.store(true, Ordering::Relaxed);
-    let (status, body) = checker.get(Works::Count(0), session, session).await;
-    assert_eq!((status, role(body)), (200, json!("viewer")));
     let (status, listed) = checker.get(Works::Count(0), members, members).await;
     assert_eq!((status, &listed["items"][0]["email"]), (200, &Value::Null));
     assert_eq!(checker.get(Works::Count(0), INVITATIONS, INVITATIONS).await.0, 404);
@@ -805,6 +818,57 @@ async fn hides_invitations_from_a_viewer(checker: &mut Checker) {
         assert_eq!(checker.change_invitation(&id, action).await.0, 404, "{action}");
     }
     checker.members.viewer.store(false, Ordering::Relaxed);
+}
+
+/// Calls `updateMusicWork` with each detail set, cleared and invalid, and as a viewer.
+async fn changes_the_details_of_a_music_work(checker: &mut Checker, update: (&str, &str, &str)) {
+    let headers = [("content-type", "application/merge-patch+json"), ("if-match", "\"1\"")];
+    let details = json!({
+        "subtitle": "Cafe\u{301}", "year": 1779, "background": "<b>One</b>\n\nTwo", "interpretation": "Three",
+    });
+    let (status, updated, _) = checker
+        .write(Works::Count(1), update, &headers, &details.to_string())
+        .await;
+    assert_eq!((status, &updated["title"]), (200, &json!("Work 1")));
+    assert_eq!(updated["subtitle"], json!("Caf\u{e9}"));
+    for field in ["year", "background", "interpretation"] {
+        assert_eq!(updated[field], details[field]);
+    }
+    let (status, cleared, _) = checker
+        .write(Works::Count(1), update, &headers, r#"{"subtitle":null}"#)
+        .await;
+    assert_eq!((status, &cleared["subtitle"]), (200, &Value::Null));
+
+    let long = "恩".repeat(10_001);
+    let invalid = json!({
+        "title": null, "subtitle": "恩".repeat(201), "year": 10_000, "background": long, "interpretation": long,
+    });
+    let (status, problem, _) = checker
+        .write(Works::Count(1), update, &headers, &invalid.to_string())
+        .await;
+    let errors = ["/title", "/subtitle", "/year", "/background", "/interpretation"]
+        .map(|pointer| json!({ "pointer": pointer, "code": "invalid" }));
+    assert_eq!((status, &problem["errors"]), (422, &json!(errors)));
+    let (status, ..) = checker
+        .write(Works::Count(1), update, &headers, r#"{"year":"1779"}"#)
+        .await;
+    assert_eq!(status, 422);
+
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    let (status, ..) = checker
+        .write(Works::Count(1), update, &headers, r#"{"year":1779}"#)
+        .await;
+    assert_eq!(status, 403);
+    let me = "/api/v1/me";
+    assert_eq!(
+        checker.get(Works::Count(0), me, me).await,
+        (200, json!({ "role": "viewer" }))
+    );
+    checker.members.viewer.store(false, Ordering::Relaxed);
+    assert_eq!(
+        checker.get(Works::Count(0), me, me).await,
+        (200, json!({ "role": "administrator" }))
+    );
 }
 
 const UPLOAD: &str = "/api/v1/versions/{id}/score-files/{score_type}";

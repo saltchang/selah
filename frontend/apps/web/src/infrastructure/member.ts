@@ -60,7 +60,6 @@ export const memberGateway = (
   });
   const at = (id: string) => ({ params: { path: { id } } });
   return {
-    ownRole: () => answered(client.GET("/api/v1/session"), ({ role }) => role),
     members: (cursor) =>
       answered(client.GET("/api/v1/members", page(cursor)), toPage(toMember)),
     invitations: (cursor) =>

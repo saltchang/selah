@@ -31,11 +31,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Read the signed-in member's role
-         * @description Returns the permission role of the session's member. A client hides the actions that the role may not do.
-         */
-        get: operations["getSession"];
+        get?: never;
         put?: never;
         /**
          * Sign in with an email and a password
@@ -206,6 +202,26 @@ export interface paths {
          * @description Starts a session and sets its cookie when the link belongs to the attempt in the attempt cookie. When the cookie `__Host-selah_app_sign_in` holds an App sign-in request, the response is `200` with that request, so the web client shows `/app-sign-in`; otherwise it is `204`. Either way the server removes that cookie.
          */
         post: operations["signInWithLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in member
+         * @description Returns the role of the member. A client hides the operations that the role does not allow; the server checks the role of each request again.
+         */
+        get: operations["getCurrentMember"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -400,7 +416,7 @@ export interface paths {
         };
         /**
          * Get a music work
-         * @description Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current title and `ETag`.
+         * @description Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current fields and `ETag`.
          */
         get: operations["getMusicWork"];
         put?: never;
@@ -409,8 +425,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change the title of a music work
-         * @description Changes the music work by a JSON Merge Patch (RFC 7396). Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.
+         * Change a music work
+         * @description Changes the music work by a JSON Merge Patch (RFC 7396): an absent field keeps its value and `null` removes it. Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.
          */
         patch: operations["updateMusicWork"];
         trace?: never;
@@ -512,11 +528,6 @@ export interface components {
             /** @description Each invalid field, for a `/problems/validation` problem. */
             errors?: components["schemas"]["FieldError"][];
         };
-        /** @enum {string} */
-        Role: "administrator" | "editor" | "contributor" | "viewer";
-        Session: {
-            role: components["schemas"]["Role"];
-        };
         /** Format: email */
         Email: string;
         SignIn: {
@@ -561,6 +572,11 @@ export interface components {
         SignInLinkUse: {
             /** @description The token after `#token=` in the sign-in link. */
             token: string;
+        };
+        /** @enum {string} */
+        Role: "administrator" | "editor" | "contributor" | "viewer";
+        CurrentMember: {
+            role: components["schemas"]["Role"];
         };
         MemberItem: {
             /** Format: uuid */
@@ -620,10 +636,11 @@ export interface components {
             display_name: string;
             password: components["schemas"]["Password"];
         };
+        Title: string;
         MusicWorkItem: {
             /** Format: uuid */
             id: string;
-            title: string;
+            title: components["schemas"]["Title"];
             version_count: number;
             /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
             revision: number;
@@ -633,8 +650,35 @@ export interface components {
             /** @description The cursor of the next page, or `null` on the last page. */
             next_cursor: string | null;
         };
+        NewMusicWork: {
+            title: components["schemas"]["Title"];
+        };
+        /** @description The subtitle, such as the title in another language, or `null` without one. */
+        Subtitle: string | null;
+        /** @description The year that the music work was written in, or `null` when it is not known. */
+        Year: number | null;
+        /** @description How the music work came about, as plain text, or `null` without one. A client shows a tag as text and keeps the line breaks. */
+        Background: string | null;
+        /** @description What the music work expresses, as plain text with the rules of `background`, or `null` without one. */
+        Interpretation: string | null;
+        MusicWork: {
+            /** Format: uuid */
+            id: string;
+            title: components["schemas"]["Title"];
+            version_count: number;
+            /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
+            revision: number;
+            subtitle: components["schemas"]["Subtitle"];
+            year: components["schemas"]["Year"];
+            background: components["schemas"]["Background"];
+            interpretation: components["schemas"]["Interpretation"];
+        };
         MusicWorkChange: {
-            title: string;
+            title?: components["schemas"]["Title"];
+            subtitle?: components["schemas"]["Subtitle"];
+            year?: components["schemas"]["Year"];
+            background?: components["schemas"]["Background"];
+            interpretation?: components["schemas"]["Interpretation"];
         };
         /**
          * @description The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).
@@ -727,20 +771,20 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The request has no session cookie, or its session ended or timed out. */
-        Unauthenticated: {
+        /** @description The email or the client address sent too many requests. */
+        RateLimited: {
             headers: {
+                /** @description The seconds to wait before the next try. */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The email or the client address sent too many requests. */
-        RateLimited: {
+        /** @description The request has no session cookie, or its session ended or timed out. */
+        Unauthenticated: {
             headers: {
-                /** @description The seconds to wait before the next try. */
-                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
@@ -887,31 +931,6 @@ export interface operations {
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
-            500: components["responses"]["Internal"];
-            503: components["responses"]["Unavailable"];
-        };
-    };
-    getSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The session is valid. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Session"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            408: components["responses"]["Timeout"];
-            413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
@@ -1230,6 +1249,31 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    getCurrentMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed-in member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentMember"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listMembers: {
         parameters: {
             query?: {
@@ -1525,7 +1569,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MusicWorkChange"];
+                "application/json": components["schemas"]["NewMusicWork"];
             };
         };
         responses: {
@@ -1569,7 +1613,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MusicWorkItem"];
+                    "application/json": components["schemas"]["MusicWork"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -1605,7 +1649,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MusicWorkItem"];
+                    "application/json": components["schemas"]["MusicWork"];
                 };
             };
             400: components["responses"]["BadRequest"];

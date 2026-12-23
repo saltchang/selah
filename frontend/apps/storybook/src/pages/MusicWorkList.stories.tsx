@@ -37,6 +37,7 @@ const meta = {
       get: fails,
       create: fails,
       update: fails,
+      role: () => Promise.resolve({ ok: true, value: "editor" }),
       scoreFiles: { versions: fails, upload: fails, read: fails },
       offline: {
         save: succeeds,

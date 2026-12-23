@@ -20,6 +20,7 @@ export const renderSignInPage = async (
       get: unused,
       create: unused,
       update: unused,
+      role: unused,
       scoreFiles: { versions: unused, upload: unused, read: unused },
       offline: {
         save: unused,
@@ -29,7 +30,6 @@ export const renderSignInPage = async (
     },
     membership: {
       members: {
-        ownRole: unused,
         members: unused,
         invitations: unused,
         invite: unused,

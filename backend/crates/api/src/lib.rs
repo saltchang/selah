@@ -80,11 +80,14 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
             "/api/v1/session",
             post(identity::sign_in)
                 .route_layer(per_client(Duration::from_mins(1)))
-                .delete(identity::sign_out)
-                .merge(get(identity::session).route_layer(require_session.clone())),
+                .delete(identity::sign_out),
         )
         .route("/api/v1/app-authorizations", post(identity::authorize_app))
         .route("/api/v1/app-sessions", post(identity::create_app_session))
+        .route(
+            "/api/v1/me",
+            get(identity::current_member).route_layer(require_session.clone()),
+        )
         .route("/api/v1/sign-in-providers", get(identity::providers))
         .route(
             "/api/v1/sign-in/google",

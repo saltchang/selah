@@ -41,6 +41,7 @@ const offline = {
 
 const library = {
   offline,
+  role: () => Promise.resolve({ ok: true, value: "viewer" }),
   list: () =>
     Promise.resolve({
       ok: true,
@@ -55,7 +56,6 @@ const library = {
 
 const membership = {
   members: {
-    ownRole: () => Promise.resolve({ ok: true, value: "viewer" }),
     heldInvitation: () =>
       Promise.resolve({
         ok: true,
@@ -140,7 +140,7 @@ test("opens the browser to sign in and shows the music works once the deep link 
 
   await heading("Music works");
   expect(
-    await screen.findByText(/Amazing Grace/, { selector: "p" }),
+    await screen.findByText(/Amazing Grace/, { selector: "a" }),
   ).toBeDefined();
 });
 
@@ -156,7 +156,7 @@ test("shows the music works at once when the member signed in before", async () 
   );
 
   expect(
-    await screen.findByText(/Amazing Grace/, { selector: "p" }),
+    await screen.findByText(/Amazing Grace/, { selector: "a" }),
   ).toBeDefined();
 });
 
@@ -212,11 +212,11 @@ test("asks for an upgrade of the server when the server's release is too old for
     />,
   );
 
-  await screen.findByText(/Amazing Grace/, { selector: "p" });
+  await screen.findByText(/Amazing Grace/, { selector: "a" });
   emit("server-outdated");
 
   await heading("The selah server needs an upgrade");
-  expect(screen.queryByText(/Amazing Grace/, { selector: "p" })).toBeNull();
+  expect(screen.queryByText(/Amazing Grace/, { selector: "a" })).toBeNull();
 });
 
 test("asks for an upgrade of the server when the server has no App sign-in at connect", async () => {
@@ -312,7 +312,7 @@ test("asks for an update of the App when the server's release is newer than the 
     />,
   );
 
-  await screen.findByText(/Amazing Grace/, { selector: "p" });
+  await screen.findByText(/Amazing Grace/, { selector: "a" });
   emit("app-outdated");
 
   await heading("The App needs an update");

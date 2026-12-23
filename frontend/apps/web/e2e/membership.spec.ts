@@ -105,7 +105,7 @@ test("invites a person by mail, who joins with a password and sees no administra
       runSql(`UPDATE member SET role = '${role}' WHERE email = '${email}';`);
       await invited.goto("/");
       await expect(invited.getByRole("button", { name: "登出" })).toBeVisible();
-      const own = await invited.request.get("/api/v1/session");
+      const own = await invited.request.get("/api/v1/me");
       expect(await own.json()).toMatchObject({ role });
       await expect(invited.getByRole("link", { name: "後台" })).toHaveCount(0);
       const invitations = await invited.request.get("/api/v1/invitations");

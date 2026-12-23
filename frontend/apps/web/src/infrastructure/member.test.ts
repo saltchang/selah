@@ -49,13 +49,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("reads the role of the signed-in member", async () => {
-  respond(200, { role: "viewer" });
-
-  expect(await gateway().ownRole()).toEqual({ ok: true, value: "viewer" });
-  expect((await sent()).request).toBe("GET /api/v1/session");
-});
-
 test("reads a page of members", async () => {
   respond(200, {
     items: [

@@ -11,7 +11,7 @@
 - `identity.client-limit`：同一個 client IP 在 1 分鐘內第 21 次密碼登入時，server 回 `429` 與 `Retry-After`，不檢查密碼。Server 以連線對端的位址作為 client IP，IPv6 以 /64 網段計算。只有對端是 `http.trusted_proxies` 列出的反向 proxy 時，server 才取 `X-Forwarded-For` 的最後一個位址。
 - `identity.required`：沒有登入工作階段的請求讀 `GET /api/v1/music-works` 時回 `401`；web client 顯示登入頁。
 - `identity.sign-out`：`DELETE /api/v1/session` 結束登入工作階段。之後帶原本 cookie 的請求回 `401`。
-- `identity.session`：`GET /api/v1/session` 回目前成員的 `role`。Client 依它決定是否顯示後台的入口。登入工作階段失效後，另一位成員在同一個分頁登入時，client 先清除前一位成員載入的資料。
+- `identity.session`：`GET /api/v1/me` 回目前成員的 `role`。Client 依它決定是否顯示後台的入口，以及[修改作品的操作](music-work-detail.md)。登入工作階段失效後，另一位成員在同一個分頁登入時，client 先清除前一位成員載入的資料。
 - `identity.audit`：建立設定連結、設定密碼、登入成功、登入失敗與登出各在活動紀錄寫一筆。邀請的活動紀錄見 [`membership.audit`](membership.md)。App role 修改或刪除活動紀錄時，PostgreSQL 拒絕。
 
 ## How to get to it (user POV)

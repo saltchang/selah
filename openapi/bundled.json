@@ -87,41 +87,6 @@
       }
     },
     "/api/v1/session": {
-      "get": {
-        "operationId": "getSession",
-        "tags": [
-          "identity"
-        ],
-        "summary": "Read the signed-in member's role",
-        "description": "Returns the permission role of the session's member. A client hides the actions that the role may not do.",
-        "responses": {
-          "200": {
-            "description": "The session is valid.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Session"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "408": {
-            "$ref": "#/components/responses/Timeout"
-          },
-          "413": {
-            "$ref": "#/components/responses/TooLarge"
-          },
-          "500": {
-            "$ref": "#/components/responses/Internal"
-          },
-          "503": {
-            "$ref": "#/components/responses/Unavailable"
-          }
-        }
-      },
       "post": {
         "operationId": "signIn",
         "tags": [
@@ -654,6 +619,43 @@
         }
       }
     },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "getCurrentMember",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Read the signed-in member",
+        "description": "Returns the role of the member. A client hides the operations that the role does not allow; the server checks the role of each request again.",
+        "responses": {
+          "200": {
+            "description": "The signed-in member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentMember"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/members": {
       "get": {
         "operationId": "listMembers",
@@ -1160,7 +1162,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MusicWorkChange"
+                "$ref": "#/components/schemas/NewMusicWork"
               }
             }
           }
@@ -1232,7 +1234,7 @@
           "library"
         ],
         "summary": "Get a music work",
-        "description": "Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current title and `ETag`.",
+        "description": "Returns one music work. A client that receives `412` from `updateMusicWork` reads the music work again for its current fields and `ETag`.",
         "responses": {
           "200": {
             "description": "The music work.",
@@ -1244,7 +1246,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MusicWorkItem"
+                  "$ref": "#/components/schemas/MusicWork"
                 }
               }
             }
@@ -1274,8 +1276,8 @@
         "tags": [
           "library"
         ],
-        "summary": "Change the title of a music work",
-        "description": "Changes the music work by a JSON Merge Patch (RFC 7396). Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.",
+        "summary": "Change a music work",
+        "description": "Changes the music work by a JSON Merge Patch (RFC 7396): an absent field keeps its value and `null` removes it. Only an administrator or an editor changes a music work. `If-Match` holds the `ETag` that the client read last.",
         "parameters": [
           {
             "name": "If-Match",
@@ -1308,7 +1310,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MusicWorkItem"
+                  "$ref": "#/components/schemas/MusicWork"
                 }
               }
             }
@@ -1715,27 +1717,6 @@
           }
         }
       },
-      "Role": {
-        "type": "string",
-        "enum": [
-          "administrator",
-          "editor",
-          "contributor",
-          "viewer"
-        ]
-      },
-      "Session": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "role"
-        ],
-        "properties": {
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          }
-        }
-      },
       "Email": {
         "type": "string",
         "format": "email",
@@ -1900,6 +1881,27 @@
             "description": "The token after `#token=` in the sign-in link.",
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "administrator",
+          "editor",
+          "contributor",
+          "viewer"
+        ]
+      },
+      "CurrentMember": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
           }
         }
       },
@@ -2125,6 +2127,11 @@
           }
         }
       },
+      "Title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
       "MusicWorkItem": {
         "type": "object",
         "additionalProperties": false,
@@ -2140,9 +2147,7 @@
             "format": "uuid"
           },
           "title": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "$ref": "#/components/schemas/Title"
           },
           "version_count": {
             "type": "integer",
@@ -2179,7 +2184,7 @@
           }
         }
       },
-      "MusicWorkChange": {
+      "NewMusicWork": {
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -2187,9 +2192,108 @@
         ],
         "properties": {
           "title": {
+            "$ref": "#/components/schemas/Title"
+          }
+        }
+      },
+      "Subtitle": {
+        "description": "The subtitle, such as the title in another language, or `null` without one.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "Year": {
+        "description": "The year that the music work was written in, or `null` when it is not known.",
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1,
+        "maximum": 9999
+      },
+      "Background": {
+        "description": "How the music work came about, as plain text, or `null` without one. A client shows a tag as text and keeps the line breaks.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "maxLength": 10000
+      },
+      "Interpretation": {
+        "description": "What the music work expresses, as plain text with the rules of `background`, or `null` without one.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "maxLength": 10000
+      },
+      "MusicWork": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "version_count",
+          "revision",
+          "subtitle",
+          "year",
+          "background",
+          "interpretation"
+        ],
+        "properties": {
+          "id": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "format": "uuid"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "version_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "description": "The revision that `If-Match` sends back. It is the number in `ETag`.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "subtitle": {
+            "$ref": "#/components/schemas/Subtitle"
+          },
+          "year": {
+            "$ref": "#/components/schemas/Year"
+          },
+          "background": {
+            "$ref": "#/components/schemas/Background"
+          },
+          "interpretation": {
+            "$ref": "#/components/schemas/Interpretation"
+          }
+        }
+      },
+      "MusicWorkChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "subtitle": {
+            "$ref": "#/components/schemas/Subtitle"
+          },
+          "year": {
+            "$ref": "#/components/schemas/Year"
+          },
+          "background": {
+            "$ref": "#/components/schemas/Background"
+          },
+          "interpretation": {
+            "$ref": "#/components/schemas/Interpretation"
           }
         }
       },
@@ -2347,16 +2451,6 @@
           }
         }
       },
-      "Unauthenticated": {
-        "description": "The request has no session cookie, or its session ended or timed out.",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
       "RateLimited": {
         "description": "The email or the client address sent too many requests.",
         "headers": {
@@ -2368,6 +2462,16 @@
             }
           }
         },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Unauthenticated": {
+        "description": "The request has no session cookie, or its session ended or timed out.",
         "content": {
           "application/problem+json": {
             "schema": {

@@ -218,7 +218,7 @@ test("an invited person joins with the Google account of the invited email", asy
   await continueAtGoogle(page);
 
   await expectSignedIn(page);
-  const own = await page.request.get("/api/v1/session");
+  const own = await page.request.get("/api/v1/me");
   expect(await own.json()).toMatchObject({ role: "contributor" });
   await admin.goto("/admin/members");
   await expect(

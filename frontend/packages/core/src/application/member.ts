@@ -14,8 +14,6 @@ export interface InvitationAnswer {
 }
 
 export interface MemberGateway {
-  /** The role of the signed-in member. */
-  readonly ownRole: () => Promise<Result<Role>>;
   readonly members: (cursor: string | null) => Promise<Result<Page<Member>>>;
   readonly invitations: (
     cursor: string | null,
@@ -44,7 +42,7 @@ export interface MemberGateway {
 
 export type MemberAdministration = Omit<
   MemberGateway,
-  "ownRole" | "heldInvitation" | "accept"
+  "heldInvitation" | "accept"
 >;
 
 export type InvitationAcceptance = Pick<

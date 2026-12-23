@@ -38,29 +38,6 @@ paths:
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
   session:
-    get:
-      operationId: getSession
-      tags: [identity]
-      summary: Read the signed-in member's role
-      description: >-
-        Returns the permission role of the session's member. A client hides the actions that the role may not do.
-      responses:
-        "200":
-          description: The session is valid.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Session"
-        "401":
-          $ref: problem.yaml#/components/responses/Unauthenticated
-        "408":
-          $ref: problem.yaml#/components/responses/Timeout
-        "413":
-          $ref: problem.yaml#/components/responses/TooLarge
-        "500":
-          $ref: problem.yaml#/components/responses/Internal
-        "503":
-          $ref: problem.yaml#/components/responses/Unavailable
     post:
       operationId: signIn
       tags: [identity]
@@ -126,6 +103,31 @@ paths:
           $ref: problem.yaml#/components/responses/Unauthenticated
         "403":
           $ref: problem.yaml#/components/responses/Forbidden
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  me:
+    get:
+      operationId: getCurrentMember
+      tags: [identity]
+      summary: Read the signed-in member
+      description: >-
+        Returns the role of the member. A client hides the operations that the role does not allow; the server checks
+        the role of each request again.
+      responses:
+        "200":
+          description: The signed-in member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentMember"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
         "408":
           $ref: problem.yaml#/components/responses/Timeout
         "413":
@@ -454,6 +456,13 @@ components:
           schema:
             type: string
   schemas:
+    CurrentMember:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          $ref: member.yaml#/components/schemas/Role
     SignInProviders:
       type: object
       additionalProperties: false
@@ -464,13 +473,6 @@ components:
           items:
             type: string
             enum: [google]
-    Session:
-      type: object
-      additionalProperties: false
-      required: [role]
-      properties:
-        role:
-          $ref: member.yaml#/components/schemas/Role
     PasswordSetup:
       type: object
       additionalProperties: false

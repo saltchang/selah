@@ -7,6 +7,7 @@ import { StateView } from "@selah/ui/StateView";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { errors, LoadError, type Message } from "./errors";
+import { loaded } from "./queries";
 
 const messages = {
   loadMore: /*i18n*/ { id: "common.loadMore", message: "Load more" },
@@ -33,11 +34,8 @@ export function PagedSection<Item>({
   const { _ } = useLingui();
   const query = useInfiniteQuery({
     queryKey,
-    queryFn: async ({ pageParam }: Readonly<{ pageParam: string | null }>) => {
-      const result = await load(pageParam);
-      if (!result.ok) throw new LoadError(result.error);
-      return result.value;
-    },
+    queryFn: ({ pageParam }: Readonly<{ pageParam: string | null }>) =>
+      loaded(load(pageParam)),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });

@@ -1,37 +1,48 @@
 import { I18nProvider } from "@lingui/react";
 import { i18n } from "@selah/i18n";
 import {
+  onlineManager,
   QueryCache,
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
 import { AppShell } from "@selah/ui/AppShell";
 import { Logo } from "@selah/ui-domain/Logo";
-import { useState, type ReactElement } from "react";
-import { endsSession, LoadError } from "./errors";
+import { useEffect, useState, type ReactElement } from "react";
+import { endsSession, kindOf, type Message } from "./errors";
 import { LocalePicker } from "./LocalePicker";
-
-const kindOf = (error: Readonly<Error>) =>
-  error instanceof LoadError ? error.appError.kind : null;
 
 /** The page frame of a client. It calls `onUnauthenticated` when a query finds no signed-in member. */
 export function Shell({
   onUnauthenticated,
   actions,
+  offlineMessage,
+  isRecordPage = false,
   isManagePage = false,
   children,
 }: {
   readonly onUnauthenticated: () => void;
   readonly actions: Readonly<ReactElement> | null;
-  /** True where a ManageLayout fills the page, so the frame has no top bar, padding or footer. */
+  readonly offlineMessage?: Message;
+  /** True where a DetailLayout fills the page, so the frame has no top bar, padding or footer. */
+  readonly isRecordPage?: boolean;
+  /** True where a ManageLayout, which has its own main landmark, fills the page. */
   readonly isManagePage?: boolean;
   readonly children: Readonly<ReactElement>;
 }) {
+  const isFilled = isRecordPage || isManagePage;
   // The list shows a retry button, so a failed request is not retried behind the member's back.
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false } },
+        defaultOptions: {
+          queries: {
+            retry: false,
+            // Without a connection, a request fails at once instead of waiting, so a screen can show the copy on the device.
+            networkMode: "always",
+            refetchOnReconnect: true,
+          },
+        },
         queryCache: new QueryCache({
           onError: (error: Readonly<Error>) => {
             if (endsSession(kindOf(error))) onUnauthenticated();
@@ -39,22 +50,40 @@ export function Shell({
         }),
       }),
   );
+  // TanStack Query assumes a connection at the start, so without this a client that opened offline reads nothing again
+  // when the connection comes back.
+  useEffect(() => onlineManager.setOnline(navigator.onLine), []);
 
   return (
     <I18nProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        {isManagePage ? (
-          <AppShell>{children}</AppShell>
-        ) : (
-          <AppShell logo={<Logo />} actions={actions ?? undefined}>
-            <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 pt-4 pb-10 md:px-9 xl:px-14">
+        <AppShell
+          logo={isFilled ? undefined : <Logo />}
+          actions={actions ?? undefined}
+          offlineMessage={
+            offlineMessage &&
+            i18n._(offlineMessage.id, undefined, offlineMessage)
+          }
+        >
+          {isManagePage ? (
+            children
+          ) : (
+            <main
+              className={
+                isRecordPage
+                  ? undefined
+                  : "mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 pt-4 pb-10 md:px-9 xl:px-14"
+              }
+            >
               {children}
             </main>
+          )}
+          {isFilled ? null : (
             <footer className="mx-auto w-full max-w-3xl px-5 pb-8 md:px-9 xl:px-14">
               <LocalePicker />
             </footer>
-          </AppShell>
-        )}
+          )}
+        </AppShell>
       </QueryClientProvider>
     </I18nProvider>
   );

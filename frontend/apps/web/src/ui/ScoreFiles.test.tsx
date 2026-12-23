@@ -11,6 +11,7 @@ import {
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { ScoreFileActions } from "./ScoreFiles";
+import { refusedMembership } from "./testMembership";
 
 const failing = (kind: AppErrorKind) => () =>
   Promise.resolve({ ok: false as const, error: { kind } });
@@ -55,6 +56,7 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
         get: failing("unexpected"),
         create: failing("unexpected"),
         update: failing("unexpected"),
+        role: () => Promise.resolve({ ok: true, value: "viewer" }),
         scoreFiles: {
           versions: listed([version([pdf])]),
           upload: failing("unexpected"),
@@ -71,21 +73,7 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
           },
         },
       },
-      membership: {
-        members: {
-          ownRole: failing("unexpected"),
-          members: failing("unexpected"),
-          invitations: failing("unexpected"),
-          invite: failing("unexpected"),
-          revoke: failing("unexpected"),
-          resend: failing("unexpected"),
-          createLink: failing("unexpected"),
-          heldInvitation: failing("unexpected"),
-          accept: failing("unexpected"),
-        },
-        copy: () => Promise.resolve(false),
-        invitationToken: null,
-      },
+      membership: refusedMembership,
       identity: {
         setPassword: failing("unexpected"),
         signIn: failing("unexpected"),

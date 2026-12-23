@@ -14,6 +14,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
+import type { CurrentRole } from "./queries";
 import type { IdentityActions, Membership } from "./routes";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
@@ -39,12 +40,12 @@ const invitation: Invitation = {
 };
 const link = "https://selah.example.org/invitation#token=t1";
 
-const roleIs = (role: Role): MemberGateway["ownRole"] => {
-  return () => ok(role);
-};
+const roleIs =
+  (role: Role): CurrentRole =>
+  () =>
+    ok(role);
 
 const gateway: MemberGateway = {
-  ownRole: roleIs("administrator"),
   members: () => ok({ items: [admin], nextCursor: null }),
   invitations: () => ok({ items: [invitation], nextCursor: null }),
   invite: () => ok(invitation),
@@ -68,7 +69,10 @@ const identity: IdentityActions = {
 
 const open = async (
   path: string,
-  members: Partial<MemberGateway> = {},
+  {
+    role = roleIs("administrator"),
+    ...members
+  }: Partial<MemberGateway & { readonly role: CurrentRole }> = {},
   rest: Partial<Membership & Pick<IdentityActions, "listSignInProviders">> = {},
 ) => {
   const { listSignInProviders = identity.listSignInProviders, ...others } =
@@ -81,6 +85,7 @@ const open = async (
         get: refused,
         create: refused,
         update: refused,
+        role,
         scoreFiles: { versions: refused, upload: refused, read: refused },
         offline: {
           save: refused,
@@ -155,18 +160,18 @@ test("an administrator opens the members' page from the home page", async () => 
 test.each(["editor", "contributor", "viewer"] as const)(
   "a member with the role %s sees no way to the administration area",
   async (role) => {
-    const ownRole = vi.fn(roleIs(role));
-    await open("/", { ownRole });
+    const currentRole = vi.fn(roleIs(role));
+    await open("/", { role: currentRole });
 
     await screen.findByText("No music works yet.");
-    await waitFor(() => expect(ownRole).toHaveBeenCalled());
+    await waitFor(() => expect(currentRole).toHaveBeenCalled());
     expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
   },
 );
 
 test("the members' page sends a member who is not an administrator home", async () => {
   await open("/admin/members", {
-    ownRole: roleIs("editor"),
+    role: roleIs("editor"),
     invitations: failing("notFound"),
   });
 
@@ -176,7 +181,7 @@ test("the members' page sends a member who is not an administrator home", async 
 
 test("the members' page shows the sign-in page to a visitor", async () => {
   const members = {
-    ownRole: failing("unauthenticated"),
+    role: failing("unauthenticated"),
     members: failing("unauthenticated"),
     invitations: failing("unauthenticated"),
   };
@@ -188,13 +193,13 @@ test("the members' page shows the sign-in page to a visitor", async () => {
 
 test("the next member to sign in sees nothing that the administrator loaded", async () => {
   const ended = failing("unauthenticated");
-  const ownRole = vi
-    .fn<MemberGateway["ownRole"]>(() => new Promise(() => {}))
-    .mockImplementationOnce(gateway.ownRole);
+  const role = vi
+    .fn<CurrentRole>(() => new Promise(() => {}))
+    .mockImplementationOnce(roleIs("administrator"));
   const invitations = vi
     .fn<MemberGateway["invitations"]>(() => new Promise(() => {}))
     .mockImplementationOnce(gateway.invitations);
-  await open("/admin/members", { ownRole, invitations, resend: done });
+  await open("/admin/members", { role, invitations, resend: done });
   await screen.findByText("guest@example.com");
 
   invitations.mockImplementationOnce(ended);
@@ -206,6 +211,30 @@ test("the next member to sign in sees nothing that the administrator loaded", as
 
   await screen.findByRole("heading", { level: 1, name: "Church members" });
   expect(screen.queryByText("guest@example.com")).toBeNull();
+});
+
+test("the next member to sign in gets only what their own role allows", async () => {
+  const role = vi.fn<CurrentRole>(roleIs("administrator"));
+  const invitations = vi.fn(gateway.invitations);
+  await open("/", { role, invitations });
+  await screen.findByRole("button", { name: "Create" });
+  fireEvent.click(await screen.findByRole("link", { name: "Administration" }));
+  await screen.findByText("guest@example.com");
+
+  invitations.mockImplementationOnce(failing("unauthenticated"));
+  await press("Send again");
+  await screen.findByRole("heading", { level: 1, name: "Sign in" });
+  role.mockClear();
+  role.mockImplementation(roleIs("viewer"));
+  fill("Email", "viewer@example.com");
+  fill("Password", "correct horse battery");
+  await press("Sign in");
+
+  await screen.findByRole("heading", { level: 1, name: "Music works" });
+  await screen.findByText("No music works yet.");
+  await waitFor(() => expect(role).toHaveBeenCalled());
+  expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
 });
 
 test("the members' page shows its loading, empty and error states", async () => {

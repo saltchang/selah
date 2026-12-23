@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE music_work SET title = $3, revision = revision + 1 WHERE id = $1 AND revision = $2 RETURNING id",
+  "query": "UPDATE music_work\n             SET title = $3, subtitle = $4, year = $5, background = $6, interpretation = $7, revision = revision + 1\n             WHERE id = $1 AND revision = $2\n             RETURNING id",
   "describe": {
     "columns": [
       {
@@ -19,6 +19,10 @@
       "Left": [
         "Uuid",
         "Int4",
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
         "Text"
       ]
     },
@@ -26,5 +30,5 @@
       false
     ]
   },
-  "hash": "c97c7cb1ef5303585f47e8378edaca911cad833add53b5544988bd39bdad247a"
+  "hash": "ec736923aff1220d0c44bfd1606246656eaf44a89160df620682f59477b290ef"
 }

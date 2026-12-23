@@ -18,7 +18,7 @@ use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use domain::audit::AuditEvent;
-use domain::library::{MusicWorkSummary, Revision, WorkTitle};
+use domain::library::{MusicWork, MusicWorkSummary, Revision, WorkDetails, WorkTitle};
 use domain::shared::MusicWorkId;
 use futures_util::StreamExt;
 use http_body_util::BodyExt;
@@ -58,7 +58,7 @@ impl MusicWorkRepository for NoWorks {
         Box::pin(async { Ok(Vec::new()) })
     }
 
-    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWork> {
         Box::pin(async { Err(AppError::NotFound) })
     }
 
@@ -76,8 +76,9 @@ impl MusicWorkRepository for NoWorks {
         _: MusicWorkId,
         _: Revision,
         _: &'a WorkTitle,
+        _: &'a WorkDetails,
         _: AuditEvent,
-    ) -> PortFuture<'a, MusicWorkSummary> {
+    ) -> PortFuture<'a, MusicWork> {
         Box::pin(async { Err(AppError::Unexpected("update ran".to_owned())) })
     }
 }
@@ -340,7 +341,7 @@ impl MusicWorkRepository for Stuck {
         Box::pin(std::future::pending())
     }
 
-    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWorkSummary> {
+    fn find(&self, _: MusicWorkId) -> PortFuture<'_, MusicWork> {
         Box::pin(std::future::pending())
     }
 
@@ -358,8 +359,9 @@ impl MusicWorkRepository for Stuck {
         _: MusicWorkId,
         _: Revision,
         _: &'a WorkTitle,
+        _: &'a WorkDetails,
         _: AuditEvent,
-    ) -> PortFuture<'a, MusicWorkSummary> {
+    ) -> PortFuture<'a, MusicWork> {
         Box::pin(std::future::pending())
     }
 }

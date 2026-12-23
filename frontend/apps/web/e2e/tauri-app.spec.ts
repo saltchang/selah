@@ -123,11 +123,30 @@ const atSignIn = async (app: Readonly<Awaited<ReturnType<typeof startApp>>>) =>
 const allowApp = async (page: Page) =>
   page.getByRole("button", { name: "允許 App 登入" }).click();
 
+/** Asks for a sign-in in a new App, and ends its process as Android does while the member uses the browser. */
+const openSignInPage = async () => {
+  const app = await startApp();
+  try {
+    await app.type("input[name=url]", server);
+    await app.click("form button");
+    await expect
+      .poll(async () => (await app.find("input[name=url]")).length)
+      .toBe(0);
+    await app.click("form button");
+    await expect.poll(lastOpened).toContain(`${server}/app-sign-in#`);
+  } catch (error) {
+    await app.attachScreen();
+    throw error;
+  } finally {
+    await app.quit();
+  }
+};
+
 test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs in to the Tauri App in the system browser after the App's process ended, opens the membership pages, and signs out", async ({
+test("signs in to the Tauri App in the system browser after the App's process ended, opens a work and the membership pages, and signs out", async ({
   page,
 }: {
   readonly page: Page;
@@ -141,23 +160,7 @@ test("signs in to the Tauri App in the system browser after the App's process en
   const invited = `e2e-app-invited-${Date.now()}@selah.test`;
   const invitation = await invitationPath(page, invited);
 
-  const first = await startApp();
-  try {
-    await first.type("input[name=url]", server);
-    await first.click("form button");
-    await expect
-      .poll(async () => (await first.find("input[name=url]")).length)
-      .toBe(0);
-    await first.click("form button");
-    await expect.poll(lastOpened).toContain(`${server}/app-sign-in#`);
-  } catch (error) {
-    await first.attachScreen();
-    throw error;
-  } finally {
-    // As Android does while the member uses the browser, the App's process ends before the deep link comes back.
-    await first.quit();
-  }
-
+  await openSignInPage();
   await page.goto(lastOpened());
   await signIn(page, email);
   await allowApp(page);
@@ -175,6 +178,14 @@ test("signs in to the Tauri App in the system browser after the App's process en
     expect(handOver.status).toBe(0);
     await expect.poll(async () => (await app.find("main li")).length).toBe(50);
 
+    await app.click("main li a");
+    await expect
+      .poll(async () => (await app.find("[role=dialog] article li")).length)
+      .toBe(4);
+    await app.click("[role=dialog] .selah-page-bar-actions button:last-child");
+    await expect
+      .poll(async () => (await app.find("[role=dialog]")).length)
+      .toBe(0);
     await app.click('header a[href="/admin/members"]');
     // The members and the invitations each have a table with at least one row.
     await expect
