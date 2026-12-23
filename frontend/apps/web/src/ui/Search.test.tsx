@@ -17,6 +17,7 @@ import type { LibraryActions } from "./MusicWorkList";
 import type { SearchLibrary } from "./queries";
 import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
+import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
@@ -56,7 +57,7 @@ const grace: MusicWork = {
 const finds =
   (...items: readonly SearchHit[]): SearchLibrary =>
   () =>
-    ok({ people: [], items, nextCursor: null });
+    ok({ themes: [], people: [], items, nextCursor: null });
 
 const show = async (library: Partial<LibraryActions>, path: string) => {
   window.history.replaceState(null, "", path);
@@ -73,6 +74,7 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
           get: failing("unexpected"),
           update: failing("unexpected"),
         },
+        links: noLinks,
         people: noPeople,
         role: () => ok("editor" as const),
         scoreFiles: {
@@ -193,7 +195,10 @@ test("shows the people after the works whose title, subtitle or number matches, 
   };
   const orderOf = async (text: string, items: readonly SearchHit[]) => {
     await show(
-      { search: () => ok({ people: [person], items, nextCursor: null }) },
+      {
+        search: () =>
+          ok({ themes: [], people: [person], items, nextCursor: null }),
+      },
       `/search?q=${text}`,
     );
     await screen.findByRole("region", { name: "人物" });
@@ -223,7 +228,12 @@ test("shows the people after the works whose title, subtitle or number matches, 
 
 test("links to a person with the searched text marked, and shows only a person without works", async () => {
   const john = { id: "p1", name: "John Newton" };
-  const found = { people: [john], items: [hit(1)], nextCursor: null };
+  const found = {
+    themes: [],
+    people: [john],
+    items: [hit(1)],
+    nextCursor: null,
+  };
   await show({ search: () => ok(found) }, "/search?q=John");
 
   const people = await screen.findByRole("region", { name: "人物" });
@@ -269,8 +279,8 @@ test("shows only the search box without a text, and does not search for spaces",
 test("loads the next page once the member scrolls to the end", async () => {
   const search = vi.fn<SearchLibrary>((_text, cursor) =>
     cursor === null
-      ? ok({ people: [], items: [hit(1)], nextCursor: "c2" })
-      : ok({ people: [], items: [hit(2)], nextCursor: null }),
+      ? ok({ themes: [], people: [], items: [hit(1)], nextCursor: "c2" })
+      : ok({ themes: [], people: [], items: [hit(2)], nextCursor: null }),
   );
   await show({ search }, "/search?q=work");
   await screen.findByRole("link", { name: "Work 1" });
@@ -287,9 +297,13 @@ test("loads the next page once the member scrolls to the end", async () => {
 test("keeps the results when the next page fails, and tries that page again", async () => {
   const search = vi
     .fn<SearchLibrary>()
-    .mockReturnValueOnce(ok({ people: [], items: [hit(1)], nextCursor: "c2" }))
+    .mockReturnValueOnce(
+      ok({ themes: [], people: [], items: [hit(1)], nextCursor: "c2" }),
+    )
     .mockImplementationOnce(failing("unavailable"))
-    .mockReturnValueOnce(ok({ people: [], items: [hit(2)], nextCursor: null }));
+    .mockReturnValueOnce(
+      ok({ themes: [], people: [], items: [hit(2)], nextCursor: null }),
+    );
   await show({ search }, "/search?q=work");
   await scrollToEnd();
 
@@ -303,7 +317,9 @@ test("shows that it searches, that it finds nothing, and why it fails", async ()
   const search = vi
     .fn<SearchLibrary>()
     .mockImplementationOnce(failing("unavailable"))
-    .mockReturnValueOnce(ok({ people: [], items: [], nextCursor: null }));
+    .mockReturnValueOnce(
+      ok({ themes: [], people: [], items: [], nextCursor: null }),
+    );
   await show({ search }, "/search?q=none");
 
   expect(await screen.findByText(/無法連上 selah/u)).toBeDefined();

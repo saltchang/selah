@@ -37,6 +37,7 @@ pub trait MusicWorkRepository: Send + Sync {
     ) -> PortFuture<'a, MusicWork>;
 }
 
+pub mod link;
 pub mod person;
 pub mod score_file;
 pub mod version;

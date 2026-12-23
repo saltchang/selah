@@ -15,6 +15,7 @@ import {
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
+import { noLinks } from "./testLinks";
 import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
@@ -88,6 +89,7 @@ const show = async (
         create: refused,
         update: refused,
         version: { get: () => ok({ work, version }), update: refused },
+        links: noLinks,
         people,
         role: () => ok<Role>("editor"),
         scoreFiles: { versions: () => ok([]), upload: null, read: refused },

@@ -22,6 +22,7 @@ use application::identity::{
     Credential, FirstFactor, Identity, IdentityStore, Mailer, NewSecret, PasswordHasher, Proof, SignInLinkStore,
     SignInLinks, TokenSource, Totp, TotpSecrets, TotpStatus, TotpStore,
 };
+use application::library::link::WorkLinkRepository;
 use application::library::person::PersonRepository;
 use application::library::score_file::{
     ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
@@ -34,13 +35,15 @@ use domain::identity::{
     PasskeyName, Password, Provider, RecoveryCode, Token, TokenHash, TotpCode,
 };
 use domain::library::{
-    CatalogNumber, ContentHash, Credit, CreditRole, CreditTarget, CreditedVersion, Person, PersonCredit,
-    PersonCreditKey, PersonName, Revision, ScoreFile, ScoreFormat, Version, VersionDetails, VersionKind, WorkTitle,
+    CatalogNumber, ContentHash, Credit, CreditRole, CreditTarget, CreditedVersion, MusicWorkSummary, Person,
+    PersonCredit, PersonCreditKey, PersonName, RelatedPair, RelatedWork, Revision, ScoreFile, ScoreFormat,
+    ScriptureBook, ScripturePassage, ScriptureReference, Theme, ThemeName, Version, VersionDetails, VersionKind,
+    WorkTitle,
 };
-use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, VersionHit};
+use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
 use domain::shared::{
-    Actor, InvitationId, Locale, MemberId, MusicWorkId, PasskeyId, PersonId, Role, ScoreFileId, SignInAttemptId,
-    VersionId,
+    Actor, InvitationId, Locale, MemberId, MusicWorkId, PasskeyId, PersonId, Role, ScoreFileId, ScriptureReferenceId,
+    SignInAttemptId, ThemeId, VersionId,
 };
 use uuid::Uuid;
 
@@ -1118,12 +1121,113 @@ impl SearchRepository for Found {
         Box::pin(async { result })
     }
 
+    fn themes<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<ThemeHit>> {
+        let Theme { id, name } = theme();
+        let name = name.as_str().to_owned();
+        Box::pin(async move { Ok(vec![ThemeHit { id, name }]) })
+    }
+
     fn people<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<PersonHit>> {
         let person = PersonHit {
             id: PERSON,
             name: "John Newton".to_owned(),
         };
         Box::pin(async { Ok(vec![person]) })
+    }
+}
+
+/// Work 1 has one theme, one scripture reference and the related work 2. No other work exists.
+pub struct Links;
+
+fn linked<T: Send + 'static>(work: MusicWorkId, value: T) -> PortFuture<'static, T> {
+    let exists = work == MusicWorkId::new(Uuid::from_u128(1));
+    Box::pin(async move { exists.then_some(value).ok_or(AppError::NotFound) })
+}
+
+fn theme() -> Theme {
+    Theme {
+        id: ThemeId::new(Uuid::from_u128(1)),
+        name: ThemeName::parse("Grace").unwrap(),
+    }
+}
+
+fn reference(passage: ScripturePassage) -> ScriptureReference {
+    ScriptureReference {
+        id: ScriptureReferenceId::new(Uuid::from_u128(1)),
+        passage,
+    }
+}
+
+fn related(n: u128) -> RelatedWork {
+    RelatedWork {
+        id: MusicWorkId::new(Uuid::from_u128(n)),
+        title: format!("Work {n}"),
+        subtitle: None,
+    }
+}
+
+impl WorkLinkRepository for Links {
+    fn themes(&self) -> PortFuture<'_, Vec<Theme>> {
+        Box::pin(async { Ok(vec![theme()]) })
+    }
+
+    fn works_with_theme<'a>(
+        &'a self,
+        name: &'a ThemeName,
+        _: Option<MusicWorkId>,
+        _: usize,
+    ) -> PortFuture<'a, Vec<MusicWorkSummary>> {
+        let work = MusicWorkSummary {
+            id: related(1).id,
+            title: WorkTitle::parse("Work 1").unwrap(),
+            version_count: 1,
+            revision: Revision(1),
+        };
+        let works = (*name == theme().name).then_some(work).into_iter().collect();
+        Box::pin(async { Ok(works) })
+    }
+
+    fn themes_of(&self, work: MusicWorkId) -> PortFuture<'_, Vec<Theme>> {
+        linked(work, vec![theme()])
+    }
+
+    fn add_theme<'a>(&'a self, work: MusicWorkId, name: &'a ThemeName, _: AuditEvent) -> PortFuture<'a, Theme> {
+        let name = name.clone();
+        linked(work, Theme { name, ..theme() })
+    }
+
+    fn remove_theme(&self, _: MusicWorkId, _: ThemeId, _: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn references_of(&self, work: MusicWorkId) -> PortFuture<'_, Vec<ScriptureReference>> {
+        let psalm = ScripturePassage::new(ScriptureBook::parse("PSA").unwrap(), (23, None), (None, None));
+        linked(work, vec![reference(psalm.unwrap())])
+    }
+
+    fn add_reference(
+        &self,
+        work: MusicWorkId,
+        passage: ScripturePassage,
+        _: AuditEvent,
+    ) -> PortFuture<'_, ScriptureReference> {
+        linked(work, reference(passage))
+    }
+
+    fn remove_reference(&self, _: MusicWorkId, _: ScriptureReferenceId, _: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn related_to(&self, work: MusicWorkId) -> PortFuture<'_, Vec<RelatedWork>> {
+        linked(work, vec![related(2)])
+    }
+
+    fn relate(&self, pair: RelatedPair, _: AuditEvent) -> PortFuture<'_, Option<RelatedWork>> {
+        linked(pair.work(), (pair.other() == related(2).id).then(|| related(2)))
+    }
+
+    fn unrelate(&self, _: MusicWorkId, _: MusicWorkId, _: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
     }
 }
 

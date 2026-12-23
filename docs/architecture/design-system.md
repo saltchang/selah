@@ -86,7 +86,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | CheckboxGroup | 從一組選項選多項 | `selah-fbar__opt*`、`selah-am-invite` 的服事角色 | starter（Checkbox 與 CheckboxGroup） | #103 |
 | NumberField | 輸入一個數字，如編號與 BPM | `selah-ans__input` 的數字欄位、`selah-vd__edit-input` 的 BPM 欄位 | starter | #103 |
 | Slider | 以拖曳選一個值或範圍，如 BPM 範圍與樂譜的縮放。Variant：`default`、`compact`（放在工具列，標籤只給螢幕閱讀器） | `selah-fbar__bpm*`、`selah-pdf-toolbar__slider` | starter | #103 |
-| TagField | 加入與移除一組標籤，如作品的主題 | `selah-sd__themes`、`selah-sd__theme*`、`selah-ans__themes`、`selah-ans__theme*` | starter（TokenField） | #103 |
+| TagField | 加入與移除一組自行輸入的標籤。作品詳情的主題用 ComboBox，因為成員要從既有的主題選擇 | `selah-sd__themes`、`selah-sd__theme*`、`selah-ans__themes`、`selah-ans__theme*` | starter（TokenField） | #103 |
 | DropZone | 以拖放或選檔加入檔案，並列出與移除選到的檔案。Variant：`block`、`inline` | `selah-drop*`、`selah-drop--inline`、`selah-ans__drop*`、`selah-ans__file*` | starter | #103 |
 | EditBar | 編輯態固定在底部的列：狀態、取消與完成 | `selah-edit-bar*`、`selah-ans__bar*` | 手寫 | #103 |
 

@@ -613,7 +613,7 @@ export interface paths {
         };
         /**
          * List music works
-         * @description Returns one page of music works in the order they were created. To read the next page, send the page's `next_cursor` as `cursor`.
+         * @description Returns one page of music works in the order they were created. To read the next page, send the same `theme` and the page's `next_cursor` as `cursor`.
          */
         get: operations["listMusicWorks"];
         put?: never;
@@ -672,6 +672,182 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/themes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the themes
+         * @description Returns every theme of the library in the order of their names. A client offers them when an editor adds a theme to a music work.
+         */
+        get: operations["listThemes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/music-works/{id}/themes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the themes of a music work
+         * @description Returns every theme of the music work in the order of their names.
+         */
+        get: operations["listWorkThemes"];
+        put?: never;
+        /**
+         * Add a theme to a music work
+         * @description Adds the theme with the name, which the server creates when no theme has the name in any letter case. When the music work has the theme, the request changes nothing and returns the theme. Only an administrator or an editor changes a music work.
+         */
+        post: operations["addWorkTheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/music-works/{id}/themes/{theme_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+                /** @description The ID of the theme. */
+                theme_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a theme from a music work
+         * @description Removes the theme from the music work and keeps the theme itself. When the music work does not have the theme, the request changes nothing. Only an administrator or an editor changes a music work.
+         */
+        delete: operations["removeWorkTheme"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/music-works/{id}/scripture-references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the scripture references of a music work
+         * @description Returns every scripture reference of the music work in the order of the Bible.
+         */
+        get: operations["listScriptureReferences"];
+        put?: never;
+        /**
+         * Add a scripture reference to a music work
+         * @description Adds the reference. When the music work has the same reference, the request changes nothing and returns it. Only an administrator or an editor changes a music work. A `422` names the first field that breaks a rule. The server does not check how many verses a chapter has, because translations number them differently.
+         */
+        post: operations["addScriptureReference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/music-works/{id}/scripture-references/{reference_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+                /** @description The ID of the scripture reference. */
+                reference_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a scripture reference from a music work
+         * @description Removes the reference. When the music work does not have the reference, the request changes nothing. Only an administrator or an editor changes a music work.
+         */
+        delete: operations["removeScriptureReference"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/music-works/{id}/related-works": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the related works of a music work
+         * @description Returns every music work that is related to the music work, in the order they were created. When one work lists another, the other lists it too.
+         */
+        get: operations["listRelatedWorks"];
+        put?: never;
+        /**
+         * Relate two music works
+         * @description Relates the two music works to each other. When they are related, the request changes nothing. Only an administrator or an editor changes a music work. A music work cannot be related to itself.
+         */
+        post: operations["addRelatedWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/music-works/{id}/related-works/{related_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+                /** @description The ID of the related music work. */
+                related_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End the relation of two music works
+         * @description Removes the relation from both music works. When they are not related, the request changes nothing. Only an administrator or an editor changes a music work.
+         */
+        delete: operations["removeRelatedWork"];
         options?: never;
         head?: never;
         patch?: never;
@@ -939,7 +1115,7 @@ export interface paths {
         };
         /**
          * Search the library
-         * @description Returns one page of the music works that `q` matches. `q` matches a title, a subtitle or a catalog number when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches come last, also when only a version credits the person. The first page also has the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.
+         * @description Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme or the Chinese or English name of a book in a scripture reference when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come last. The first page also has the themes and the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.
          */
         get: operations["search"];
         put?: never;
@@ -1144,6 +1320,8 @@ export interface components {
             display_name: string;
             password: components["schemas"]["Password"];
         };
+        /** @description What a music work is about, such as `Grace`. */
+        ThemeName: string;
         Title: string;
         MusicWorkItem: {
             /** Format: uuid */
@@ -1238,6 +1416,58 @@ export interface components {
         };
         VersionList: {
             items: components["schemas"]["Version"][];
+        };
+        Theme: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["ThemeName"];
+        };
+        ThemeList: {
+            items: components["schemas"]["Theme"][];
+        };
+        NewTheme: {
+            name: components["schemas"]["ThemeName"];
+        };
+        /**
+         * @description The USFM code of a book of the Bible, such as `EPH`. A client shows its name.
+         * @enum {string}
+         */
+        ScriptureBook: "GEN" | "EXO" | "LEV" | "NUM" | "DEU" | "JOS" | "JDG" | "RUT" | "1SA" | "2SA" | "1KI" | "2KI" | "1CH" | "2CH" | "EZR" | "NEH" | "EST" | "JOB" | "PSA" | "PRO" | "ECC" | "SNG" | "ISA" | "JER" | "LAM" | "EZK" | "DAN" | "HOS" | "JOL" | "AMO" | "OBA" | "JON" | "MIC" | "NAM" | "HAB" | "ZEP" | "HAG" | "ZEC" | "MAL" | "MAT" | "MRK" | "LUK" | "JHN" | "ACT" | "ROM" | "1CO" | "2CO" | "GAL" | "EPH" | "PHP" | "COL" | "1TH" | "2TH" | "1TI" | "2TI" | "TIT" | "PHM" | "HEB" | "JAS" | "1PE" | "2PE" | "1JN" | "2JN" | "3JN" | "JUD" | "REV";
+        Chapter: number;
+        Verse: number | null;
+        /** @description A range of the Bible. Both verses are `null` when the range holds whole chapters. The start equals the end when the range is one verse or one chapter. */
+        ScriptureReference: {
+            /** Format: uuid */
+            id: string;
+            book: components["schemas"]["ScriptureBook"];
+            start_chapter: components["schemas"]["Chapter"];
+            start_verse: components["schemas"]["Verse"];
+            end_chapter: components["schemas"]["Chapter"];
+            end_verse: components["schemas"]["Verse"];
+        };
+        ScriptureReferenceList: {
+            items: components["schemas"]["ScriptureReference"][];
+        };
+        /** @description Without `end_chapter`, the range ends in the start chapter. Without `end_verse`, a range in one chapter ends at the start verse. A range over two or more chapters has both verses or neither. */
+        NewScriptureReference: {
+            book: components["schemas"]["ScriptureBook"];
+            start_chapter: components["schemas"]["Chapter"];
+            start_verse?: components["schemas"]["Verse"];
+            end_chapter?: number | null;
+            end_verse?: components["schemas"]["Verse"];
+        };
+        RelatedWork: {
+            /** Format: uuid */
+            id: string;
+            title: components["schemas"]["Title"];
+            subtitle: components["schemas"]["Subtitle"];
+        };
+        RelatedWorkList: {
+            items: components["schemas"]["RelatedWork"][];
+        };
+        NewRelatedWork: {
+            /** Format: uuid */
+            music_work_id: string;
         };
         /**
          * @description What the person did. `lyricist` and `composer` belong to a music work. `translator` and `arranger` belong to a version.
@@ -1346,10 +1576,12 @@ export interface components {
         };
         SearchHit: {
             music_work: components["schemas"]["MusicWorkHit"];
-            /** @description Every version of the music work when its title, its subtitle or a person that it credits matches. Otherwise, the versions whose catalog number matches, or the versions that credit a person who matches. */
+            /** @description Every version of the music work when its title, its subtitle, a person that it credits, its theme or its scripture reference matches. Otherwise, the versions whose catalog number matches, or the versions that credit a person who matches. */
             versions: components["schemas"]["VersionHit"][];
         };
         SearchPage: {
+            /** @description On the first page, the first 50 themes that `q` matches and that a music work has. On each other page, it is empty. */
+            themes: components["schemas"]["Theme"][];
             /** @description The people whose name matches, at most 20. The people whose whole name is `q` come first. A page after the first has none. */
             people: components["schemas"]["PersonItem"][];
             items: components["schemas"]["SearchHit"][];
@@ -2697,6 +2929,8 @@ export interface operations {
     listMusicWorks: {
         parameters: {
             query?: {
+                /** @description The name of a theme in any letter case. The page then holds only the music works that have the theme. */
+                theme?: components["schemas"]["ThemeName"];
                 /** @description The most works the page holds. */
                 limit?: number;
                 /** @description The `next_cursor` of the page before. Clients treat it as an opaque string. */
@@ -2857,6 +3091,316 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listThemes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The themes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkThemes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The themes of the music work. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    addWorkTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTheme"];
+            };
+        };
+        responses: {
+            /** @description The music work has the theme. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Theme"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeWorkTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+                /** @description The ID of the theme. */
+                theme_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The music work does not have the theme. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listScriptureReferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scripture references of the music work. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptureReferenceList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    addScriptureReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewScriptureReference"];
+            };
+        };
+        responses: {
+            /** @description The music work has the scripture reference. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptureReference"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeScriptureReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+                /** @description The ID of the scripture reference. */
+                reference_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The music work does not have the scripture reference. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listRelatedWorks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The related works. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedWorkList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    addRelatedWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRelatedWork"];
+            };
+        };
+        responses: {
+            /** @description The two music works are related. The body is the other music work. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedWork"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeRelatedWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+                /** @description The ID of the related music work. */
+                related_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The two music works are not related. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];

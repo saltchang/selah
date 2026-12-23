@@ -16,6 +16,7 @@ import { errors, type Message } from "./errors";
 import { textOf } from "./form";
 import { fieldLabels, invalidTitle } from "./musicWorkLabels";
 import { MusicWorkLink } from "./MusicWorkLink";
+import type { Listed } from "./recordLink";
 import { SaveToDevice, type OfflineActions } from "./Offline";
 import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
 
@@ -123,10 +124,13 @@ export function MusicWorkItem({
   work,
   scoreFiles,
   offline,
+  under,
 }: {
   readonly work: MusicWorkSummary;
   readonly scoreFiles: ScoreFileActions;
   readonly offline: OfflineActions;
+  /** What the page lists. Absent in the list of all the works. */
+  readonly under?: Listed;
 }) {
   const { _ } = useLingui();
   const [showingScores, setShowingScores] = useState(false);
@@ -137,7 +141,7 @@ export function MusicWorkItem({
       <Card>
         <div className="flex flex-col gap-3">
           <p className="font-sans text-fs-lg font-semibold wrap-anywhere text-ink">
-            <MusicWorkLink work={work} />{" "}
+            <MusicWorkLink work={work} under={under} />{" "}
             <span className="text-fs-xs font-normal text-ink-mute">
               · {_({ ...messages.versions, values: { count: versionCount } })}
             </span>

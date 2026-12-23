@@ -13,6 +13,7 @@ import { webApp } from "./App";
 import type { ScoreFileActions } from "./ScoreFiles";
 import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
+import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
@@ -65,6 +66,7 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
           get: failing("unexpected"),
           update: failing("unexpected"),
         },
+        links: noLinks,
         people: noPeople,
         role: () => Promise.resolve({ ok: true, value: "viewer" }),
         scoreFiles: {

@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react";
+import type { Theme } from "@selah/core/domain/link";
 import type { SearchPage } from "@selah/core/application/search";
 import type { PersonSummary } from "@selah/core/domain/person";
 import {
@@ -22,10 +23,12 @@ import { Thumbnail } from "@selah/ui/Thumbnail";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { reasonOf } from "./errors";
+import { linkLabels } from "./linkLabels";
 import { PageTitle } from "./PageTitle";
 import { loaded, searchKey, type SearchLibrary } from "./queries";
 import { inPanel } from "./recordLink";
 import { SearchForm } from "./SearchForm";
+import { ThemeLink } from "./Themes";
 import { VersionRow } from "./VersionList";
 import { languageName } from "./versionLabels";
 
@@ -43,7 +46,8 @@ const messages = {
   empty: /*i18n*/ { id: "search.empty", message: "Nothing found for “{text}”" },
   emptyHint: /*i18n*/ {
     id: "search.emptyHint",
-    message: "Try other words of the title, a name, or a number.",
+    message:
+      "Try other words of the title, a number, a name, a theme or a book of the Bible.",
   },
   people: /*i18n*/ { id: "search.people", message: "People" },
   noLanguage: /*i18n*/ {
@@ -77,7 +81,7 @@ function LanguageGroup({
               key={version.id}
               // The header above names the language.
               version={{ ...version, language: null }}
-              link={inPanel(1, text)}
+              link={inPanel(1, { q: text })}
             />
           ))}
         </ul>
@@ -94,7 +98,10 @@ function Hit({
     <Card padding="none">
       <div className="flex flex-col gap-1 p-5">
         <h2 className="text-fs-xl wrap-anywhere text-ink">
-          <Link href={`/works/${work.id}`} routerOptions={inPanel(1, text)}>
+          <Link
+            href={`/works/${work.id}`}
+            routerOptions={inPanel(1, { q: text })}
+          >
             <Highlight text={work.title} match={text} />
           </Link>
         </h2>
@@ -133,7 +140,10 @@ function FoundPeople({
               tone="neutral"
             />
             <span className="min-w-0 flex-1 wrap-anywhere">
-              <Link href={`/people/${id}`} routerOptions={inPanel(1, text)}>
+              <Link
+                href={`/people/${id}`}
+                routerOptions={inPanel(1, { q: text })}
+              >
                 <Highlight text={name} match={text} />
               </Link>
             </span>
@@ -161,6 +171,22 @@ function ScrollEnd({ onReach }: Readonly<{ onReach: () => unknown }>) {
   return <div ref={end} />;
 }
 
+function ThemeHits({ themes }: Readonly<{ themes: readonly Theme[] }>) {
+  const { _ } = useLingui();
+  return (
+    <section aria-label={_(linkLabels.themes)} className="flex flex-col gap-3">
+      <SectionHeading title={_(linkLabels.themes)} size="label" />
+      <ul className="flex flex-wrap gap-3">
+        {themes.map(({ id, name }) => (
+          <li key={id}>
+            <ThemeLink name={name} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function HitList({
   hits,
   text,
@@ -182,9 +208,10 @@ function Found({
   text,
 }: Readonly<{ pages: readonly SearchPage[]; text: string }>) {
   const { _ } = useLingui();
+  const themes = pages.flatMap((page) => page.themes);
   const people = pages.flatMap((page) => page.people);
   const hits = pages.flatMap((page) => page.items);
-  if (people.length === 0 && hits.length === 0)
+  if (themes.length === 0 && people.length === 0 && hits.length === 0)
     return (
       <StateView
         state="empty"
@@ -197,6 +224,7 @@ function Found({
   const named = countNamed(pages[0]?.items ?? [], text);
   return (
     <>
+      {themes.length === 0 ? null : <ThemeHits themes={themes} />}
       <HitList hits={hits.slice(0, named)} text={text} />
       {people.length === 0 ? null : <FoundPeople people={people} text={text} />}
       <HitList hits={hits.slice(named)} text={text} />

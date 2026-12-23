@@ -17,6 +17,9 @@ pub enum LibraryError {
     InvalidKey,
     InvalidTimeSignature,
     InvalidBpm,
+    InvalidThemeName,
+    /// A music work cannot be related to itself.
+    RelatedToItself,
     InvalidName,
 }
 
@@ -182,12 +185,17 @@ impl WorkChange {
     }
 }
 
+mod link;
 mod person;
 pub use person::{
     Credit, CreditRole, CreditTarget, CreditedVersion, Person, PersonCredit, PersonCreditKey, PersonName,
 };
 
 mod version;
+pub use link::{
+    PassageField, RelatedPair, RelatedWork, ScriptureBook, ScripturePassage, ScripturePoint, ScriptureReference, Theme,
+    ThemeName,
+};
 pub use version::{
     Bpm, CatalogNumber, Language, MusicalKey, TimeSignature, Version, VersionChange, VersionDetails, VersionKind,
 };

@@ -24,6 +24,7 @@ import {
   scoreFileWriter,
 } from "web/infrastructure/scoreFile";
 import { identityGateway } from "web/infrastructure/identity";
+import { workLinkReader, workLinkWriter } from "web/infrastructure/link";
 import { memberGateway } from "web/infrastructure/member";
 import { forgettingRevokedSession } from "web/infrastructure/problem";
 import { passkeyGateway } from "web/infrastructure/passkey";
@@ -67,6 +68,10 @@ if (root) {
           version: {
             get: getVersion(versionReader(origin, fetch)),
             update: updateVersion(versionWriter(origin, fetch)),
+          },
+          links: {
+            ...workLinkReader(origin, fetch),
+            ...workLinkWriter(origin, fetch),
           },
           people: personGateway(origin, fetch),
           role: currentRole(gateway),

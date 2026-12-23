@@ -5,6 +5,7 @@ mod health;
 mod identity;
 mod json;
 mod library;
+mod link;
 mod passkey;
 mod person;
 mod problem;
@@ -27,6 +28,7 @@ use application::identity::passkey::Passkeys;
 use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks, Totp};
 use application::library::MusicWorkRepository;
+use application::library::link::WorkLinkRepository;
 use application::library::person::PersonRepository;
 use application::library::score_file::{ScoreFileRepository, ScoreFileStore};
 use application::library::version::VersionRepository;
@@ -61,6 +63,7 @@ pub struct AppState {
     pub people: Arc<dyn PersonRepository>,
     pub score_files: Arc<dyn ScoreFileRepository>,
     pub search: Arc<dyn SearchRepository>,
+    pub links: Arc<dyn WorkLinkRepository>,
     pub score_store: Arc<dyn ScoreFileStore>,
     pub identity: Arc<Identity>,
     pub totp: Arc<Totp>,
@@ -206,6 +209,28 @@ fn music_library() -> Router<Arc<AppState>> {
         .route("/api/v1/music-works", get(library::list).post(library::create))
         .route("/api/v1/music-works/{id}", get(library::get).patch(library::update))
         .route("/api/v1/music-works/{id}/versions", get(version::list))
+        .route("/api/v1/themes", get(link::themes))
+        .route(
+            "/api/v1/music-works/{id}/themes",
+            get(link::work_themes).post(link::add_theme),
+        )
+        .route("/api/v1/music-works/{id}/themes/{theme_id}", delete(link::remove_theme))
+        .route(
+            "/api/v1/music-works/{id}/scripture-references",
+            get(link::scripture_references).post(link::add_reference),
+        )
+        .route(
+            "/api/v1/music-works/{id}/scripture-references/{reference_id}",
+            delete(link::remove_reference),
+        )
+        .route(
+            "/api/v1/music-works/{id}/related-works",
+            get(link::related_works).post(link::relate),
+        )
+        .route(
+            "/api/v1/music-works/{id}/related-works/{related_id}",
+            delete(link::unrelate),
+        )
         .route("/api/v1/music-works/{id}/credits", get(person::work_credits))
         .route(
             "/api/v1/music-works/{id}/credits/{role}/{person_id}",

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO related_work (lower_id, higher_id) VALUES (least($1::uuid, $2::uuid), greatest($1, $2))\n             ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2def70a995ff92488532fd17dcbe65aa55a90682a07783b0e5681c8442b4837e"
+}

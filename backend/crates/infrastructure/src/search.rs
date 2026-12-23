@@ -1,7 +1,7 @@
 use application::error::{AppError, PortFuture};
 use application::search::SearchRepository;
-use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, VersionHit};
-use domain::shared::{MusicWorkId, PersonId, VersionId};
+use domain::search::{PersonHit, SearchHit, SearchKey, SearchText, ThemeHit, VersionHit};
+use domain::shared::{MusicWorkId, PersonId, ThemeId, VersionId};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -24,14 +24,20 @@ struct Row {
     musical_key: Option<String>,
 }
 
+struct ThemeRow {
+    id: Uuid,
+    name: String,
+}
+
 impl PgSearchRepository {
     #[must_use]
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
     }
 
-    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number, and
-    /// rank 3 the name of a person whom the work or a version credits.
+    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number,
+    /// rank 3 the name of a person whom the work or a version credits, and rank 4 a theme or a book, which an empty line
+    /// separates from the title in the document.
     async fn find(
         &self,
         text: &SearchText,
@@ -43,7 +49,11 @@ impl PgSearchRepository {
             r#"
             WITH matched AS MATERIALIZED (
                 SELECT music_work_id, version_id,
-                    CASE WHEN version_id IS NULL THEN 1 WHEN content = $1 THEN 0 ELSE 2 END AS rank
+                    CASE
+                        WHEN version_id IS NOT NULL THEN CASE WHEN content = $1 THEN 0 ELSE 2 END
+                        WHEN strpos(lower(split_part(content, E'\n\n', 1)), lower($1)) > 0 THEN 1
+                        ELSE 4
+                    END AS rank
                 FROM search_document
                 WHERE search_tokens(content) @@ search_query($1) AND strpos(lower(content), lower($1)) > 0
                 UNION ALL
@@ -81,6 +91,26 @@ impl PgSearchRepository {
             .chunk_by(|one, next| one.music_work_id == next.music_work_id)
             .map(hit)
             .collect()
+    }
+
+    async fn matching_themes(&self, text: &SearchText, count: usize) -> Result<Vec<ThemeHit>, AppError> {
+        let rows = sqlx::query_as!(
+            ThemeRow,
+            "SELECT id, name FROM theme t
+             WHERE search_tokens(name) @@ search_query($1) AND strpos(lower(name), lower($1)) > 0
+                 AND EXISTS (SELECT 1 FROM music_work_theme mt WHERE mt.theme_id = t.id)
+             ORDER BY lower(name)
+             LIMIT $2",
+            text.as_str(),
+            limit(count)?,
+        )
+        .fetch_all(&self.pool)
+        .await;
+        let theme = |ThemeRow { id, name }| ThemeHit {
+            id: ThemeId::new(id),
+            name,
+        };
+        Ok(port(rows)?.into_iter().map(theme).collect())
     }
 
     async fn find_people(&self, text: &SearchText, count: usize) -> Result<Vec<PersonHit>, AppError> {
@@ -135,6 +165,10 @@ impl SearchRepository for PgSearchRepository {
         count: usize,
     ) -> PortFuture<'a, Vec<SearchHit>> {
         Box::pin(self.find(text, after, count))
+    }
+
+    fn themes<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<ThemeHit>> {
+        Box::pin(self.matching_themes(text, count))
     }
 
     fn people<'a>(&'a self, text: &'a SearchText, count: usize) -> PortFuture<'a, Vec<PersonHit>> {

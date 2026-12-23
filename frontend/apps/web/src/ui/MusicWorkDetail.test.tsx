@@ -17,6 +17,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
+import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
@@ -56,6 +57,7 @@ const readable: LibraryActions = {
     get: failing("unexpected"),
     update: failing("unexpected"),
   },
+  links: noLinks,
   people: noPeople,
   role: () => ok<Role>("editor"),
   scoreFiles: {
