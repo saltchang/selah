@@ -16,7 +16,7 @@ docker build --tag selah:dev --file deploy/Dockerfile .
 docker compose --file deploy/compose.yaml up
 ```
 
-前 2 個指令設定本節每個 `docker compose` 指令都需要的 5 個環境變數：image，PostgreSQL 的 superuser、migration role 與 app role 的密碼，以及 [TOTP 金鑰](docs/self-hosting/README.md#totp-金鑰)。這些值只用於本機。第 3 個指令建置 image。第 4 個指令以[參考部署](docs/self-hosting/README.md)的 Compose 檔啟動 PostgreSQL，以 `selah migrate` 套用 migration，再啟動 selah。沒有 `deploy/.env` 時，它不啟動 Caddy。PostgreSQL 第一次建立資料目錄時，建立 migration role 與 app role，並設定這 3 個密碼。沒有這兩個 role 或密碼不同的舊 volume 使 `selah migrate` 失敗，先以 `docker compose --file deploy/compose.yaml down --volumes` 刪除它。
+前 2 個指令設定本節每個 `docker compose` 指令都需要的環境變數。這些值只用於本機。`SELAH_TOTP_KEY` 是 [TOTP 金鑰](docs/self-hosting/README.md#totp-金鑰)。第 3 個指令建置 image。第 4 個指令以[參考部署](docs/self-hosting/README.md)的 Compose 檔啟動 PostgreSQL，以 `selah migrate` 套用 migration，再啟動 selah。沒有 `deploy/.env` 時，它不啟動 Caddy。PostgreSQL 第一次建立資料目錄時，建立 migration role 與 app role，並設定這 3 個密碼。沒有這兩個 role 或密碼不同的舊 volume 使 `selah migrate` 失敗，先以 `docker compose --file deploy/compose.yaml down --volumes` 刪除它。
 
 要在曲庫放規模上限的資料（5,000 筆作品），執行：
 

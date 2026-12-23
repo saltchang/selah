@@ -1,6 +1,5 @@
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
-import type { TotpGateway } from "@selah/core/application/totp";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { undescribedVersion } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
@@ -20,6 +19,7 @@ import type { AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions } from "./MusicWorkList";
 import type { ListMusicWorks } from "./queries";
 import { refusedMembership } from "./testMembership";
+import { refusedTotp } from "./testTotp";
 
 const work = (n: number): MusicWorkSummary => ({
   id: `w${n}`,
@@ -55,13 +55,6 @@ const linkAccepts = (app: AppSignInRequest | null) =>
     ok: true as const,
     value: { next: "signedIn" as const, app },
   });
-const totp: TotpGateway = {
-  status: failing("unexpected"),
-  enrol: failing("unexpected"),
-  activate: failing("unexpected"),
-  deactivate: failing("unexpected"),
-  regenerateRecoveryCodes: failing("unexpected"),
-};
 const signedIn: IdentityActions = {
   setPassword: done,
   signIn: accepts,
@@ -143,7 +136,7 @@ const show = async (
   const view = render(
     await webApp({
       library: { list, ...writes, ...library },
-      totp,
+      totp: refusedTotp,
       membership: refusedMembership,
       identity: { ...signedIn, ...identity },
       setupToken: arrival.setup ?? null,
@@ -428,7 +421,7 @@ test("shows only a loading state until it knows whether the member is signed in 
   render(
     await webApp({
       library: { list: () => new Promise(() => {}), ...writes },
-      totp,
+      totp: refusedTotp,
       membership: refusedMembership,
       identity: signedIn,
       setupToken: null,

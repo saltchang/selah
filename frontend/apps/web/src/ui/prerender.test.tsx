@@ -6,6 +6,7 @@ import { hydrate } from "./hydrate";
 import { renderSignInPage } from "./prerender";
 import { webApp } from "./App";
 import { refusedMembership } from "./testMembership";
+import { refusedTotp } from "./testTotp";
 
 const failing = () =>
   Promise.resolve({
@@ -29,13 +30,7 @@ const client = (offer: SignInPage) =>
         scoreFiles: { versions: failing, upload: null, read: failing },
       },
     },
-    totp: {
-      status: failing,
-      enrol: failing,
-      activate: failing,
-      deactivate: failing,
-      regenerateRecoveryCodes: failing,
-    },
+    totp: refusedTotp,
     membership: refusedMembership,
     identity: {
       setPassword: failing,

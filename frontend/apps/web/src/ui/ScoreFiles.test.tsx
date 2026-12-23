@@ -12,6 +12,7 @@ import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { ScoreFileActions } from "./ScoreFiles";
 import { refusedMembership } from "./testMembership";
+import { refusedTotp } from "./testTotp";
 
 const failing = (kind: AppErrorKind) => () =>
   Promise.resolve({ ok: false as const, error: { kind } });
@@ -78,13 +79,7 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
           },
         },
       },
-      totp: {
-        status: failing("unexpected"),
-        enrol: failing("unexpected"),
-        activate: failing("unexpected"),
-        deactivate: failing("unexpected"),
-        regenerateRecoveryCodes: failing("unexpected"),
-      },
+      totp: refusedTotp,
       membership: refusedMembership,
       identity: {
         setPassword: failing("unexpected"),
