@@ -17,6 +17,9 @@ pub enum LibraryError {
     InvalidKey,
     InvalidTimeSignature,
     InvalidBpm,
+    InvalidSectionKind,
+    InvalidSectionLabel,
+    InvalidLyrics,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -181,7 +184,9 @@ impl WorkChange {
     }
 }
 
+mod lyrics;
 mod version;
+pub use lyrics::{LyricSection, Lyrics, SectionKind, SectionLabel};
 pub use version::{
     Bpm, CatalogNumber, Language, MusicalKey, TimeSignature, Version, VersionChange, VersionDetails, VersionKind,
 };

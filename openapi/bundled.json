@@ -1773,7 +1773,7 @@
           "search"
         ],
         "summary": "Search the library",
-        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle or a catalog number when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
+        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number or lyrics when the text contains `q` in any letter case. A line break in lyrics matches a space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next, and those that match only in lyrics come last. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
         "parameters": [
           {
             "name": "q",
@@ -2565,6 +2565,48 @@
         "minLength": 1,
         "maxLength": 10000
       },
+      "LyricSection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "label",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "description": "The part that the section has in the song.",
+            "type": "string",
+            "enum": [
+              "verse",
+              "chorus",
+              "bridge",
+              "tag",
+              "intro"
+            ]
+          },
+          "label": {
+            "description": "The short name of the section, such as `V1` or `C`.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "text": {
+            "description": "The words, as plain text with the rules of `background`.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          }
+        }
+      },
+      "Lyrics": {
+        "description": "The sections of the lyrics in their order. A version without lyrics has none. A change replaces all of them. The texts of the sections hold at most 10,000 characters together.",
+        "type": "array",
+        "maxItems": 50,
+        "items": {
+          "$ref": "#/components/schemas/LyricSection"
+        }
+      },
       "ScoreType": {
         "description": "The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).",
         "type": "string",
@@ -2619,6 +2661,7 @@
           "time_signature",
           "bpm",
           "copyright",
+          "lyrics",
           "revision",
           "score_files"
         ],
@@ -2647,6 +2690,9 @@
           },
           "copyright": {
             "$ref": "#/components/schemas/Copyright"
+          },
+          "lyrics": {
+            "$ref": "#/components/schemas/Lyrics"
           },
           "revision": {
             "description": "The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`.",
@@ -2688,6 +2734,7 @@
           "time_signature",
           "bpm",
           "copyright",
+          "lyrics",
           "revision",
           "music_work",
           "score_files"
@@ -2717,6 +2764,9 @@
           },
           "copyright": {
             "$ref": "#/components/schemas/Copyright"
+          },
+          "lyrics": {
+            "$ref": "#/components/schemas/Lyrics"
           },
           "revision": {
             "description": "The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`.",
@@ -2758,6 +2808,9 @@
           },
           "copyright": {
             "$ref": "#/components/schemas/Copyright"
+          },
+          "lyrics": {
+            "$ref": "#/components/schemas/Lyrics"
           }
         }
       },
@@ -2790,7 +2843,8 @@
           "catalog_number",
           "kind",
           "language",
-          "key"
+          "key",
+          "lyrics_excerpt"
         ],
         "properties": {
           "id": {
@@ -2808,6 +2862,13 @@
           },
           "key": {
             "$ref": "#/components/schemas/Key"
+          },
+          "lyrics_excerpt": {
+            "description": "The lyrics around the first match on one line, with `…` where the excerpt cuts them, or `null` when the lyrics do not match.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -2823,7 +2884,7 @@
             "$ref": "#/components/schemas/MusicWorkHit"
           },
           "versions": {
-            "description": "Every version of the music work when its title or subtitle matches. Otherwise, the versions whose catalog number matches.",
+            "description": "Every version of the music work when its title or subtitle matches. Otherwise, the versions whose catalog number or lyrics match.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VersionHit"

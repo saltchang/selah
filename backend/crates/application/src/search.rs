@@ -13,7 +13,7 @@ pub trait SearchRepository: Send + Sync {
     ) -> PortFuture<'a, Vec<SearchHit>>;
 }
 
-/// Finds the music works whose title, subtitle or catalog number matches the text, the best matches first.
+/// Finds the music works whose title, subtitle, catalog number or lyrics match the text, the best matches first.
 ///
 /// # Errors
 ///

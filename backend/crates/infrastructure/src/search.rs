@@ -7,6 +7,9 @@ use uuid::Uuid;
 
 use crate::postgres::port;
 
+/// How many characters of the lyrics an excerpt shows on each side of the text.
+const EXCERPT_MARGIN_CHARS: i32 = 30;
+
 pub struct PgSearchRepository {
     pool: PgPool,
 }
@@ -22,6 +25,7 @@ struct Row {
     kind: Option<String>,
     language: Option<String>,
     musical_key: Option<String>,
+    lyrics_excerpt: Option<String>,
 }
 
 impl PgSearchRepository {
@@ -30,7 +34,8 @@ impl PgSearchRepository {
         Self { pool }
     }
 
-    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, and rank 2 the start of a catalog number.
+    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number,
+    /// and rank 3 the lyrics.
     async fn find(
         &self,
         text: &SearchText,
@@ -42,12 +47,16 @@ impl PgSearchRepository {
             Row,
             r#"
             WITH matched AS MATERIALIZED (
-                SELECT music_work_id, version_id, version_id IS NULL AS is_work, content = $1 AS is_exact
+                SELECT music_work_id, version_id,
+                    CASE WHEN version_id IS NULL THEN 1 WHEN content = $1 THEN 0 ELSE 2 END AS rank
                 FROM search_document
                 WHERE search_tokens(content) @@ search_query($1) AND strpos(lower(content), lower($1)) > 0
+                UNION ALL
+                SELECT music_work_id, version_id, 3
+                FROM search_document
+                WHERE search_tokens(lyrics) @@ search_query($1) AND strpos(lower(lyrics), lower($1)) > 0
             ), hit AS (
-                SELECT music_work_id, bool_or(is_work) AS has_work,
-                    min(CASE WHEN is_work THEN 1 WHEN is_exact THEN 0 ELSE 2 END) AS rank
+                SELECT music_work_id, bool_or(version_id IS NULL) AS has_work, min(rank) AS rank
                 FROM matched
                 GROUP BY music_work_id
             ), page AS (
@@ -57,17 +66,27 @@ impl PgSearchRepository {
                 LIMIT $4
             )
             SELECT page.rank AS "rank!", w.id AS music_work_id, w.title, w.subtitle, v.id AS "version_id?",
-                v.catalog_number AS "catalog_number?", v.kind AS "kind?", v.language, v.musical_key
+                v.catalog_number AS "catalog_number?", v.kind AS "kind?", v.language, v.musical_key,
+                excerpt.content AS lyrics_excerpt
             FROM page
             JOIN music_work w ON w.id = page.music_work_id
             LEFT JOIN version v ON v.music_work_id = w.id
                 AND (page.has_work OR v.id IN (SELECT version_id FROM matched))
+            LEFT JOIN LATERAL (
+                SELECT CASE WHEN first > 1 THEN '…' ELSE '' END || substr(lyrics, first, past - first)
+                    || CASE WHEN past <= length(lyrics) THEN '…' ELSE '' END AS content
+                FROM search_document,
+                    LATERAL (SELECT strpos(lower(lyrics), lower($1)) AS place) AS found,
+                    LATERAL (SELECT greatest(place - $5::integer, 1) AS first, place + length($1) + $5 AS past) AS part
+                WHERE version_id = v.id AND v.id IN (SELECT version_id FROM matched WHERE rank = 3)
+            ) AS excerpt ON true
             ORDER BY page.rank, w.id, (v.catalog_number::text = $1) DESC, v.catalog_number
             "#,
             text.as_str(),
             after.map(|key| i32::from(key.rank)),
             after.map(|key| key.work.as_uuid()),
             count,
+            EXCERPT_MARGIN_CHARS,
         )
         .fetch_all(&self.pool)
         .await;
@@ -100,6 +119,7 @@ fn version(row: &Row) -> Option<VersionHit> {
         kind: row.kind.clone()?,
         language: row.language.clone(),
         key: row.musical_key.clone(),
+        lyrics_excerpt: row.lyrics_excerpt.clone(),
     })
 }
 

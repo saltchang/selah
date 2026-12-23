@@ -5,10 +5,10 @@ paths:
       tags: [search]
       summary: Search the library
       description: >-
-        Returns one page of the music works that `q` matches. `q` matches a title, a subtitle or a catalog number when
-        the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a
+        Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number or
+        lyrics when the text contains `q` in any letter case. A line break in lyrics matches a space. A Latin word or a number of `q` matches from the start of a word or a
         number. When `q` is a catalog number, the music work of that version comes first, with that version first. The
-        music works whose title or subtitle matches come next. To read the next page, send the same `q` and the page's
+        music works whose title or subtitle matches come next, and those that match only in lyrics come last. To read the next page, send the same `q` and the page's
         `next_cursor` as `cursor`.
       parameters:
         - name: q
@@ -75,7 +75,7 @@ components:
         versions:
           description: >-
             Every version of the music work when its title or subtitle matches. Otherwise, the versions whose catalog
-            number matches.
+            number or lyrics match.
           type: array
           items:
             $ref: "#/components/schemas/VersionHit"
@@ -94,7 +94,7 @@ components:
     VersionHit:
       type: object
       additionalProperties: false
-      required: [id, catalog_number, kind, language, key]
+      required: [id, catalog_number, kind, language, key, lyrics_excerpt]
       properties:
         id:
           type: string
@@ -107,3 +107,8 @@ components:
           $ref: library.yaml#/components/schemas/Language
         key:
           $ref: library.yaml#/components/schemas/Key
+        lyrics_excerpt:
+          description: >-
+            The lyrics around the first match on one line, with `…` where the excerpt cuts them, or `null` when the
+            lyrics do not match.
+          type: [string, "null"]

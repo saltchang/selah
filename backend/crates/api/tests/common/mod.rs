@@ -28,7 +28,7 @@ use domain::identity::{
     Password, Provider, Token, TokenHash,
 };
 use domain::library::{
-    CatalogNumber, ContentHash, Revision, ScoreFile, ScoreFormat, Version, VersionDetails, VersionKind,
+    CatalogNumber, ContentHash, Lyrics, Revision, ScoreFile, ScoreFormat, Version, VersionDetails, VersionKind,
 };
 use domain::search::{SearchHit, SearchKey, SearchText, VersionHit};
 use domain::shared::{
@@ -694,6 +694,7 @@ impl Scores {
                 time_signature: None,
                 bpm: None,
                 copyright: None,
+                lyrics: Lyrics::default(),
             };
             (Revision(1), details)
         });
@@ -748,6 +749,7 @@ fn found(n: u32) -> SearchHit {
         kind: "translation".to_owned(),
         language: Some("zh-Hant".to_owned()),
         key: None,
+        lyrics_excerpt: Some("…清晨的光".to_owned()),
     };
     SearchHit {
         key: SearchKey {

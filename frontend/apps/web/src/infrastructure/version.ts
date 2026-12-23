@@ -26,7 +26,8 @@ export const toScoreFile = ({
 });
 
 type VersionItem = Readonly<
-  Omit<Schemas["Version"], "score_files"> & {
+  Omit<Schemas["Version"], "lyrics" | "score_files"> & {
+    lyrics: readonly Readonly<Schemas["LyricSection"]>[];
     score_files: readonly Readonly<Schemas["ScoreFileItem"]>[];
   }
 >;

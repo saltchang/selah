@@ -160,6 +160,58 @@ async fn a_search_finds_a_changed_work_and_version_by_their_current_content_only
     }
 }
 
+/// Sets the lyrics of the version with the catalog number to sections with these texts.
+async fn sing(pool: &PgPool, catalog_number: i32, texts: &[&str]) {
+    sqlx::query(
+        "UPDATE version SET lyrics = (SELECT jsonb_agg(jsonb_build_object('kind', 'verse', 'label', 'V', 'text', text))
+             FROM unnest($2::text[]) AS text)
+         WHERE catalog_number = $1",
+    )
+    .bind(catalog_number)
+    .bind(texts)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// The catalog number and the excerpt of each version of each hit.
+async fn excerpts(pool: &PgPool, text: &str) -> Vec<(u32, Option<String>)> {
+    let hits = hits(pool, text).await;
+    let versions = hits.into_iter().flat_map(|hit| hit.versions);
+    versions
+        .map(|version| (version.catalog_number, version.lyrics_excerpt))
+        .collect()
+}
+
+#[sqlx::test]
+async fn lyrics_match_after_titles_and_numbers_with_an_excerpt(pool: PgPool) {
+    insert(&pool, "Lyrics", None, &[1, 2]).await;
+    insert(&pool, "清晨的光", None, &[3]).await;
+    sing(&pool, 1, &["清晨的光\n照進小窗", "再唱一次"]).await;
+    assert_eq!(titles(&pool, "清晨").await, ["清晨的光", "Lyrics"]);
+    let whole = Some("清晨的光 照進小窗 再唱一次".to_owned());
+    assert_eq!(excerpts(&pool, "清晨").await, [(3, None), (1, whole.clone())]);
+    for across_lines in ["光 照進", "小窗 再唱"] {
+        assert_eq!(
+            excerpts(&pool, across_lines).await,
+            [(1, whole.clone())],
+            "{across_lines}"
+        );
+    }
+    sing(&pool, 1, &["傍晚的雨"]).await;
+    assert_eq!(titles(&pool, "照進").await, Vec::<String>::new());
+    assert_eq!(excerpts(&pool, "傍晚").await, [(1, Some("傍晚的雨".to_owned()))]);
+}
+
+#[sqlx::test]
+async fn an_excerpt_of_a_matching_title_shows_only_the_versions_whose_lyrics_match(pool: PgPool) {
+    insert(&pool, "Grace", None, &[1, 2]).await;
+    let text = format!("{}GRACE{}", "a ".repeat(40), " b".repeat(40));
+    sing(&pool, 2, &[&text]).await;
+    let cut = format!("…{}GRACE{}…", "a ".repeat(15), " b".repeat(15));
+    assert_eq!(excerpts(&pool, "grace").await, [(1, None), (2, Some(cut))]);
+}
+
 #[sqlx::test(migrations = false)]
 async fn an_upgrade_writes_the_document_of_each_existing_work_and_version(pool: PgPool) {
     let migrations = sqlx::migrate!();

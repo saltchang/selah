@@ -633,6 +633,7 @@ components:
           time_signature,
           bpm,
           copyright,
+          lyrics,
           revision,
           score_files,
         ]
@@ -654,6 +655,8 @@ components:
           $ref: "#/components/schemas/Bpm"
         copyright:
           $ref: "#/components/schemas/Copyright"
+        lyrics:
+          $ref: "#/components/schemas/Lyrics"
         revision:
           description: The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`.
           type: integer
@@ -675,6 +678,7 @@ components:
           time_signature,
           bpm,
           copyright,
+          lyrics,
           revision,
           music_work,
           score_files,
@@ -697,6 +701,8 @@ components:
           $ref: "#/components/schemas/Bpm"
         copyright:
           $ref: "#/components/schemas/Copyright"
+        lyrics:
+          $ref: "#/components/schemas/Lyrics"
         revision:
           description: The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`.
           type: integer
@@ -725,6 +731,8 @@ components:
           $ref: "#/components/schemas/Bpm"
         copyright:
           $ref: "#/components/schemas/Copyright"
+        lyrics:
+          $ref: "#/components/schemas/Lyrics"
     CatalogNumber:
       description: The number of the version, which no other version of the church has.
       type: integer
@@ -762,6 +770,33 @@ components:
       type: [string, "null"]
       minLength: 1
       maxLength: 10000
+    Lyrics:
+      description: >-
+        The sections of the lyrics in their order. A version without lyrics has none. A change replaces all of them. The
+        texts of the sections hold at most 10,000 characters together.
+      type: array
+      maxItems: 50
+      items:
+        $ref: "#/components/schemas/LyricSection"
+    LyricSection:
+      type: object
+      additionalProperties: false
+      required: [kind, label, text]
+      properties:
+        kind:
+          description: The part that the section has in the song.
+          type: string
+          enum: [verse, chorus, bridge, tag, intro]
+        label:
+          description: The short name of the section, such as `V1` or `C`.
+          type: string
+          minLength: 1
+          maxLength: 20
+        text:
+          description: The words, as plain text with the rules of `background`.
+          type: string
+          minLength: 1
+          maxLength: 10000
     ScoreFileItem:
       type: object
       additionalProperties: false

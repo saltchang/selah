@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE version\n             SET catalog_number = $3, kind = $4, language = $5, musical_key = $6, time_signature = $7, bpm = $8,\n                 copyright = $9, lyrics = $10, revision = revision + 1\n             WHERE id = $1 AND revision = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3c19a53341c6a53d8acb0d90c9e2a457af1a88359c40aec5367811533410ba75"
+}
