@@ -1068,14 +1068,6 @@ msgid "library.themes.invalid"
 msgstr "請輸入 1 到 50 個字元的主題。"
 
 #. js-lingui-explicit-id
-msgid "library.themeWorks.empty"
-msgstr "沒有作品有這個主題。"
-
-#. js-lingui-explicit-id
-msgid "library.themeWorks.title"
-msgstr "主題「{name}」的作品"
-
-#. js-lingui-explicit-id
 msgid "library.title"
 msgstr "曲庫"
 
@@ -1548,12 +1540,56 @@ msgid "scripture.book.ZEP"
 msgstr "西番雅書"
 
 #. js-lingui-explicit-id
+msgid "search.clearFilters"
+msgstr "清除全部條件"
+
+#. js-lingui-explicit-id
 msgid "search.empty"
 msgstr "找不到「{text}」"
 
 #. js-lingui-explicit-id
 msgid "search.emptyHint"
 msgstr "試試標題或歌詞的其他字、編號、人物的名稱、主題或書卷。"
+
+#. js-lingui-explicit-id
+msgid "search.filters"
+msgstr "篩選條件"
+
+#. js-lingui-explicit-id
+msgid "search.filters.applied"
+msgstr "已套用 {count} 項篩選：{filters}"
+
+#. js-lingui-explicit-id
+msgid "search.filters.clear"
+msgstr "清除"
+
+#. js-lingui-explicit-id
+msgid "search.filters.clearAll"
+msgstr "清除全部"
+
+#. js-lingui-explicit-id
+msgid "search.filters.done"
+msgstr "完成"
+
+#. js-lingui-explicit-id
+msgid "search.filters.empty"
+msgstr "曲庫還沒有可以篩選的資料。"
+
+#. js-lingui-explicit-id
+msgid "search.filters.fastest"
+msgstr "最快"
+
+#. js-lingui-explicit-id
+msgid "search.filters.loading"
+msgstr "正在載入篩選條件…"
+
+#. js-lingui-explicit-id
+msgid "search.filters.separator"
+msgstr "、"
+
+#. js-lingui-explicit-id
+msgid "search.filters.slowest"
+msgstr "最慢"
 
 #. js-lingui-explicit-id
 msgid "search.label"
@@ -1570,6 +1606,14 @@ msgstr "正在載入更多結果…"
 #. js-lingui-explicit-id
 msgid "search.noLanguage"
 msgstr "未填寫語言"
+
+#. js-lingui-explicit-id
+msgid "search.noMatch"
+msgstr "沒有符合這些條件的結果"
+
+#. js-lingui-explicit-id
+msgid "search.noMatchHint"
+msgstr "減少篩選條件，或清除全部條件。"
 
 #. js-lingui-explicit-id
 msgid "search.offline"
@@ -1598,6 +1642,18 @@ msgstr "搜尋"
 #. js-lingui-explicit-id
 msgid "search.tooLong"
 msgstr "搜尋的文字最多 200 個字元。"
+
+#. js-lingui-explicit-id
+msgid "search.type.all"
+msgstr "全部"
+
+#. js-lingui-explicit-id
+msgid "search.type.work"
+msgstr "作品"
+
+#. js-lingui-explicit-id
+msgid "search.types"
+msgstr "結果的類型"
 
 #. js-lingui-explicit-id
 msgid "settings.locale"

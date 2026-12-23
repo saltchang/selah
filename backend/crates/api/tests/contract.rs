@@ -1558,6 +1558,60 @@ async fn searches(checker: &mut Checker) {
     }
 }
 
+/// Calls `search` with filters, and `getSearchFilters`.
+async fn filters_a_search(checker: &mut Checker) {
+    let search = "/api/v1/search";
+    let every = "key=E%E2%99%AD&key=F%23m&time_signature=6/8&language=ZH-hant&score_type=chord&score_type=lead\
+                 &min_bpm=60&max_bpm=90&theme=%20Cafe%CC%81";
+    let (status, found) = checker.get(Works::Count(0), search, &format!("{search}?{every}")).await;
+    assert_eq!((status, found["items"].as_array().unwrap().len()), (200, 1));
+    assert_eq!((&found["themes"], &found["people"]), (&json!([]), &json!([])));
+
+    let (status, people) = checker
+        .get(Works::Count(0), search, &format!("{search}?q=7&type=person"))
+        .await;
+    assert_eq!(
+        (status, &people["items"], &people["themes"]),
+        (200, &json!([]), &json!([]))
+    );
+    assert_eq!(people["people"][0]["name"], "John Newton");
+
+    for (query, pointer, code) in [
+        ("type=work", "/q", "invalid"),
+        ("q=a&type=version", "/type", "invalid"),
+        ("q=a&type=work&type=work", "/type", "duplicate"),
+        ("key=H", "/key", "invalid"),
+        ("key=D&key=", "/key", "invalid"),
+        ("time_signature=4/5", "/time_signature", "invalid"),
+        ("language=english", "/language", "invalid"),
+        ("score_type=tab", "/score_type", "invalid"),
+        ("theme=", "/theme", "invalid"),
+        ("min_bpm=-60", "/min_bpm", "invalid"),
+        ("min_bpm=fast", "/min_bpm", "invalid"),
+        ("max_bpm=401", "/max_bpm", "invalid"),
+        ("min_bpm=60&min_bpm=70", "/min_bpm", "duplicate"),
+        ("min_bpm=90&max_bpm=60", "/max_bpm", "invalid"),
+        ("key=D&meter=4/4", "/meter", "unknown"),
+    ] {
+        let path = format!("{search}?{query}");
+        let (status, refused) = checker.get(Works::Count(0), search, &path).await;
+        let expected = json!([{ "pointer": pointer, "code": code }]);
+        assert_eq!((status, &refused["errors"]), (422, &expected), "{query}");
+    }
+
+    let filters = "/api/v1/search/filters";
+    let (status, options) = checker.get(Works::Count(0), filters, filters).await;
+    let expected = json!({
+        "keys": ["Eb", "F#m"],
+        "bpm": { "min": 60, "max": 90 },
+        "time_signatures": ["6/8"],
+        "languages": ["zh-Hant"],
+        "themes": ["Caf\u{e9}"],
+        "score_types": ["chord", "lead"],
+    });
+    assert_eq!((status, options), (200, expected));
+}
+
 const PEOPLE: &str = "/api/v1/people";
 
 /// Calls `listPeople` and `createPerson` with each status they return.
@@ -1910,6 +1964,7 @@ async fn every_operation_conforms_to_the_contract() {
     links_a_music_work(&mut checker).await;
     lists_the_works_with_a_theme(&mut checker).await;
     searches(&mut checker).await;
+    filters_a_search(&mut checker).await;
     manages_people(&mut checker).await;
     lists_music_works(&mut checker).await;
 

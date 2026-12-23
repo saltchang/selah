@@ -8,7 +8,6 @@ import type {
   ScripturePassage,
   ScriptureReference,
 } from "@selah/core/domain/link";
-import { toSummary } from "./library";
 import { answered, done } from "./problem";
 
 const toReference = (
@@ -53,22 +52,6 @@ export const workLinkReader = (
       answered(
         client.GET("/api/v1/themes"),
         ({ items }: List<"Theme">) => items,
-      ),
-    worksWithTheme: (theme, cursor) =>
-      answered(
-        client.GET("/api/v1/music-works", {
-          params: {
-            query: { theme, ...(cursor === null ? {} : { cursor }) },
-          },
-        }),
-        ({
-          items,
-          next_cursor,
-        }: List<"MusicWorkItem"> &
-          Readonly<{ next_cursor: string | null }>) => ({
-          items: items.map(toSummary),
-          nextCursor: next_cursor,
-        }),
       ),
     themesOf: (workId) =>
       answered(

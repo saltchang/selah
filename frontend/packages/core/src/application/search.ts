@@ -1,6 +1,6 @@
 import type { Theme } from "../domain/link";
 import type { PersonSummary } from "../domain/person";
-import type { SearchHit } from "../domain/search";
+import type { FilterOptions, SearchHit, SearchQuery } from "../domain/search";
 import type { Page } from "./library";
 import type { Result } from "./result";
 
@@ -13,12 +13,15 @@ export interface SearchPage extends Page<SearchHit> {
 
 export interface SearchReader {
   readonly search: (
-    text: string,
+    query: SearchQuery,
     cursor: string | null,
   ) => Promise<Result<SearchPage>>;
+  /** The values that the versions and the works of the library have. */
+  readonly filters: () => Promise<Result<FilterOptions>>;
 }
 
 export const searchLibrary =
   (reader: SearchReader) =>
-  (text: string, cursor: string | null): Promise<Result<SearchPage>> =>
-    reader.search(text, cursor);
+  (query: SearchQuery, cursor: string | null): Promise<Result<SearchPage>> =>
+    // Only a text matches a person, a theme or lyrics, so without one a type would hide every work.
+    reader.search(query.text === "" ? { ...query, type: null } : query, cursor);

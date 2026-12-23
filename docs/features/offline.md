@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `offline.save`：作品列表的每件作品有「把「<標題>」存到裝置」按鈕。按下後，client 在一個 IndexedDB transaction 中存作品、它的每個版本與每個 PDF 樂譜檔，頁面寫出「已把「<標題>」存到裝置。」。
+- `offline.save`：作品列表的每件作品有「把「<標題>」存到裝置」按鈕。[搜尋](search.md)以主題篩選時，結果的每件作品也有這個按鈕。按下後，client 在一個 IndexedDB transaction 中存作品、它的每個版本與每個 PDF 樂譜檔，頁面寫出「已把「<標題>」存到裝置。」。
 - `offline.open`：作品列表上方的「已存到裝置」區塊只讀離線儲存。每件已存的作品有「「<標題>」已存的樂譜」按鈕，樂譜閱讀器從離線儲存讀樂譜檔，斷網時也能開啟。斷網時開啟已存作品的網址，[作品詳情](music-work-detail.md)顯示標題與版本，[版本詳情](version-detail.md)顯示版本的全部欄位，[純歌詞檢視](lyrics.md)顯示版本的歌詞。
 - `offline.app-shell`：Web client 在連線時開過一次後，斷網時重新載入仍顯示頁面。Service worker 不快取 `/api/` 與 `/health/` 的回應；頁面的導覽先走網路，斷網時才用快取的 `index.html`。
 - `offline.save-failed`：裝置無法儲存（如空間不足）時，頁面寫出「「<標題>」無法離線使用。」，離線儲存沒有這件作品。

@@ -1,5 +1,5 @@
 import { cleaned, isLine } from "./fields";
-import type { MusicWorkSummary } from "./library";
+import type { MusicWorkName } from "./library";
 import type { Version } from "./version";
 
 export interface PersonFields {
@@ -38,7 +38,7 @@ export interface Credit {
 /** What credits a person, seen from the person. */
 export interface PersonCredit {
   readonly role: CreditRole;
-  readonly work: Readonly<Pick<MusicWorkSummary, "id" | "title">>;
+  readonly work: MusicWorkName;
   /** Null when the work itself credits the person. */
   readonly version: Readonly<
     Pick<Version, "id" | "catalogNumber" | "kind" | "language">

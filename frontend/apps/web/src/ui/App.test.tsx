@@ -1,6 +1,9 @@
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
-import type { MusicWorkSummary } from "@selah/core/domain/library";
+import type {
+  MusicWorkName,
+  MusicWorkSummary,
+} from "@selah/core/domain/library";
 import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 import { activate } from "@selah/i18n";
 import {
@@ -82,6 +85,7 @@ const unauthenticated: ListMusicWorks = failing("unauthenticated");
 const writes: Omit<LibraryActions, "list"> = {
   get: failing("unexpected"),
   search: failing("unexpected"),
+  searchFilters: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
   version: {
@@ -894,7 +898,7 @@ const drawsPage: LibraryActions["scoreFiles"]["read"] = (_id, label) => {
 };
 
 test("saves a work to the device and reads its score file from the device", async () => {
-  const saved: MusicWorkSummary[] = [];
+  const saved: MusicWorkName[] = [];
   const offline: LibraryActions["offline"] = {
     save: (work) => {
       saved.push(work);

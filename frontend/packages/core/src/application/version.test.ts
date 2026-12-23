@@ -4,7 +4,7 @@ import type { VersionOfWork } from "../domain/version";
 import { getVersion, updateVersion } from "./version";
 
 const record: VersionOfWork = {
-  work: { id: "w1", title: "Amazing Grace", versionCount: 1, revision: 1 },
+  work: { id: "w1", title: "Amazing Grace" },
   version: {
     ...undescribedVersion,
     id: "v1",
