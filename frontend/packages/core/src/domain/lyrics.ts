@@ -19,7 +19,7 @@ export interface LyricSection {
   readonly text: string;
 }
 
-export const labelMaxCharacters = 20;
+const labelMaxCharacters = 20;
 export const maxSections = 50;
 const lyricsMaxCharacters = 10_000;
 

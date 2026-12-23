@@ -190,13 +190,13 @@ test("shows the lyrics that have the text in the language of the version, with t
     {
       search: finds({
         work,
-        versions: [{ ...version!, lyricsExcerpt: "…第一句歌輕輕地唱" }],
+        versions: [{ ...version!, lyricsExcerpt: "…第一句 歌輕輕地唱" }],
       }),
     },
-    `/search?q=${encodeURIComponent("第一句")}`,
+    `/search?q=${encodeURIComponent("第一句　歌")}`,
   );
 
-  const mark = await screen.findByText("第一句");
+  const mark = await screen.findByText("第一句 歌");
   expect(mark.className).toBe("selah-highlight");
   expect(mark.closest("[lang]")?.getAttribute("lang")).toBe("zh-Hant");
   expect(mark.closest("li")?.textContent).toContain("歌詞");

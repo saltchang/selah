@@ -84,7 +84,11 @@ function LanguageGroup({
                 <p className="flex flex-wrap items-baseline gap-2 text-fs-sm text-ink-soft">
                   <Badge tone="gold">{_(versionLabels.lyrics)}</Badge>
                   <span lang={language ?? undefined} className="wrap-anywhere">
-                    <Highlight text={version.lyricsExcerpt} match={text} />
+                    <Highlight
+                      text={version.lyricsExcerpt}
+                      // The excerpt has one space for each run of spaces.
+                      match={text.replace(/\s+/gu, " ")}
+                    />
                   </span>
                 </p>
               )}

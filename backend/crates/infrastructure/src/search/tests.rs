@@ -204,6 +204,27 @@ async fn lyrics_match_after_titles_and_numbers_with_an_excerpt(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_phrase_of_lyrics_matches_with_the_spaces_that_the_page_shows(pool: PgPool) {
+    insert(&pool, "Lyrics", None, &[1]).await;
+    for (lyrics, whole) in [
+        ("青石板路　慢慢走過", "青石板路 慢慢走過"),
+        ("paper boats  drifting", "paper boats drifting"),
+    ] {
+        sing(&pool, 1, &[lyrics]).await;
+        for text in [lyrics, whole] {
+            assert_eq!(excerpts(&pool, text).await, [(1, Some(whole.to_owned()))], "{text}");
+        }
+    }
+}
+
+#[sqlx::test]
+async fn finds_lyrics_by_the_start_of_a_word_that_is_longer_than_a_token(pool: PgPool) {
+    insert(&pool, "Lyrics", None, &[1]).await;
+    sing(&pool, 1, &["x".repeat(10_000).as_str()]).await;
+    assert_eq!(titles(&pool, &"x".repeat(200)).await, ["Lyrics"]);
+}
+
+#[sqlx::test]
 async fn an_excerpt_of_a_matching_title_shows_only_the_versions_whose_lyrics_match(pool: PgPool) {
     insert(&pool, "Grace", None, &[1, 2]).await;
     let text = format!("{}GRACE{}", "a ".repeat(40), " b".repeat(40));

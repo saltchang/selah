@@ -2765,7 +2765,7 @@
           "search"
         ],
         "summary": "Search the library",
-        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number or lyrics when the text contains `q` in any letter case. A line break in lyrics matches a space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches come after them, also when only a version credits the person. Those that match only in lyrics come last. The first page also has the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
+        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches come after them, also when only a version credits the person. Those that match only in lyrics come last. The first page also has the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
         "parameters": [
           {
             "name": "q",

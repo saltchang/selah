@@ -61,12 +61,7 @@ export interface TypedSection extends LyricSection {
 export const typedLyrics = (
   lyrics: readonly LyricSection[],
 ): readonly TypedSection[] =>
-  lyrics.map(({ kind, label, text }, index) => ({
-    id: `${index}`,
-    kind,
-    label,
-    text,
-  }));
+  lyrics.map((section, index) => ({ ...section, id: `${index}` }));
 
 const unusedId = (sections: readonly TypedSection[]): string =>
   `${Math.max(-1, ...sections.map(({ id }) => Number(id))) + 1}`;
