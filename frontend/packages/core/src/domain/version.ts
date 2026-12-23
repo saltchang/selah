@@ -1,5 +1,6 @@
 import { cleaned, isProse } from "./fields";
 import type { MusicWorkSummary } from "./library";
+import { areLyrics, cleanedSection, type LyricSection } from "./lyrics";
 import type { ScoreFile } from "./scoreFile";
 
 export const versionKinds = [
@@ -23,9 +24,17 @@ export interface VersionFields {
   readonly timeSignature: string | null;
   readonly bpm: number | null;
   readonly copyright: string | null;
+  /** The sections in their order. A version without lyrics has none. */
+  readonly lyrics: readonly LyricSection[];
 }
 
 export type VersionField = keyof VersionFields;
+
+/** What an editor typed: a text for each field, and the sections of the lyrics. */
+export type TypedVersion = Readonly<
+  Record<Exclude<VersionField, "lyrics">, string>
+> &
+  Readonly<Pick<VersionFields, "lyrics">>;
 
 export interface Version extends VersionFields {
   readonly id: string;
@@ -38,17 +47,6 @@ export interface VersionOfWork {
   readonly work: MusicWorkSummary;
   readonly version: Version;
 }
-
-/** What a server or an offline copy from before versions had these fields leaves out. */
-export const undescribedVersion = {
-  kind: "translation",
-  language: null,
-  key: null,
-  timeSignature: null,
-  bpm: null,
-  copyright: null,
-  revision: 1,
-} as const satisfies Partial<Version>;
 
 const maxCatalogNumber = 2_147_483_647;
 
@@ -69,7 +67,9 @@ const orBlank =
   (text: string): boolean =>
     text === "" || accepts(text);
 
-const accepts: Readonly<Record<VersionField, (text: string) => boolean>> = {
+const acceptsText: Readonly<
+  Record<Exclude<VersionField, "lyrics">, (text: string) => boolean>
+> = {
   catalogNumber: (text) => isWithin(text, 1, maxCatalogNumber),
   kind: (text) => versionKinds.some((kind) => kind === text),
   language: orBlank((text) =>
@@ -89,17 +89,21 @@ const fieldsInOrder: readonly VersionField[] = [
   "timeSignature",
   "bpm",
   "copyright",
+  "lyrics",
 ];
+
+const accepts = (typed: TypedVersion, field: VersionField): boolean =>
+  field === "lyrics"
+    ? areLyrics(typed.lyrics)
+    : acceptsText[field](cleaned(typed[field]));
 
 /** Checks what an editor typed by the rules of the server. A blank field besides the number and the kind becomes `null`. */
 export const parseVersionFields = (
-  typed: Readonly<Record<VersionField, string>>,
+  typed: TypedVersion,
 ):
   | { readonly ok: true; readonly value: VersionFields }
   | { readonly ok: false; readonly invalid: readonly VersionField[] } => {
-  const invalid = fieldsInOrder.filter(
-    (field) => !accepts[field](cleaned(typed[field])),
-  );
+  const invalid = fieldsInOrder.filter((field) => !accepts(typed, field));
   if (invalid.length > 0) return { ok: false, invalid };
   return {
     ok: true,
@@ -111,6 +115,7 @@ export const parseVersionFields = (
       timeSignature: cleaned(typed.timeSignature) || null,
       bpm: Number(cleaned(typed.bpm)) || null,
       copyright: cleaned(typed.copyright) || null,
+      lyrics: typed.lyrics.map(cleanedSection),
     },
   };
 };

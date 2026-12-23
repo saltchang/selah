@@ -9,7 +9,7 @@ import { creditsKey, personKey } from "./queries";
 import { RecordForm, type RecordFormProps } from "./RecordForm";
 import type { EditableRecord } from "./useRecordEdit";
 
-export const personEdit: EditableRecord<Person, Fields> = {
+export const personEdit: EditableRecord<Person, Fields, Fields> = {
   fieldsOf: ({ name }) => ({ name }),
   typedOf: ({ name }) => ({ name }),
   parse: parsePersonFields,
@@ -34,7 +34,7 @@ const messages = {
 export function PersonFields({
   isSaving,
   ...form
-}: RecordFormProps<Person, keyof Fields>) {
+}: RecordFormProps<Person, Fields>) {
   const { _ } = useLingui();
   return (
     <RecordForm {...form} stale={messages.stale}>

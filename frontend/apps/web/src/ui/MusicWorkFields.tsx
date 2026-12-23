@@ -12,7 +12,9 @@ import { musicWorkKey, musicWorksKey } from "./queries";
 import { invalidProse, RecordForm, type RecordFormProps } from "./RecordForm";
 import type { EditableRecord } from "./useRecordEdit";
 
-export const musicWorkEdit: EditableRecord<MusicWork, Fields> = {
+type Typed = Readonly<Record<MusicWorkField, string>>;
+
+export const musicWorkEdit: EditableRecord<MusicWork, Fields, Typed> = {
   fieldsOf: (work) => work,
   typedOf: (work) => ({
     title: work.title,
@@ -80,7 +82,7 @@ const fields: readonly Readonly<{
 export function MusicWorkFields({
   isSaving,
   ...form
-}: RecordFormProps<MusicWork, MusicWorkField>) {
+}: RecordFormProps<MusicWork, Typed>) {
   const { _ } = useLingui();
   return (
     <RecordForm {...form} stale={messages.stale}>

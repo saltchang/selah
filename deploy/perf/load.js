@@ -66,6 +66,13 @@ const reads = [
     p95: 300,
     p99: 600,
   },
+  // Half of the seeded versions have these lyrics, and no title or subtitle does.
+  {
+    name: "search-lyrics",
+    path: `/api/v1/search?q=${encodeURIComponent("唱")}`,
+    p95: 300,
+    p99: 600,
+  },
   {
     name: "score-file-first-byte",
     p95: 200,
@@ -298,6 +305,7 @@ export function updateOwnVersion({ cookie }) {
     time_signature: "3/4",
     bpm: 60 + (exec.scenario.iterationInTest % 60),
     copyright: background,
+    lyrics: [{ kind: "verse", label: "V1", text: background }],
   });
 }
 

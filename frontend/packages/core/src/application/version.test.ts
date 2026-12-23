@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { undescribedVersion, type VersionOfWork } from "../domain/version";
+import { undescribedVersion } from "../domain/undescribedVersion";
+import type { VersionOfWork } from "../domain/version";
 import { getVersion, updateVersion } from "./version";
 
 const record: VersionOfWork = {

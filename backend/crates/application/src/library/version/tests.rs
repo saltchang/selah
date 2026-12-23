@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use domain::library::{Bpm, CatalogNumber, FieldChange, VersionKind};
+use domain::library::{Bpm, CatalogNumber, FieldChange, Lyrics, VersionKind};
 use domain::shared::Role;
 use uuid::Uuid;
 
@@ -27,6 +27,7 @@ fn version() -> Version {
             time_signature: None,
             bpm: None,
             copyright: None,
+            lyrics: Lyrics::default(),
         },
         score_files: Vec::new(),
     }

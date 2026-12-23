@@ -124,6 +124,14 @@ export type RecordDetailProps = RecordPlace &
     form: Readonly<ReactElement> | null;
   }>;
 
+/** What a screen that only shows a record passes for its edit. */
+export const readOnly = {
+  canChange: false,
+  onEdit: null,
+  edit: { bar: undefined, isChanged: false, isSaving: false },
+  form: null,
+} as const satisfies Partial<RecordDetailProps>;
+
 /** The screen of one record, which an editor changes in the same place. */
 export function RecordDetail({
   title,

@@ -1,5 +1,6 @@
 import type { AppErrorKind } from "@selah/core/application/result";
-import { undescribedVersion, type Version } from "@selah/core/domain/version";
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
+import type { Version } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
 import {
   cleanup,

@@ -1,11 +1,8 @@
 import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import type { Role } from "@selah/core/domain/role";
-import {
-  undescribedVersion,
-  type Version,
-  type VersionOfWork,
-} from "@selah/core/domain/version";
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
+import type { Version, VersionOfWork } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
 import {
   cleanup,
@@ -51,6 +48,10 @@ const version: Version = {
   timeSignature: "3/4",
   bpm: 72,
   copyright: "© Sample\nUsed by permission.",
+  lyrics: [
+    { kind: "verse", label: "V1", text: "First line\n\nThird line" },
+    { kind: "chorus", label: "C", text: "Sing the sample" },
+  ],
   revision: 1,
   scoreFiles: [
     { id: "f1", scoreType: "staff", format: "pdf", size: 10 },
@@ -174,6 +175,7 @@ beforeAll(() =>
     import("./MusicWorkList"),
     import("./MusicWorkDetail"),
     import("./VersionDetail"),
+    import("./VersionLyrics"),
   ]),
 );
 beforeEach(() => {
@@ -224,6 +226,95 @@ test("says which fields a version does not have", async () => {
   ).toEqual(["9", "翻譯版本", "未填寫", "未填寫", "未填寫", "未填寫"]);
   expect(screen.getByText("還沒有版權聲明。")).toBeDefined();
   expect(screen.getByText("還沒有樂譜檔。")).toBeDefined();
+  expect(screen.getByText("還沒有歌詞。")).toBeDefined();
+  expect(screen.queryByRole("link", { name: "只看歌詞" })).toBeNull();
+});
+
+test("shows the sections of the lyrics in their order, in the language of the version", async () => {
+  await show();
+
+  const verse = await screen.findByRole("group", { name: "V1 · 主歌" });
+  const chorus = screen.getByRole("group", { name: "C · 副歌" });
+  expect(
+    verse.compareDocumentPosition(chorus) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(within(verse).getByText("Third line")).toBeDefined();
+  expect(verse.closest("[lang]")?.getAttribute("lang")).toBe("nan");
+  expect(
+    screen.getByRole("link", { name: "只看歌詞" }).getAttribute("href"),
+  ).toBe("/versions/v1/lyrics");
+});
+
+const lyricsPath = "/versions/v1/lyrics";
+
+test("shows only the lyrics, and jumps to a section by its label", async () => {
+  // jsdom has no scrollIntoView.
+  const scrollIntoView = vi.fn();
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  await show({}, lyricsPath);
+
+  await recordTitle("Work 1");
+  const chorus = screen.getByRole("group", { name: "C · 副歌" });
+  expect(chorus.closest("[lang]")?.getAttribute("lang")).toBe("nan");
+  expect(screen.getByText(/© Sample/).textContent).toBe(version.copyright);
+  expect(screen.queryByText("五線譜")).toBeNull();
+  expect(screen.queryByText("3/4")).toBeNull();
+  expect(screen.queryByRole("button", { name: "編輯" })).toBeNull();
+
+  const sections = within(screen.getByRole("navigation", { name: "段落" }));
+  fireEvent.click(sections.getByRole("link", { name: "C" }));
+  expect(scrollIntoView.mock.contexts).toEqual([chorus]);
+  expect(document.activeElement).toBe(chorus);
+
+  await press("返回");
+  await waitFor(() => expect(window.location.pathname).toBe("/versions/v1"));
+});
+
+test("opens the lyrics from the side panel in the side panel, with a way back to the version", async () => {
+  const panel = await openFromPanel();
+  fireEvent.click(await within(panel).findByRole("link", { name: "只看歌詞" }));
+  await screen.findByRole("navigation", { name: "段落" });
+  expect(window.location.pathname).toBe(lyricsPath);
+
+  fireEvent.click(screen.getByRole("link", { name: "編號 101" }));
+  await screen.findByText("閩南語");
+  expect(window.location.pathname).toBe("/versions/v1");
+  await press("關閉");
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+});
+
+test("shows on the lyrics' page that it loads, why it failed, and that there are none", async () => {
+  await show(reading(never), lyricsPath);
+  expect(await screen.findByText("正在載入版本…")).toBeDefined();
+  cleanup();
+
+  const answers = [
+    failing("unexpected"),
+    () => ok({ work, version: { ...version, lyrics: [] } }),
+  ];
+  await show(
+    reading(() => answers.shift()!()),
+    lyricsPath,
+  );
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "伺服器發生錯誤",
+  );
+  await press("再試一次");
+  expect(await screen.findByText("還沒有歌詞。")).toBeDefined();
+  expect(screen.queryByRole("navigation", { name: "段落" })).toBeNull();
+});
+
+test("shows the lyrics of a saved version offline", async () => {
+  goOffline();
+  await show(
+    {
+      ...reading(failing("unavailable")),
+      offline: { ...readable.offline, works: () => ok([{ work, versions }]) },
+    },
+    lyricsPath,
+  );
+
+  expect(await screen.findByText("Sing the sample")).toBeDefined();
 });
 
 test("opens a score file in the version", async () => {
@@ -399,6 +490,59 @@ test("saves each field and shows the new values", async () => {
     "未填寫",
   ]);
   expect(document.activeElement).toBe(await recordTitle("Work 1"));
+});
+
+const fieldsOf = (section: string) =>
+  within(screen.getByRole("group", { name: section }));
+
+test("adds, changes and deletes sections of the lyrics", async () => {
+  const update = vi.fn<LibraryActions["version"]["update"]>((_, change) =>
+    ok({ work, version: { ...version, ...change, revision: 2 } }),
+  );
+  await show(updating(update));
+
+  await press("編輯");
+  fireEvent.change(fieldsOf("C").getByLabelText(/^文字/), {
+    target: { value: "Sing another sample\n" },
+  });
+  await press("刪除 V1");
+  expect(document.activeElement).toBe(await button("新增段落"));
+  await press("新增段落");
+  const label = fieldsOf("段落 2").getByLabelText(/^標籤/);
+  await waitFor(() => expect(document.activeElement).toBe(label));
+  fireEvent.change(fieldsOf("段落 2").getByLabelText(/^文字/), {
+    target: { value: "The end" },
+  });
+  fireEvent.change(label, { target: { value: "B" } });
+  await press("主歌 段落類型");
+  fireEvent.click(await screen.findByRole("option", { name: "橋段" }));
+  await press("儲存");
+
+  expect(await screen.findByRole("group", { name: "B · 橋段" })).toBeDefined();
+  expect(update.mock.calls[0]?.[1]).toEqual({
+    lyrics: [
+      { kind: "chorus", label: "C", text: "Sing another sample" },
+      { kind: "bridge", label: "B", text: "The end" },
+    ],
+  });
+});
+
+test("shows an error beside a section without a label or a text", async () => {
+  const update = vi.fn(failing("unexpected"));
+  await show(updating(update));
+
+  await press("編輯");
+  await press("新增段落");
+  await press("儲存");
+
+  expect(
+    await screen.findByText("請輸入 1 到 20 個字元的標籤。"),
+  ).toBeDefined();
+  expect(screen.getByText(/^請輸入文字。/)).toBeDefined();
+  expect(document.activeElement).toBe(
+    fieldsOf("段落 3").getByLabelText(/^標籤/),
+  );
+  expect(update).not.toHaveBeenCalled();
 });
 
 test("keeps a language that the form does not list", async () => {

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { MusicWorkSummary } from "../domain/library";
-import { undescribedVersion, type Version } from "../domain/version";
+import { undescribedVersion } from "../domain/undescribedVersion";
+import type { Version } from "../domain/version";
 import type { OfflineStorage } from "./offline";
 import { saveMusicWork, savedVersions } from "./offline";
 import type { Result } from "./result";

@@ -131,6 +131,20 @@ const screens: readonly Screen[] = [
     },
   },
   {
+    name: "version-lyrics",
+    visitor: false,
+    open: async (page) => {
+      await (await firstWorkLink(page)).click();
+      const link = page
+        .getByRole("dialog", { name: "Music work 0001" })
+        .getByRole("link", { name: "編號 1", exact: true });
+      await page.goto(`${await link.getAttribute("href")}/lyrics`);
+      await expect(
+        page.getByRole("navigation", { name: "段落" }),
+      ).toBeVisible();
+    },
+  },
+  {
     name: "version-edit",
     visitor: false,
     open: async (page) => {

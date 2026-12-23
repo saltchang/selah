@@ -1,4 +1,4 @@
-use super::{FieldChange, LibraryError, Prose, Revision, ScoreFile};
+use super::{FieldChange, LibraryError, Lyrics, Prose, Revision, ScoreFile};
 use crate::shared::{MusicWorkId, VersionId};
 
 const BPMS: std::ops::RangeInclusive<u16> = 20..=400;
@@ -189,6 +189,7 @@ pub struct VersionDetails {
     pub time_signature: Option<TimeSignature>,
     pub bpm: Option<Bpm>,
     pub copyright: Option<Prose>,
+    pub lyrics: Lyrics,
 }
 
 /// A version of a music work with its score files.
@@ -201,7 +202,7 @@ pub struct Version {
     pub score_files: Vec<ScoreFile>,
 }
 
-/// A change of a version. A catalog number or a kind of `None` keeps the current one.
+/// A change of a version. A catalog number, a kind or lyrics of `None` keeps the current one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct VersionChange {
     pub catalog_number: Option<CatalogNumber>,
@@ -211,6 +212,7 @@ pub struct VersionChange {
     pub time_signature: FieldChange<TimeSignature>,
     pub bpm: FieldChange<Bpm>,
     pub copyright: FieldChange<Prose>,
+    pub lyrics: Option<Lyrics>,
 }
 
 impl VersionChange {
@@ -225,6 +227,7 @@ impl VersionChange {
             time_signature: self.time_signature.apply(current.time_signature),
             bpm: self.bpm.apply(current.bpm),
             copyright: self.copyright.apply(current.copyright),
+            lyrics: self.lyrics.unwrap_or(current.lyrics),
         }
     }
 }

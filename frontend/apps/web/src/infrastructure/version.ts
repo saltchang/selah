@@ -4,11 +4,11 @@ import type {
   VersionWriter,
 } from "@selah/core/application/version";
 import type { ScoreFile } from "@selah/core/domain/scoreFile";
-import {
-  undescribedVersion,
-  type Version,
-  type VersionFields,
-  type VersionOfWork,
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
+import type {
+  Version,
+  VersionFields,
+  VersionOfWork,
 } from "@selah/core/domain/version";
 import { toSummary } from "./library";
 import { answered } from "./problem";
@@ -26,7 +26,8 @@ export const toScoreFile = ({
 });
 
 type VersionItem = Readonly<
-  Omit<Schemas["Version"], "score_files"> & {
+  Omit<Schemas["Version"], "lyrics" | "score_files"> & {
+    lyrics: readonly Readonly<Schemas["LyricSection"]>[];
     score_files: readonly Readonly<Schemas["ScoreFileItem"]>[];
   }
 >;
@@ -41,6 +42,7 @@ export const toVersion = (item: VersionItem): Version => ({
   timeSignature: item.time_signature ?? null,
   bpm: item.bpm ?? null,
   copyright: item.copyright ?? null,
+  lyrics: item.lyrics ?? undescribedVersion.lyrics,
   revision: item.revision ?? undescribedVersion.revision,
   scoreFiles: item.score_files.map(toScoreFile),
 });
@@ -58,11 +60,13 @@ const toVersionOfWork = (
 const toChange = ({
   catalogNumber,
   timeSignature,
+  lyrics,
   ...change
 }: Readonly<Partial<VersionFields>>): Schemas["VersionChange"] => ({
   ...change,
   ...(catalogNumber === undefined ? {} : { catalog_number: catalogNumber }),
   ...(timeSignature === undefined ? {} : { time_signature: timeSignature }),
+  ...(lyrics === undefined ? {} : { lyrics: [...lyrics] }),
 });
 
 export const versionReader = (

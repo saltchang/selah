@@ -17,6 +17,16 @@ export const cleaned = (text: string): string =>
     .normalize("NFC")
     .trim();
 
+/** Whether two values, such as the lyrics before and after an edit, have the same content. */
+export const isSame = (left: unknown, right: unknown): boolean =>
+  left === right ||
+  (left instanceof Object &&
+    right instanceof Object &&
+    Object.keys(left).length === Object.keys(right).length &&
+    Object.entries(left).every(([name, content]: readonly [string, unknown]) =>
+      isSame(content, (right as Readonly<Record<string, unknown>>)[name]),
+    ));
+
 /** The fields of `value` that differ from the current ones. A server without the other fields still accepts the change. */
 export const changedFields = <Fields extends object>(
   current: Readonly<Fields>,
@@ -25,6 +35,6 @@ export const changedFields = <Fields extends object>(
   Object.fromEntries(
     Object.entries(value).filter(
       ([field, content]: readonly [string, unknown]) =>
-        content !== current[field as keyof Fields],
+        !isSame(content, current[field as keyof Fields]),
     ),
   ) as Partial<Fields>;

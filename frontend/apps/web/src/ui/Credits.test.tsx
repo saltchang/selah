@@ -2,7 +2,7 @@ import type { PersonGateway } from "@selah/core/application/person";
 import type { AppErrorKind } from "@selah/core/application/result";
 import type { Credit, PersonSummary } from "@selah/core/domain/person";
 import type { Role } from "@selah/core/domain/role";
-import { undescribedVersion } from "@selah/core/domain/version";
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 import { activate } from "@selah/i18n";
 import {
   act,

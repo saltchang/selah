@@ -13,6 +13,7 @@ const version = (catalogNumber: number, language: string | null) =>
     kind: "translation",
     language,
     key: null,
+    lyricsExcerpt: null,
   }) satisfies VersionHit;
 
 test("groups versions by language in the order of the first version of each", () => {

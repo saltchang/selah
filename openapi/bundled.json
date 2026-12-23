@@ -3664,7 +3664,7 @@
           "search"
         ],
         "summary": "Search the library",
-        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme or the Chinese or English name of a book in a scripture reference when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come last. The first page also has the themes and the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
+        "description": "Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come after them. Those that match only in lyrics come last. The first page also has the themes and the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.",
         "parameters": [
           {
             "name": "q",
@@ -4654,6 +4654,48 @@
         "minLength": 1,
         "maxLength": 10000
       },
+      "LyricSection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "label",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "description": "The part that the section has in the song.",
+            "type": "string",
+            "enum": [
+              "verse",
+              "chorus",
+              "bridge",
+              "tag",
+              "intro"
+            ]
+          },
+          "label": {
+            "description": "The short name of the section, such as `V1` or `C`.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "text": {
+            "description": "The words, as plain text with the rules of `background`.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          }
+        }
+      },
+      "Lyrics": {
+        "description": "The sections of the lyrics in their order. A version without lyrics has none. A change replaces all of them. The texts of the sections hold at most 10,000 characters together.",
+        "type": "array",
+        "maxItems": 50,
+        "items": {
+          "$ref": "#/components/schemas/LyricSection"
+        }
+      },
       "ScoreType": {
         "description": "The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).",
         "type": "string",
@@ -4708,6 +4750,7 @@
           "time_signature",
           "bpm",
           "copyright",
+          "lyrics",
           "revision",
           "score_files"
         ],
@@ -4736,6 +4779,9 @@
           },
           "copyright": {
             "$ref": "#/components/schemas/Copyright"
+          },
+          "lyrics": {
+            "$ref": "#/components/schemas/Lyrics"
           },
           "revision": {
             "description": "The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`.",
@@ -5106,6 +5152,7 @@
           "time_signature",
           "bpm",
           "copyright",
+          "lyrics",
           "revision",
           "music_work",
           "score_files"
@@ -5135,6 +5182,9 @@
           },
           "copyright": {
             "$ref": "#/components/schemas/Copyright"
+          },
+          "lyrics": {
+            "$ref": "#/components/schemas/Lyrics"
           },
           "revision": {
             "description": "The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`.",
@@ -5176,6 +5226,9 @@
           },
           "copyright": {
             "$ref": "#/components/schemas/Copyright"
+          },
+          "lyrics": {
+            "$ref": "#/components/schemas/Lyrics"
           }
         }
       },
@@ -5370,7 +5423,8 @@
           "catalog_number",
           "kind",
           "language",
-          "key"
+          "key",
+          "lyrics_excerpt"
         ],
         "properties": {
           "id": {
@@ -5388,6 +5442,13 @@
           },
           "key": {
             "$ref": "#/components/schemas/Key"
+          },
+          "lyrics_excerpt": {
+            "description": "The lyrics around the first match on one line, with `…` where the excerpt cuts them, or `null` when the lyrics do not match.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -5403,7 +5464,7 @@
             "$ref": "#/components/schemas/MusicWorkHit"
           },
           "versions": {
-            "description": "Every version of the music work when its title, its subtitle, a person that it credits, its theme or its scripture reference matches. Otherwise, the versions whose catalog number matches, or the versions that credit a person who matches.",
+            "description": "Every version of the music work when its title, its subtitle, a person that it credits, its theme or its scripture reference matches. Otherwise, the versions whose catalog number or lyrics match, and the versions that credit a person who matches.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VersionHit"

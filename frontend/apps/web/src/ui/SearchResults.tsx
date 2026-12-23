@@ -8,6 +8,7 @@ import {
   type SearchHit,
   type VersionHit,
 } from "@selah/core/domain/search";
+import { Badge } from "@selah/ui/Badge";
 import { Button } from "@selah/ui/Button";
 import { Card } from "@selah/ui/Card";
 import {
@@ -30,7 +31,7 @@ import { inPanel } from "./recordLink";
 import { SearchForm } from "./SearchForm";
 import { ThemeLink } from "./Themes";
 import { VersionRow } from "./VersionList";
-import { languageName } from "./versionLabels";
+import { languageName, versionLabels } from "./versionLabels";
 
 const messages = {
   title: /*i18n*/ { id: "search.title", message: "Search" },
@@ -47,7 +48,7 @@ const messages = {
   emptyHint: /*i18n*/ {
     id: "search.emptyHint",
     message:
-      "Try other words of the title, a number, a name, a theme or a book of the Bible.",
+      "Try other words of the title or the lyrics, a number, a name, a theme or a book of the Bible.",
   },
   people: /*i18n*/ { id: "search.people", message: "People" },
   noLanguage: /*i18n*/ {
@@ -82,7 +83,20 @@ function LanguageGroup({
               // The header above names the language.
               version={{ ...version, language: null }}
               link={inPanel(1, { q: text })}
-            />
+            >
+              {version.lyricsExcerpt === null ? null : (
+                <p className="flex flex-wrap items-baseline gap-2 text-fs-sm text-ink-soft">
+                  <Badge tone="gold">{_(versionLabels.lyrics)}</Badge>
+                  <span lang={language ?? undefined} className="wrap-anywhere">
+                    <Highlight
+                      text={version.lyricsExcerpt}
+                      // The excerpt has one space for each run of spaces.
+                      match={text.replace(/\s+/gu, " ")}
+                    />
+                  </span>
+                </p>
+              )}
+            </VersionRow>
           ))}
         </ul>
       </DisclosurePanel>

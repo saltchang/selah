@@ -41,6 +41,7 @@ pub struct VersionHitItem {
     kind: String,
     language: Option<String>,
     key: Option<String>,
+    lyrics_excerpt: Option<String>,
 }
 
 impl From<SearchHit> for SearchItem {
@@ -73,6 +74,7 @@ impl From<VersionHit> for VersionHitItem {
             kind: version.kind,
             language: version.language,
             key: version.key,
+            lyrics_excerpt: version.lyrics_excerpt,
         }
     }
 }

@@ -241,10 +241,11 @@ erDiagram
 | 詮釋說明 | `interpretation` | 說明作品要表達的內容的純文字，可以有多個段落，最多 10,000 個字元。 |
 | 版本 | `Version` | 作品的一個具體形式：翻譯、編曲或錄音。selah-design 稱為 _Music Version_。文件中單獨寫「版本」時都指這個概念；selah 的一次發行稱為發行版，其他的版本都帶修飾語，如 API 主版本、主要版本、版本號。 |
 | 版本類型 | `VersionKind` | `translation`（翻譯版本）、`arrangement`（編曲版本）或 `recording`（錄音版本）。 |
-| 歌詞 | `Lyrics` | 一個版本依序排列的段落。 |
+| 歌詞 | `Lyrics` | 一個版本依序排列的段落，最多 50 個，文字合計最多 10,000 個字元。 |
 | 編號 | `CatalogNumber` | 版本在教會內唯一的正整數，對應紙本譜集中的一份樂譜。 |
 | 紙本譜集 | （無） | 教會依編號排列的紙本樂譜。 |
-| 段落 | `LyricSection` | 歌詞的一部分，如主歌或副歌，有標籤與文字。 |
+| 段落 | `LyricSection` | 歌詞的一部分，有段落類型、標籤與文字。標籤最多 20 個字元。 |
+| 段落類型 | `SectionKind` | `verse`（主歌）、`chorus`（副歌）、`bridge`（橋段）、`tag`（尾句）或 `intro`（前奏）。 |
 | 樂譜檔 | `ScoreFile` | 一個版本的一種譜種、一種樂譜格式的檔案。 |
 | 樂譜格式 | `ScoreFormat` | `pdf`、`musicxml`（未壓縮的 `.musicxml` 或壓縮的 `.mxl`）或 `midi`。 |
 | 譜種 | `ScoreType` | `staff`（五線譜）、`numbered`（簡譜）、`chord`（和弦譜）或 `lead`（主領譜）。純歌詞不是譜種。 |

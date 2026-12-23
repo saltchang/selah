@@ -6,8 +6,8 @@ use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use domain::library::{
-    Bpm, CatalogNumber, FieldChange, Language, LibraryError, MusicWorkSummary, MusicalKey, Prose, TimeSignature,
-    Version, VersionChange, VersionKind,
+    Bpm, CatalogNumber, FieldChange, Language, LibraryError, LyricSection, Lyrics, MusicWorkSummary, MusicalKey, Prose,
+    SectionKind, SectionLabel, TimeSignature, Version, VersionChange, VersionKind,
 };
 use domain::shared::{Actor, MusicWorkId, VersionId};
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,7 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::json::JsonBody;
 use crate::library::{MusicWorkItem, field_change, if_match, parsed, required, with_etag};
-use crate::problem::Problem;
+use crate::problem::{FieldError, Problem};
 use crate::request::nfc;
 use crate::score_file::{ScoreFileItem, uuid};
 
@@ -35,8 +35,18 @@ pub struct VersionItem {
     time_signature: Option<String>,
     bpm: Option<u16>,
     copyright: Option<String>,
+    lyrics: Vec<SectionItem>,
     revision: u32,
     score_files: Vec<ScoreFileItem>,
+}
+
+/// A section of the lyrics, in a response and in the JSON Merge Patch.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SectionItem {
+    kind: String,
+    label: String,
+    text: String,
 }
 
 #[derive(Serialize)]
@@ -64,6 +74,18 @@ pub struct VersionPatch {
     bpm: FieldChange<i64>,
     #[serde(deserialize_with = "field_change")]
     copyright: FieldChange<String>,
+    #[serde(deserialize_with = "field_change")]
+    lyrics: FieldChange<Vec<SectionItem>>,
+}
+
+impl From<&LyricSection> for SectionItem {
+    fn from(section: &LyricSection) -> Self {
+        Self {
+            kind: section.kind.as_str().to_owned(),
+            label: section.label.as_str().to_owned(),
+            text: section.text.as_str().to_owned(),
+        }
+    }
 }
 
 impl From<Version> for VersionItem {
@@ -78,6 +100,7 @@ impl From<Version> for VersionItem {
             time_signature: details.time_signature.map(|signature| signature.to_string()),
             bpm: details.bpm.map(Bpm::get),
             copyright: details.copyright.map(|text| text.as_str().to_owned()),
+            lyrics: details.lyrics.sections().iter().map(SectionItem::from).collect(),
             revision: version.revision.0,
             score_files: version.score_files.into_iter().map(ScoreFileItem::from).collect(),
         }
@@ -131,6 +154,34 @@ fn record((version, work): (Version, MusicWorkSummary)) -> impl IntoResponse {
     )
 }
 
+/// The new lyrics. Each invalid field of a section adds an error at its own pointer.
+fn lyrics_change(field: FieldChange<Vec<SectionItem>>, errors: &mut Vec<FieldError>) -> Option<Lyrics> {
+    let items = required(field, "/lyrics", errors)?;
+    let sections: Vec<_> = items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| section(index, item, errors))
+        .collect();
+    let sections = sections.into_iter().collect::<Option<_>>()?;
+    Lyrics::new(sections)
+        .map_err(|_| errors.push(FieldError::invalid("/lyrics")))
+        .ok()
+}
+
+fn section(index: usize, item: &SectionItem, errors: &mut Vec<FieldError>) -> Option<LyricSection> {
+    let mut invalid = |name| errors.push(FieldError::invalid(&format!("/lyrics/{index}/{name}")));
+    let kind = SectionKind::parse(&item.kind).map_err(|_| invalid("kind")).ok();
+    let label = SectionLabel::parse(&nfc(&item.label))
+        .map_err(|_| invalid("label"))
+        .ok();
+    let text = Prose::parse(&nfc(&item.text)).map_err(|_| invalid("text")).ok();
+    Some(LyricSection {
+        kind: kind?,
+        label: label?,
+        text: text?,
+    })
+}
+
 /// The change that the patch asks for, or a problem that names each invalid field.
 fn version_change(body: VersionPatch) -> Result<VersionChange, Problem> {
     let mut errors = Vec::new();
@@ -150,6 +201,7 @@ fn version_change(body: VersionPatch) -> Result<VersionChange, Problem> {
         copyright: parsed(body.copyright, "/copyright", &mut errors, |text| {
             Prose::parse(&nfc(&text))
         }),
+        lyrics: lyrics_change(body.lyrics, &mut errors),
     };
     if errors.is_empty() {
         Ok(change)

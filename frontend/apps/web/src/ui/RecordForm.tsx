@@ -5,7 +5,7 @@ import { Button } from "@selah/ui/Button";
 import { Form } from "@selah/ui/Form";
 import { useEffect, useRef, type ReactElement } from "react";
 import { errors, type Message } from "./errors";
-import { withTyped, type Draft } from "./recordDraft";
+import { withTyped, type Draft, type FieldOf } from "./recordDraft";
 
 const messages = {
   reload: /*i18n*/ {
@@ -40,36 +40,39 @@ function Failure({
 }
 
 /** What a form needs to edit the draft of a record. */
-export type RecordFormProps<Kept, Field extends string> = Readonly<{
-  draft: Draft<Kept, Field>;
+export type RecordFormProps<Kept, Typed extends object> = Readonly<{
+  draft: Draft<Kept, Typed>;
   /** Locks the fields, so the save holds everything that the member typed. */
   isSaving: boolean;
-  onChange: (change: (draft: Draft<Kept, Field>) => Draft<Kept, Field>) => void;
+  onChange: (change: (draft: Draft<Kept, Typed>) => Draft<Kept, Typed>) => void;
   onReload: () => void;
 }>;
 
 /** The value of one field, and why it was refused. */
-export interface FieldState {
+export interface FieldState<Value = string> {
   readonly name: string;
-  readonly value: string;
+  readonly value: Value;
   readonly isInvalid: boolean;
   readonly errorMessage: string;
-  readonly onChange: (value: string) => void;
+  readonly onChange: (value: Value) => void;
 }
 
 /** The form of a record's fields, which `children` draws. The screen saves the draft. */
-export function RecordForm<Kept, Field extends string>({
+export function RecordForm<Kept, Typed extends object>({
   draft,
   onChange,
   onReload,
   stale,
   children,
-}: Omit<RecordFormProps<Kept, Field>, "isSaving"> &
+}: Omit<RecordFormProps<Kept, Typed>, "isSaving"> &
   Readonly<{
     /** What happened when someone else changed the record first. */
     stale: Message;
     children: (
-      field: (name: Field, invalid: Message) => FieldState,
+      field: <Field extends FieldOf<Typed>>(
+        name: Field,
+        invalid: Message,
+      ) => FieldState<Typed[Field]>,
     ) => Readonly<ReactElement>;
   }>) {
   const { _ } = useLingui();
@@ -84,7 +87,10 @@ export function RecordForm<Kept, Field extends string>({
   useEffect(() => {
     reason.current?.focus();
   }, [failure]);
-  const field = (name: Field, invalid: Message): FieldState => {
+  const field = <Field extends FieldOf<Typed>>(
+    name: Field,
+    invalid: Message,
+  ): FieldState<Typed[Field]> => {
     const why = refused[name];
     return {
       name,

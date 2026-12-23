@@ -1115,7 +1115,7 @@ export interface paths {
         };
         /**
          * Search the library
-         * @description Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme or the Chinese or English name of a book in a scripture reference when the text contains `q` in any letter case. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come last. The first page also has the themes and the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.
+         * @description Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come after them. Those that match only in lyrics come last. The first page also has the themes and the people whose name matches. To read the next page, send the same `q` and the page's `next_cursor` as `cursor`.
          */
         get: operations["search"];
         put?: never;
@@ -1383,6 +1383,19 @@ export interface components {
         Bpm: number | null;
         /** @description The copyright notice, as plain text with the rules of `background`, or `null` without one. */
         Copyright: string | null;
+        LyricSection: {
+            /**
+             * @description The part that the section has in the song.
+             * @enum {string}
+             */
+            kind: "verse" | "chorus" | "bridge" | "tag" | "intro";
+            /** @description The short name of the section, such as `V1` or `C`. */
+            label: string;
+            /** @description The words, as plain text with the rules of `background`. */
+            text: string;
+        };
+        /** @description The sections of the lyrics in their order. A version without lyrics has none. A change replaces all of them. The texts of the sections hold at most 10,000 characters together. */
+        Lyrics: components["schemas"]["LyricSection"][];
         /**
          * @description The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).
          * @enum {string}
@@ -1410,6 +1423,7 @@ export interface components {
             time_signature: components["schemas"]["TimeSignature"];
             bpm: components["schemas"]["Bpm"];
             copyright: components["schemas"]["Copyright"];
+            lyrics: components["schemas"]["Lyrics"];
             /** @description The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`. */
             revision: number;
             score_files: components["schemas"]["ScoreFileItem"][];
@@ -1502,6 +1516,7 @@ export interface components {
             time_signature: components["schemas"]["TimeSignature"];
             bpm: components["schemas"]["Bpm"];
             copyright: components["schemas"]["Copyright"];
+            lyrics: components["schemas"]["Lyrics"];
             /** @description The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`. */
             revision: number;
             music_work: components["schemas"]["MusicWorkItem"];
@@ -1515,6 +1530,7 @@ export interface components {
             time_signature?: components["schemas"]["TimeSignature"];
             bpm?: components["schemas"]["Bpm"];
             copyright?: components["schemas"]["Copyright"];
+            lyrics?: components["schemas"]["Lyrics"];
         };
         /**
          * @description What a person did for a version.
@@ -1573,10 +1589,12 @@ export interface components {
             kind: components["schemas"]["VersionKind"];
             language: components["schemas"]["Language"];
             key: components["schemas"]["Key"];
+            /** @description The lyrics around the first match on one line, with `…` where the excerpt cuts them, or `null` when the lyrics do not match. */
+            lyrics_excerpt: string | null;
         };
         SearchHit: {
             music_work: components["schemas"]["MusicWorkHit"];
-            /** @description Every version of the music work when its title, its subtitle, a person that it credits, its theme or its scripture reference matches. Otherwise, the versions whose catalog number matches, or the versions that credit a person who matches. */
+            /** @description Every version of the music work when its title, its subtitle, a person that it credits, its theme or its scripture reference matches. Otherwise, the versions whose catalog number or lyrics match, and the versions that credit a person who matches. */
             versions: components["schemas"]["VersionHit"][];
         };
         SearchPage: {

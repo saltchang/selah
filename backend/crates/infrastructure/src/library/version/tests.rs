@@ -50,6 +50,15 @@ fn empty(number: i64) -> VersionDetails {
         time_signature: None,
         bpm: None,
         copyright: None,
+        lyrics: Lyrics::default(),
+    }
+}
+
+fn section(label: &str, text: &str) -> LyricSection {
+    LyricSection {
+        kind: SectionKind::Verse,
+        label: SectionLabel::parse(label).unwrap(),
+        text: Prose::parse(text).unwrap(),
     }
 }
 
@@ -61,6 +70,7 @@ fn full(number: i64) -> VersionDetails {
         time_signature: TimeSignature::parse("6/8").ok(),
         bpm: Bpm::new(72).ok(),
         copyright: Prose::parse("© 2026").ok(),
+        lyrics: Lyrics::new(vec![section("V1", "清晨的光\n照進小窗"), section("C", "再唱一次")]).unwrap(),
         ..empty(number)
     }
 }

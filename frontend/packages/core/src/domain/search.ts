@@ -2,7 +2,10 @@ import type { MusicWork } from "./library";
 import type { Version } from "./version";
 
 export type VersionHit = Readonly<
-  Pick<Version, "id" | "catalogNumber" | "kind" | "language" | "key">
+  Pick<Version, "id" | "catalogNumber" | "kind" | "language" | "key"> & {
+    /** The lyrics around the first match, or `null` when the lyrics do not have the text. */
+    lyricsExcerpt: string | null;
+  }
 >;
 
 /** A music work that a search found, with the versions to show under it. */
@@ -19,7 +22,7 @@ export const isSearchable = (text: string): boolean =>
 
 /**
  * How many of the first hits match by a title, a subtitle or a number. After them, the server lists the hits
- * that match only by a credited person, a theme or a book.
+ * that match only by a credited person, a theme, a book or the lyrics.
  */
 export const countNamed = (
   hits: readonly SearchHit[],

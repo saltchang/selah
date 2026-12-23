@@ -5,6 +5,9 @@ import { choose } from "./fields";
 import { clearMail, invitationLinkMailedTo, latestMailTo } from "./mailpit";
 import { invitationPath } from "./membership";
 
+// Axe measures the contrast of a dialog that fades out as too low.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 // Each run uses new emails, because an email that joined cannot be invited again.
 const run = Date.now();
 const emailOf = (name: string) => `e2e-${name}-${run}@selah.test`;
