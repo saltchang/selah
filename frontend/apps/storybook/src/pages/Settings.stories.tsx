@@ -221,11 +221,11 @@ export const NarrowPasskeys: Story = {
     },
   },
   play: async () => {
-    const [button] = await screen.findAllByRole("button", {
+    const button = await screen.findByRole("button", {
       name: /^(?:移除|Remove)$/u,
     });
     const label = document.createRange();
-    if (button) label.selectNodeContents(button);
+    label.selectNodeContents(button);
     await expect(label.getClientRects()).toHaveLength(1);
   },
 };

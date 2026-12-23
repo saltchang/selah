@@ -29,7 +29,6 @@ Preconditions:
 - verify-selah 的 Launch 以 `MAILPIT_BIN` 啟動了 Mailpit。
 - Playwright 的 Chromium 已安裝。
 - [README](README.md#所有-scenario-需要的狀態) 的登入的測試成員已建立，cookie 存在 `$STATE/cookie`。它是管理者。
-- `SELAH_PSQL` 是以 superuser 連到 Launch 的 PostgreSQL 的 `psql` 指令，見 [offline.md](offline.md#driving-it-with-verify-selah)。
 
 Scenario：
 
@@ -47,7 +46,6 @@ Scenario：
 ## Gotchas
 
 - 沒有以 `MAILPIT_BIN` 啟動時，`membership.spec.ts` 等不到邀請信而失敗，原因不在 feature。
-- 沒有設定 `SELAH_PSQL` 時，測試以 `deploy/compose.yaml` 的 PostgreSQL 執行 SQL；verify-selah 的 Launch 沒有那個 container，測試失敗，原因不在 feature。
 - 每個 client IP 的次數存在 `selah serve` 的記憶體。所有 scenario 從 `127.0.0.1` 送出，所以 1 分鐘內重跑 `membership.spec.ts` 數次時，接受邀請頁可能顯示次數過多的錯誤，原因不在 feature。
 - 寄信工作第一次失敗後 30 秒才重試。Mailpit 停止超過 30 秒時，下一次重試的間隔是 60 秒，「SMTP 服務失敗」等待 40 秒後還沒有信。
 - E2E 以 `UPDATE invitation` 建立逾期與沒有寄出的狀態，所以 `membership.spec.ts` 通過不代表寄信失敗的處理正確。「SMTP 服務失敗」檢查它。

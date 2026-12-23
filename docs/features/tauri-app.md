@@ -31,7 +31,7 @@ Preconditions:
 
 Scenario：
 
-- **Web client 交出 App 授權碼，App 登出後舊的 token 失效，web 的 token 不能當 bearer token**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e e2e/app-sign-in.spec.ts`。5 個測試都通過：沒有登入的瀏覽器開啟 `/app-sign-in` 時先看到登入頁，以密碼登入後只按一次「允許 App 登入」就得到連結；登入工作階段已被撤銷、仍有 session cookie 的瀏覽器也一樣；「允許 App 登入」後的「開啟 selah App」連結以 `selah:` 開頭並帶回 `state`；以 code 與 verifier 呼叫 `POST /api/v1/app-sessions` 回 `201`；以它的 token 讀 `GET /api/v1/music-works` 回 `200` 與 `Selah-Version`；以這個 token 呼叫 `DELETE /api/v1/session` 回 `204`，之後以它讀 `GET /api/v1/music-works` 回 `401`，同一個瀏覽器的 web 登入工作階段仍回 `200`；以 web 登入工作階段的 token 當 bearer token 回 `401`。
+- **Web client 交出 App 授權碼，App 登出後舊的 token 失效，web 的 token 不能當 bearer token**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e e2e/app-sign-in.spec.ts`。5 個測試都通過：沒有登入的瀏覽器開啟 `/app-sign-in` 時先看到登入頁，以密碼登入後只按一次「允許 App 登入」就得到連結；登入工作階段已被撤銷、仍有 session cookie 的瀏覽器也一樣；「允許 App 登入」後的「開啟 selah App」連結以 `selah:` 開頭並帶回 `state`；以 code 與 verifier 呼叫 `POST /api/v1/app-sessions` 回 `201`；以它的 token 讀 `GET /api/v1/music-works` 回 `200` 與 `Selah-Version`；以這個 token 呼叫 `DELETE /api/v1/session` 回 `204`，之後以它讀 `GET /api/v1/music-works` 回 `401`，同一個瀏覽器的 web 登入工作階段仍回 `200`；以 web 登入工作階段的 token 當 bearer token 回 `401`。
 - **在 Linux 桌面，App 的程序結束後完成登入，再登出**：執行下列指令。`tauri-app.spec.ts` 的測試通過：App 開啟登入頁後，測試結束 App 的程序；啟用 TOTP 的成員以密碼與 TOTP 碼登入並允許後，deep link 交給重新啟動的 App，App 的列表有 50 筆；開啟第一件作品後，side panel 列出它的 4 個版本；開啟第一個版本後，side panel 顯示它的編號與版本類型；成員關閉 side panel，管理者按下「後台」後，App 顯示成員與邀請的表格；App 開啟人物頁後，頁面列出人物署名的作品；App 開啟該作品並按「編輯署名」後，畫面有人物的欄位；App 開啟接受邀請頁後，頁面顯示受邀的 email；成員按下「登出」後，App 顯示登入畫面；再重新啟動 App，App 仍顯示登入畫面。
 
   ```sh
@@ -67,6 +67,7 @@ Scenario：
 
 - 沒有 X 顯示或 D-Bus session 時，App 無法啟動，Linux 的 scenario 失敗，原因不在 feature。`xvfb-run` 與 `dbus-run-session` 提供兩者。
 - Secret Service 沒有解鎖時，App 存不了 token，Linux 的 scenario 停在登入，原因不在 feature。
+- `XDG_CONFIG_HOME` 的資料夾已有 App 記住的 server 網址時，App 不顯示「連線到教會的 selah」，`tauri-app.spec.ts` 因此逾時，原因不在 feature。
 - App 以 `xdg-open` 開啟登入頁。`$STATE/bin` 不在 `PATH` 的最前面時，系統的 `xdg-open` 開啟真的瀏覽器，`opened.txt` 沒有網址，Linux 的 scenario 失敗。`xdg-open` 在有 X 顯示時先用桌面預設的瀏覽器，不讀 `BROWSER`。
 - 在 Linux 桌面的 scenario，`SELAH_APP_SERVER` 與 `SELAH_URL` 的 host 不同。兩者相同時，瀏覽器已有登入工作階段，不顯示登入頁，測試因此逾時。
 - App 不信任 Caddy 的 certificate authority，所以 `SELAH_APP_SERVER` 指向 selah 的 HTTP port，不經過 Caddy。

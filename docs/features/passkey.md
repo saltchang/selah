@@ -26,7 +26,6 @@ Preconditions:
 - `target/release/selah` 與 `frontend/apps/web/dist/` 是這個 commit 的建置。
 - verify-selah 的 Launch 以 `MAILPIT_BIN` 啟動了 Mailpit。
 - Playwright 的 Chromium 已安裝。
-- `SELAH_PSQL` 是以 superuser 連到 Launch 的 PostgreSQL 的 `psql` 指令，見 [offline.md](offline.md#driving-it-with-verify-selah)。
 
 Scenario：
 
@@ -45,7 +44,6 @@ Scenario：
 
 - Playwright 只在 Chromium 提供虛擬的 authenticator。
 - 在 `http://127.0.0.1:18080` 開啟 web client 時，瀏覽器拒絕 passkey 的操作，因為 passkey 屬於 `localhost`。頁面寫 `Passkey 只能在維運者為 selah 設定的網址使用。請以該網址開啟 selah。`。
-- `XDG_CONFIG_HOME` 的資料夾已有 App 記住的 server 網址時，App 不顯示「連線到教會的 selah」，`tauri-app.spec.ts` 因此逾時，原因不在 feature。
 - 每個 client IP 每分鐘最多開始 20 次 passkey 登入。在 1 分鐘內重跑多次 `passkey.spec.ts` 時，登入可能回 `429`，原因不在 feature。
 - 登錄與登入的 challenge 在 5 分鐘後失效。超過 5 分鐘才完成裝置的驗證時，server 拒絕回應。
 - 成員有密碼、部署有 SMTP 設定，或成員已連結 Google 帳號時，server 允許移除最後一個 passkey。

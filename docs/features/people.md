@@ -28,7 +28,6 @@ Preconditions:
 - `target/release/selah` 與 `frontend/apps/web/dist/` 是這個 commit 的建置。
 - 資料庫有 `deploy/seed.sql` 的作品與人物。
 - Playwright 的 Chromium 已安裝。
-- `SELAH_PSQL` 是以 superuser 連到 Launch 的 PostgreSQL 的 `psql` 指令，見 [offline.md](offline.md#driving-it-with-verify-selah)。
 - [README](README.md#所有-scenario-需要的狀態) 的登入的測試成員已建立，cookie 存在 `$STATE/cookie`。
 - `$PG_BIN/psql` 可以以 `postgres` 連到 port `15432` 的資料庫。
 

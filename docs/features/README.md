@@ -52,4 +52,5 @@
 - 在 worktree 的根目錄執行指令。
 - `$STATE`、`$PG_BIN` 與 `$EVIDENCE` 的意思與 verify-selah skill 相同。
 - `pnpm e2e` 需要 `SELAH_CREATE_ADMIN="$STATE/create-admin"` 與 `SELAH_MAILPIT_URL=http://127.0.0.1:18025`。E2E 以它建立 `e2e@selah.test`、`e2e-identity@selah.test` 與 `e2e-google@selah.test` 三位管理者，並把前者的登入工作階段存在 `frontend/apps/web/test-results/member-session.json`。
+- 直接修改資料庫的 E2E 測試需要 `SELAH_PSQL`。它是以 superuser 連到 Launch 的 PostgreSQL 的 `psql` 指令，例如 `"$PG_BIN/psql --quiet --set ON_ERROR_STOP=1 --host 127.0.0.1 --port 15432 --username postgres --dbname selah"`。沒有設定它時，測試以 `deploy/compose.yaml` 的 PostgreSQL 執行 SQL。verify-selah 的 Launch 沒有那個 container，所以測試失敗，原因不在 feature。
 - 改變狀態的 scenario（停止 PostgreSQL、送出終止訊號）放在最後執行，或在執行後重新 Launch。
