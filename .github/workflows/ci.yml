@@ -206,19 +206,20 @@ jobs:
           BASE_REF: origin/${{ github.base_ref || 'main' }}
         run: openapi/breaking.sh "$BASE_REF"
 
-  # Takes the screenshots of the merge-base for ui-check, so each of the two jobs ends within its limit of 10 minutes
-  # when the PR affects every story.
-  ui-base:
+  # Compares a third of the stories of the PR head with those of the merge-base, so each job ends within its limit of
+  # 10 minutes when the PR affects every story. ui-check merges the results:
+  # docs/architecture/conventions/git.md#ci-的檢查
+  ui-compare:
     needs: quick-check
     if: needs.quick-check.outputs.ui == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       options: --ipc=host
-    outputs:
-      sha: ${{ steps.base.outputs.sha }}
-      prefix: ${{ steps.base.outputs.prefix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -233,35 +234,43 @@ jobs:
         id: base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SHARD_INDEX: ${{ matrix.shard }}
           SCRIPTS: ${{ hashFiles('frontend/apps/storybook/playwright.config.ts', 'frontend/apps/storybook/visual/**', 'frontend/apps/storybook/scripts/screens.ts', 'frontend/apps/storybook/scripts/story.ts', 'frontend/apps/storybook/scripts/visual.ts') }}
         run: |
           sha=$(git merge-base "$BASE_SHA" HEAD)
-          # Two different digests make this step fail, so ui-base and ui-check always use the same image.
+          # Two different digests make this step fail, so ui-compare and ui-check always use the same image.
           image=$(sed -n 's|^ *image: mcr\.microsoft\.com/playwright:.*@sha256:\([0-9a-f]*\)$|\1|p' .github/workflows/ci.yml | sort -u)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "prefix=ui-base-$sha-$image-$SCRIPTS" >> "$GITHUB_OUTPUT"
+          echo "prefix=ui-base-$sha-$image-$SCRIPTS-$SHARD_INDEX" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: frontend/apps/storybook/test-results/base
           key: ${{ steps.base.outputs.prefix }}
           restore-keys: ${{ steps.base.outputs.prefix }}-
-      - name: Take the screenshots of the merge-base that the cache lacks
+      - name: Compare the stories that the PR affects with the merge-base
         id: visual
         env:
           MERGE_BASE: ${{ steps.base.outputs.sha }}
           CACHE_PREFIX: ${{ steps.base.outputs.prefix }}
-        run: pnpm --filter storybook visual --base-only
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: pnpm --filter storybook visual compare
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.visual.outputs.cache-key != ''
         with:
           path: frontend/apps/storybook/test-results/base
           key: ${{ steps.visual.outputs.cache-key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-part-${{ matrix.shard }}
+          path: frontend/apps/storybook/test-results/parts
+          retention-days: 7
 
-  # Compares the stories of the PR head with those of the merge-base in one Playwright container:
+  # Merges the results of ui-compare, and tests the Storybook of the PR head:
   # docs/architecture/conventions/git.md#ci-的檢查
   ui-check:
-    needs: [quick-check, ui-base]
-    # A skipped required check counts as passed, so it also runs when ui-base failed, and takes those screenshots itself.
+    needs: [quick-check, ui-compare]
+    # A skipped required check counts as passed, so it also runs when ui-compare failed, and then fails.
     if: ${{ !cancelled() && needs.quick-check.result == 'success' && needs.quick-check.outputs.ui == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -272,23 +281,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The PR head, not the merge commit; the merge-base is the other side of the comparison.
+          # The PR head, not the merge commit, as in ui-compare.
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
       # The container runs as root, and git refuses a repo that another user owns.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: $/.github/actions/pnpm-install # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: frontend/apps/storybook/test-results/base
-          key: ${{ needs.ui-base.outputs.prefix }}
-          restore-keys: ${{ needs.ui-base.outputs.prefix }}-
-      - name: Compare the stories that the PR affects with the merge-base
+          pattern: ui-part-*
+          merge-multiple: true
+          path: frontend/apps/storybook/test-results/parts
+      - name: Merge the results of the comparison
         env:
-          MERGE_BASE: ${{ needs.ui-base.outputs.sha }}
           UI_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'ui-change') }}
-        run: pnpm --filter storybook visual
-      # Runs on the Storybook that the comparison built, also when the comparison found a change without its label.
+        run: pnpm --filter storybook visual merge
+      # Runs on the Storybook that the step before built, also when the comparison found a change without its label.
       - name: Test the page stories at each width and the Board
         id: board
         if: "!cancelled() && hashFiles('frontend/apps/storybook/storybook-static/index.json') != ''"
