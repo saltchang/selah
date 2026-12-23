@@ -409,7 +409,7 @@ fn provider_of(name: &str) -> Option<Provider> {
 }
 
 /// Removes the member's TOTP, recovery codes, passkeys, sessions and unfinished sign-ins, and tells whether the member
-/// exists. A client of a deleted session keeps its offline storage, unlike a client of a revoked one.
+/// exists.
 async fn remove_mfa_and_sessions(
     transaction: &mut sqlx::PgTransaction<'_>,
     member: MemberId,
