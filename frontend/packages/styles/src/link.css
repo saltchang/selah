@@ -45,6 +45,7 @@
     color: var(--color-ink-soft);
     font-size: var(--text-fs-2xs);
     text-decoration-line: none;
+    white-space: nowrap;
 
     /* Makes the hit target 44 px high. */
     &::before {
