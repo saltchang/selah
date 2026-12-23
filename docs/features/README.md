@@ -38,10 +38,10 @@
   link=$("$STATE/create-admin" --email curl@selah.test)
   curl -sS -o /dev/null -H 'Content-Type: application/json' \
     -d "{\"token\":\"${link##*token=}\",\"password\":\"correct horse battery staple\"}" \
-    http://127.0.0.1:18080/api/v1/password-setup
+    http://localhost:18080/api/v1/password-setup
   curl -sS -D - -o /dev/null -H 'Content-Type: application/json' \
     -d '{"email":"curl@selah.test","password":"correct horse battery staple"}' \
-    http://127.0.0.1:18080/api/v1/session | sed -n 's/^set-cookie: \([^;]*\);.*/\1/ip' >"$STATE/cookie"
+    http://localhost:18080/api/v1/session | sed -n 's/^set-cookie: \([^;]*\);.*/\1/ip' >"$STATE/cookie"
   ```
 
 - HTTP port 是 `18080`，metrics port 是 `19090`，Mailpit API port 是 `18025`。改用其他 port 時，scenario 的網址也改用同一個 port。

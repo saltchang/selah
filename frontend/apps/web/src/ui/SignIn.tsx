@@ -76,6 +76,10 @@ const messages = {
     message:
       "selah did not accept this passkey. It may have been removed. Use another passkey, or sign in another way.",
   },
+  passkeyRateLimited: /*i18n*/ {
+    id: "identity.signIn.passkeyRateLimited",
+    message: "Too many tries. Try again in 1 minute.",
+  },
   requestLink: /*i18n*/ {
     id: "identity.signIn.requestLink",
     message: "Email me a sign-in link",
@@ -119,6 +123,7 @@ const linkFailures: Record<AppErrorKind, Message> = {
 const passkeyFailures: Record<AppErrorKind, Message> = {
   ...errors,
   unauthenticated: messages.passkeyRefused,
+  rateLimited: messages.passkeyRateLimited,
 };
 
 interface Attempt {

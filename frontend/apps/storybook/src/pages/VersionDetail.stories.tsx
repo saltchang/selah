@@ -11,6 +11,7 @@ import {
   peopleWith,
   page,
   succeeds,
+  passkeys,
   totp,
 } from "./page";
 
@@ -70,6 +71,7 @@ function VersionPage({ actions, isPanel }: VersionPageProps) {
       library: { ...library, ...actions },
       membership,
       totp,
+      passkeys,
       signOut: succeeds,
       SignInScreen: () => <></>,
       guest: false,

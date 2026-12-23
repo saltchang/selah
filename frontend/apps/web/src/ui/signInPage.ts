@@ -9,12 +9,14 @@ export const signInPageId = "sign-in-page";
 export interface SignInPage {
   readonly locale: Locale;
   readonly signInLink: boolean;
+  readonly passkey: boolean;
   readonly providers: readonly SignInProvider[];
 }
 
 const page = v.object({
   locale: v.picklist(locales),
   signInLink: v.boolean(),
+  passkey: v.boolean(),
   providers: v.array(v.picklist(["google"])),
 });
 

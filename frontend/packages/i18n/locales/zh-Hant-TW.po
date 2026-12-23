@@ -460,6 +460,10 @@ msgid "identity.signIn.passkey"
 msgstr "以 passkey 登入"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.passkeyRateLimited"
+msgstr "嘗試太多次。請 1 分鐘後再試。"
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.passkeyRefused"
 msgstr "selah 不接受這個 passkey。它可能已被移除。請改用另一個 passkey，或以其他方法登入。"
 

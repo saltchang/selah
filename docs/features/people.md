@@ -19,7 +19,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://127.0.0.1:18080/` 並登入，按一件作品的標題，再看「署名」區塊。按人物的名稱開啟人物頁，或直接開啟 `http://127.0.0.1:18080/people/<id>`。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，按一件作品的標題，再看「署名」區塊。按人物的名稱開啟人物頁，或直接開啟 `http://localhost:18080/people/<id>`。
 
 ## Driving it with verify-selah
 
@@ -33,12 +33,12 @@ Preconditions:
 
 以下的 `curl` 都帶 `-H "Cookie: $(cat "$STATE/cookie")"`，scenario 中省略不寫。Scenario：
 
-- **加入、改名與移除**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e -- e2e/people.spec.ts`。`credits a new and an existing person, renames the person everywhere, and removes a credit` 通過：同一位人物以「作詞」加入兩次後，作品詳情只有一筆；人物頁在「作詞」列出作品，在「翻譯」列出版本；改名後，作品詳情、版本詳情與搜尋結果顯示新的名稱，搜尋舊的名稱找不到結果；移除署名後，作品詳情寫出「還沒有署名。」，人物頁仍能開啟；axe 沒有回報違規。
+- **加入、改名與移除**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e -- e2e/people.spec.ts`。`credits a new and an existing person, renames the person everywhere, and removes a credit` 通過：同一位人物以「作詞」加入兩次後，作品詳情只有一筆；人物頁在「作詞」列出作品，在「翻譯」列出版本；改名後，作品詳情、版本詳情與搜尋結果顯示新的名稱，搜尋舊的名稱找不到結果；移除署名後，作品詳情寫出「還沒有署名。」，人物頁仍能開啟；axe 沒有回報違規。
 - **搜尋結果中人物的位置**：同一個指令的 `lists a person found by name after a work with the name in its title, and before a work credited to the person` 通過：搜尋結果依序列出標題含有名稱的作品、人物與他署名的作品。
 - **三種寬度的外觀**：同一個指令的 `shows the person page and the credit editor without horizontal overflow` 通過：人物頁與署名編輯在 640、768 與 1,200 px 寬沒有水平溢出。截圖在 `frontend/apps/web/test-results/`，檔名是 `person-<寬度>.png` 與 `credits-<寬度>.png`。
 - **載入中、錯誤與沒有資料**：同一個指令的 `shows that it loads the credited works, why it could not, and that there are none` 通過：人物頁先寫出「載入署名的作品…」；API 回 `500` 後，畫面有「再試一次」；重試成功後，畫面寫出「還沒有署名的作品。」。
 - **權限角色**：同一個指令的 `shows no edit to a contributor and a viewer, and refuses their changes` 通過：兩種權限角色都看得到署名，沒有編輯的按鈕，4 種修改的請求都回 `403`。
-- **活動紀錄**：執行 `curl -sS -H 'Content-Type: application/json' -d '{"name":"Scenario person"}' http://127.0.0.1:18080/api/v1/people`，記下 `id`。以 `GET /api/v1/music-works?limit=1` 取得作品的 ID。對 `http://127.0.0.1:18080/api/v1/music-works/<作品的 ID>/credits/lyricist/<id>` 依序送出 `PUT`、`PUT` 與 `DELETE`，每個回應都是 `204`。再執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT action, detail FROM audit_event ORDER BY occurred_at DESC LIMIT 3"`。結果有 `person.created`、`credit.added` 與 `credit.removed` 各一筆。兩筆署名的 `detail` 有 `role` 與 `person_id`。
+- **活動紀錄**：執行 `curl -sS -H 'Content-Type: application/json' -d '{"name":"Scenario person"}' http://localhost:18080/api/v1/people`，記下 `id`。以 `GET /api/v1/music-works?limit=1` 取得作品的 ID。對 `http://localhost:18080/api/v1/music-works/<作品的 ID>/credits/lyricist/<id>` 依序送出 `PUT`、`PUT` 與 `DELETE`，每個回應都是 `204`。再執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT action, detail FROM audit_event ORDER BY occurred_at DESC LIMIT 3"`。結果有 `person.created`、`credit.added` 與 `credit.removed` 各一筆。兩筆署名的 `detail` 有 `role` 與 `person_id`。
 
 ## Gotchas
 

@@ -8,6 +8,7 @@ import {
   signIn,
   signInMethods,
   signInWithLink,
+  signInWithPasskey,
   signOut,
 } from "@selah/core/application/identity";
 import {
@@ -39,6 +40,7 @@ import {
   scoreFileWriter,
 } from "./infrastructure/scoreFile";
 import { forgettingRevokedSession } from "./infrastructure/problem";
+import { passkeyGateway } from "./infrastructure/passkey";
 import { personGateway } from "./infrastructure/person";
 import { searchReader } from "./infrastructure/search";
 import { versionReader, versionWriter } from "./infrastructure/version";
@@ -103,6 +105,7 @@ const app = await webApp({
     },
   },
   totp: totpGateway(origin, apiFetch),
+  passkeys: passkeyGateway(origin, apiFetch),
   membership: {
     members: memberGateway(origin, () => Promise.resolve(origin), apiFetch),
     copy: copyText,
@@ -117,6 +120,7 @@ const app = await webApp({
     signInMethods: signInMethods(gateway),
     requestSignInLink: requestSignInLink(gateway),
     signInWithLink: signInWithLink(gateway),
+    signInWithPasskey: signInWithPasskey(gateway),
   },
   setupToken,
   authorizeApp: appLinkFor(authorizeApp(gateway)),

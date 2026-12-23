@@ -16,6 +16,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { CurrentRole } from "./queries";
 import type { IdentityActions, Membership } from "./routes";
+import { refusedPasskeys } from "./testPasskeys";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 
@@ -65,9 +66,10 @@ const identity: IdentityActions = {
   finishSignIn: () => ok(0),
   signOut: done,
   listSignInProviders: () => ok([]),
-  signInMethods: () => ok({ signInLink: false }),
+  signInMethods: () => ok({ signInLink: false, passkey: false }),
   requestSignInLink: done,
   signInWithLink: () => ok({ next: "signedIn" as const, app: null }),
+  signInWithPasskey: failing("unexpected"),
 };
 
 const open = async (
@@ -100,6 +102,7 @@ const open = async (
         },
       },
       totp: refusedTotp,
+      passkeys: refusedPasskeys,
       membership: {
         members: { ...gateway, ...members },
         copy: () => Promise.resolve(true),

@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { MemberGateway } from "@selah/core/application/member";
 import { cleaned } from "@selah/core/domain/fields";
+import type { PasskeyGateway } from "@selah/core/application/passkey";
 import type { TotpGateway } from "@selah/core/application/totp";
 import { Link } from "@selah/ui/Link";
 import { useQueryClient } from "@tanstack/react-query";
@@ -50,6 +51,7 @@ import {
   type SignInMethodsAction,
   type SignInNotice,
   type SignInOffer,
+  type SignInWithPasskeyAction,
 } from "./SignIn";
 import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
 import type { SignOutAction } from "./SignOut";
@@ -70,6 +72,7 @@ export interface IdentityActions {
   readonly signInMethods: SignInMethodsAction;
   readonly requestSignInLink: RequestSignInLinkAction;
   readonly signInWithLink: SignInWithLinkAction;
+  readonly signInWithPasskey: SignInWithPasskeyAction;
 }
 
 /** The pages that only the web client has, with what the link that opened the web client carried. */
@@ -93,6 +96,7 @@ export interface Membership {
 export interface Client {
   readonly library: LibraryActions;
   readonly totp: TotpGateway;
+  readonly passkeys: PasskeyGateway;
   readonly membership: Membership;
   readonly signOut: SignOutAction;
   /** The client's sign-in screen, which a member's URL shows while no member is signed in. */
@@ -539,7 +543,8 @@ const settingsRoute = createRoute({
   getParentRoute: () => memberRoute,
   path: "/settings",
   component: function PersonalSettings() {
-    return <Settings totp={settingsRoute.useRouteContext().totp} />;
+    const { totp, passkeys } = settingsRoute.useRouteContext();
+    return <Settings totp={totp} passkeys={passkeys} />;
   },
 });
 
@@ -684,6 +689,7 @@ export function WebSignIn({ notice, onSignedIn }: SignInScreenProps) {
       listProviders={identity.listSignInProviders}
       signInMethods={identity.signInMethods}
       requestSignInLink={identity.requestSignInLink}
+      signInWithPasskey={identity.signInWithPasskey}
       notice={notice}
       offer={web.offer}
       appSignIn={appSignInOf(onAppSignIn, hydrated, hash)}

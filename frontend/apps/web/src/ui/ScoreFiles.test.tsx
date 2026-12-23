@@ -11,6 +11,7 @@ import {
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { ScoreFileActions } from "./ScoreFiles";
+import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
@@ -83,6 +84,7 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
         },
       },
       totp: refusedTotp,
+      passkeys: refusedPasskeys,
       membership: refusedMembership,
       identity: {
         setPassword: failing("unexpected"),
@@ -92,6 +94,7 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
         signInMethods: failing("unexpected"),
         requestSignInLink: failing("unexpected"),
         signInWithLink: failing("unexpected"),
+        signInWithPasskey: failing("unexpected"),
         listSignInProviders: failing("unexpected"),
       },
       setupToken: null,

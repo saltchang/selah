@@ -20,7 +20,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://127.0.0.1:18080/` 並登入，按一件作品的標題，再按一個編號。或開啟 `http://127.0.0.1:18080/versions/<id>`。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，按一件作品的標題，再按一個編號。或開啟 `http://localhost:18080/versions/<id>`。
 
 ## Driving it with verify-selah
 
@@ -33,9 +33,9 @@ Preconditions:
 
 以下的 `curl` 都帶 `-H "Cookie: $(cat "$STATE/cookie")"`，scenario 中省略不寫。`<id>` 是 `GET /api/v1/music-works/<作品的 ID>/versions` 的一個版本的 ID。Scenario：
 
-- **在 side panel 修改並以全頁開啟**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member version-changes.spec.ts`。測試都通過：side panel 顯示每個欄位的新值；開啟 `/versions/<id>` 時，全頁顯示同樣的值；編號重複與兩個分頁先後儲存時，畫面顯示原因；axe 沒有回報違規。
+- **在 side panel 修改並以全頁開啟**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member version-changes.spec.ts`。測試都通過：side panel 顯示每個欄位的新值；開啟 `/versions/<id>` 時，全頁顯示同樣的值；編號重複與兩個分頁先後儲存時，畫面顯示原因；axe 沒有回報違規。
 - **斷網後開啟已存的版本**：以同一個指令執行 `offline.spec.ts`。`opens the detail of a saved work offline, without its background and without editing` 通過：斷網重新載入後，side panel 顯示已存作品的版本，沒有可用的「編輯」按鈕。
-- **不合法的值**：對 `http://127.0.0.1:18080/api/v1/versions/<id>` 送出 `PATCH`，帶 `-H 'Content-Type: application/merge-patch+json'` 與 `-H 'If-Match: "<revision>"'`。Body 依序是 `{"key":"H"}`、`{"time_signature":"3/5"}`、`{"bpm":19}` 與 `{"catalog_number":0}`。每個回應都是 `422`，body 的 `type` 是 `/problems/validation`。
+- **不合法的值**：對 `http://localhost:18080/api/v1/versions/<id>` 送出 `PATCH`，帶 `-H 'Content-Type: application/merge-patch+json'` 與 `-H 'If-Match: "<revision>"'`。Body 依序是 `{"key":"H"}`、`{"time_signature":"3/5"}`、`{"bpm":19}` 與 `{"catalog_number":0}`。每個回應都是 `422`，body 的 `type` 是 `/problems/validation`。
 - **活動紀錄**：以同一個指令送出一個沒有使用的 `catalog_number`，回應是 `200`。以 `$PG_BIN/psql` 讀活動紀錄最新的一筆，它有舊的編號與新的編號。
 - **權限角色**：以 `$PG_BIN/psql` 把 `curl@selah.test` 的 `role` 依序改為 `contributor` 與 `viewer`。每次送出同一個 `PATCH`，回應是 `403`。執行後把 `role` 改回 `administrator`。
 - **三種寬度的外觀**：執行 `e2e/appearance.spec.ts` 中名稱含 `version` 的測試。`version` 與 `version-edit` 在 360、768 與 1,200 px 寬沒有水平捲動，axe 沒有回報違規。截圖在 `frontend/apps/web/test-results/`。

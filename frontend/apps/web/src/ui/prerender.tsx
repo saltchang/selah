@@ -47,6 +47,7 @@ export const renderSignInPage = async (
       deactivate: unused,
       regenerateRecoveryCodes: unused,
     },
+    passkeys: { list: unused, register: unused, remove: unused },
     membership: {
       members: {
         members: unused,
@@ -70,6 +71,7 @@ export const renderSignInPage = async (
       signInMethods: unused,
       requestSignInLink: unused,
       signInWithLink: unused,
+      signInWithPasskey: unused,
     },
     setupToken: null,
     signInLinkToken: null,

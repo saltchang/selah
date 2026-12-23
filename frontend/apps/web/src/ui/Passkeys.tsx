@@ -12,7 +12,14 @@ import { StateView } from "@selah/ui/StateView";
 import { TextField } from "@selah/ui/TextField";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionState, useState, type ReactElement } from "react";
-import { errors, isKind, LoadError, reasonOf, type Message } from "./errors";
+import {
+  endsSession,
+  errors,
+  isKind,
+  LoadError,
+  reasonOf,
+  type Message,
+} from "./errors";
 import { textOf } from "./form";
 
 const queryKey = ["passkeys"];
@@ -120,8 +127,10 @@ function AddForm({
     ) => {
       const typed = textOf(form, "name");
       const result = await register(typed);
-      if (result.ok) onAdded();
-      return { name: typed, failure: result.ok ? null : result.error.kind };
+      const failure = result.ok ? null : result.error.kind;
+      // The list that loads again shows the sign-in page when the session ended.
+      if (failure === null || endsSession(failure)) onAdded();
+      return { name: typed, failure };
     },
     { name: "", failure: null },
   );

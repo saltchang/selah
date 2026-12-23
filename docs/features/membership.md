@@ -19,7 +19,7 @@
 
 ## How to get to it (user POV)
 
-管理者登入 `http://127.0.0.1:18080/`，按下「後台」，再按下「邀請成員」。受邀者開啟邀請信中的連結。
+管理者登入 `http://localhost:18080/`，按下「後台」，再按下「邀請成員」。受邀者開啟邀請信中的連結。
 
 ## Driving it with verify-selah
 
@@ -33,7 +33,7 @@ Preconditions:
 
 Scenario：
 
-- **邀請、接受、過期、重新寄出、撤銷與產生連結**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e membership.spec.ts`。4 個測試都通過。它們依序檢查：
+- **邀請、接受、過期、重新寄出、撤銷與產生連結**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e membership.spec.ts`。4 個測試都通過。它們依序檢查：
   - `membership.members`、`membership.invite`、`membership.accept` 與 `membership.permissions`。
   - `membership.closed-link`、`membership.resend` 與 `membership.revoke`。
   - `membership.not-sent` 的「信沒有寄出」與「產生連結」。
@@ -42,7 +42,7 @@ Scenario：
 - **沒有 SMTP 設定**：以 [sign-in-link.md](sign-in-link.md) 的「沒有 SMTP 設定」在 port `18081` 啟動 `selah serve`，再執行 `curl -sS -H "Cookie: $(cat "$STATE/cookie")" -H 'Content-Type: application/json' -d '{"email":"no-smtp@selah.test","role":"viewer"}' http://127.0.0.1:18081/api/v1/invitations`。回應的 `mail` 是 `not_sent`。以回應的 `id` 執行 `curl -sS -X POST -H "Cookie: $(cat "$STATE/cookie")" http://127.0.0.1:18081/api/v1/invitations/<id>/link`。回應有 `token`。
 - **活動紀錄與 token 的 hash**：邀請一個 email，產生連結，重新寄出，再撤銷。執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT action FROM audit_event WHERE target_id = '<id>' ORDER BY id" --command "SELECT * FROM invitation WHERE id = '<id>'"`。第一個結果依序是 `invitation.created`、`invitation.link_created`、`invitation.resent` 與 `invitation.revoked`。第二個結果的 `token_hash` 是 32 bytes 的 hash 或空值，沒有 token。
 - **斷網時的成員頁**：在成員頁邀請一個 email，再在瀏覽器的開發者工具把網路設為離線。頁面顯示「目前離線。連線後才能管理成員與邀請。」。「邀請成員」、「重新寄出」與「撤銷」不能按。把網路恢復後，訊息消失，三個按鈕可以按。
-- **每個 client IP 的上限**：等待 1 分鐘。執行 21 次 `curl -sS -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d "{\"token\":\"$(printf '0%.0s' {1..64})\"}" http://127.0.0.1:18080/api/v1/held-invitation`。前 20 次輸出 `404`，第 21 次輸出 `429`。
+- **每個 client IP 的上限**：等待 1 分鐘。執行 21 次 `curl -sS -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d "{\"token\":\"$(printf '0%.0s' {1..64})\"}" http://localhost:18080/api/v1/held-invitation`。前 20 次輸出 `404`，第 21 次輸出 `429`。
 
 ## Gotchas
 

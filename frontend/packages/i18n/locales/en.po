@@ -460,6 +460,10 @@ msgid "identity.signIn.passkey"
 msgstr "Sign in with a passkey"
 
 #. js-lingui-explicit-id
+msgid "identity.signIn.passkeyRateLimited"
+msgstr "Too many tries. Try again in 1 minute."
+
+#. js-lingui-explicit-id
 msgid "identity.signIn.passkeyRefused"
 msgstr "selah did not accept this passkey. It may have been removed. Use another passkey, or sign in another way."
 
