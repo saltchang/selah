@@ -209,6 +209,8 @@ async fn a_phrase_of_lyrics_matches_with_the_spaces_that_the_page_shows(pool: Pg
     for (lyrics, whole) in [
         ("青石板路　慢慢走過", "青石板路 慢慢走過"),
         ("paper boats  drifting", "paper boats drifting"),
+        ("paper\u{a0}boats", "paper boats"),
+        ("paper\u{202f}\u{2007}boats", "paper boats"),
     ] {
         sing(&pool, 1, &[lyrics]).await;
         for text in [lyrics, whole] {

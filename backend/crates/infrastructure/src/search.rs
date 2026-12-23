@@ -36,7 +36,7 @@ impl PgSearchRepository {
 
     /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number, rank 3
     /// the name of a person whom the work or a version credits, and rank 4 the lyrics,
-    /// where `search_source` keeps one space for each run of spaces and line breaks, so the text is compared the same way.
+    /// which `search_document` holds single-spaced.
     async fn find(
         &self,
         text: &SearchText,
@@ -60,7 +60,7 @@ impl PgSearchRepository {
                 UNION ALL
                 SELECT music_work_id, version_id, 4
                 FROM search_document
-                WHERE search_tokens(lyrics) @@ search_query($1) AND strpos(lower(lyrics), lower(regexp_replace($1, '\s+', ' ', 'g'))) > 0
+                WHERE search_tokens(lyrics) @@ search_query($1) AND strpos(lower(lyrics), lower(single_spaced($1))) > 0
             ), hit AS (
                 SELECT music_work_id, bool_or(version_id IS NULL) AS has_work, min(rank) AS rank
                 FROM matched
@@ -82,7 +82,7 @@ impl PgSearchRepository {
                 SELECT CASE WHEN first > 1 THEN '…' ELSE '' END || substr(lyrics, first, past - first)
                     || CASE WHEN past <= length(lyrics) THEN '…' ELSE '' END AS content
                 FROM search_document,
-                    LATERAL (SELECT regexp_replace($1, '\s+', ' ', 'g') AS phrase) AS spaced,
+                    LATERAL (SELECT single_spaced($1) AS phrase) AS spaced,
                     LATERAL (SELECT strpos(lower(lyrics), lower(phrase)) AS place) AS found,
                     LATERAL (SELECT greatest(place - $5::integer, 1) AS first, place + length(phrase) + $5 AS past) AS part
                 WHERE version_id = v.id AND v.id IN (SELECT version_id FROM matched WHERE rank = 4)

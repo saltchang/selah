@@ -21,6 +21,14 @@ AS $$
     ) AS tokens
 $$;
 
+-- One space for each run of spaces and line breaks. The class lists what `\s` of JavaScript matches, because the web
+-- client marks the text by it, and `\s` of PostgreSQL depends on the locale and leaves out the no-break space.
+CREATE FUNCTION single_spaced(content text) RETURNS text
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+AS $$
+    SELECT regexp_replace(content, '[\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+', ' ', 'g')
+$$;
+
 -- The lyrics are apart from `content`, because the server of the previous release takes each match in `content` of a
 -- version for a match of its catalog number. A line break is a space, so a phrase matches across two lines.
 CREATE OR REPLACE VIEW search_source AS
@@ -30,7 +38,7 @@ CREATE OR REPLACE VIEW search_source AS
     UNION ALL
     SELECT id, music_work_id, id, catalog_number::text,
         coalesce((
-            SELECT string_agg(regexp_replace(section ->> 'text', '\s+', ' ', 'g'), ' ' ORDER BY place)
+            SELECT string_agg(single_spaced(section ->> 'text'), ' ' ORDER BY place)
             FROM jsonb_array_elements(version.lyrics) WITH ORDINALITY AS sections (section, place)
         ), '')
     FROM version;
