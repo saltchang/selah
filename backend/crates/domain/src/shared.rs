@@ -105,6 +105,21 @@ impl InvitationId {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PasskeyId(Uuid);
+
+impl PasskeyId {
+    #[must_use]
+    pub const fn new(id: Uuid) -> Self {
+        Self(id)
+    }
+
+    #[must_use]
+    pub const fn as_uuid(self) -> Uuid {
+        self.0
+    }
+}
+
 /// A member's permission role, which decides what the member may do (docs/architecture/security.md#角色與權限).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
