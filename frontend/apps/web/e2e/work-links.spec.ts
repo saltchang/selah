@@ -46,9 +46,10 @@ test("adds themes to a work, finds the work by them, and removes one", async ({
   page,
 }: WithPage) => {
   const stamp = Date.now();
+  // The existing theme reads as a number.
   const [title, existing, created] = [
     `E2E themes ${stamp}`,
-    `既有主題${stamp}`,
+    `2026${stamp}`,
     `新主題${stamp}`,
   ];
   const id = await createWork(page, title);
@@ -62,9 +63,7 @@ test("adds themes to a work, finds the work by them, and removes one", async ({
   await field.fill(existing);
   await page.getByRole("option", { name: existing }).click();
   await themes.getByRole("button", { name: "新增", exact: true }).click();
-  await expect(themes.getByRole("status")).toHaveText(
-    `已新增「${existing}」。`,
-  );
+  await expect(themes.getByText(`已新增「${existing}」。`)).toBeVisible();
   await field.fill(created);
   await field.press("Escape");
   await themes.getByRole("button", { name: "新增", exact: true }).click();
@@ -119,11 +118,12 @@ test("adds a scripture reference, refuses an end before the start, and removes i
   await search(page, "俄巴底亞書");
   await expect(page.getByRole("link", { name: title })).toBeVisible();
 
-  await page.goto(`/works/${id}`);
-  await choose(page, page.locator("header"), "語言", "English");
+  // A reload returns to the language of the browser, so the test opens the work from the results.
+  await choose(page, page.getByRole("contentinfo"), "語言", "English");
+  await page.getByRole("link", { name: title }).click();
   await expect(page.getByText("Obadiah 1:9–12")).toBeVisible();
-  await choose(page, page.locator("header"), "Language", "正體中文");
 
+  await page.goto(`/works/${id}`);
   await references.getByRole("button", { name: "編輯經文出處" }).click();
   await references
     .getByRole("button", { name: "移除「俄巴底亞書 1:9–12」" })
@@ -167,12 +167,8 @@ test("relates two works, shows each one in the other, and separates them", async
   await picker.getByRole("button", { name: "完成" }).click();
 
   await related.getByRole("link", { name: other }).click();
-  await expect(
-    page
-      .getByRole("dialog", { name: other })
-      .getByRole("region", { name: "相關的作品" })
-      .getByRole("link", { name: title }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(`/works/${otherId}`);
+  await expect(related.getByRole("link", { name: title })).toBeVisible();
 
   await page.goto(`/works/${otherId}`);
   await related.getByRole("button", { name: "編輯相關的作品" }).click();
@@ -212,7 +208,9 @@ test("shows a contributor and a viewer the links without the operations that cha
   for (const role of ["contributor", "viewer"]) {
     runSql(`UPDATE member SET role = '${role}' WHERE email = '${email}';`);
     await member.goto(`/works/${id}`);
-    await expect(member.getByRole("link", { name: "E2E" })).toBeVisible();
+    await expect(
+      member.getByRole("link", { name: "E2E", exact: true }),
+    ).toBeVisible();
     await expect(
       member.getByRole("main").getByRole("button", { name: /編輯/u }),
     ).toHaveCount(0);

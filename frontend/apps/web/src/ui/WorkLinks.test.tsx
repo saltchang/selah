@@ -125,10 +125,10 @@ const section = async (name: string) =>
 const press = async (name: string) =>
   fireEvent.click(await screen.findByRole("button", { name }));
 const type = (label: string, value: string) => {
-  const start = new RegExp(`^${label}`, "u");
-  const input = screen.getByLabelText<HTMLInputElement>(start, {
-    selector: "input",
-  });
+  const input = screen.getByLabelText<HTMLInputElement>(
+    (text) => text.startsWith(label),
+    { selector: "input" },
+  );
   fireEvent.focus(input);
   fireEvent.change(input, { target: { value } });
   fireEvent.blur(input);
@@ -354,6 +354,10 @@ test("shows the error of a passage beside its field", async () => {
   expect(end.getAttribute("aria-invalid")).toBe("true");
   expect(document.activeElement).toBe(end);
   expect(addReference).not.toHaveBeenCalled();
+
+  // Before the field loses the focus.
+  fireEvent.input(end, { target: { value: "12" } });
+  expect(screen.queryByText("結束不能在開始之前。")).toBeNull();
 });
 
 test("relates a work of the library, without offering the work itself", async () => {

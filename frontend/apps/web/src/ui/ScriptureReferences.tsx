@@ -139,14 +139,17 @@ function ReferenceForm({
     }
     const passage = parsed.value;
     const save = () => links.addReference(workId, passage);
-    if (await edit.add(nameOf(passage), save)) setTyped(empty);
+    if (await edit.add(nameOf(passage), save))
+      setTyped((latest) => (latest === typed ? empty : latest));
   };
   const numberError = (name: NumberName): Message =>
     problem === null || problem.reason === "unknown"
       ? numbers[name].unknown
       : messages[problem.reason];
   return (
-    <div ref={form}>
+    // A number field reports its value when it loses the focus. An error that hides only then moves the button away from
+    // the pointer that presses it.
+    <div ref={form} onInput={() => setProblem(null)}>
       <Form
         validationBehavior="aria"
         onSubmit={(event: Readonly<{ preventDefault: () => void }>) => {

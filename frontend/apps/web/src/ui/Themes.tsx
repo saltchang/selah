@@ -6,7 +6,6 @@ import { Form } from "@selah/ui/Form";
 import { Link } from "@selah/ui/Link";
 import { Option } from "@selah/ui/Option";
 import { useQuery } from "@tanstack/react-query";
-import { defaultStringifySearch } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   LinkSection,
@@ -40,7 +39,7 @@ export function ThemeLink({ name }: Readonly<{ name: string }>) {
   return (
     <Link
       variant="chip"
-      href={`/search${defaultStringifySearch({ theme: name })}`}
+      href={`/search?${new URLSearchParams({ theme: name }).toString()}`}
     >
       {name}
     </Link>
@@ -78,7 +77,8 @@ function ThemeForm({
       setRefusals(refusals + 1);
       return;
     }
-    if (await edit.add(name, () => links.addTheme(workId, name))) setTyped("");
+    if (await edit.add(name, () => links.addTheme(workId, name)))
+      setTyped((latest) => (latest === typed ? "" : latest));
   };
   return (
     <div ref={form}>
