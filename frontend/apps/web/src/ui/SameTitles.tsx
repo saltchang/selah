@@ -36,7 +36,7 @@ export function SameTitles({
   const { _ } = useLingui();
   const title = cleaned(useSettled(typed));
   const isSought = title !== "" && isSearchable(title);
-  // shortcut: checks only the first page of the results, add a search by the exact title when a common title fills it.
+  // The search puts the works with this whole title first, so its first page holds them.
   const { data, error } = useQuery({
     queryKey: [...searchKey, "title", title],
     queryFn: () => loaded(search(title, null)),

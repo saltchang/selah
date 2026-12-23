@@ -1,0 +1,130 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH matched AS MATERIALIZED (\n                SELECT music_work_id, version_id,\n                    CASE\n                        WHEN version_id IS NOT NULL THEN CASE WHEN content = $1 THEN 0 ELSE 3 END\n                        WHEN lower(split_part(content, E'\\n', 1)) = lower($1) THEN 1\n                        WHEN strpos(lower(split_part(content, E'\\n\\n', 1)), lower($1)) > 0 THEN 2\n                        ELSE 5\n                    END AS rank\n                FROM search_document\n                WHERE search_tokens(content) @@ search_query($1) AND strpos(lower(content), lower($1)) > 0\n                UNION ALL\n                SELECT coalesce(c.music_work_id, v.music_work_id), c.version_id, 4\n                FROM person p\n                JOIN credit c ON c.person_id = p.id\n                LEFT JOIN version v ON v.id = c.version_id\n                WHERE search_tokens(p.name) @@ search_query($1) AND strpos(lower(p.name), lower($1)) > 0\n                UNION ALL\n                SELECT music_work_id, version_id, 6\n                FROM search_document\n                WHERE search_tokens(lyrics) @@ search_query($1) AND strpos(lower(lyrics), lower(single_spaced($1))) > 0\n            ), hit AS (\n                SELECT music_work_id, bool_or(version_id IS NULL) AS has_work, min(rank) AS rank\n                FROM matched\n                GROUP BY music_work_id\n            ), page AS (\n                SELECT * FROM hit\n                WHERE $2::integer IS NULL OR (rank, music_work_id) > ($2, $3::uuid)\n                ORDER BY rank, music_work_id\n                LIMIT $4\n            )\n            SELECT page.rank AS \"rank!\", w.id AS music_work_id, w.title, w.subtitle, v.id AS \"version_id?\",\n                v.catalog_number AS \"catalog_number?\", v.kind AS \"kind?\", v.language, v.musical_key,\n                excerpt.content AS lyrics_excerpt\n            FROM page\n            JOIN music_work w ON w.id = page.music_work_id\n            LEFT JOIN version v ON v.music_work_id = w.id\n                AND (page.has_work OR v.id IN (SELECT version_id FROM matched))\n            LEFT JOIN LATERAL (\n                SELECT CASE WHEN first > 1 THEN '…' ELSE '' END || substr(lyrics, first, past - first)\n                    || CASE WHEN past <= length(lyrics) THEN '…' ELSE '' END AS content\n                FROM search_document,\n                    LATERAL (SELECT single_spaced($1) AS phrase) AS spaced,\n                    LATERAL (SELECT strpos(lower(lyrics), lower(phrase)) AS place) AS found,\n                    LATERAL (SELECT greatest(place - $5::integer, 1) AS first, place + length(phrase) + $5 AS past) AS part\n                WHERE version_id = v.id AND v.id IN (SELECT version_id FROM matched WHERE rank = 6)\n            ) AS excerpt ON true\n            ORDER BY page.rank, w.id, (v.catalog_number::text = $1) DESC, v.catalog_number\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rank!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "music_work_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "music_work",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "music_work",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "subtitle",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "music_work",
+            "name": "subtitle"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "version_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "version",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "catalog_number?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "version",
+            "name": "catalog_number"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "kind?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "version",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "language",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "version",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "musical_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "version",
+            "name": "musical_key"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "lyrics_excerpt",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Uuid",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "5eefa9b8ce81718b95b1b60f2311c806bfb2013613e6aec9f129d4bf5d382bb9"
+}
