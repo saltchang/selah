@@ -1,5 +1,5 @@
 // Based on starters/tailwind/src/SearchField.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
-// Changed: design tokens only and a round 44 px field; no className or style.
+// Changed: design tokens only and a round field; no className or style.
 import { Search, X } from "lucide-react";
 import {
   Input,
@@ -30,7 +30,15 @@ export type SearchFieldProps = Pick<
   | "onClear"
 > &
   FieldText &
-  Readonly<{ placeholder?: string }>;
+  Readonly<{
+    placeholder?: string;
+    /**
+     * - `pill`: the 44 px field that filters a list.
+     * - `hero`: the large search box of SearchBox.
+     * @default 'pill'
+     */
+    variant?: "pill" | "hero";
+  }>;
 
 export function SearchField({
   label,
@@ -38,6 +46,7 @@ export function SearchField({
   description,
   errorMessage,
   placeholder,
+  variant = "pill",
   ...props
 }: Readonly<SearchFieldProps>) {
   return (
@@ -45,7 +54,7 @@ export function SearchField({
       <Label isRequired={props.isRequired} isHidden={isLabelHidden}>
         {label}
       </Label>
-      <FieldGroup variant="pill">
+      <FieldGroup variant={variant}>
         <Icon icon={Search} />
         <Input
           placeholder={placeholder}

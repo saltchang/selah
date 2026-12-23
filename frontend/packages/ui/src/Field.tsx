@@ -111,7 +111,7 @@ export function FieldGroup({
   variant = "box",
 }: Readonly<{
   children: Content;
-  /** `box` has the corners of a text field; `pill` is round, for search; `hero` is the large round search box. */
+  /** `box` has the corners of a text field; `pill` is round, for search; `hero` is the large box of SearchBox. */
   variant?: "box" | "pill" | "hero";
 }>) {
   return (
