@@ -13,6 +13,7 @@ use crate::clock::Clock;
 use crate::error::{AppError, PortFuture};
 
 pub mod membership;
+pub mod passkey;
 pub mod provider;
 mod sign_in_link;
 mod throttle;
@@ -53,8 +54,8 @@ pub trait IdentityStore: Send + Sync {
     /// The administrator with this email. Creates the member when no member has the email, and fails with
     /// `AppError::Forbidden` when the member of the email has another role.
     fn administrator<'a>(&'a self, email: &'a Email) -> PortFuture<'a, MemberId>;
-    /// Removes the member's password, TOTP, recovery codes, sessions, pending sign-ins, App authorization codes, linked
-    /// provider accounts and earlier setup links, then stores `link` as the member's setup link.
+    /// Removes the member's password, passkeys, TOTP, recovery codes, sessions, pending sign-ins, App authorization
+    /// codes, linked provider accounts and earlier setup links, then stores `link` as the member's setup link.
     fn replace_credentials(
         &self,
         member: MemberId,

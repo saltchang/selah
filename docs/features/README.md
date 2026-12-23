@@ -13,6 +13,7 @@
 - [google-sign-in.md](google-sign-in.md)：以 Google 帳號登入、登入身分的連結、以 Google 帳號接受邀請，以及沒有設定 Google 的部署。
 - [sign-in-link.md](sign-in-link.md)：要求登入連結、以登入連結登入、寄信重試，以及沒有 SMTP 設定的部署。
 - [totp.md](totp.md)：在個人設定啟用與停用 TOTP、登入時輸入 TOTP 碼或復原碼、重新產生復原碼、次數上限，以及 `selah generate-key`。
+- [passkey.md](passkey.md)：在個人設定登錄、命名與移除 passkey、以 passkey 登入 web client 與 Tauri App、唯一的登入方法，以及沒有網域的部署。
 - [membership.md](membership.md)：後台的成員頁、以 email 邀請、接受邀請、撤銷與重新寄出、信沒有寄出時的連結、權限角色與活動紀錄。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 - [people.md](people.md)：作品與版本的署名、加入既有或新的人物、移除署名、人物頁、修改人物的名稱、權限角色與活動紀錄。
@@ -40,10 +41,10 @@
   link=$("$STATE/create-admin" --email curl@selah.test)
   curl -sS -o /dev/null -H 'Content-Type: application/json' \
     -d "{\"token\":\"${link##*token=}\",\"password\":\"correct horse battery staple\"}" \
-    http://127.0.0.1:18080/api/v1/password-setup
+    http://localhost:18080/api/v1/password-setup
   curl -sS -D - -o /dev/null -H 'Content-Type: application/json' \
     -d '{"email":"curl@selah.test","password":"correct horse battery staple"}' \
-    http://127.0.0.1:18080/api/v1/session | sed -n 's/^set-cookie: \([^;]*\);.*/\1/ip' >"$STATE/cookie"
+    http://localhost:18080/api/v1/session | sed -n 's/^set-cookie: \([^;]*\);.*/\1/ip' >"$STATE/cookie"
   ```
 
 - HTTP port 是 `18080`，metrics port 是 `19090`，Mailpit API port 是 `18025`。改用其他 port 時，scenario 的網址也改用同一個 port。
@@ -53,4 +54,5 @@
 - 在 worktree 的根目錄執行指令。
 - `$STATE`、`$PG_BIN` 與 `$EVIDENCE` 的意思與 verify-selah skill 相同。
 - `pnpm e2e` 需要 `SELAH_CREATE_ADMIN="$STATE/create-admin"` 與 `SELAH_MAILPIT_URL=http://127.0.0.1:18025`。E2E 以它建立 `e2e@selah.test`、`e2e-identity@selah.test` 與 `e2e-google@selah.test` 三位管理者，並把前者的登入工作階段存在 `frontend/apps/web/test-results/member-session.json`。
+- 對資料庫執行 SQL 的 E2E 測試需要 `SELAH_PSQL`。它是以 superuser 連到 Launch 的 PostgreSQL 的 `psql` 指令，例如 `"$PG_BIN/psql --quiet --set ON_ERROR_STOP=1 --host 127.0.0.1 --port 15432 --username postgres --dbname selah"`。沒有設定它時，測試以 `deploy/compose.yaml` 的 PostgreSQL 執行 SQL。verify-selah 的 Launch 沒有那個 container，所以測試失敗，原因不在 feature。
 - 改變狀態的 scenario（停止 PostgreSQL、送出終止訊號）放在最後執行，或在執行後重新 Launch。

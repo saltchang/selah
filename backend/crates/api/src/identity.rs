@@ -148,6 +148,7 @@ pub struct SignInLinkUse {
 #[derive(Serialize)]
 pub struct SignInMethods {
     sign_in_link: bool,
+    passkey: bool,
 }
 
 /// Both values, or a validation problem that lists each invalid field.
@@ -173,7 +174,7 @@ pub struct SignInProviders {
 }
 
 /// The value of `Set-Cookie`, with the attributes of docs/architecture/security.md#web-client.
-fn cookie(name: &str, value: &str, max_age_seconds: u64) -> String {
+pub(crate) fn cookie(name: &str, value: &str, max_age_seconds: u64) -> String {
     format!("{name}={value}; Path=/; Max-Age={max_age_seconds}; Secure; HttpOnly; SameSite=Lax")
 }
 
@@ -209,7 +210,7 @@ pub(crate) fn has_session_cookie(headers: &HeaderMap) -> bool {
     session_token(headers).is_some()
 }
 
-fn cookie_token(headers: &HeaderMap, cookie: &str) -> Option<Token> {
+pub(crate) fn cookie_token(headers: &HeaderMap, cookie: &str) -> Option<Token> {
     cookie_values(headers, cookie).find_map(|value| Token::parse(value.to_owned()).ok())
 }
 
@@ -395,6 +396,7 @@ pub async fn finish_google(
 pub async fn sign_in_methods(State(state): State<Arc<AppState>>) -> Json<SignInMethods> {
     Json(SignInMethods {
         sign_in_link: state.sign_in_links.is_some(),
+        passkey: state.passkeys.is_some(),
     })
 }
 

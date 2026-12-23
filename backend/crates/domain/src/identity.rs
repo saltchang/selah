@@ -1,7 +1,7 @@
 use std::fmt;
 use std::time::{Duration, SystemTime};
 
-use crate::shared::{InvitationId, MemberId, Role};
+use crate::shared::{InvitationId, MemberId, PasskeyId, Role, is_printable, text};
 
 mod second_factor;
 
@@ -9,6 +9,8 @@ pub use second_factor::{RECOVERY_CODE_COUNT, RecoveryCode, SecondFactorCode, Tot
 
 pub const SETUP_LINK_LIFETIME: Duration = Duration::from_mins(30);
 pub const SIGN_IN_ATTEMPT_LIFETIME: Duration = Duration::from_mins(10);
+/// How long a browser can answer a passkey challenge. The browser stops waiting for the authenticator at the same time.
+pub const PASSKEY_CHALLENGE_LIFETIME: Duration = Duration::from_mins(5);
 /// How long the server waits for the TOTP code after the first factor.
 pub const PENDING_SIGN_IN_LIFETIME: Duration = Duration::from_mins(10);
 pub const INVITATION_LIFETIME: Duration = Duration::from_hours(7 * 24);
@@ -18,6 +20,7 @@ pub const APP_AUTHORIZATION_LIFETIME: Duration = Duration::from_mins(5);
 
 const EMAIL_MAX_CHARS: usize = 254;
 const DISPLAY_NAME_MAX_CHARS: usize = 100;
+const PASSKEY_NAME_MAX_CHARS: usize = 100;
 const PASSWORD_CHARS: std::ops::RangeInclusive<usize> = 12..=128;
 const TOKEN_CHARS: usize = 64;
 const CODE_VERIFIER_CHARS: std::ops::RangeInclusive<usize> = 43..=128;
@@ -26,6 +29,7 @@ const CODE_VERIFIER_CHARS: std::ops::RangeInclusive<usize> = 43..=128;
 pub enum IdentityError {
     InvalidEmail,
     InvalidDisplayName,
+    InvalidPasskeyName,
     InvalidPassword,
     InvalidToken,
     InvalidCodeVerifier,
@@ -83,6 +87,38 @@ impl DisplayName {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+/// The name that a member gives a passkey to tell it from their other passkeys.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PasskeyName(String);
+
+impl PasskeyName {
+    /// Trims the name, which must then hold 1 to 100 characters and no control character.
+    ///
+    /// # Errors
+    ///
+    /// Returns `IdentityError::InvalidPasskeyName` when the name breaks that rule.
+    pub fn parse(raw: &str) -> Result<Self, IdentityError> {
+        text(raw, PASSKEY_NAME_MAX_CHARS, is_printable)
+            .map(Self)
+            .ok_or(IdentityError::InvalidPasskeyName)
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A passkey as its member sees it in the personal settings.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Passkey {
+    pub id: PasskeyId,
+    pub name: PasskeyName,
+    pub created_at: SystemTime,
+    /// Absent before the first sign-in with it.
+    pub last_used_at: Option<SystemTime>,
 }
 
 /// A member as the member list shows it.

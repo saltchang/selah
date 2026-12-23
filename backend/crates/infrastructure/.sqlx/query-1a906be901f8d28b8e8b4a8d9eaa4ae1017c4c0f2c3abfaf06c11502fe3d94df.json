@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (\n                   $2\n                   OR EXISTS (SELECT FROM member WHERE id = $1 AND password_hash IS NOT NULL)\n                   OR EXISTS (SELECT FROM passkey WHERE member_id = $1)\n                   OR ($3 AND EXISTS (SELECT FROM external_identity WHERE member_id = $1 AND provider = 'google'))\n               ) AS \"can_sign_in!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "can_sign_in!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1a906be901f8d28b8e8b4a8d9eaa4ae1017c4c0f2c3abfaf06c11502fe3d94df"
+}

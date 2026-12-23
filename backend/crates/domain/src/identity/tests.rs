@@ -33,6 +33,22 @@ fn an_email_holds_at_most_254_characters() {
 }
 
 #[test]
+fn a_passkey_name_is_trimmed_and_holds_1_to_100_printable_characters() {
+    assert_eq!(
+        PasskeyName::parse(" 平板 ").map(|name| name.as_str().to_owned()),
+        Ok("平板".to_owned())
+    );
+    assert!(PasskeyName::parse(&"鍵".repeat(100)).is_ok());
+    for raw in [String::new(), " ".to_owned(), "鍵".repeat(101), "a\u{0}b".to_owned()] {
+        assert_eq!(
+            PasskeyName::parse(&raw),
+            Err(IdentityError::InvalidPasskeyName),
+            "{raw:?}"
+        );
+    }
+}
+
+#[test]
 fn a_password_holds_12_to_128_characters() {
     let lengths = [11, 12, 128, 129];
     assert_eq!(

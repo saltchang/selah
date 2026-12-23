@@ -17,7 +17,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://127.0.0.1:18080/` 下的任何網址，或在找不到頁面按「回首頁」。
+在瀏覽器開啟 `http://localhost:18080/` 下的任何網址，或在找不到頁面按「回首頁」。
 
 ## Driving it with verify-selah
 
@@ -28,14 +28,14 @@ Preconditions:
 
 Scenario：
 
-- **Route 的 E2E**：執行 `SELAH_URL=http://127.0.0.1:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member routes.spec.ts`。每個測試通過：
+- **Route 的 E2E**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member routes.spec.ts`。每個測試通過：
   - 開啟 `/no-such-page` 時，畫面的 h1 是 `找不到頁面`。按「回首頁」後，網址是 `/`，h1 `作品` 有 focus，`document.getAnimations()` 是空的。
   - 在 `/` 捲動 600 px，開啟 `/no-such-page`，再按上一頁。畫面是作品列表，`scrollY` 是 600。
   - 開啟 `/?page=-1&sort=%ZZ` 時，作品列表顯示第一頁的 50 件作品。
-- **登入後回到原來的網址**：以沒有登入工作階段的瀏覽器開啟 `http://127.0.0.1:18080/app-sign-in#code_challenge=c&state=s`。畫面是登入頁，網址不變。以測試成員登入後，畫面是「允許 App 登入」，網址仍是 `/app-sign-in`。
-- **第三方登入失敗**：以沒有登入工作階段的瀏覽器開啟 `http://127.0.0.1:18080/sign-in-failed`。畫面是登入頁與 Google 登入失敗的訊息，網址是 `/`。
-- **沒有 token 的邀請網址**：以沒有登入工作階段的瀏覽器開啟 `http://127.0.0.1:18080/invitation`。畫面是登入頁，網址是 `/`。
-- **找不到頁面的截圖**：執行 `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --wait-for-selector "main h1" http://127.0.0.1:18080/no-such-page "$EVIDENCE/not-found.png"`。截圖有 `找不到頁面` 與 `回首頁` 的連結。
+- **登入後回到原來的網址**：以沒有登入工作階段的瀏覽器開啟 `http://localhost:18080/app-sign-in#code_challenge=c&state=s`。畫面是登入頁，網址不變。以測試成員登入後，畫面是「允許 App 登入」，網址仍是 `/app-sign-in`。
+- **第三方登入失敗**：以沒有登入工作階段的瀏覽器開啟 `http://localhost:18080/sign-in-failed`。畫面是登入頁與 Google 登入失敗的訊息，網址是 `/`。
+- **沒有 token 的邀請網址**：以沒有登入工作階段的瀏覽器開啟 `http://localhost:18080/invitation`。畫面是登入頁，網址是 `/`。
+- **找不到頁面的截圖**：執行 `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --wait-for-selector "main h1" http://localhost:18080/no-such-page "$EVIDENCE/not-found.png"`。截圖有 `找不到頁面` 與 `回首頁` 的連結。
 - **第一頁的 JavaScript**：開啟 PR 的 CI run，讀 `image-check` job 中「Show the Lighthouse results and check the size of the first page's JavaScript」步驟的輸出。首頁載入的 JavaScript 以 gzip 壓縮後的總和不超過 200 KB，步驟通過。
 
 ## Gotchas

@@ -25,6 +25,7 @@ import {
   nothing,
   noPeople,
   page,
+  passkeys,
   succeeds,
   totp,
 } from "./page";
@@ -148,6 +149,7 @@ function SearchPage({
         role: () => Promise.resolve({ ok: true, value: role }),
       },
       totp,
+      passkeys,
       membership,
       signOut,
       SignInScreen: () => <></>,

@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react";
+import type { PasskeyGateway } from "@selah/core/application/passkey";
 import type { TotpGateway } from "@selah/core/application/totp";
 import { Banner } from "@selah/ui/Banner";
 import { Button } from "@selah/ui/Button";
@@ -184,12 +185,14 @@ function Outdated({ side }: { readonly side: "server" | "app" }) {
 export function App({
   library,
   totp,
+  passkeys,
   membership,
   connection,
   signOut,
 }: {
   readonly library: LibraryActions;
   readonly totp: TotpGateway;
+  readonly passkeys: PasskeyGateway;
   readonly membership: Membership;
   readonly connection: AppConnection;
   readonly signOut: SignOutAction;
@@ -221,6 +224,7 @@ export function App({
         client={{
           library,
           totp,
+          passkeys,
           membership,
           signOut,
           SignInScreen,
