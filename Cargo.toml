@@ -44,6 +44,7 @@ unicode-normalization = "0.1.26"
 url = "2.5.9"
 uuid = "1.29.3"
 webauthn-rs = { version = "0.6.3", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation", "danger-credential-internals"] }
+webauthn-rs-core = { version = "0.6.3", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -1,10 +1,12 @@
 mod membership;
 mod openid;
+mod passkey;
 mod password;
 mod sign_in_link;
 mod token;
 mod totp;
 mod totp_secret;
+mod webauthn;
 
 use std::time::SystemTime;
 
@@ -22,6 +24,7 @@ pub use openid::{OpenIdClient, OpenIdSettings};
 pub use password::Argon2Hasher;
 pub use token::RandomTokens;
 pub use totp_secret::{SealedTotpSecrets, TotpKey};
+pub use webauthn::WebauthnVerifier;
 
 use crate::audit;
 use crate::postgres::port;
@@ -71,6 +74,10 @@ impl PgIdentityStore {
         totp::remove_totp(&mut transaction, member).await?;
         let member = member.as_uuid();
         sqlx::query!("UPDATE member SET password_hash = NULL WHERE id = $1", member)
+            .execute(&mut *transaction)
+            .await?;
+        // Before the sessions, so this waits for a sign-in with a passkey and then deletes its session.
+        sqlx::query!("DELETE FROM passkey WHERE member_id = $1", member)
             .execute(&mut *transaction)
             .await?;
         sqlx::query!("DELETE FROM session WHERE member_id = $1", member)

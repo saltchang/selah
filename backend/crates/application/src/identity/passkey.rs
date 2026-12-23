@@ -14,8 +14,8 @@ use crate::error::{AppError, PortFuture};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PasskeyCredential {
     pub id: Vec<u8>,
-    /// The public key in the encoding of the `PasskeyVerifier`.
-    pub public_key: Vec<u8>,
+    /// The public key as the `PasskeyVerifier` writes it.
+    pub public_key: String,
     /// How many times the authenticator says that it used the passkey. Stays 0 for an authenticator that does not count.
     pub uses: u32,
 }

@@ -140,7 +140,7 @@ impl PasskeyVerifier for InMemory {
             .filter(|(_, answered, _)| answered == state)
             .map(|(claim, _, uses)| PasskeyCredential {
                 id: claim.credential_id,
-                public_key: b"key".to_vec(),
+                public_key: "key".to_owned(),
                 uses,
             }))
     }
