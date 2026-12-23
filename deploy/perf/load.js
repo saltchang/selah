@@ -63,7 +63,6 @@ const reads = [
 ];
 const update = { name: "update-music-work", p95: 200, p99: 400 };
 const updateVersion = { name: "update-version", p95: 200, p99: 400 };
-// Each of the six operations is a sixth of these requests, so one slow operation exceeds the p95.
 const changeLinks = { name: "change-work-links", p95: 200, p99: 400 };
 const resend = { name: "resend-invitation", p95: 200, p99: 400 };
 const signIn = { name: "sign-in", p95: 500, p99: 1000 };
