@@ -41,7 +41,7 @@
 | 後端 `server` | 把 `Clock` 的 adapter 放進 `AppState`，讓 use case 取得活動紀錄的時間 | `selah serve` 的 integration 測試 |
 | 前端 `domain` 與 `application` | 寫入用的 port 與 use case，與讀取的 port 分開 | Unit，以假 port 代替 adapter |
 | 前端 `infrastructure` | Adapter 送出 `If-Match` 與 `Idempotency-Key`，把 `403` 轉成 `forbidden`、`412` 轉成 `conflict` | Integration，以假的 `fetch` 回應 |
-| 前端 `ui` | 表單以 `useActionState` 送出。建立表單在成功之前重送同一個 `Idempotency-Key`。修改失敗於 `conflict` 時，畫面重新載入資料並保留成員輸入的值。成功後讓相關的 query 失效。 | 元件測試；E2E 走一遍建立與修改並以 axe 掃描畫面 |
+| 前端 `ui` | 表單以 `useActionState` 送出。建立表單在成功之前，對相同的內容重送同一個 `Idempotency-Key`。成員修改內容後，表單使用新的 key。修改失敗於 `conflict` 時，畫面重新載入資料並保留成員輸入的值。成功後讓相關的 query 失效。 | 元件測試；E2E 走一遍建立與修改並以 axe 掃描畫面 |
 | `deploy/` | 效能量測加入修改的 operation，目標是「修改一筆資源」的回應時間。每個 VU 只修改自己建立的資料，避免 `412`。 | 排程的 k6 量測 |
 
 ## 測試策略

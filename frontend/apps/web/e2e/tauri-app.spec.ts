@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { setPassword, setupLink, signIn } from "./admin";
+import { invitationPath } from "./membership";
 
 // The Linux build of the Tauri App, which tauri-driver starts. Without it, as in `pnpm e2e`, this test is skipped.
 const application = process.env["SELAH_APP"];
@@ -70,6 +71,15 @@ const startApp = async () => {
   };
   return {
     find,
+    /** Opens a path of the App's own webview, which has no address bar. */
+    open: async (path: string) => {
+      const url = (await webDriver("GET", `${session}/url`)) as string;
+      await webDriver("POST", `${session}/url`, {
+        url: new URL(path, url).href,
+      });
+    },
+    valueOf: async (css: string) =>
+      webDriver("GET", `${await one(css)}/property/value`),
     type: async (css: string, text: string) =>
       webDriver("POST", `${await one(css)}/value`, { text }),
     click: async (css: string) =>
@@ -113,35 +123,44 @@ const atSignIn = async (app: Readonly<Awaited<ReturnType<typeof startApp>>>) =>
 const allowApp = async (page: Page) =>
   page.getByRole("button", { name: "允許 App 登入" }).click();
 
+/** Asks for a sign-in in a new App, and ends its process as Android does while the member uses the browser. */
+const openSignInPage = async () => {
+  const app = await startApp();
+  try {
+    await app.type("input[name=url]", server);
+    await app.click("form button");
+    await expect
+      .poll(async () => (await app.find("input[name=url]")).length)
+      .toBe(0);
+    await app.click("form button");
+    await expect.poll(lastOpened).toContain(`${server}/app-sign-in#`);
+  } catch (error) {
+    await app.attachScreen();
+    throw error;
+  } finally {
+    await app.quit();
+  }
+};
+
 test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs in to the Tauri App in the system browser after the App's process ended, opens a work, and signs out", async ({
+test("signs in to the Tauri App in the system browser after the App's process ended, opens a work and the membership pages, and signs out", async ({
   page,
 }: {
   readonly page: Page;
 }) => {
-  // Starting the App three times, two sign-ins and the hand-over of the link take longer than the default 30 seconds.
+  // Starting the App three times, three sign-ins and the hand-over of the link take longer than the default 30 seconds.
   test.setTimeout(240_000);
   await setPassword(page, setupLink(email));
-  const first = await startApp();
-  try {
-    await first.type("input[name=url]", server);
-    await first.click("form button");
-    await expect
-      .poll(async () => (await first.find("input[name=url]")).length)
-      .toBe(0);
-    await first.click("form button");
-    await expect.poll(lastOpened).toContain(`${server}/app-sign-in#`);
-  } catch (error) {
-    await first.attachScreen();
-    throw error;
-  } finally {
-    // As Android does while the member uses the browser, the App's process ends before the deep link comes back.
-    await first.quit();
-  }
+  // This session belongs to the host of baseURL, so the browser still has none for the server that the App calls.
+  await signIn(page, email);
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  const invited = `e2e-app-invited-${Date.now()}@selah.test`;
+  const invitation = await invitationPath(page, invited);
 
+  await openSignInPage();
   await page.goto(lastOpened());
   await signIn(page, email);
   await allowApp(page);
@@ -167,6 +186,16 @@ test("signs in to the Tauri App in the system browser after the App's process en
     await expect
       .poll(async () => (await app.find("[role=dialog]")).length)
       .toBe(0);
+    await app.click('header a[href="/admin/members"]');
+    // The members and the invitations each have a table with at least one row.
+    await expect
+      .poll(async () => (await app.find("table:has(tbody tr)")).length, {
+        timeout: 30_000,
+      })
+      .toBe(2);
+    await app.open(invitation);
+    expect(await app.valueOf("input[name=email]")).toBe(invited);
+    await app.open("/");
 
     await app.click("header form button");
     await atSignIn(app);

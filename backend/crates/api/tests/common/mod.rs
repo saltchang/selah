@@ -11,6 +11,8 @@ use std::time::{Duration, SystemTime};
 use application::audit::AuditLog;
 use application::clock::Clock;
 use application::error::{AppError, PortFuture};
+use application::idempotency::IdempotencyKey;
+use application::identity::membership::{InvitationClaim, MemberStore, Membership, NewInvitation};
 use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
 use application::identity::{
     Credential, Identity, IdentityStore, Mailer, PasswordHasher, SignInLinkStore, SignInLinks, TokenSource,
@@ -19,9 +21,14 @@ use application::library::score_file::{
     ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
 };
 use domain::audit::AuditEvent;
-use domain::identity::{Client, CodeChallenge, CodeVerifier, Email, Password, Provider, Token, TokenHash};
+use domain::identity::{
+    Client, CodeChallenge, CodeVerifier, DisplayName, Email, Invitation, InvitationStatus, MailStatus, Member,
+    Password, Provider, Token, TokenHash,
+};
 use domain::library::{ContentHash, ScoreFile, ScoreFormat, VersionSummary};
-use domain::shared::{Actor, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId};
+use domain::shared::{
+    Actor, InvitationId, Locale, MemberId, MusicWorkId, Role, ScoreFileId, SignInAttemptId, VersionId,
+};
 use uuid::Uuid;
 
 pub const EMAIL: &str = "admin@example.com";
@@ -40,6 +47,22 @@ struct State {
     nonce: Option<String>,
     attempts: Vec<Attempt>,
     mailed: Vec<String>,
+    invitations: Vec<(Invitation, Option<TokenHash>)>,
+}
+
+impl State {
+    /// Changes the pending invitation that matches, and tells whether there is one.
+    fn change_invitation(
+        &mut self,
+        matches: impl Fn(&Invitation) -> bool,
+        change: impl FnOnce(&mut Invitation, &mut Option<TokenHash>),
+    ) -> bool {
+        let found = self
+            .invitations
+            .iter_mut()
+            .find(|(invitation, _)| invitation.status == InvitationStatus::Pending && matches(invitation));
+        found.map(|(invitation, link)| change(invitation, link)).is_some()
+    }
 }
 
 struct Attempt {
@@ -204,6 +227,7 @@ impl OpenIdProvider for Members {
                 subject: "google subject".to_owned(),
                 email: Some(EMAIL.to_owned()),
                 email_verified: true,
+                name: None,
                 hosted_domain: Some("example.org".to_owned()),
                 nonce: state.nonce.clone(),
             })
@@ -267,6 +291,123 @@ impl Mailer for Members {
     fn send_sign_in_link<'a>(&'a self, _: &'a Email, link: &'a Token) -> PortFuture<'a, ()> {
         self.respond(|state| state.mailed.push(link.expose().to_owned()))
     }
+
+    fn send_invitation<'a>(&'a self, _: &'a Email, link: &'a Token, _: Locale) -> PortFuture<'a, ()> {
+        self.respond(|state| state.mailed.push(link.expose().to_owned()))
+    }
+}
+
+/// Accepting stores no second member: it only uses the invitation up.
+impl MemberStore for Members {
+    fn members(&self, after: Option<MemberId>, count: usize) -> PortFuture<'_, Vec<Member>> {
+        let member = Member {
+            id: MEMBER,
+            display_name: None,
+            email: Some(Email::parse(EMAIL).unwrap()),
+            role: Role::Administrator,
+        };
+        let is_listed = after.is_none_or(|after| after < MEMBER);
+        self.respond(move |_| [member].into_iter().filter(|_| is_listed).take(count).collect())
+    }
+
+    fn invitations(&self, after: Option<InvitationId>, count: usize) -> PortFuture<'_, Vec<Invitation>> {
+        self.respond(move |state| {
+            let newest_first = state.invitations.iter().rev().map(|(invitation, _)| invitation.clone());
+            newest_first
+                .filter(|invitation| after.is_none_or(|after| invitation.id < after))
+                .take(count)
+                .collect()
+        })
+    }
+
+    fn invite<'a>(
+        &'a self,
+        new: NewInvitation<'a>,
+        _: Option<&'a IdempotencyKey>,
+        _: AuditEvent,
+    ) -> PortFuture<'a, Invitation> {
+        let invited = self.respond(move |state| {
+            if new.email.as_str() == EMAIL {
+                return Err(AppError::Conflict);
+            }
+            let invitation = Invitation {
+                id: InvitationId::new(Uuid::from_u128(state.invitations.len() as u128 + 1)),
+                email: new.email.clone(),
+                role: new.role,
+                status: InvitationStatus::Pending,
+                expires_at: new.expires_at,
+                mail: new.mail,
+            };
+            state.invitations.push((invitation.clone(), None));
+            Ok(invitation)
+        });
+        Box::pin(async move { invited.await? })
+    }
+
+    fn revoke(&self, id: InvitationId, _: AuditEvent) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            state.change_invitation(
+                |invitation| invitation.id == id,
+                |invitation, _| invitation.status = InvitationStatus::Revoked,
+            )
+        })
+    }
+
+    fn renew(&self, id: InvitationId, expires_at: SystemTime, mail: MailStatus, _: AuditEvent) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            state.change_invitation(
+                |invitation| invitation.id == id,
+                |invitation, link| {
+                    *link = None;
+                    invitation.expires_at = expires_at;
+                    invitation.mail = mail;
+                },
+            )
+        })
+    }
+
+    fn replace_link(&self, id: InvitationId, new: TokenHash, _: AuditEvent) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            state.change_invitation(|invitation| invitation.id == id, |_, link| *link = Some(new))
+        })
+    }
+
+    fn prepare_mail(&self, _: InvitationId, _: TokenHash, _: SystemTime) -> PortFuture<'_, Option<(Email, Locale)>> {
+        self.respond(|_| None)
+    }
+
+    fn mark_mailed(&self, _: InvitationId, _: TokenHash) -> PortFuture<'_, ()> {
+        self.respond(|_| ())
+    }
+
+    fn invitation_of(&self, held: TokenHash) -> PortFuture<'_, Option<Invitation>> {
+        self.respond(move |state| {
+            let mut invitations = state.invitations.iter();
+            let found = invitations.find(|(_, link)| *link == Some(held));
+            found.map(|(invitation, _)| invitation.clone())
+        })
+    }
+
+    fn accept<'a>(
+        &'a self,
+        claim: InvitationClaim<'a>,
+        _: Option<&'a DisplayName>,
+        _: Option<&'a str>,
+        _: AuditEvent,
+    ) -> PortFuture<'a, Option<MemberId>> {
+        self.respond(move |state| {
+            let mut invitations = state.invitations.iter_mut();
+            let (invitation, _) = invitations.find(|(invitation, link)| {
+                invitation.status == InvitationStatus::Pending
+                    && match claim {
+                        InvitationClaim::Link(held) => *link == Some(held),
+                        InvitationClaim::Email(email) => invitation.email == *email,
+                    }
+            })?;
+            invitation.status = InvitationStatus::Accepted;
+            Some(MEMBER)
+        })
+    }
 }
 
 impl AuditLog for Members {
@@ -327,9 +468,21 @@ pub fn identity(members: &Arc<Members>) -> Arc<Identity> {
     ))
 }
 
+/// The use cases of a deployment with SMTP.
+pub fn membership(members: &Arc<Members>) -> Arc<Membership> {
+    Arc::new(Membership::new(
+        members.clone(),
+        Some(members.clone()),
+        members.clone(),
+        members.clone(),
+        members.clone(),
+    ))
+}
+
 pub fn google(members: &Arc<Members>) -> Arc<ProviderSignIn> {
     Arc::new(ProviderSignIn::new(
         Provider::Google,
+        members.clone(),
         members.clone(),
         members.clone(),
         members.clone(),

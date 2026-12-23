@@ -17,6 +17,7 @@ import type { IdentityActions } from "./routes";
 import type { AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions } from "./MusicWorkList";
 import type { ListMusicWorks } from "./queries";
+import { refusedMembership } from "./testMembership";
 
 const work = (n: number): MusicWorkSummary => ({
   id: `w${n}`,
@@ -121,6 +122,7 @@ const show = async (
   const view = render(
     await webApp({
       library: { list, ...writes, ...library },
+      membership: refusedMembership,
       identity: { ...signedIn, ...identity },
       setupToken: arrival.setup ?? null,
       signInLinkToken: arrival.signInLink ?? null,
@@ -402,6 +404,7 @@ test("shows only a loading state until it knows whether the member is signed in 
   render(
     await webApp({
       library: { list: () => new Promise(() => {}), ...writes },
+      membership: refusedMembership,
       identity: signedIn,
       setupToken: null,
       signInLinkToken: null,

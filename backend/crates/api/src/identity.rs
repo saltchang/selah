@@ -1,3 +1,5 @@
+pub mod membership;
+
 use std::sync::Arc;
 
 use application::error::AppError;

@@ -16,6 +16,10 @@ export const endsSession = (kind: AppErrorKind | null): boolean =>
   kind === "unauthenticated" || kind === "sessionRevoked";
 
 export const errors: Record<AppErrorKind, Message> = {
+  alreadyExists: /*i18n*/ {
+    id: "error.alreadyExists",
+    message: "selah already has this.",
+  },
   conflict: /*i18n*/ {
     id: "error.conflict",
     message:

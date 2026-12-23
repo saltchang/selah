@@ -1,4 +1,8 @@
+import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
+import type { MemberGateway } from "@selah/core/application/member";
+import { Link } from "@selah/ui/Link";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
   createRoute,
@@ -15,6 +19,7 @@ import {
   createContext,
   lazy,
   use,
+  useCallback,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -24,11 +29,15 @@ import { RouterProvider as DesignSystemRouter } from "react-aria-components";
 import * as v from "valibot";
 import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
 import type { Message } from "./errors";
+import type { CopyText } from "./Invitations";
 import type { LibraryActions } from "./MusicWorkList";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
+import { useRole, type CurrentRole } from "./queries";
 import { Shell } from "./Shell";
 import {
+  googleSignIn,
   SignIn,
+  useProviders,
   type ListSignInProviders,
   type RequestSignInLinkAction,
   type SignInAction,
@@ -65,8 +74,17 @@ export interface WebPages {
   readonly offer: SignInOffer | null;
 }
 
+/** What the members' page and the page of an invitation link need. */
+export interface Membership {
+  readonly members: MemberGateway;
+  readonly copy: CopyText;
+  /** The token of the invitation link that opened the client. */
+  readonly invitationToken: string | null;
+}
+
 export interface Client {
   readonly library: LibraryActions;
+  readonly membership: Membership;
   readonly signOut: SignOutAction;
   /** The client's sign-in screen, which a member's URL shows while no member is signed in. */
   readonly SignInScreen: (props: SignInScreenProps) => ReactElement;
@@ -99,6 +117,11 @@ const offlineMessage: Message = /*i18n*/ {
   message: "You are offline. Connect to change music works.",
 };
 
+export const adminOfflineMessage: Message = /*i18n*/ {
+  id: "admin.offline",
+  message: "You are offline. Connect to manage members and invitations.",
+};
+
 interface Session {
   /** Null while the client shows a member's screens. */
   readonly signIn: { readonly notice: SignInNotice } | null;
@@ -112,6 +135,16 @@ const useSession = (): Session => {
   const session = use(SessionContext);
   if (session === null) throw new Error("useSession outside the root route");
   return session;
+};
+
+/** Starts the session of the member who signed in, without what the client loaded for the member before. */
+const useStartSession = () => {
+  const { signedIn } = useSession();
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    queryClient.clear();
+    signedIn();
+  }, [queryClient, signedIn]);
 };
 
 const focusHeading = (): boolean => {
@@ -193,8 +226,22 @@ function RestoreScrollOnOpen() {
 const leavesClient = (to: string): boolean =>
   to.startsWith("/api/") || /^[a-z][a-z\d+.-]*:/iu.test(to);
 
+const administration = /*i18n*/ {
+  id: "admin.title",
+  message: "Administration",
+};
+
+function AdminEntry({ role }: { readonly role: CurrentRole }) {
+  const { _ } = useLingui();
+  return useRole(role).data === "administrator" ? (
+    <Link variant="plain" href="/admin/members">
+      {_(administration)}
+    </Link>
+  ) : null;
+}
+
 function Root() {
-  const { signOut, guest } = rootRoute.useRouteContext();
+  const { signOut, guest, library } = rootRoute.useRouteContext();
   const router = useRouter();
   const [signIn, setSignIn] = useState<Session["signIn"]>(
     guest ? { notice: null } : null,
@@ -204,11 +251,16 @@ function Root() {
     signedIn: () => setSignIn(null),
   }));
   const session: Session = { signIn, ...change };
+  const admin = useMatch({ from: adminMembersRoute.id, shouldThrow: false });
   const online = useOnline();
   const isMember =
     useMatch({ from: libraryRoute.id, shouldThrow: false }) !== undefined &&
     signIn === null;
   const isRecordPage = useOpenedWork() === "page" && isMember;
+  const isManagePage = admin !== undefined && signIn === null;
+  const pageOfflineMessage = isManagePage
+    ? adminOfflineMessage
+    : offlineMessage;
 
   return (
     <SessionContext value={session}>
@@ -223,23 +275,29 @@ function Root() {
       >
         <Shell
           onUnauthenticated={() => session.showSignIn(null)}
-          offlineMessage={isMember && !online ? offlineMessage : undefined}
+          offlineMessage={
+            (isMember || isManagePage) && !online
+              ? pageOfflineMessage
+              : undefined
+          }
           isRecordPage={isRecordPage}
           actions={
             isMember ? (
-              <SignOut
-                signOut={signOut}
-                onSignedOut={() => session.showSignIn(null)}
-              />
+              <>
+                <AdminEntry role={library.role} />
+                <SignOut
+                  signOut={signOut}
+                  onSignedOut={() => session.showSignIn(null)}
+                />
+              </>
             ) : null
           }
+          isManagePage={isManagePage}
         >
-          <>
-            <Outlet />
-            <FocusOnNavigation />
-            <RestoreScrollOnOpen />
-          </>
+          <Outlet />
         </Shell>
+        <FocusOnNavigation />
+        <RestoreScrollOnOpen />
       </DesignSystemRouter>
     </SessionContext>
   );
@@ -248,6 +306,8 @@ function Root() {
 // A visitor's first page is the sign-in screen, so the pages it does not show load on their own.
 const NotFound = lazy(() => import("./NotFound"));
 const MusicWorkList = lazy(() => import("./MusicWorkList"));
+const AdminMembers = lazy(() => import("./AdminMembers"));
+const AcceptInvitation = lazy(() => import("./AcceptInvitation"));
 const MusicWorkDetail = lazy(() => import("./MusicWorkDetail"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
@@ -262,11 +322,12 @@ const memberRoute = createRoute({
   id: "member",
   component: function Member() {
     const { SignInScreen } = memberRoute.useRouteContext();
-    const { signIn, signedIn } = useSession();
+    const { signIn } = useSession();
+    const startSession = useStartSession();
     return signIn === null ? (
       <Outlet />
     ) : (
-      <SignInScreen notice={signIn.notice} onSignedIn={signedIn} />
+      <SignInScreen notice={signIn.notice} onSignedIn={startSession} />
     );
   },
 });
@@ -349,6 +410,21 @@ function GoHome() {
   }, [navigate]);
   return null;
 }
+
+const adminMembersRoute = createRoute({
+  getParentRoute: () => memberRoute,
+  path: "/admin/members",
+  component: function AdminMembersPage() {
+    const { library, membership } = adminMembersRoute.useRouteContext();
+    const { members, copy } = membership;
+    const { data: role } = useRole(library.role);
+    return role === undefined || role === "administrator" ? (
+      <AdminMembers members={members} copy={copy} />
+    ) : (
+      <GoHome />
+    );
+  },
+});
 
 const appSignInFragment = v.object({
   code_challenge: v.pipe(v.string(), v.nonEmpty()),
@@ -455,7 +531,8 @@ const signInLinkRoute = createRoute({
   component: webOnly(function SignInLink({
     web: { signInLinkToken, identity },
   }) {
-    const { showSignIn, signedIn } = useSession();
+    const { showSignIn } = useSession();
+    const startSession = useStartSession();
     const navigate = useNavigate();
     return signInLinkToken === null ? (
       <GoHome />
@@ -464,7 +541,7 @@ const signInLinkRoute = createRoute({
         signInWithLink={identity.signInWithLink}
         token={signInLinkToken}
         onSignedIn={(app) => {
-          signedIn();
+          startSession();
           void navigate(
             app === null
               ? { to: "/", replace: true }
@@ -487,6 +564,37 @@ const signInLinkRoute = createRoute({
   }),
 });
 
+const noProviders: ListSignInProviders = () =>
+  Promise.resolve({ ok: true, value: [] });
+
+const invitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invitation",
+  component: function Invitation() {
+    const { membership, web } = invitationRoute.useRouteContext();
+    const { showSignIn } = useSession();
+    const navigate = useNavigate();
+    // A sign-in with Google returns to the browser, so the Tauri App offers none here.
+    const providers = useProviders(
+      web?.identity.listSignInProviders ?? noProviders,
+      null,
+    );
+    return membership.invitationToken === null ? (
+      <GoHome />
+    ) : (
+      <AcceptInvitation
+        invitation={membership.members}
+        token={membership.invitationToken}
+        googleUrl={providers.includes("google") ? googleSignIn : null}
+        onAccepted={() => {
+          showSignIn("passwordSet");
+          void navigate({ to: "/", replace: true });
+        }}
+      />
+    );
+  },
+});
+
 // Shows the sign-in page at the home URL with the failure, so the address bar and a reload do not keep it.
 const signInFailedRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -505,11 +613,13 @@ const signInFailedRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   memberRoute.addChildren([
     libraryRoute.addChildren([homeRoute, workRoute]),
+    adminMembersRoute,
     appSignInRoute,
   ]),
   setupPasswordRoute,
   signInLinkRoute,
   signInFailedRoute,
+  invitationRoute,
 ]);
 
 /** The router of a client's screens. The web client and the Tauri App share these routes. */

@@ -10,6 +10,7 @@ fn each_identity_error_maps_to_its_status() {
         AppError::NotFound,
         AppError::Unauthenticated,
         AppError::SessionRevoked,
+        AppError::Conflict,
         AppError::RateLimited(Duration::from_secs(1)),
     ]
     .map(|error| response(error).status());
@@ -19,6 +20,7 @@ fn each_identity_error_maps_to_its_status() {
             StatusCode::NOT_FOUND,
             StatusCode::UNAUTHORIZED,
             StatusCode::UNAUTHORIZED,
+            StatusCode::CONFLICT,
             StatusCode::TOO_MANY_REQUESTS
         ]
     );

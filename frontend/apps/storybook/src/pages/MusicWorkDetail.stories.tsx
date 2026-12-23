@@ -55,6 +55,20 @@ function WorkPage({ actions, isPanel }: WorkPageProps) {
   const [router] = useState(() =>
     clientRouter({
       library: { ...library, ...actions },
+      membership: {
+        members: {
+          members: fails,
+          invitations: fails,
+          invite: fails,
+          revoke: fails,
+          resend: fails,
+          createLink: fails,
+          heldInvitation: fails,
+          accept: fails,
+        },
+        copy: () => Promise.resolve(false),
+        invitationToken: null,
+      },
       signOut: succeeds,
       SignInScreen: () => <></>,
       guest: false,

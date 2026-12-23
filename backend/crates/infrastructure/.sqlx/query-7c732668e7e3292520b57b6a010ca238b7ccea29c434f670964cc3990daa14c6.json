@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO invitation_idempotency_key (member_id, key, invitation_id, created_at) VALUES ($1, $2, $3, $4)\n         ON CONFLICT (member_id, key) DO UPDATE\n             SET invitation_id = EXCLUDED.invitation_id, created_at = EXCLUDED.created_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7c732668e7e3292520b57b6a010ca238b7ccea29c434f670964cc3990daa14c6"
+}

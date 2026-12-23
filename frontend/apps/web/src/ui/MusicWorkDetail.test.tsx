@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
+import { refusedMembership } from "./testMembership";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -72,6 +73,7 @@ const show = async (
   render(
     await webApp({
       library: { ...readable, ...library },
+      membership: refusedMembership,
       identity: {
         setPassword: done,
         signIn: done,

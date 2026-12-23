@@ -26,8 +26,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { hydrate } from "./ui/hydrate";
 import { appLinkFor } from "./infrastructure/appSignIn";
+import { copyText } from "./infrastructure/clipboard";
 import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
+import { memberGateway } from "./infrastructure/member";
 import {
   scoreFileContent,
   scoreFileReader,
@@ -35,7 +37,11 @@ import {
 } from "./infrastructure/scoreFile";
 import { forgettingRevokedSession } from "./infrastructure/problem";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
-import { setupTokenOf, signInLinkTokenOf } from "./infrastructure/setupLink";
+import {
+  invitationTokenOf,
+  setupTokenOf,
+  signInLinkTokenOf,
+} from "./infrastructure/setupLink";
 import { signInPageOf } from "./ui/signInPage";
 import { webApp } from "./ui/App";
 import "./styles.css";
@@ -46,8 +52,9 @@ await activate(offer?.locale ?? pickLocale(navigator.languages));
 
 const setupToken = setupTokenOf(window.location);
 const signInLinkToken = signInLinkTokenOf(window.location);
+const invitationToken = invitationTokenOf(window.location);
 // The token stays in memory only, so the address bar and the history do not keep it.
-if (setupToken !== null || signInLinkToken !== null)
+if ((setupToken ?? signInLinkToken ?? invitationToken) !== null)
   window.history.replaceState(null, "", window.location.pathname);
 
 const origin = window.location.origin;
@@ -81,6 +88,11 @@ const app = await webApp({
         read: pdfScoreReader(storage.scoreFile),
       },
     },
+  },
+  membership: {
+    members: memberGateway(origin, () => Promise.resolve(origin), apiFetch),
+    copy: copyText,
+    invitationToken,
   },
   identity: {
     setPassword: setPassword(gateway),

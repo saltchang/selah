@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invitation SET token_hash = $2, mail = 'not_sent'\n             WHERE id = $1 AND status = 'pending' AND expires_at > $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c834c9115b8ac343cae2f57dba868f7c784e597fcde545a240a5b921d73d29ce"
+}
