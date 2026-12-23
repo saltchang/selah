@@ -25,7 +25,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://localhost:18080/` 並登入，在「搜尋曲庫」輸入文字，再按「搜尋」或 Enter。也可以直接開啟 `http://localhost:18080/search?q=<文字>`。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，在「搜尋曲庫」輸入文字，再按「搜尋」或 Enter。也可以直接開啟 `http://localhost:18080/search?q=<文字>`。不輸入文字就按「搜尋」時，畫面開啟 `/search`，成員在這裡只選篩選條件。
 
 ## Driving it with verify-selah
 

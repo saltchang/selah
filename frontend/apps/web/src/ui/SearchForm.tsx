@@ -23,7 +23,10 @@ const messages = {
   },
 };
 
-/** The search box of the library. Without a text, it opens the filters alone. The browser submits the form, so the Enter that ends an IME composition does not. */
+/**
+ * The search box of the library. Without a text, it opens the filters alone. The browser submits the form, so the Enter
+ * that ends an IME composition does not.
+ */
 export function SearchForm({
   text = "",
   onSearch,
