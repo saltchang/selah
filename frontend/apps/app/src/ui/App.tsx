@@ -200,10 +200,17 @@ function ReauthenticateInBrowser({
 }) {
   const { _ } = useLingui();
   const [failed, setFailed] = useState(false);
-  const [browserFailed, submit, pending] = useActionState(async () => {
+  const [browserFailed, setBrowserFailed] = useState(false);
+  const [pending, setPending] = useState(false);
+  // The form of the sensitive operation can be an action that waits for this dialog. React shows no state of a second
+  // action until the first one ends, so this is no action.
+  const verify = async () => {
     setFailed(false);
-    return !(await connection.reauthenticate());
-  }, false);
+    setBrowserFailed(false);
+    setPending(true);
+    setBrowserFailed(!(await connection.reauthenticate()));
+    setPending(false);
+  };
 
   useEffect(() => {
     const stops = [
@@ -216,7 +223,7 @@ function ReauthenticateInBrowser({
   }, [connection, onVerified]);
 
   return (
-    <Form action={submit}>
+    <div className="flex flex-col gap-6">
       {failed && (
         <Banner tone="danger">{_(messages.reauthenticationFailed)}</Banner>
       )}
@@ -227,14 +234,14 @@ function ReauthenticateInBrowser({
         {_(messages.reauthenticationHint)}
       </p>
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" isDisabled={pending}>
+        <Button onPress={() => void verify()} isDisabled={pending}>
           {_(messages.reauthenticate)}
         </Button>
         <Button variant="ghost" slot="close">
           {_(messages.cancel)}
         </Button>
       </div>
-    </Form>
+    </div>
   );
 }
 

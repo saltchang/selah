@@ -457,11 +457,17 @@ const showStale = async (
   {
     pressed = "Disable TOTP",
     status = enabled,
-  }: Readonly<{ pressed?: string; status?: Readonly<typeof enabled> }> = {},
+    identity = {},
+  }: Readonly<{
+    pressed?: string;
+    status?: Readonly<typeof enabled>;
+    identity?: Arrival["identity"];
+  }> = {},
 ) => {
   const prompt = reauthenticationPrompt();
   await show({
     path: "/settings",
+    identity,
     totp: {
       status: () => ok(status),
       ensureRecent: async () =>
@@ -582,6 +588,24 @@ test("lets a member without a password or a passkey sign in again", async () => 
 
   await title("Sign in");
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("says why the sign-out failed while a form waits for the verification", async () => {
+  const answers = [failing("unavailable"), () => ok(null)];
+  await showStale(
+    { methods: () => ok({ passkey: false, password: false, code: false }) },
+    {
+      pressed: "Set up TOTP",
+      status: disabled,
+      identity: { signOut: () => (answers.shift() ?? unexpected)() },
+    },
+  );
+  const dialog = within(await verifyDialog());
+  fireEvent.click(await dialog.findByRole("button", { name: "Sign out" }));
+  expect(await dialog.findByRole("alert")).toBeDefined();
+  fireEvent.click(await dialog.findByRole("button", { name: "Sign out" }));
+
+  await title("Sign in");
 });
 
 test("shows the sign-in page when the session ended before the verification", async () => {

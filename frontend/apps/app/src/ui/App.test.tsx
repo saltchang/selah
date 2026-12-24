@@ -15,7 +15,10 @@ import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { App, type AppConnection } from "./App";
 
 beforeAll(() => activate("en"));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+});
 
 type Event = Parameters<AppConnection["on"]>[0];
 
@@ -446,7 +449,6 @@ test("shows the page not found at the URL of a page that only the web client has
   );
 
   expect(await heading("Page not found")).toBeDefined();
-  window.history.replaceState(null, "", "/");
 });
 
 test("opens the personal settings of a signed-in member", async () => {
@@ -492,18 +494,26 @@ test("opens an invitation link without a sign-in, and offers no Google sign-in",
     "guest@example.com",
   );
   expect(screen.queryByRole("link", { name: /Google/ })).toBeNull();
-  window.history.replaceState(null, "", "/");
 });
 
-test("verifies the member again in the browser", async () => {
-  const reauthenticate = vi.fn(() => Promise.resolve(true));
-  const { connection, emit } = connected({
-    signedIn: () => Promise.resolve(true),
-    reauthenticate,
-  });
+/** Presses "Set up TOTP", a form action that waits for the verification. */
+const setUpTotp = async (connection: AppConnection) => {
+  const answers: boolean[] = [];
+  window.history.replaceState(null, "", "/settings");
   render(
     <App
-      totp={totp}
+      totp={{
+        ...totp,
+        status: () =>
+          Promise.resolve({
+            ok: true,
+            value: { enabled: false, recoveryCodesLeft: 0 },
+          }),
+        enrol: async () => {
+          answers.push(await prompt.ask());
+          return unexpected();
+        },
+      }}
       passkeys={passkeys}
       library={library}
       membership={membership}
@@ -512,21 +522,36 @@ test("verifies the member again in the browser", async () => {
       signOut={signOut}
     />,
   );
-  await screen.findByText(/Amazing Grace/u, { selector: "a" });
-  const answers: Promise<boolean>[] = [];
-  act(() => void answers.push(prompt.ask()));
+  fireEvent.click(await screen.findByRole("button", { name: "Set up TOTP" }));
+  return answers;
+};
+const verifyButton = () =>
+  screen.findByRole<HTMLButtonElement>("button", {
+    name: "Verify in the browser",
+  });
 
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Verify in the browser" }),
-  );
+test("verifies the member again in the browser, also after a failure", async () => {
+  const reauthenticate = vi.fn(() => Promise.resolve(true));
+  const { connection, emit } = connected({
+    signedIn: () => Promise.resolve(true),
+    reauthenticate,
+  });
+  const answers = await setUpTotp(connection);
+
+  fireEvent.click(await verifyButton());
   await vi.waitFor(() => expect(reauthenticate).toHaveBeenCalledOnce());
   emit("reauthentication-failed");
-  expect(screen.getByRole("alert").textContent).toContain(
+  expect((await screen.findByRole("alert")).textContent).toContain(
     "selah could not verify you.",
   );
+  await vi.waitFor(async () =>
+    expect((await verifyButton()).disabled).toBe(false),
+  );
+  fireEvent.click(await verifyButton());
+  await vi.waitFor(() => expect(reauthenticate).toHaveBeenCalledTimes(2));
   emit("reauthenticated");
 
-  expect(await Promise.all(answers)).toEqual([true]);
+  await vi.waitFor(() => expect(answers).toEqual([true]));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
@@ -535,23 +560,9 @@ test("says that the browser did not open to verify the member", async () => {
     signedIn: () => Promise.resolve(true),
     reauthenticate: () => Promise.resolve(false),
   });
-  render(
-    <App
-      totp={totp}
-      passkeys={passkeys}
-      library={library}
-      membership={membership}
-      connection={connection}
-      prompt={prompt}
-      signOut={signOut}
-    />,
-  );
-  await screen.findByText(/Amazing Grace/u, { selector: "a" });
-  act(() => void prompt.ask());
+  await setUpTotp(connection);
 
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Verify in the browser" }),
-  );
+  fireEvent.click(await verifyButton());
 
   expect((await screen.findByRole("alert")).textContent).toContain(
     "The App cannot open the browser.",
