@@ -456,8 +456,8 @@ paths:
       description: >-
         Stores the request body as the version's score file of the score type. The new file replaces the version's
         file of the same score type and format. Only an administrator or an editor uploads a score file. The server
-        decides the format from the file's content and ignores `Content-Type`. The server accepts only PDF files of at
-        most 52428800 bytes (50 MB).
+        decides the format from the file's content and ignores `Content-Type`. The server accepts PDF, MusicXML
+        (`.musicxml` and `.mxl`) and MIDI files of at most 52428800 bytes (50 MB).
       requestBody:
         required: true
         content:
@@ -465,6 +465,18 @@ paths:
             schema:
               type: string
               contentMediaType: application/pdf
+          application/vnd.recordare.musicxml+xml:
+            schema:
+              type: string
+              contentMediaType: application/vnd.recordare.musicxml+xml
+          application/vnd.recordare.musicxml:
+            schema:
+              type: string
+              contentMediaType: application/vnd.recordare.musicxml
+          audio/midi:
+            schema:
+              type: string
+              contentMediaType: audio/midi
       responses:
         "200":
           description: The version's score file after the upload.
@@ -484,8 +496,8 @@ paths:
           $ref: problem.yaml#/components/responses/TooLarge
         "422":
           description: >-
-            The file is not a PDF, with the code `unsupported_format`, or the score type is not valid, with the code
-            `invalid`.
+            The file is not a PDF, MusicXML or MIDI file, with the code `unsupported_format`, or the score type is not
+            valid, with the code `invalid`.
           content:
             application/problem+json:
               schema:
@@ -532,11 +544,25 @@ paths:
               $ref: "#/components/headers/AcceptRanges"
             Cache-Control:
               $ref: "#/components/headers/ScoreFileCacheControl"
+            Content-Disposition:
+              $ref: "#/components/headers/ScoreFileDisposition"
           content:
             application/pdf:
               schema:
                 type: string
                 contentMediaType: application/pdf
+            application/vnd.recordare.musicxml+xml:
+              schema:
+                type: string
+                contentMediaType: application/vnd.recordare.musicxml+xml
+            application/vnd.recordare.musicxml:
+              schema:
+                type: string
+                contentMediaType: application/vnd.recordare.musicxml
+            audio/midi:
+              schema:
+                type: string
+                contentMediaType: audio/midi
         "206":
           description: The bytes of the score file in `Range`.
           headers:
@@ -548,11 +574,25 @@ paths:
                 type: string
             Cache-Control:
               $ref: "#/components/headers/ScoreFileCacheControl"
+            Content-Disposition:
+              $ref: "#/components/headers/ScoreFileDisposition"
           content:
             application/pdf:
               schema:
                 type: string
                 contentMediaType: application/pdf
+            application/vnd.recordare.musicxml+xml:
+              schema:
+                type: string
+                contentMediaType: application/vnd.recordare.musicxml+xml
+            application/vnd.recordare.musicxml:
+              schema:
+                type: string
+                contentMediaType: application/vnd.recordare.musicxml
+            audio/midi:
+              schema:
+                type: string
+                contentMediaType: audio/midi
         "304":
           description: The cached file in `If-None-Match` is the current one.
           headers:
@@ -991,6 +1031,10 @@ components:
         type: string
     ScoreFileCacheControl:
       description: Always `private, no-cache`.
+      schema:
+        type: string
+    ScoreFileDisposition:
+      description: Always `attachment`, so the browser saves the file and does not open it. The client names the file.
       schema:
         type: string
     ETag:
@@ -1526,9 +1570,11 @@ components:
         score_type:
           $ref: "#/components/schemas/ScoreType"
         format:
-          description: The file format. Clients treat a value they do not know as a file to download.
+          description: >-
+            The file format: `pdf`, `musicxml` (MusicXML as text), `mxl` (compressed MusicXML) or `midi`. Clients treat
+            a value they do not know as a file to download.
           type: string
-          enum: [pdf]
+          enum: [pdf, musicxml, mxl, midi]
         size:
           description: The file's size in bytes.
           type: integer

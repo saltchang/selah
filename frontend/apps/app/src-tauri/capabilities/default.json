@@ -12,6 +12,7 @@
     "allow-sign-in",
     "allow-reauthenticate",
     "allow-forget-session",
-    "allow-api-request"
+    "allow-api-request",
+    "allow-save-score-file"
   ]
 }

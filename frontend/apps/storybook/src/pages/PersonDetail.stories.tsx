@@ -66,12 +66,12 @@ const library: Omit<LibraryActions, "people" | "role"> = {
   update: fails,
   remove: fails,
   version: { get: fails, create: fails, update: fails, remove: fails },
-  scoreFiles: { versions: fails, upload: null, read: fails },
+  scoreFiles: { versions: fails, upload: fails, read: fails, download: fails },
   links: noLinks,
   offline: {
     save: succeeds,
     works: () => ok([]),
-    scoreFiles: { versions: fails, upload: null, read: fails },
+    versions: fails,
   },
 };
 

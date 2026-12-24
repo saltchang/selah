@@ -31,7 +31,7 @@ const refusals: Partial<Record<AppErrorKind, SignInNotice>> = {
 };
 
 /** The member presses the button, so a program that opens the link in the mail does not use it. */
-export function SignInWithLink({
+export default function SignInWithLink({
   signInWithLink,
   token,
   onAccepted,

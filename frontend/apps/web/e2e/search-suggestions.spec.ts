@@ -6,7 +6,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { expectAccessible } from "./a11y";
-import { createWorkWithScore, describeVersion } from "./fields";
+import { createWorkWithScore, describeVersion, workOf } from "./fields";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -52,7 +52,7 @@ const createMatches = async (page: Page, word: string) => {
   const created = await createWorkWithScore(page, title);
   const version = await describeVersion(
     page,
-    created.getByRole("link", { name: title }),
+    await workOf(created.getByRole("link", { name: title })),
     {
       language: "nan",
       lyrics: [{ kind: "verse", label: "V1", text: `走過${word}\n再走回家` }],

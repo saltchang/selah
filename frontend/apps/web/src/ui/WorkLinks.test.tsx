@@ -104,17 +104,14 @@ const show = async (
         role: () => ok<Role>("editor"),
         scoreFiles: {
           versions: () => ok([]),
-          upload: null,
+          upload: failing("unexpected"),
           read: failing("unexpected"),
+          download: failing("unexpected"),
         },
         offline: {
           save: failing("unexpected"),
           works: () => ok([]),
-          scoreFiles: {
-            versions: failing("unexpected"),
-            upload: null,
-            read: failing("unexpected"),
-          },
+          versions: failing("unexpected"),
         },
         ...library,
       },
@@ -562,11 +559,7 @@ test("says that the links need a connection for a work saved on the device", asy
       offline: {
         save: failing("unexpected"),
         works: () => ok([{ work: hymn, versions: [] }]),
-        scoreFiles: {
-          versions: failing("unexpected"),
-          upload: null,
-          read: failing("unexpected"),
-        },
+        versions: failing("unexpected"),
       },
     },
   );

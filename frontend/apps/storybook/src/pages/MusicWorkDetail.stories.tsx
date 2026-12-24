@@ -90,11 +90,16 @@ const library: LibraryActions = {
   },
   people: noPeople,
   role: () => ok("editor" as const),
-  scoreFiles: { versions: () => ok(versions), upload: null, read: fails },
+  scoreFiles: {
+    versions: () => ok(versions),
+    upload: fails,
+    read: fails,
+    download: fails,
+  },
   offline: {
     save: succeeds,
     works: () => ok([]),
-    scoreFiles: { versions: fails, upload: null, read: fails },
+    versions: fails,
   },
 };
 

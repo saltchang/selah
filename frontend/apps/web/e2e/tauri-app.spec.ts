@@ -17,6 +17,7 @@ import {
 } from "./passkey";
 import { enableTotp, enterCode } from "./totp";
 import { invitationPath } from "./membership";
+import { onlyVersion, scorePages, uploadScore } from "./fields";
 import { verifyWithPassword } from "./reauthentication";
 
 // The Linux build of the Tauri App, which tauri-driver starts. Without it, as in `pnpm e2e`, this test is skipped.
@@ -271,6 +272,25 @@ const showsPerson = async (
     .toBe(1);
 };
 
+/** Uploads a PDF to the only version of the work. Resolves to the path of its score. */
+const createScore = async (page: Page, work: string) => {
+  const { id } = await onlyVersion(page, work);
+  await uploadScore(page, id, "staff", scorePages(2));
+  return `/versions/${id}/score`;
+};
+
+const showsScore = async (app: App, score: string) => {
+  await app.open(score);
+  await expect
+    .poll(
+      async () =>
+        (await app.find("[role=tabpanel] [role=tabpanel]:not([inert]) canvas"))
+          .length,
+      { timeout: 30_000 },
+    )
+    .toBe(1);
+};
+
 const appLink = async (page: Page): Promise<string> =>
   (await page
     .getByRole("link", { name: "開啟 selah App" })
@@ -337,7 +357,7 @@ test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs a member with TOTP in to the Tauri App in the system browser after the App's process ended, opens a work, its lyrics and the membership pages, and signs out", async ({
+test("signs a member with TOTP in to the Tauri App in the system browser after the App's process ended, opens a work, its lyrics, a score and the membership pages, and signs out", async ({
   page,
 }: {
   readonly page: Page;
@@ -354,6 +374,7 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
   const totp = await enableTotp(page);
 
   const credited = await createCredit(page);
+  const score = await createScore(page, credited.work);
 
   await openSignInPage();
   await page.goto(lastOpened());
@@ -390,6 +411,7 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
     await showsSearch(app);
     await showsNewWork(app);
     await showsPerson(app, credited);
+    await showsScore(app, score);
     await app.open(invitation);
     expect(await app.valueOf("input[name=email]")).toBe(invited);
     await app.open("/");

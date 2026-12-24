@@ -136,6 +136,7 @@ export default function MusicWorkList({
     <MusicWorkItem
       key={work.id}
       work={work}
+      role={library.role}
       scoreFiles={library.scoreFiles}
       offline={library.offline}
     />

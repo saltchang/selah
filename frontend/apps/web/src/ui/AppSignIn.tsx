@@ -90,7 +90,7 @@ function AllowApp({ authorizeApp, request, onUnauthenticated }: AllowAppProps) {
 }
 
 /** Asks the member to allow the App, once the API confirms that a member is signed in. `Shell` handles an ended session. */
-export function AppSignIn({
+export default function AppSignIn({
   list,
   ...allow
 }: AllowAppProps & { readonly list: ListMusicWorks }) {

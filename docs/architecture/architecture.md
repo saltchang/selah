@@ -298,7 +298,7 @@ selah/
 1. 檔案的 key 是內容的 SHA-256。儲存後的檔案不再改變，所以相同內容只存一次，備份只要複製新檔案。
 2. 資料庫存樂譜檔的 metadata（版本、譜種、樂譜格式、hash、大小）。檔案內容不進 PostgreSQL。
 3. 上傳與下載都經過 API server。Server 不發 pre-signed URL，bucket 不公開，所以每次下載都經過權限檢查。
-4. 上傳時，server 檢查大小不超過[單一樂譜檔上限](README.md#規模上限)，並依檔案內容判斷樂譜格式（PDF、MusicXML、MIDI），不信任副檔名與 `Content-Type`。Server 不解析、不解壓縮樂譜檔。
+4. 上傳時，server 檢查大小不超過[單一樂譜檔上限](README.md#規模上限)，並依檔案內容判斷樂譜格式（PDF、MusicXML、MIDI），不信任副檔名與 `Content-Type`。Server 不解析、不解壓縮樂譜檔。`.mxl` 是 ZIP 檔，server 只以其中的檔名判斷它：它必須有 `META-INF/container.xml` 與一個 `.musicxml` 或 `.xml` 的樂譜檔。
 5. 下載以串流送出，支援 `Range` 請求；server 不把整個檔案讀進記憶體。瀏覽器每次使用快取的樂譜檔前都向 server 重新驗證，所以停權的成員讀不到快取中的檔案。
 6. 樂譜閱讀器只顯示 PDF 樂譜檔；其他樂譜格式由成員下載，用其他程式開啟。
 7. 沒有任何樂譜檔使用一個 hash 之後，每小時執行的清理 task（[背景工作](#背景工作)規則 2）延後 24 小時才刪除檔案，所以在這之前做的資料庫備份所指的檔案都還在。

@@ -7,7 +7,7 @@
 - `version-detail.panel`：在 side panel 中按作品詳情的一個編號後，side panel 顯示版本詳情，網址變成 `/versions/<id>`。瀏覽器的「上一頁」與麵包屑中作品的標題都回到作品詳情。關閉 side panel 後，client 回到作品列表，列表保持原樣，focus 回到開啟 side panel 的作品連結。
 - `version-detail.page`：在新的分頁開啟 `/versions/<id>` 時，client 以全頁顯示同一個版本。「返回」開啟它的作品。
 - `version-detail.record`：調以音樂符號顯示，例如 API 的 `Eb` 顯示為 `E♭`。沒有值的欄位寫出「未填寫」。版權聲明的換行保留。
-- `version-detail.scores`：版本詳情列出每個樂譜檔的譜種與樂譜格式。PDF 樂譜檔有「打開樂譜」按鈕，按下後樂譜閱讀器在列表下方顯示樂譜。
+- `version-detail.scores`：版本詳情列出每種有樂譜檔的譜種與它的樂譜格式。「打開樂譜：<譜種>」連結開啟[樂譜頁](score-page.md)。沒有樂譜檔時，管理者與編輯者看得到開啟樂譜頁的「上傳樂譜檔」連結。
 - `version-detail.credits`：「署名」區塊依署名角色列出人物，例如翻譯。管理者與編輯者在這裡加入與移除署名，見[人物與署名](people.md)。
 - `version-detail.edit`：管理者與編輯者按「編輯」後，focus 移到編號欄位。他們修改七個欄位，按「儲存」後畫面顯示新的值。取消、離開與儲存失敗時的行為與作品詳情相同。
 - `version-detail.validation`：編號是 1 到 2,147,483,647 的整數，調是 `C`、`Eb` 或 `F#m` 這類的寫法，拍號是 `4/4` 或 `6/8` 這類的寫法，BPM 是 20 到 400 的整數。不合法時，畫面在欄位旁顯示錯誤，並把 focus 移到第一個不合法的欄位。API 對同樣的值回 `422`。

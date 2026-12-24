@@ -11,14 +11,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionState, useState } from "react";
 import { errors, LoadError } from "./errors";
 import { MusicWorkLink } from "./MusicWorkLink";
-import { savedMusicWorksQuery } from "./queries";
-import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
+import { savedMusicWorksQuery, type ListVersions } from "./queries";
+import { ScoreFiles } from "./ScoreFiles";
 
 export interface OfflineActions {
   readonly save: (work: MusicWorkName) => Promise<Result<null>>;
   readonly works: () => Promise<Result<readonly SavedMusicWork[]>>;
-  /** Reads the versions and score files from the device. */
-  readonly scoreFiles: ScoreFileActions;
+  /** Reads the versions of a work from the device. */
+  readonly versions: ListVersions;
 }
 
 const messages = {
@@ -80,10 +80,10 @@ export function SaveToDevice({
 
 function SavedWork({
   saved: { work },
-  scoreFiles,
+  versions,
 }: {
   readonly saved: SavedMusicWork;
-  readonly scoreFiles: ScoreFileActions;
+  readonly versions: ListVersions;
 }) {
   const { _ } = useLingui();
   const [showingScores, setShowingScores] = useState(false);
@@ -107,7 +107,8 @@ function SavedWork({
           {showingScores && (
             <ScoreFiles
               musicWorkId={work.id}
-              actions={scoreFiles}
+              versions={versions}
+              upload={null}
               source="device"
             />
           )}
@@ -139,7 +140,7 @@ export function SavedMusicWorks({
           <SavedWork
             key={saved.work.id}
             saved={saved}
-            scoreFiles={offline.scoreFiles}
+            versions={offline.versions}
           />
         ))}
       </ul>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { noLinks } from "web/ui/testLinks";
+import { fakePage } from "./fakeScore";
 import {
   fails,
   membership,
@@ -57,6 +58,15 @@ export const version: VersionOfWork["version"] = {
   ],
 };
 
+const fakeScore = {
+  pages: [1, 2, 3].map(() => ({ width: 595, height: 842 })),
+  draw: (index: number, width: number) => ({
+    drawn: Promise.resolve(fakePage(width, index + 1)),
+    cancel: () => undefined,
+  }),
+  close: () => undefined,
+};
+
 export const library: LibraryActions = {
   list: () => ok({ items: [work], nextCursor: null }),
   get: fails,
@@ -75,11 +85,16 @@ export const library: LibraryActions = {
   links: noLinks,
   people: noPeople,
   role: () => ok("editor" as const),
-  scoreFiles: { versions: fails, upload: null, read: fails },
+  scoreFiles: {
+    versions: fails,
+    upload: fails,
+    read: () => ok(fakeScore),
+    download: succeeds,
+  },
   offline: {
     save: succeeds,
     works: () => ok([]),
-    scoreFiles: { versions: fails, upload: null, read: fails },
+    versions: fails,
   },
 };
 
@@ -89,10 +104,10 @@ type VersionPageProps = Readonly<{
   /** Whether the member opened the version from the side panel. */
   isPanel: boolean;
   /** The screen under the version. */
-  screen?: "lyrics";
+  screen?: "lyrics" | "score";
 }>;
 
-/** The client at the URL of a version or its lyrics, with its own frame and routes. */
+/** The client at the URL of a version, its lyrics or its score, with its own frame and routes. */
 export function VersionPage({ actions, isPanel, screen }: VersionPageProps) {
   const [router] = useState(() =>
     clientRouter({

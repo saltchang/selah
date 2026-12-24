@@ -66,6 +66,19 @@ export const saveMusicWork =
     return storage.save({ work, versions: versions.value }, files.value);
   };
 
+/** Reads a score file from the server, or its copy on the device while the server cannot be reached. */
+export const contentOrSaved =
+  <Content>(
+    content: ScoreFileContent<Content>,
+    { scoreFile }: Pick<OfflineStorage<Content>, "scoreFile">,
+  ): ScoreFileContent<Content> =>
+  async (fileId) => {
+    const sent = await content(fileId);
+    if (sent.ok || sent.error.kind !== "unavailable") return sent;
+    const saved = await scoreFile(fileId);
+    return saved.ok ? saved : sent;
+  };
+
 const notSaved: Result<never> = { ok: false, error: { kind: "notFound" } };
 
 /** The versions of a work that the device saved; fails with `notFound` for a work it has not saved. */

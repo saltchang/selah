@@ -42,7 +42,7 @@ const failures: Record<AppErrorKind, Message> = {
   invalid: messages.rule,
 };
 
-export function SetPassword({
+export default function SetPassword({
   setPassword,
   token,
   onPasswordSet,

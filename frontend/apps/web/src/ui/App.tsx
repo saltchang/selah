@@ -5,15 +5,18 @@ import type {
   ReauthenticationPrompt,
 } from "@selah/core/application/reauthentication";
 import type { TotpGateway } from "@selah/core/application/totp";
-import type { ReactElement } from "react";
+import { lazy, type ReactElement } from "react";
 import type { LibraryActions } from "./MusicWorkList";
-import { ReauthenticationStep } from "./Reauthentication";
 import {
   clientRouter,
   WebSignIn,
   type Membership,
   type WebPages,
 } from "./routes";
+
+const ReauthenticationStep = lazy(async () => ({
+  default: (await import("./Reauthentication")).ReauthenticationStep,
+}));
 
 export type WebClient = WebPages & {
   readonly library: LibraryActions;

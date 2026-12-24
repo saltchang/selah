@@ -247,7 +247,7 @@ erDiagram
 | 段落 | `LyricSection` | 歌詞的一部分，有段落類型、標籤與文字。標籤最多 20 個字元。 |
 | 段落類型 | `SectionKind` | `verse`（主歌）、`chorus`（副歌）、`bridge`（橋段）、`tag`（尾句）或 `intro`（前奏）。 |
 | 樂譜檔 | `ScoreFile` | 一個版本的一種譜種、一種樂譜格式的檔案。 |
-| 樂譜格式 | `ScoreFormat` | `pdf`、`musicxml`（未壓縮的 `.musicxml` 或壓縮的 `.mxl`）或 `midi`。 |
+| 樂譜格式 | `ScoreFormat` | `pdf`、`musicxml`（未壓縮的 `.musicxml`）、`mxl`（壓縮的 MusicXML）或 `midi`。 |
 | 譜種 | `ScoreType` | `staff`（五線譜）、`numbered`（簡譜）、`chord`（和弦譜）或 `lead`（主領譜）。純歌詞不是譜種。 |
 | 資源 | `Resource` | 幫助團隊使用一個版本的連結或檔案。 |
 | 專輯 | `Album` | 一張發行的錄音合輯，有依序排列的曲目。 |

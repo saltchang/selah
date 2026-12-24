@@ -8,6 +8,7 @@ fn main() {
         "reauthenticate",
         "forget_session",
         "api_request",
+        "save_score_file",
     ];
     let attributes = tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(commands));
     if let Err(error) = tauri_build::try_build(attributes) {

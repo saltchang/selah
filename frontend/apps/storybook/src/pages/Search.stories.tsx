@@ -137,11 +137,11 @@ const library: Omit<
   version: { get: fails, create: fails, update: fails, remove: fails },
   links: noLinks,
   people: noPeople,
-  scoreFiles: { versions: fails, upload: null, read: fails },
+  scoreFiles: { versions: fails, upload: fails, read: fails, download: fails },
   offline: {
     save: succeeds,
     works: () => Promise.resolve({ ok: true, value: [] }),
-    scoreFiles: { versions: fails, upload: null, read: fails },
+    versions: fails,
   },
 };
 

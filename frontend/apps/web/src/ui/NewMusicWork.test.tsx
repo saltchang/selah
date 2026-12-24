@@ -59,17 +59,14 @@ const library: LibraryActions = {
   role: () => ok<Role>("editor"),
   scoreFiles: {
     versions: () => ok([]),
-    upload: null,
+    upload: failing("unexpected"),
     read: failing("unexpected"),
+    download: failing("unexpected"),
   },
   offline: {
     save: failing("unexpected"),
     works: () => ok([]),
-    scoreFiles: {
-      versions: failing("unexpected"),
-      upload: null,
-      read: failing("unexpected"),
-    },
+    versions: failing("unexpected"),
   },
 };
 

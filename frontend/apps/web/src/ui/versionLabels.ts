@@ -51,6 +51,12 @@ export const sectionNames: Record<SectionKind, Message> = {
   intro: /*i18n*/ { id: "library.sectionKind.intro", message: "Intro" },
 };
 
+/** The link to the lyrics alone. */
+export const lyricsOnly: Message = /*i18n*/ {
+  id: "library.version.lyricsOnly",
+  message: "Lyrics only",
+};
+
 export const notFilledIn: Message = /*i18n*/ {
   id: "library.version.notFilledIn",
   message: "Not filled in",

@@ -253,6 +253,14 @@ docker compose up --detach --wait --no-deps selah
 
 舊的發行版不支援 [TOTP](../features/totp.md) 時，啟用 TOTP 的成員在回退後只以密碼、登入連結或 Google 就能登入。再次升級後，selah 恢復要求 TOTP 碼，但回退期間建立的登入工作階段仍然有效。
 
+`0.3.0` 與更舊的發行版只認得 PDF 樂譜檔。編輯者在升級後上傳過 MusicXML 或 MIDI 的樂譜檔時，回退到這些發行版後，含這種樂譜檔的作品回 `500`，成員不能開啟它的版本與樂譜。其他作品不受影響，資料也沒有遺失。再次升級後，這些作品恢復正常。回退之前，在新發行版的目錄以這個指令列出這種樂譜檔的數量：
+
+```sh
+docker compose exec postgres psql --username postgres --dbname selah --command "SELECT count(*) FROM score_file WHERE format <> 'pdf'"
+```
+
+數量不是 0，而且這些作品在回退期間必須能開啟時，照下一段還原升級前的備份。還原會刪除升級後寫入的資料。
+
 Release notes 不允許以 image 回退到 `OLD` 時，舊的發行版不能在新的 schema 上執行。這時以舊的發行版還原升級前的備份。把 `<dump>` 換成升級第 5 步印出的路徑；舊的目錄沒有 `restore.sh` 時，先從新的目錄複製一份：
 
 ```sh

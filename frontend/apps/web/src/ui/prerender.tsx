@@ -42,11 +42,16 @@ const library: LibraryActions = {
     removeCredit: unused,
   },
   role: unused,
-  scoreFiles: { versions: unused, upload: unused, read: unused },
+  scoreFiles: {
+    versions: unused,
+    upload: unused,
+    read: unused,
+    download: unused,
+  },
   offline: {
     save: unused,
     works: unused,
-    scoreFiles: { versions: unused, upload: null, read: unused },
+    versions: unused,
   },
 };
 

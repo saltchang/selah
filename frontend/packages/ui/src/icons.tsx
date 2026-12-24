@@ -2,6 +2,9 @@
 // out of the clients.
 export {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
   Music,
   Plus,
   Quote,

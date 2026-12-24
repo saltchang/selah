@@ -1054,6 +1054,7 @@ impl ScoreFileStore for Scores {
                 hash: hash_of(&content),
                 size: content.len() as u64,
                 first_bytes: content.iter().copied().take(ScoreFormat::SIGNATURE_BYTES).collect(),
+                last_bytes: content.clone(),
             };
             self.staged.lock().unwrap().push((name, content));
             Ok(file)
@@ -1116,7 +1117,7 @@ impl ScoreFileRepository for Scores {
             }
             store.keep(upload.file).await?;
             let mut files = self.files.lock().unwrap();
-            files.retain(|file| file.score_type != upload.score_type);
+            files.retain(|file| (file.score_type, file.format) != (upload.score_type, upload.format));
             let file = ScoreFile {
                 id: ScoreFileId::new(Uuid::from_u128(100 + files.len() as u128)),
                 version: upload.version,

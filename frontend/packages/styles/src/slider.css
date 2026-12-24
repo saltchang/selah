@@ -9,6 +9,7 @@
 
   &[data-variant="compact"] {
     width: calc(var(--spacing) * 32);
+    min-width: 0;
   }
 }
 

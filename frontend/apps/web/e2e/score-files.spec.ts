@@ -45,7 +45,7 @@ const openScores = async (page: Page, title: string) => {
   await list.getByRole("button", { name: `「${title}」的樂譜` }).click();
   return {
     list,
-    form: list.getByRole("form", { name: "上傳 PDF 樂譜檔" }),
+    form: list.getByRole("form", { name: "上傳樂譜檔" }),
   };
 };
 
@@ -69,7 +69,7 @@ test("uploads a PDF score file and shows its JBIG2 and JPEG 2000 images under th
   await attach(page, form, scorePdf);
   await form.getByRole("button", { name: "上傳" }).click();
   await expect(form.getByRole("status")).toHaveText("已上傳五線譜。");
-  await list.getByRole("button", { name: "閱讀五線譜" }).click();
+  await list.getByRole("link", { name: "打開樂譜：五線譜" }).click();
 
   await expect(page.getByRole("img", { name: "第 1 頁" })).toBeVisible();
   const painted = await paintedShares(page);
@@ -90,7 +90,7 @@ test("uploads a PDF score file and shows its JBIG2 and JPEG 2000 images under th
   expect(violations).toEqual([]);
 });
 
-test("rejects a score file that is not a PDF", async ({
+test("rejects a file whose content is not a score", async ({
   page,
 }: {
   readonly page: Page;
@@ -107,7 +107,7 @@ test("rejects a score file that is not a PDF", async ({
   await form.getByRole("button", { name: "上傳" }).click();
 
   await expect(form.getByRole("alert")).toHaveText(
-    "請選擇不超過 50 MB 的 PDF 檔。",
+    "請選擇不超過 50 MB 的 PDF、MusicXML 或 MIDI 檔。",
   );
   await expect(list.getByText("還沒有樂譜檔。")).toBeVisible();
 });

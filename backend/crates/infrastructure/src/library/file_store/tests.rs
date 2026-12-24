@@ -61,12 +61,25 @@ fn staged_names(store: &FsScoreFileStore) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn stages_the_bytes_with_their_hash_size_and_first_bytes() {
+async fn stages_the_bytes_with_their_hash_size_and_first_and_last_bytes() {
     let test = TestStore::new();
-    let staged = stage(&test.store, &[b"%P", b"DF-1.7 body"], 100).await.unwrap();
-    assert_eq!(staged.hash, sha256(b"%PDF-1.7 body"));
-    assert_eq!((staged.size, staged.first_bytes.as_slice()), (13, b"%PDF-".as_slice()));
+    let body = [b'a'; ScoreFormat::SIGNATURE_BYTES];
+    let staged = stage(&test.store, &[b"%P", b"DF-", &body], 5000).await.unwrap();
+    let whole = [b"%PDF-".as_slice(), &body].concat();
+    assert_eq!(staged.hash, sha256(&whole));
+    assert_eq!(staged.size, 4101);
+    assert_eq!(staged.first_bytes, whole[..ScoreFormat::SIGNATURE_BYTES]);
+    assert_eq!(staged.last_bytes, whole);
     assert_eq!(staged_names(&test.store), vec![staged.name]);
+}
+
+#[tokio::test]
+async fn keeps_only_the_last_bytes_of_a_file_longer_than_a_zip_directory() {
+    let test = TestStore::new();
+    let body = vec![b'a'; ScoreFormat::DIRECTORY_BYTES];
+    let staged = stage(&test.store, &[b"start", &body, b"end"], 100_000).await.unwrap();
+    let whole = [b"start".as_slice(), &body, b"end"].concat();
+    assert_eq!(staged.last_bytes, whole[8..]);
 }
 
 #[tokio::test]

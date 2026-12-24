@@ -153,6 +153,7 @@ function Hit({
           <div className="pt-2">
             <MusicWorkActions
               work={work}
+              role={library.role}
               scoreFiles={library.scoreFiles}
               offline={library.offline}
             />

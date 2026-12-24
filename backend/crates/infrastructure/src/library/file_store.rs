@@ -44,17 +44,11 @@ impl FsScoreFileStore {
         aws_lc_rs::rand::fill(&mut random).map_err(|_| AppError::Unexpected("no random bytes".to_owned()))?;
         let name = Uuid::from_bytes(random).simple().to_string();
         let path = self.staging().join(&name);
-        let written = write(&path, bytes, limit).await;
+        let written = write(&path, name, bytes, limit).await;
         if written.is_err() {
             remove_if_present(&path).await?;
         }
-        let (hash, size, first_bytes) = written?;
-        Ok(StagedFile {
-            name,
-            hash,
-            size,
-            first_bytes,
-        })
+        written
     }
 
     async fn move_into_place(&self, staged: &StagedFile) -> Result<(), AppError> {
@@ -110,11 +104,13 @@ impl FsScoreFileStore {
     }
 }
 
-async fn write(path: &Path, bytes: &mut dyn ByteStream, limit: u64) -> Result<(ContentHash, u64, Vec<u8>), AppError> {
+/// Writes the bytes to `path`, which is the staged file `name`.
+async fn write(path: &Path, name: String, bytes: &mut dyn ByteStream, limit: u64) -> Result<StagedFile, AppError> {
     let mut file = within_timeout(File::create_new(path)).await?;
     let mut context = Context::new(&SHA256);
     let mut size: u64 = 0;
     let mut first_bytes = Vec::with_capacity(ScoreFormat::SIGNATURE_BYTES);
+    let mut last_bytes = Vec::new();
     while let Some(chunk) = bytes.next_chunk().await? {
         size += chunk.len() as u64;
         if size > limit {
@@ -122,11 +118,19 @@ async fn write(path: &Path, bytes: &mut dyn ByteStream, limit: u64) -> Result<(C
         }
         let wanted = ScoreFormat::SIGNATURE_BYTES.saturating_sub(first_bytes.len());
         first_bytes.extend(chunk.iter().take(wanted));
+        last_bytes.extend_from_slice(&chunk);
+        last_bytes.drain(..last_bytes.len().saturating_sub(ScoreFormat::DIRECTORY_BYTES));
         context.update(&chunk);
         file.write_all(&chunk).await.map_err(|error| unavailable(&error))?;
     }
     within_timeout(file.sync_all()).await?;
-    Ok((content_hash(context), size, first_bytes))
+    Ok(StagedFile {
+        name,
+        hash: content_hash(context),
+        size,
+        first_bytes,
+        last_bytes,
+    })
 }
 
 fn content_hash(context: Context) -> ContentHash {

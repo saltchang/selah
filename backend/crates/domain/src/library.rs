@@ -245,42 +245,125 @@ impl ScoreType {
     }
 }
 
-/// The file format of a score file. The server decides it from the file's first bytes, never from its name or
+/// The file format of a score file. The server decides it from the file's first and last bytes, never from its name or
 /// `Content-Type` (docs/architecture/architecture.md#樂譜檔儲存, rule 4).
-// shortcut: PDF only; add MusicXML and MIDI with the issue that lets members upload them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScoreFormat {
     Pdf,
+    /// `MusicXML` as text (`.musicxml`).
+    MusicXml,
+    /// `MusicXML` in a ZIP container (`.mxl`).
+    CompressedMusicXml,
+    Midi,
 }
 
 impl ScoreFormat {
-    /// How many first bytes `detect` needs.
-    pub const SIGNATURE_BYTES: usize = 5;
+    const ALL: [Self; 4] = [Self::Pdf, Self::MusicXml, Self::CompressedMusicXml, Self::Midi];
 
-    /// The format whose signature the bytes start with.
+    /// How many first bytes `detect` needs. The root element of a `MusicXML` file comes after its XML declaration,
+    /// comments and document type.
+    pub const SIGNATURE_BYTES: usize = 4096;
+
+    /// How many last bytes `detect` needs. A ZIP file ends with the list of its entries.
+    // shortcut: a compressed `MusicXML` file with a longer list, about 800 entries, is refused; read more when one is.
+    pub const DIRECTORY_BYTES: usize = 64 * 1024;
+
+    /// The format that the first and the last bytes of the file show.
     #[must_use]
-    pub fn detect(first_bytes: &[u8]) -> Option<Self> {
-        first_bytes.starts_with(b"%PDF-").then_some(Self::Pdf)
+    pub fn detect(first_bytes: &[u8], last_bytes: &[u8]) -> Option<Self> {
+        if first_bytes.starts_with(b"%PDF-") {
+            return Some(Self::Pdf);
+        }
+        if first_bytes.starts_with(b"MThd\0\0\0\x06") {
+            return Some(Self::Midi);
+        }
+        if first_bytes.starts_with(b"PK\x03\x04") && holds_a_musicxml_score(first_bytes, last_bytes) {
+            return Some(Self::CompressedMusicXml);
+        }
+        has_a_musicxml_root(first_bytes).then_some(Self::MusicXml)
     }
 
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Pdf => "pdf",
+            Self::MusicXml => "musicxml",
+            Self::CompressedMusicXml => "mxl",
+            Self::Midi => "midi",
         }
     }
 
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
-        (name == "pdf").then_some(Self::Pdf)
+        Self::ALL.into_iter().find(|format| format.as_str() == name)
     }
 
     #[must_use]
     pub const fn media_type(self) -> &'static str {
         match self {
             Self::Pdf => "application/pdf",
+            Self::MusicXml => "application/vnd.recordare.musicxml+xml",
+            Self::CompressedMusicXml => "application/vnd.recordare.musicxml",
+            Self::Midi => "audio/midi",
         }
     }
+}
+
+/// Whether a ZIP file is compressed `MusicXML`: it has the container file that `MusicXML` requires and a score. An EPUB
+/// file has the container file too, so a `mimetype` entry must come first and name `MusicXML`. The names of the entries
+/// tell this without decompressing the file.
+fn holds_a_musicxml_score(first_bytes: &[u8], last_bytes: &[u8]) -> bool {
+    let names = zip_entry_names(last_bytes).unwrap_or_default();
+    let has_score = names
+        .iter()
+        .any(|name| !name.starts_with(b"META-INF/") && (name.ends_with(b".musicxml") || name.ends_with(b".xml")));
+    let media_type = [b"mimetype", ScoreFormat::CompressedMusicXml.media_type().as_bytes()].concat();
+    let is_another_type = names.contains(&b"mimetype".as_slice())
+        && !first_bytes
+            .get(30..)
+            .is_some_and(|entry| entry.starts_with(&media_type));
+    names.contains(&b"META-INF/container.xml".as_slice()) && has_score && !is_another_type
+}
+
+/// The names in the central directory of a ZIP file, which ends the file. `None` when the bytes do not hold all of it.
+fn zip_entry_names(last_bytes: &[u8]) -> Option<Vec<&[u8]>> {
+    let number = |bytes: &[u8], at: usize| Some(usize::from(u16::from_le_bytes(*bytes.get(at..)?.first_chunk()?)));
+    let end = last_bytes.windows(4).rposition(|bytes| bytes == b"PK\x05\x06")?;
+    let size = usize::try_from(u32::from_le_bytes(*last_bytes.get(end + 12..)?.first_chunk()?)).ok()?;
+    let mut entries = last_bytes.get(end.checked_sub(size)?..end)?;
+    let mut names = Vec::new();
+    while !entries.is_empty() {
+        let name_end = 46 + number(entries, 28)?;
+        names.push(entries.get(46..name_end)?);
+        entries = entries.get(name_end + number(entries, 30)? + number(entries, 32)?..)?;
+    }
+    Some(names)
+}
+
+/// Whether the bytes start an XML document whose document type or root element is a `MusicXML` score.
+fn has_a_musicxml_root(bytes: &[u8]) -> bool {
+    // UTF-16 text with only ASCII markup becomes that markup once its zero bytes are gone.
+    let bytes: Vec<u8> = bytes.iter().copied().filter(|byte| *byte != 0).collect();
+    let marks: [&[u8]; 3] = [b"\xEF\xBB\xBF", b"\xFF\xFE", b"\xFE\xFF"];
+    let marked = marks.iter().find_map(|mark| bytes.strip_prefix(*mark));
+    let text = String::from_utf8_lossy(marked.unwrap_or(&bytes));
+    let mut rest = text.trim_start();
+    while let Some((_, after)) = rest
+        .strip_prefix("<?")
+        .and_then(|markup| markup.split_once("?>"))
+        .or_else(|| rest.strip_prefix("<!--")?.split_once("-->"))
+    {
+        rest = after.trim_start();
+    }
+    let root = rest
+        .strip_prefix("<!DOCTYPE")
+        .map(str::trim_start)
+        .or_else(|| rest.strip_prefix('<'));
+    root.and_then(|root| {
+        root.split(|next: char| next.is_whitespace() || matches!(next, '>' | '/'))
+            .next()
+    })
+    .is_some_and(|name| matches!(name, "score-partwise" | "score-timewise"))
 }
 
 /// The SHA-256 of a file's content, which is the file's key in the score file store.

@@ -3,7 +3,7 @@ import type { MusicWorkName } from "../domain/library";
 import { undescribedVersion } from "../domain/undescribedVersion";
 import type { Version } from "../domain/version";
 import type { OfflineStorage } from "./offline";
-import { saveMusicWork, savedVersions } from "./offline";
+import { contentOrSaved, saveMusicWork, savedVersions } from "./offline";
 import type { Result } from "./result";
 import type { ScoreFileReader } from "./scoreFile";
 
@@ -111,4 +111,22 @@ test("passes on the storage's failure to list the saved works", async () => {
   };
 
   expect(await savedVersions(storage)("w1")).toEqual(unavailable);
+});
+
+const sent = { ok: true, value: "from the server" } as const;
+const kept = { ok: true, value: "from the device" } as const;
+const forbidden = { ok: false, error: { kind: "forbidden" } } as const;
+const missing = { ok: false, error: { kind: "notFound" } } as const;
+
+test.each<[string, Result<string>, Result<string>, Result<string>]>([
+  ["the server's file", sent, kept, sent],
+  ["the saved copy without a connection", unavailable, kept, kept],
+  ["why the server refused the file", forbidden, kept, forbidden],
+  ["that a file needs a connection", unavailable, missing, unavailable],
+])("reads %s", async (_name, server, device, result) => {
+  const read = contentOrSaved(() => Promise.resolve(server), {
+    scoreFile: () => Promise.resolve(device),
+  });
+
+  expect(await read("f1")).toEqual(result);
 });

@@ -1,1 +1,7 @@
 GET /api/v1/music-works the endpoint no longer allows anonymous access and now only accepts `session`
+GET /api/v1/music-works/{id}/versions added the new `midi` enum value to the `items/items/score_files/items/format` response property for the response status `200`
+GET /api/v1/music-works/{id}/versions added the new `musicxml` enum value to the `items/items/score_files/items/format` response property for the response status `200`
+GET /api/v1/music-works/{id}/versions added the new `mxl` enum value to the `items/items/score_files/items/format` response property for the response status `200`
+PUT /api/v1/versions/{id}/score-files/{score_type} added the new `midi` enum value to the `format` response property for the response status `200`
+PUT /api/v1/versions/{id}/score-files/{score_type} added the new `musicxml` enum value to the `format` response property for the response status `200`
+PUT /api/v1/versions/{id}/score-files/{score_type} added the new `mxl` enum value to the `format` response property for the response status `200`

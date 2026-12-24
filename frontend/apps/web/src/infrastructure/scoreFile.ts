@@ -66,6 +66,7 @@ export const scoreFileWriter = (
             // The contract types a binary body as a string; the request sends the file's bytes as they are.
             body: content as unknown as string,
             bodySerializer: (body) => body,
+            // The server ignores it, and decides the format from the content.
             headers: { "Content-Type": "application/pdf" },
           },
         );

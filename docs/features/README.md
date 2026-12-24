@@ -26,7 +26,8 @@
 - [lyrics.md](lyrics.md)：版本詳情的歌詞、新增、排序、修改與刪除段落、純歌詞檢視、跳到段落、歌詞的 `lang`、以歌詞搜尋，以及離線的歌詞。
 - [music-work-changes.md](music-work-changes.md)：建立與修改作品的 API、讀取一件作品的 API、同時編輯、重送的請求、跨站的請求、權限角色與活動紀錄。
 - [create-and-delete.md](create-and-delete.md)：新增作品的畫面、標題相同的作品、新增版本、版本的編號、刪除作品與版本、權限角色、活動紀錄，以及重複使用的 `Idempotency-Key`。
-- [score-files.md](score-files.md)：上傳 PDF 樂譜檔、慢速上傳的逾時、以樂譜閱讀器閱讀、下載與 `Range`、取代與清理，以及 `selah check-storage`。
+- [score-page.md](score-page.md)：樂譜頁的譜種、翻頁、縮放、平移、下載、上傳的表單、離線的畫面，以及權限角色看得到的操作。
+- [score-files.md](score-files.md)：上傳 PDF、MusicXML 與 MIDI 的樂譜檔、樂譜格式的判斷、慢速上傳的逾時、下載與 `Range`、取代與清理，以及 `selah check-storage`。
 - [tauri-app.md](tauri-app.md)：Linux 桌面與 Android 的 Tauri App 以系統瀏覽器登入（包括 App 的程序結束後）、看作品列表、開啟成員頁與接受邀請頁、登出、bearer token，以及 server 或 App 需要更新的訊息，包括實機檢查表。
 - [offline.md](offline.md)：把作品與 PDF 樂譜檔存到裝置、斷網時開啟、儲存失敗的訊息、登出與撤銷時刪除離線儲存，包括 Android 的實機檢查表。
 - [releases.md](releases.md)：發行版的 image tag、平台、簽章與 attestation 的驗證、附上的 Compose 檔、release notes 的升級限制，以及 beta 與 stable 兩個 channel。它的 scenario 需要一個公開的發行版，不用 verify-selah 的 Launch。

@@ -101,11 +101,16 @@ const show = async (
         links: noLinks,
         people,
         role: () => ok<Role>("editor"),
-        scoreFiles: { versions: () => ok([]), upload: null, read: refused },
+        scoreFiles: {
+          versions: () => ok([]),
+          upload: refused,
+          read: refused,
+          download: refused,
+        },
         offline: {
           save: refused,
           works: () => ok([]),
-          scoreFiles: { versions: refused, upload: null, read: refused },
+          versions: refused,
         },
         ...library,
       },
@@ -367,11 +372,7 @@ test("says that the credits of a saved work need a connection", async () => {
     offline: {
       save: failing("unexpected"),
       works: () => ok([{ work, versions: [] }]),
-      scoreFiles: {
-        versions: failing("unexpected"),
-        upload: null,
-        read: failing("unexpected"),
-      },
+      versions: failing("unexpected"),
     },
   });
 

@@ -12,8 +12,13 @@ import { Button } from "@selah/ui/Button";
 import { Card } from "@selah/ui/Card";
 import { useState } from "react";
 import { MusicWorkLink } from "./MusicWorkLink";
+import type { CurrentRole } from "./queries";
 import { SaveToDevice, type OfflineActions } from "./Offline";
-import { ScoreFiles, type ScoreFileActions } from "./ScoreFiles";
+import {
+  ScoreFiles,
+  useScoreUpload,
+  type ScoreFileActions,
+} from "./ScoreFiles";
 
 export type CreateMusicWork = ReturnType<typeof createMusicWork>;
 export type RemoveMusicWork = ReturnType<typeof deleteMusicWork>;
@@ -31,6 +36,7 @@ const messages = {
 };
 
 type WorkActions = Readonly<{
+  role: CurrentRole;
   scoreFiles: ScoreFileActions;
   offline: OfflineActions;
 }>;
@@ -38,11 +44,13 @@ type WorkActions = Readonly<{
 /** Opens the scores of a listed work and saves the work to the device. */
 export function MusicWorkActions({
   work,
+  role,
   scoreFiles,
   offline,
 }: Readonly<{ work: MusicWorkName }> & WorkActions) {
   const { _ } = useLingui();
   const [showingScores, setShowingScores] = useState(false);
+  const upload = useScoreUpload({ role, scoreFiles });
 
   return (
     <div className="flex flex-col gap-3">
@@ -57,7 +65,11 @@ export function MusicWorkActions({
       </div>
       <SaveToDevice work={work} offline={offline} />
       {showingScores && (
-        <ScoreFiles musicWorkId={work.id} actions={scoreFiles} />
+        <ScoreFiles
+          musicWorkId={work.id}
+          versions={scoreFiles.versions}
+          upload={upload}
+        />
       )}
     </div>
   );

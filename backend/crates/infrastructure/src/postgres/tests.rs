@@ -92,6 +92,7 @@ async fn lists_every_migration_before_the_first_run(pool: PgPool) {
             "18_passkey",
             "19_library create delete",
             "20_reauthentication",
+            "21_score file formats",
         ]
         .map(str::to_owned)
     );

@@ -5,7 +5,9 @@ use application::error::{AppError, PortFuture};
 use application::library::score_file::{ByteStream, get_score_file, read_score_file, upload_score_file};
 use axum::body::{Body, BodyDataStream};
 use axum::extract::{Path, State};
-use axum::http::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG, IF_NONE_MATCH, RANGE};
+use axum::http::header::{
+    ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG, IF_NONE_MATCH, RANGE,
+};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
@@ -108,6 +110,9 @@ pub async fn download(
     let mut response = (status, common, Body::from_stream(chunks(bytes))).into_response();
     let response_headers = response.headers_mut();
     response_headers.insert(CONTENT_TYPE, HeaderValue::from_static(file.format.media_type()));
+    // The browser saves the file and never opens it as a page. The client names it, because only the client knows the
+    // member's language.
+    response_headers.insert(CONTENT_DISPOSITION, HeaderValue::from_static("attachment"));
     response_headers.insert(CONTENT_LENGTH, HeaderValue::from(length));
     if status == StatusCode::PARTIAL_CONTENT {
         response_headers.insert(

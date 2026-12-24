@@ -84,6 +84,7 @@ async fn upload(
     content: &[u8],
 ) -> Result<ScoreFile, AppError> {
     let file = staged(store, content).await;
+    let format = ScoreFormat::detect(&file.first_bytes, &file.last_bytes).unwrap();
     let event = AuditEvent {
         member: Some(library.member),
         action: AuditAction::ScoreFileUploaded,
@@ -92,7 +93,7 @@ async fn upload(
     let upload = Upload {
         version,
         score_type: ScoreType::Staff,
-        format: ScoreFormat::Pdf,
+        format,
         file: &file,
     };
     repository.attach(upload, store, event).await
@@ -117,6 +118,24 @@ async fn attach_keeps_the_file_and_records_it_with_an_activity_record(pool: PgPo
         (record.action.as_str(), record.target_id),
         ("score_file.uploaded", Some(file.id.as_uuid()))
     );
+}
+
+#[sqlx::test]
+async fn a_version_keeps_one_file_of_each_format_for_a_score_type(pool: PgPool) {
+    let test = TestStore::new();
+    let library = library(&pool).await;
+    let repository = PgScoreFileRepository::new(pool);
+    let mut ids = std::collections::BTreeSet::new();
+    let mxl = include_bytes!("../../../../domain/src/library/score.mxl");
+    let contents: [&[u8]; 4] = [b"%PDF-one", b"<score-partwise/>", mxl, b"MThd\0\0\0\x06"];
+    for content in contents {
+        let file = upload(&repository, &test.store, &library, library.version, content)
+            .await
+            .unwrap();
+        assert_eq!(repository.find(file.id).await, Ok(file.clone()));
+        ids.insert(file.id.as_uuid());
+    }
+    assert_eq!(ids.len(), 4);
 }
 
 #[sqlx::test]

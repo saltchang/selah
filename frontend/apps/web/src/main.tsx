@@ -18,7 +18,11 @@ import {
   listMusicWorks,
   updateMusicWork,
 } from "@selah/core/application/library";
-import { saveMusicWork, savedVersions } from "@selah/core/application/offline";
+import {
+  contentOrSaved,
+  saveMusicWork,
+  savedVersions,
+} from "@selah/core/application/offline";
 import { reauthenticationPrompt } from "@selah/core/application/reauthentication";
 import {
   listVersions,
@@ -38,6 +42,7 @@ import { createRoot } from "react-dom/client";
 import { hydrate } from "./ui/hydrate";
 import { appLinkFor } from "./infrastructure/appSignIn";
 import { copyText } from "./infrastructure/clipboard";
+import { browserDownload } from "./infrastructure/download";
 import { identityGateway } from "./infrastructure/identity";
 import { musicWorkReader, musicWorkWriter } from "./infrastructure/library";
 import { workLinkReader, workLinkWriter } from "./infrastructure/link";
@@ -118,16 +123,13 @@ const app = await webApp({
     scoreFiles: {
       versions: listVersions(versionsReader),
       upload: uploadScoreFile(scoreFileWriter(origin, apiFetch)),
-      read: pdfScoreReader(content),
+      read: pdfScoreReader(contentOrSaved(content, storage)),
+      download: browserDownload(origin),
     },
     offline: {
       save: saveMusicWork(versionsReader, content, storage),
       works: storage.works,
-      scoreFiles: {
-        versions: savedVersions(storage),
-        upload: null,
-        read: pdfScoreReader(storage.scoreFile),
-      },
+      versions: savedVersions(storage),
     },
   },
   totp: {

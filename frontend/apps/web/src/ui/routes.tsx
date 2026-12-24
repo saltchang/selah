@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { MemberGateway } from "@selah/core/application/member";
 import { canChangeMusicWorks } from "@selah/core/domain/role";
+import { scoreTypes } from "@selah/core/domain/scoreFile";
 import { searchFor, type SearchQuery } from "@selah/core/domain/search";
 import type { PasskeyGateway } from "@selah/core/application/passkey";
 import type { ReauthenticationPrompt } from "@selah/core/application/reauthentication";
@@ -33,17 +34,14 @@ import {
 } from "react";
 import { RouterProvider as DesignSystemRouter } from "react-aria-components";
 import * as v from "valibot";
-import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
+import type { AuthorizeAppAction } from "./AppSignIn";
 import { focusHeading } from "./focusHeading";
 import { MemberActions } from "./MemberActions";
 import type { Message } from "./errors";
 import type { CopyText } from "./Invitations";
 import type { LibraryActions } from "./MusicWorkList";
-import {
-  ReauthenticationDialog,
-  type ReauthenticationStepProps,
-} from "./Reauthentication";
-import { SetPassword, type SetPasswordAction } from "./SetPassword";
+import type { ReauthenticationStepProps } from "./Reauthentication";
+import type { SetPasswordAction } from "./SetPassword";
 import { useRole, type CurrentRole } from "./queries";
 import type { PanelState, RecordLink } from "./recordLink";
 import {
@@ -66,7 +64,7 @@ import {
   type SignInOffer,
   type SignInWithPasskeyAction,
 } from "./SignIn";
-import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
+import type { SignInWithLinkAction } from "./SignInWithLink";
 import { SignOut, type SignOutAction } from "./SignOut";
 import type { FinishSignInAction } from "./TotpStep";
 import { useOnline } from "./useOnline";
@@ -188,13 +186,25 @@ const isPanelMove = (from?: HistoryState, to?: HistoryState): boolean => {
   return to.panel !== undefined || closes;
 };
 
-type SearchLocation = Readonly<{ pathname: string; search: SearchParams }>;
+type SearchLocation = Readonly<{
+  pathname: string;
+  search: Readonly<{ q?: string }>;
+}>;
 
 // The focus stays on the filter that the member changes.
 const isFilterChange = (from?: SearchLocation, to?: SearchLocation): boolean =>
   from?.pathname === "/search" &&
   to?.pathname === "/search" &&
   from.search.q === to.search.q;
+
+// The focus stays on the tab of the score type.
+const isScoreTypeChange = (
+  from?: SearchLocation,
+  to?: SearchLocation,
+): boolean =>
+  from !== undefined &&
+  from.pathname === to?.pathname &&
+  from.pathname.endsWith("/score");
 
 // Moves the focus to the new screen's heading after a navigation, so a screen reader reads where the member is.
 function FocusOnNavigation() {
@@ -211,7 +221,9 @@ function FocusOnNavigation() {
       const next = router.state.resolvedLocation;
       const opened = shown === undefined || next?.href === shown.href;
       const stays =
-        isPanelMove(shown?.state, next?.state) || isFilterChange(shown, next);
+        isPanelMove(shown?.state, next?.state) ||
+        isFilterChange(shown, next) ||
+        isScoreTypeChange(shown, next);
       shown = next;
       if (opened || stays || focusHeading()) return;
       waiting.observe(document.body, { childList: true, subtree: true });
@@ -377,12 +389,15 @@ function Reauthenticate() {
     prompt.isOpen,
   );
   return isOpen ? (
-    <ReauthenticationDialog onCancel={() => prompt.settle(false)}>
-      <Step
-        onVerified={() => prompt.settle(true)}
-        onSignedOut={() => showSignIn(null)}
-      />
-    </ReauthenticationDialog>
+    // Keeps the page in view while the code of the dialog loads.
+    <Suspense>
+      <ReauthenticationDialog onCancel={() => prompt.settle(false)}>
+        <Step
+          onVerified={() => prompt.settle(true)}
+          onSignedOut={() => showSignIn(null)}
+        />
+      </ReauthenticationDialog>
+    </Suspense>
   ) : null;
 }
 
@@ -448,10 +463,17 @@ const SetUpMfa = lazy(() => import("./SetUpMfa"));
 const TotpStep = lazy(() => import("./TotpStep"));
 const AdminMembers = lazy(() => import("./AdminMembers"));
 const AcceptInvitation = lazy(() => import("./AcceptInvitation"));
+const AppSignIn = lazy(() => import("./AppSignIn"));
+const SetPassword = lazy(() => import("./SetPassword"));
+const SignInWithLink = lazy(() => import("./SignInWithLink"));
+const ReauthenticationDialog = lazy(async () => ({
+  default: (await import("./Reauthentication")).ReauthenticationDialog,
+}));
 const MusicWorkDetail = lazy(() => import("./MusicWorkDetail"));
 const NewMusicWork = lazy(() => import("./NewMusicWork"));
 const VersionDetail = lazy(() => import("./VersionDetail"));
 const VersionLyrics = lazy(() => import("./VersionLyrics"));
+const VersionScore = lazy(() => import("./VersionScore"));
 const PersonDetail = lazy(() => import("./PersonDetail"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
@@ -661,6 +683,41 @@ const lyricsRoute = createRoute({
         key={versionId}
         id={versionId}
         library={library}
+        presentation={presentation}
+        onClose={() => close(`/versions/${versionId}`)}
+      />
+    );
+  },
+});
+
+const scoreRoute = createRoute({
+  getParentRoute: () => recordRoute,
+  path: "/versions/$versionId/score",
+  validateSearch: ({ type }: Readonly<Record<string, unknown>>) => {
+    const known = scoreTypes.find((scoreType) => scoreType === type);
+    return known === undefined ? {} : { type: known };
+  },
+  component: function VersionScorePage(): ReactElement {
+    const { library } = scoreRoute.useRouteContext();
+    const { versionId } = scoreRoute.useParams();
+    const { type } = scoreRoute.useSearch();
+    const navigate = scoreRoute.useNavigate();
+    const { presentation, close } = useRecordPlace();
+    return (
+      <VersionScore
+        key={versionId}
+        id={versionId}
+        library={library}
+        type={type}
+        onTypeChange={(next) =>
+          void navigate({
+            search: { type: next },
+            replace: true,
+            // Keeps the side panel open.
+            state: true,
+            resetScroll: false,
+          })
+        }
         presentation={presentation}
         onClose={() => close(`/versions/${versionId}`)}
       />
@@ -968,6 +1025,7 @@ const routeTree = rootRoute.addChildren([
         workRoute,
         versionRoute,
         lyricsRoute,
+        scoreRoute,
         personRoute,
       ]),
     ]),

@@ -6,6 +6,7 @@ import {
   createWorkWithScore,
   describeVersion,
   openNewVersion,
+  workOf,
 } from "./fields";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
@@ -34,10 +35,14 @@ const createLyrics = async (
   lyrics: readonly Section[],
 ) => {
   const list = await createWorkWithScore(page, title);
-  return describeVersion(page, list.getByRole("link", { name: title }), {
-    language: "nan",
-    lyrics,
-  });
+  return describeVersion(
+    page,
+    await workOf(list.getByRole("link", { name: title })),
+    {
+      language: "nan",
+      lyrics,
+    },
+  );
 };
 
 /** The names of the sections that the page shows, in their order. */

@@ -3,6 +3,11 @@ import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
 import {
   createWorkWithScore as createScoredWork,
   describeVersion,
+  musicXml,
+  onlyVersion,
+  scorePages,
+  uploadScore,
+  workOf,
 } from "./fields";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
@@ -80,8 +85,9 @@ test("opens a saved work and its PDF score file offline", async ({
 
   const saved = savedOnDevice(page);
   await saved.getByRole("button", { name: `「${title}」已存的樂譜` }).click();
-  await saved.getByRole("button", { name: "閱讀五線譜" }).click();
-  await expect(saved.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  await saved.getByRole("link", { name: "打開樂譜：五線譜" }).click();
+  const drawing = page.getByRole("img", { name: "第 1 頁" });
+  await expect(drawing).toBeVisible();
   // The service worker serves the fonts from the app shell, so the page keeps its look offline.
   const loaded = await page.evaluate(async () =>
     (await document.fonts.load('1em "Noto Sans TC Variable"', "作品")).map(
@@ -89,6 +95,37 @@ test("opens a saved work and its PDF score file offline", async ({
     ),
   );
   expect(loaded).toContain("loaded");
+  await page.context().setOffline(false);
+});
+
+test("switches the score type of a saved work offline, and says which downloads need a connection", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const title = `E2E offline score types ${Date.now()}`;
+  const created = await createWorkWithScore(page, title);
+  const { id } = await onlyVersion(
+    page,
+    await workOf(created.getByRole("link", { name: title })),
+  );
+  await uploadScore(page, id, "chord", scorePages(2));
+  await uploadScore(page, id, "chord", musicXml);
+  await created.getByRole("button", { name: `把「${title}」存到裝置` }).click();
+  await expect(created.getByText(`已把「${title}」存到裝置。`)).toBeVisible();
+
+  await page.context().setOffline(true);
+  await page.goto(`/versions/${id}/score`);
+  await expect(page.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  await page.getByRole("tab", { name: "和弦譜" }).click();
+
+  await expect(
+    page.locator("span", { hasText: "第 1 頁，共 2 頁" }),
+  ).toBeVisible();
+  await expect(page.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "MUSICXML" }),
+  ).toContainText("需要連線");
   await page.context().setOffline(false);
 });
 
@@ -121,7 +158,7 @@ test("opens the detail of a saved work offline, without its background and witho
   const version = page.getByRole("dialog", { name: `${title}，編號` });
   await expect(version.getByText("翻譯版本", { exact: true })).toBeVisible();
   await expect(
-    version.getByRole("button", { name: "打開樂譜：五線譜" }),
+    version.getByRole("link", { name: "打開樂譜：五線譜" }),
   ).toBeVisible();
   await expect(
     version.getByRole("button", { name: "編輯", exact: true, disabled: false }),
@@ -148,7 +185,7 @@ test("shows the lyrics of a saved version offline", async ({
   const created = await createWorkWithScore(page, title);
   const version = await describeVersion(
     page,
-    created.getByRole("link", { name: title }),
+    await workOf(created.getByRole("link", { name: title })),
     { lyrics: [{ kind: "verse", label: "V1", text: "雨停以後，窗邊還有歌" }] },
   );
   await created.getByRole("button", { name: `把「${title}」存到裝置` }).click();

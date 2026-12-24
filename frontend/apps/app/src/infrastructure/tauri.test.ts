@@ -1,6 +1,12 @@
 import { musicWorkReader } from "web/infrastructure/library";
 import { expect, test, vi } from "vitest";
-import { appConnection, appFetch, appSignOut, type Tauri } from "./tauri";
+import {
+  appConnection,
+  appDownload,
+  appFetch,
+  appSignOut,
+  type Tauri,
+} from "./tauri";
 
 const tauriAnswering = (answer: (command: string) => unknown) => {
   const invoke = vi.fn((command: string, _args?: unknown) => {
@@ -179,3 +185,37 @@ test("keeps the token while the server cannot sign the member out", async () => 
   expect(result).toEqual(unavailable);
   expect(invoke).not.toHaveBeenCalled();
 });
+
+test.each([
+  ["saved the file", () => Promise.resolve(200), { ok: true, value: null }],
+  [
+    "found no such file",
+    () => Promise.resolve(404),
+    { ok: false, error: { kind: "notFound" } },
+  ],
+  [
+    "could not write the file",
+    () => Promise.reject("storage"),
+    { ok: false, error: { kind: "storageFailed" } },
+  ],
+  [
+    "could not reach the server",
+    () => Promise.reject("unreachable"),
+    { ok: false, error: { kind: "unavailable" } },
+  ],
+] as const)(
+  "reports that the Rust process %s",
+  async (_name, answer, result) => {
+    const invoke = vi.fn(answer);
+    const download = appDownload({
+      invoke,
+      listen: vi.fn(),
+    } as unknown as Tauri);
+
+    expect(await download("f1", "101 Grace staff.pdf")).toEqual(result);
+    expect(invoke).toHaveBeenCalledWith("save_score_file", {
+      fileId: "f1",
+      name: "101 Grace staff.pdf",
+    });
+  },
+);

@@ -80,8 +80,9 @@ const options: FilterOptions = {
 };
 const noScoreFiles: LibraryActions["scoreFiles"] = {
   versions: failing("unexpected"),
-  upload: null,
+  upload: failing("unexpected"),
   read: failing("unexpected"),
+  download: failing("unexpected"),
 };
 const nothingToFilter: FilterOptions = { ...noFilters, bpm: null };
 const finds =
@@ -114,17 +115,14 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
         role: () => ok("editor" as const),
         scoreFiles: {
           versions: () => ok([]),
-          upload: null,
+          upload: failing("unexpected"),
           read: failing("unexpected"),
+          download: failing("unexpected"),
         },
         offline: {
           save: failing("unexpected"),
           works: () => ok([]),
-          scoreFiles: {
-            versions: failing("unexpected"),
-            upload: null,
-            read: failing("unexpected"),
-          },
+          versions: failing("unexpected"),
         },
         ...library,
       },
@@ -506,10 +504,11 @@ test("asks once for five letters typed fast, and a late answer does not replace 
     works: [{ id: title, title, subtitle: null, catalogNumber: null }],
   });
   await show({ suggest }, "/");
-  await type("old");
+  const input = await type("old");
   await waitFor(() => expect(suggest).toHaveBeenCalledTimes(1));
 
-  for (const text of ["g", "gr", "gra", "grac", "grace"]) await type(text);
+  for (const value of ["g", "gr", "gra", "grac", "grace"])
+    fireEvent.change(input, { target: { value } });
   await waitFor(() => expect(suggest).toHaveBeenCalledTimes(2));
   expect(suggest).toHaveBeenLastCalledWith("grace");
   answers.get("grace")?.(named("grace"));
@@ -700,7 +699,7 @@ test("saves a work to the device and shows its scores from the works with a them
   const versions = vi.fn(() => ok([]));
   await show(
     {
-      offline: { save, works: () => ok([]), scoreFiles: noScoreFiles },
+      offline: { save, works: () => ok([]), versions: failing("unexpected") },
       scoreFiles: { ...noScoreFiles, versions },
     },
     `/search?theme=${encodeURIComponent("恩典")}`,
