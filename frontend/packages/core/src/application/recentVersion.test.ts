@@ -27,7 +27,7 @@ const setUp = (
   const list = listRecentVersions(
     { list: () => Promise.resolve(answer) },
     {
-      keepRecentVersions: (versions) => {
+      keepRecentVersions: () => (versions) => {
         kept.push(versions);
         return Promise.resolve(keeps);
       },
@@ -64,7 +64,7 @@ test("lists the versions of the server while the device does not answer", async 
   const list = listRecentVersions(
     { list: () => Promise.resolve({ ok: true, value: sent }) },
     {
-      keepRecentVersions: () => new Promise(() => {}),
+      keepRecentVersions: () => () => new Promise(() => {}),
       recentVersions: () => new Promise(() => {}),
     },
   );

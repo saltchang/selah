@@ -127,8 +127,8 @@ describe("indexedDbStorage with recent versions", () => {
     const storage = freshStorage();
     const missing = await storage.recentVersions();
 
-    await storage.keepRecentVersions([recent, recent]);
-    await storage.keepRecentVersions([recent]);
+    await storage.keepRecentVersions()([recent, recent]);
+    await storage.keepRecentVersions()([recent]);
 
     expect(missing).toEqual({ ok: false, error: { kind: "notFound" } });
     expect(await storage.recentVersions()).toEqual({
@@ -142,7 +142,7 @@ describe("indexedDbStorage with recent versions", () => {
     await firstDatabase(factory, saved(["f1"]));
     const storage = indexedDbStorage(() => factory);
 
-    await storage.keepRecentVersions([recent]);
+    await storage.keepRecentVersions()([recent]);
 
     expect(await storage.works()).toEqual({
       ok: true,
@@ -153,7 +153,7 @@ describe("indexedDbStorage with recent versions", () => {
   it("forgets the recent versions and keeps the saved works", async () => {
     const storage = freshStorage();
     await storage.save(saved(["f1"]), [["f1", bytes(1)]]);
-    await storage.keepRecentVersions([recent]);
+    await storage.keepRecentVersions()([recent]);
 
     expect(await storage.forgetRecentVersions()).toEqual({
       ok: true,
@@ -168,10 +168,25 @@ describe("indexedDbStorage with recent versions", () => {
     expect((await storage.scoreFile("f1")).ok).toBe(true);
   });
 
+  it.each(["clear", "forgetRecentVersions"] as const)(
+    "does not keep a list that the client asked for before %s",
+    async (forget) => {
+      const storage = freshStorage();
+      const keep = storage.keepRecentVersions();
+      await storage[forget]();
+
+      await keep([recent]);
+      expect((await storage.recentVersions()).ok).toBe(false);
+
+      await storage.keepRecentVersions()([recent]);
+      expect((await storage.recentVersions()).ok).toBe(true);
+    },
+  );
+
   it("deletes everything on clear", async () => {
     const storage = freshStorage();
     await storage.save(saved(["f1"]), [["f1", bytes(1)]]);
-    await storage.keepRecentVersions([recent]);
+    await storage.keepRecentVersions()([recent]);
 
     expect(await storage.clear()).toEqual({ ok: true, value: null });
 
@@ -190,7 +205,7 @@ describe("indexedDbStorage failures", () => {
     expect(await storage.save(saved([]), [])).toEqual(failed);
     expect(await storage.works()).toEqual(failed);
     expect(await storage.scoreFile("f1")).toEqual(failed);
-    expect(await storage.keepRecentVersions([])).toEqual(failed);
+    expect(await storage.keepRecentVersions()([])).toEqual(failed);
     expect(await storage.recentVersions()).toEqual(failed);
     expect(await storage.forgetRecentVersions()).toEqual(failed);
     expect(await storage.clear()).toEqual(failed);

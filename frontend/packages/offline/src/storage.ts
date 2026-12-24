@@ -76,60 +76,71 @@ const fileIdsOf = (saved: SavedMusicWork | undefined): readonly string[] =>
 export const indexedDbStorage = (
   // The default reads the global inside the transaction's try, so a browser without IndexedDB fails with storageFailed.
   factory: () => IDBFactory = () => indexedDB,
-): OfflineStorage<Readonly<ArrayBuffer>> => ({
-  save: (saved, files) =>
-    transaction(factory, "readwrite", (store) => {
-      const previous = store(works).get(saved.work.id);
-      previous.onsuccess = () => {
-        for (const id of fileIdsOf(
-          previous.result as SavedMusicWork | undefined,
-        ))
-          store(scoreFiles).delete(id);
-        store(works).put(saved);
-        for (const [id, content] of files) store(scoreFiles).put(content, id);
-      };
-      return () => null;
-    }),
-  works: () =>
-    transaction(factory, "readonly", (store) => {
-      const all = store(works).getAll();
-      return () => (all.result as SavedMusicWork[]).map(described);
-    }),
-  scoreFile: async (fileId) => {
-    const read = await transaction(factory, "readonly", (store) => {
-      const file = store(scoreFiles).get(fileId);
-      return () => file.result as ArrayBuffer | undefined;
-    });
-    if (!read.ok) return read;
-    return read.value === undefined
-      ? notFound
-      : { ok: true, value: read.value };
-  },
-  keepRecentVersions: (versions) =>
-    transaction(factory, "readwrite", (store) => {
-      store(recentVersions).put(versions, mine);
-      return () => null;
-    }),
-  recentVersions: async () => {
-    const read = await transaction(factory, "readonly", (store) => {
-      const kept = store(recentVersions).get(mine);
-      return () => kept.result as readonly RecentVersion[] | undefined;
-    });
-    if (!read.ok) return read;
-    return read.value === undefined
-      ? notFound
-      : { ok: true, value: read.value };
-  },
-  forgetRecentVersions: () =>
-    transaction(factory, "readwrite", (store) => {
-      store(recentVersions).clear();
-      return () => null;
-    }),
-  clear: () =>
-    transaction(factory, "readwrite", (store) => {
-      store(works).clear();
-      store(scoreFiles).clear();
-      store(recentVersions).clear();
-      return () => null;
-    }),
-});
+): OfflineStorage<Readonly<ArrayBuffer>> => {
+  // shortcut: counts what this page deleted; share the count in IndexedDB when a late list of another tab matters.
+  let deletions = 0;
+  return {
+    save: (saved, files) =>
+      transaction(factory, "readwrite", (store) => {
+        const previous = store(works).get(saved.work.id);
+        previous.onsuccess = () => {
+          for (const id of fileIdsOf(
+            previous.result as SavedMusicWork | undefined,
+          ))
+            store(scoreFiles).delete(id);
+          store(works).put(saved);
+          for (const [id, content] of files) store(scoreFiles).put(content, id);
+        };
+        return () => null;
+      }),
+    works: () =>
+      transaction(factory, "readonly", (store) => {
+        const all = store(works).getAll();
+        return () => (all.result as SavedMusicWork[]).map(described);
+      }),
+    scoreFile: async (fileId) => {
+      const read = await transaction(factory, "readonly", (store) => {
+        const file = store(scoreFiles).get(fileId);
+        return () => file.result as ArrayBuffer | undefined;
+      });
+      if (!read.ok) return read;
+      return read.value === undefined
+        ? notFound
+        : { ok: true, value: read.value };
+    },
+    keepRecentVersions: () => {
+      const before = deletions;
+      return (versions) =>
+        transaction(factory, "readwrite", (store) => {
+          if (deletions === before) store(recentVersions).put(versions, mine);
+          return () => null;
+        });
+    },
+    recentVersions: async () => {
+      const read = await transaction(factory, "readonly", (store) => {
+        const kept = store(recentVersions).get(mine);
+        return () => kept.result as readonly RecentVersion[] | undefined;
+      });
+      if (!read.ok) return read;
+      return read.value === undefined
+        ? notFound
+        : { ok: true, value: read.value };
+    },
+    forgetRecentVersions: () => {
+      deletions += 1;
+      return transaction(factory, "readwrite", (store) => {
+        store(recentVersions).clear();
+        return () => null;
+      });
+    },
+    clear: () => {
+      deletions += 1;
+      return transaction(factory, "readwrite", (store) => {
+        store(works).clear();
+        store(scoreFiles).clear();
+        store(recentVersions).clear();
+        return () => null;
+      });
+    },
+  };
+};

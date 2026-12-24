@@ -26,8 +26,11 @@ export interface OfflineStorage<Content> {
   readonly works: () => Promise<Result<readonly SavedMusicWork[]>>;
   /** Fails with `notFound` when the device has not saved the file. */
   readonly scoreFile: ScoreFileContent<Content>;
-  /** Replaces the copy of the member's recent versions. */
-  readonly keepRecentVersions: (
+  /**
+   * Called before the client asks the server for the list. The function it returns replaces the copy of the member's
+   * recent versions, unless the device deleted the copy since: the list may then be of a member who signed out.
+   */
+  readonly keepRecentVersions: () => (
     versions: readonly RecentVersion[],
   ) => Promise<Result<null>>;
   /** Fails with `notFound` when the device has no copy. */

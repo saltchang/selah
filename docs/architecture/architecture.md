@@ -446,7 +446,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | --- | --- |
 | App shell | Web client：service worker 的 precache，下次啟動時更新。Tauri App：打包在 App 中，以 Tauri updater 或 app store 更新。 |
 | 歌單、版本、歌詞 | IndexedDB |
-| 上次連線時取得的最近開過的版本 | IndexedDB；client 顯示登入頁時，或成員登入時，client 刪除它 |
+| 上次連線時取得的最近開過的版本 | IndexedDB；client 顯示登入頁時，或成員登入時，client 刪除它。刪除之前送出的請求，client 不儲存它的回應 |
 | PDF 樂譜檔 | IndexedDB，以樂譜檔 ID 為 key，所以兩份歌單共用的檔案只存一次 |
 | 尚未送出的使用事件 | IndexedDB |
 

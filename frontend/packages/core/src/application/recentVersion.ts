@@ -25,10 +25,11 @@ export const listRecentVersions =
     >,
   ) =>
   async (): Promise<Result<RecentVersions>> => {
+    const keep = storage.keepRecentVersions();
     const sent = await list();
     if (sent.ok) {
       // The list shows without waiting for the device, whose storage may fail or never answer.
-      void storage.keepRecentVersions(sent.value);
+      void keep(sent.value);
       return { ok: true, value: { versions: sent.value, isCopy: false } };
     }
     if (sent.error.kind !== "unavailable") return sent;
