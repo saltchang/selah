@@ -14,13 +14,13 @@ import {
   musicWorkQuery,
   musicWorksKey,
   peopleCreditsKey,
+  recentVersionsKey,
   searchKey,
   useCanChangeMusicWorks,
   useCanDeleteMusicWorks,
   versionRecordsKey,
   versionsKey,
   workLinksKey,
-  recentVersionsKey,
 } from "./queries";
 import { RelatedWorks } from "./RelatedWorks";
 import { RecordDetail, type RecordPlace } from "./RecordDetail";

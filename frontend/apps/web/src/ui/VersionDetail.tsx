@@ -7,13 +7,13 @@ import {
   musicWorkKey,
   musicWorksKey,
   peopleCreditsKey,
+  recentVersionsKey,
   searchKey,
   useCanChangeMusicWorks,
   useCanDeleteMusicWorks,
   versionKey,
   versionRecordsKey,
   versionsKey,
-  recentVersionsKey,
 } from "./queries";
 import { useRecordOpened } from "./RecentVersions";
 import { RecordDetail, type RecordPlace } from "./RecordDetail";

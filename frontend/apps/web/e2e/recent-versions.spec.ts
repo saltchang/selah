@@ -43,13 +43,15 @@ const titles = (page: Page) => recent(page).getByRole("link");
 
 const box = (page: Page) => page.getByRole("searchbox", { name: "搜尋曲庫" });
 
-const createVersions = async (page: Page, titled: readonly string[]) =>
-  Promise.all(
-    titled.map(async (title) => ({
-      title,
-      id: (await onlyVersion(page, await createWork(page, title))).id,
-    })),
-  );
+// One at a time: many requests at once use up the database connections of the server, which then answers 503.
+const createVersions = async (page: Page, titled: readonly string[]) => {
+  const created = [];
+  for (const title of titled) {
+    const { id } = await onlyVersion(page, await createWork(page, title));
+    created.push({ title, id });
+  }
+  return created;
+};
 
 type Created = Readonly<Awaited<ReturnType<typeof createVersions>>[number]>;
 
@@ -70,6 +72,7 @@ test("lists the opened versions from the last one, each once, on every device of
   browser,
   baseURL,
 }: WithBrowser) => {
+  test.setTimeout(60_000);
   const email = await newMember(page, "devices");
   await expect(page.getByText("還沒有開過版本")).toBeVisible();
   const [first, second, third] = (await createVersions(

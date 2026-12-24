@@ -551,8 +551,8 @@ function Records(): ReactElement {
   );
 }
 
-// The home page, the search and a record share this route, so what the member opened a record from stays as it is under the
-// side panel.
+// The home page, the search and a record share this route, so what the member opened a record from stays as it is under
+// the side panel.
 function Library(): ReactElement {
   return (
     <>
