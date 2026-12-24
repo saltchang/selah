@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
+import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 // Their first import can take seconds, which here do not count towards the time limit of the test.
 import "web/ui/Home";
@@ -30,6 +31,11 @@ vi.mock("@tauri-apps/api/event", () => ({
   listen: () => Promise.resolve(() => undefined),
 }));
 
+vi.mock("react-dom/client", async (importOriginal) => {
+  const client = await importOriginal<typeof import("react-dom/client")>();
+  return { ...client, createRoot: vi.fn(client.createRoot) };
+});
+
 test("shows the home page of a member who signed in before, in the system's language", async () => {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
   document.body.innerHTML = '<div id="root"></div>';
@@ -42,4 +48,10 @@ test("shows the home page of a member who signed in before, in the system's lang
   expect(
     await screen.findByText("You have not opened a version yet"),
   ).toBeDefined();
+
+  // Otherwise React can still render after Vitest removed the window, which fails the run.
+  act(() => {
+    vi.mocked(createRoot).mock.results[0]?.value.unmount();
+  });
+  expect(document.body.textContent).toBe("");
 });
