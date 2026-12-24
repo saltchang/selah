@@ -15,6 +15,8 @@ pub enum AppError {
     MfaRequired,
     /// The member must have MFA and only their passkey is one, so another sign-in method does not sign them in.
     PasskeyRequired,
+    /// The member verified their identity too long ago for a sensitive operation.
+    ReauthenticationRequired,
     /// The change leaves a member who must have MFA without it.
     LastMfa,
     /// The actor may read the resource but not change it.
@@ -29,6 +31,8 @@ pub enum AppError {
     TooLarge,
     /// The uploaded file is in no format that the operation accepts.
     UnsupportedFormat,
+    /// The password is not the one of the signed-in member.
+    WrongPassword,
     /// The TOTP code or the recovery code is wrong or used.
     WrongCode,
     /// The browser waits for no new passkey, or the authenticator's answer fails a check.

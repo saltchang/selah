@@ -94,6 +94,28 @@ impl PasskeyStore for InMemory {
         })
     }
 
+    fn reauthenticate_with_passkey(
+        &self,
+        member: MemberId,
+        passkey: PasskeyId,
+        uses: u32,
+        session: TokenHash,
+        event: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        self.respond_as(session, move |state| {
+            let races = state.link_races;
+            let mut passkeys = state.passkeys.iter_mut().filter(|_| !races);
+            let own = passkeys.find(|(stored, _)| stored.id == passkey && stored.member == member);
+            let Some((stored, shown)) = own else {
+                return false;
+            };
+            stored.credential.uses = uses;
+            shown.last_used_at = Some(event.occurred_at);
+            state.reauthenticate(session, event);
+            true
+        })
+    }
+
     fn remove(
         &self,
         member: MemberId,
@@ -150,9 +172,9 @@ impl PasskeyVerifier for InMemory {
             }))
     }
 
-    fn start_sign_in(&self) -> Result<PasskeyChallenge, AppError> {
+    fn start_sign_in(&self, allowed: &[Vec<u8>]) -> Result<PasskeyChallenge, AppError> {
         Ok(PasskeyChallenge {
-            options: "options".to_owned(),
+            options: format!("{allowed:?}"),
             state: "sign-in".to_owned(),
         })
     }
@@ -202,12 +224,12 @@ fn passkeys_of(ports: &Arc<InMemory>, others: OtherSignIns) -> Passkeys {
 }
 
 /// The administrator `member_id(0)`, who has a password.
-fn with_member() -> (Passkeys, Identity, Arc<InMemory>) {
+pub(in crate::identity) fn with_member() -> (Passkeys, Identity, Arc<InMemory>) {
     let (identity, ports) = with_admin();
     (passkeys_of(&ports, NO_OTHERS), identity, ports)
 }
 
-fn register(passkeys: &Passkeys, ports: &InMemory, credential: u8) -> Result<(), AppError> {
+pub(in crate::identity) fn register(passkeys: &Passkeys, ports: &InMemory, credential: u8) -> Result<(), AppError> {
     let started = block_on(passkeys.start_registration(member_id(0), name("Tablet"))).unwrap();
     let answer = format!("0 {credential} registration 0");
     let session = ports.own_session(member_id(0));
@@ -216,7 +238,7 @@ fn register(passkeys: &Passkeys, ports: &InMemory, credential: u8) -> Result<(),
 
 fn sign_in(passkeys: &Passkeys, answer: &str) -> Result<Token, AppError> {
     let started = block_on(passkeys.start_sign_in()).unwrap();
-    assert_eq!(started.options, "options");
+    assert_eq!(started.options, "[]");
     block_on(passkeys.finish_sign_in(&started.browser, answer))
 }
 

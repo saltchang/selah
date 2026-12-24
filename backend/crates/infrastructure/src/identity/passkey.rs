@@ -10,7 +10,7 @@ use domain::shared::{MemberId, PasskeyId};
 use sqlx::PgTransaction;
 use time::OffsetDateTime;
 
-use super::{PgIdentityStore, insert_session, lock_member};
+use super::{PgIdentityStore, insert_session, lock_member, renew_authentication};
 use crate::audit;
 use crate::postgres::port;
 
@@ -53,6 +53,7 @@ impl PgIdentityStore {
     ) -> Result<(), sqlx::Error> {
         let (member, name) = match attempt.purpose {
             PasskeyPurpose::Registration { member, name } => (Some(member.as_uuid()), Some(name)),
+            PasskeyPurpose::Reauthentication { member } => (Some(member.as_uuid()), None),
             PasskeyPurpose::SignIn => (None, None),
         };
         let mut transaction = self.pool.begin().await?;
@@ -92,12 +93,13 @@ impl PgIdentityStore {
         let Some(row) = row.filter(|row| row.expires_at > OffsetDateTime::from(now)) else {
             return Ok(None);
         };
-        let purpose = match row.member_id.zip(row.name) {
-            Some((member, name)) => PasskeyPurpose::Registration {
-                member: MemberId::new(member),
+        let purpose = match (row.member_id.map(MemberId::new), row.name) {
+            (Some(member), Some(name)) => PasskeyPurpose::Registration {
+                member,
                 name: name_of(&name)?,
             },
-            None => PasskeyPurpose::SignIn,
+            (Some(member), None) => PasskeyPurpose::Reauthentication { member },
+            (None, _) => PasskeyPurpose::SignIn,
         };
         Ok(Some(PasskeyAttempt {
             purpose,
@@ -135,17 +137,10 @@ impl PgIdentityStore {
         event: AuditEvent,
     ) -> Result<bool, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
-        // Of two sign-ins at the same time, the one with the lower count can come last.
-        let member = sqlx::query_scalar!(
-            "UPDATE passkey SET uses = GREATEST(uses, $2), last_used_at = $3 WHERE id = $1 RETURNING member_id",
-            passkey.as_uuid(),
-            i64::from(uses),
-            OffsetDateTime::from(event.occurred_at),
-        )
-        .fetch_optional(&mut *transaction)
-        .await?;
-        let Some(member) = member else { return Ok(false) };
-        insert_session(&mut transaction, MemberId::new(member), session, Client::Web, event).await?;
+        let Some(member) = count_use(&mut transaction, passkey, uses, event).await? else {
+            return Ok(false);
+        };
+        insert_session(&mut transaction, member, session, Client::Web, event).await?;
         transaction.commit().await?;
         Ok(true)
     }
@@ -193,6 +188,41 @@ impl PgIdentityStore {
         transaction.commit().await?;
         Ok(Removal::Removed)
     }
+}
+
+/// Stores the number of uses and the time of the event, and returns the member of the passkey.
+async fn count_use(
+    transaction: &mut PgTransaction<'_>,
+    passkey: PasskeyId,
+    uses: u32,
+    event: AuditEvent,
+) -> Result<Option<MemberId>, sqlx::Error> {
+    // Of two uses at the same time, the one with the lower count can come last.
+    let member = sqlx::query_scalar!(
+        "UPDATE passkey SET uses = GREATEST(uses, $2), last_used_at = $3 WHERE id = $1 RETURNING member_id",
+        passkey.as_uuid(),
+        i64::from(uses),
+        OffsetDateTime::from(event.occurred_at),
+    )
+    .fetch_optional(&mut **transaction)
+    .await?;
+    Ok(member.map(MemberId::new))
+}
+
+async fn renew_with_passkey(
+    mut transaction: PgTransaction<'_>,
+    member: MemberId,
+    passkey: PasskeyId,
+    uses: u32,
+    session: TokenHash,
+    event: AuditEvent,
+) -> Result<bool, sqlx::Error> {
+    if count_use(&mut transaction, passkey, uses, event).await? != Some(member) {
+        return Ok(false);
+    }
+    renew_authentication(&mut transaction, session, event).await?;
+    transaction.commit().await?;
+    Ok(true)
 }
 
 async fn insert_passkey(
@@ -267,6 +297,20 @@ impl PasskeyStore for PgIdentityStore {
 
     fn sign_in(&self, passkey: PasskeyId, uses: u32, session: TokenHash, event: AuditEvent) -> PortFuture<'_, bool> {
         Box::pin(async move { port(self.use_passkey(passkey, uses, session, event).await) })
+    }
+
+    fn reauthenticate_with_passkey(
+        &self,
+        member: MemberId,
+        passkey: PasskeyId,
+        uses: u32,
+        session: TokenHash,
+        event: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        Box::pin(async move {
+            let transaction = self.begin_as(member, session).await?;
+            port(renew_with_passkey(transaction, member, passkey, uses, session, event).await)
+        })
     }
 
     fn remove(

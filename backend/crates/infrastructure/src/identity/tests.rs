@@ -240,6 +240,45 @@ async fn an_app_authorization_code_works_once_before_it_expires(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_reauthentication_renews_the_authentication_time_of_the_session(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    assert_eq!(store.authenticated_at(link(2)).await.unwrap(), Some(NOW));
+    assert_eq!(store.authenticated_at(link(9)).await.unwrap(), None);
+    let later = event(member, AuditAction::ReauthenticationSucceeded, NOW + MINUTE);
+    store.reauthenticate(member, link(2), later).await.unwrap();
+    assert_eq!(store.authenticated_at(link(2)).await.unwrap(), Some(NOW + MINUTE));
+    assert_eq!(actions(&pool).await[3..], ["reauthentication.succeeded"]);
+    let ended = store.reauthenticate(member, link(9), later).await;
+    assert_eq!(ended, Err(AppError::Unauthenticated));
+}
+
+#[sqlx::test]
+async fn an_app_session_takes_over_the_authentication_time_of_the_web_session(pool: PgPool) {
+    let (store, member) = with_session(&pool).await;
+    let challenge = CodeChallenge([7; 32]);
+    let authorize = |code| store.authorize_app(link(code), member, link(2), challenge, NOW + 9 * MINUTE);
+    let at = |minutes| event(member, AuditAction::ReauthenticationSucceeded, NOW + minutes * MINUTE);
+    authorize(5).await.unwrap();
+    let started = store.use_app_authorization(link(5), challenge, link(8), NOW + 5 * MINUTE);
+    assert!(started.await.unwrap());
+    assert_eq!(store.authenticated_at(link(8)).await.unwrap(), Some(NOW));
+
+    let take_over = |code, member, at| store.reauthenticate_app(link(code), challenge, member, link(8), at);
+    store.reauthenticate(member, link(2), at(6)).await.unwrap();
+    authorize(6).await.unwrap();
+    authorize(7).await.unwrap();
+    assert!(take_over(6, member, at(7)).await.unwrap());
+    assert!(!take_over(6, member, at(7)).await.unwrap(), "the code is used up");
+    assert!(!take_over(7, member, at(9)).await.unwrap(), "the code expired");
+    assert_eq!(store.authenticated_at(link(8)).await.unwrap(), Some(NOW + 6 * MINUTE));
+
+    store.reauthenticate(member, link(8), at(8)).await.unwrap();
+    authorize(4).await.unwrap();
+    assert!(take_over(4, member, at(8)).await.unwrap());
+    assert_eq!(store.authenticated_at(link(8)).await.unwrap(), Some(NOW + 8 * MINUTE));
+}
+
+#[sqlx::test]
 async fn a_wrong_code_challenge_uses_the_code_up_and_starts_no_session(pool: PgPool) {
     let (store, member) = with_session(&pool).await;
     let challenge = CodeChallenge([7; 32]);

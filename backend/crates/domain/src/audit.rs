@@ -11,6 +11,9 @@ pub enum AuditAction {
     SignInWithRecoveryCode,
     SignInFailed,
     SignedOut,
+    /// The member verified their identity again in a session that goes on.
+    ReauthenticationSucceeded,
+    ReauthenticationFailed,
     ExternalIdentityLinked,
     TotpEnabled,
     TotpDisabled,
@@ -61,6 +64,8 @@ impl AuditAction {
             Self::SignInWithRecoveryCode => "sign_in.succeeded_with_recovery_code",
             Self::SignInFailed => "sign_in.failed",
             Self::SignedOut => "sign_out",
+            Self::ReauthenticationSucceeded => "reauthentication.succeeded",
+            Self::ReauthenticationFailed => "reauthentication.failed",
             Self::ExternalIdentityLinked => "external_identity.linked",
             Self::TotpEnabled => "totp.enabled",
             Self::TotpDisabled => "totp.disabled",

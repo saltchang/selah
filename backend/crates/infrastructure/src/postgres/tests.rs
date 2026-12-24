@@ -79,6 +79,7 @@ async fn lists_every_migration_before_the_first_run(pool: PgPool) {
             "16_work links",
             "17_lyrics",
             "18_passkey",
+            "19_reauthentication",
         ]
         .map(str::to_owned)
     );

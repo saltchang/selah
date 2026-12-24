@@ -8,7 +8,7 @@ use domain::shared::MemberId;
 use sqlx::PgTransaction;
 use time::OffsetDateTime;
 
-use super::{PgIdentityStore, insert_session, lock_member};
+use super::{PgIdentityStore, insert_session, lock_member, renew_authentication};
 use crate::audit;
 use crate::postgres::port;
 
@@ -221,6 +221,21 @@ pub(super) async fn remove_totp(transaction: &mut PgTransaction<'_>, member: Mem
     Ok(())
 }
 
+async fn renew_with_proof(
+    mut transaction: PgTransaction<'_>,
+    member: MemberId,
+    session: TokenHash,
+    proof: Proof,
+    event: AuditEvent,
+) -> Result<bool, sqlx::Error> {
+    if !use_proof(&mut transaction, member, proof).await? {
+        return Ok(false);
+    }
+    renew_authentication(&mut transaction, session, event).await?;
+    transaction.commit().await?;
+    Ok(true)
+}
+
 async fn insert_recovery_codes(
     transaction: &mut PgTransaction<'_>,
     member: MemberId,
@@ -304,6 +319,19 @@ impl TotpStore for PgIdentityStore {
         event: AuditEvent,
     ) -> PortFuture<'_, Option<u32>> {
         Box::pin(async move { port(self.use_pending(pending, proof, session, event).await) })
+    }
+
+    fn reauthenticate_with_code(
+        &self,
+        member: MemberId,
+        session: TokenHash,
+        proof: Proof,
+        event: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        Box::pin(async move {
+            let transaction = self.begin_as(member, session).await?;
+            port(renew_with_proof(transaction, member, session, proof, event).await)
+        })
     }
 }
 
