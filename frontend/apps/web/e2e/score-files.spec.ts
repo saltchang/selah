@@ -11,43 +11,34 @@ interface Painted {
 
 // The share of the JBIG2 image's pixels that are black, and of the JPEG 2000 image's pixels that are colored.
 const paintedShares = (page: Page): Promise<Painted> =>
-  page
-    .getByRole("img", { name: "第 1 頁" })
-    .locator("canvas")
-    .evaluate((canvas: unknown) => {
-      const { width, height } = canvas as HTMLCanvasElement;
-      const pixels = (canvas as HTMLCanvasElement)
-        .getContext("2d")!
-        .getImageData(0, 0, width, height);
-      // The page is 595 by 842 points; the images sit at these points, measured from the top left.
-      const share = (
-        [x0, y0, x1, y1]: readonly number[],
-        test: (r: number, g: number, b: number) => boolean,
-      ) => {
-        const scale = width / 595;
-        const [left, top, right, bottom] = [x0, y0, x1, y1].map((point) =>
-          Math.round(point! * scale),
-        ) as [number, number, number, number];
-        let count = 0;
-        for (let y = top; y < bottom; y++)
-          for (let x = left; x < right; x++) {
-            const i = (y * width + x) * 4;
-            if (test(pixels.data[i]!, pixels.data[i + 1]!, pixels.data[i + 2]!))
-              count++;
-          }
-        return count / ((right - left) * (bottom - top));
-      };
-      return {
-        black: share(
-          [50, 67, 550, 192],
-          (r, g, b) => r < 64 && g < 64 && b < 64,
-        ),
-        colored: share(
-          [150, 292, 450, 492],
-          (r, _g, b) => Math.abs(r - b) > 64,
-        ),
-      };
-    });
+  page.getByRole("img", { name: "第 1 頁" }).evaluate((canvas: unknown) => {
+    const { width, height } = canvas as HTMLCanvasElement;
+    const pixels = (canvas as HTMLCanvasElement)
+      .getContext("2d")!
+      .getImageData(0, 0, width, height);
+    // The page is 595 by 842 points; the images sit at these points, measured from the top left.
+    const share = (
+      [x0, y0, x1, y1]: readonly number[],
+      test: (r: number, g: number, b: number) => boolean,
+    ) => {
+      const scale = width / 595;
+      const [left, top, right, bottom] = [x0, y0, x1, y1].map((point) =>
+        Math.round(point! * scale),
+      ) as [number, number, number, number];
+      let count = 0;
+      for (let y = top; y < bottom; y++)
+        for (let x = left; x < right; x++) {
+          const i = (y * width + x) * 4;
+          if (test(pixels.data[i]!, pixels.data[i + 1]!, pixels.data[i + 2]!))
+            count++;
+        }
+      return count / ((right - left) * (bottom - top));
+    };
+    return {
+      black: share([50, 67, 550, 192], (r, g, b) => r < 64 && g < 64 && b < 64),
+      colored: share([150, 292, 450, 492], (r, _g, b) => Math.abs(r - b) > 64),
+    };
+  });
 
 const openScores = async (page: Page, title: string) => {
   const { list } = await createListedWork(page, title);

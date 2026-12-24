@@ -37,9 +37,9 @@ const createScore = async (page: Page, title: string): Promise<string> => {
   return `/versions/${id}/score`;
 };
 
-/** The page on view: the reader also draws the pages beside it, which are inert. */
+/** The page on view, inside the panel of the score type. The reader also draws the pages beside it, which are inert. */
 const sheet = (page: Page) =>
-  page.locator("[role=tabpanel]:not([inert]) [role=img]");
+  page.locator("[role=tabpanel] [role=tabpanel]:not([inert]) [role=img]");
 const pageNumber = (page: Page, shown: number, count: number) =>
   page.locator("span", { hasText: `第 ${shown} 頁，共 ${count} 頁` });
 
@@ -122,8 +122,10 @@ test("zooms the page with the slider, the buttons and two fingers, and pans it",
     { x: x + gap, y },
   ];
   await touch(session, "touchStart", fingers(30));
-  for (const gap of [50, 70, 90])
-    await touch(session, "touchMove", fingers(gap));
+  await touch(session, "touchMove", fingers(50));
+  // The fingers rest until the page is drawn again, and then move on.
+  await isSharpAbove(page, fit * 1.5);
+  await touch(session, "touchMove", fingers(90));
   await touch(session, "touchEnd", []);
   await isSharpAbove(page, fit * 2);
 
@@ -165,12 +167,13 @@ test("turns the pages with the buttons, the keyboard and a swipe", async ({
     .boundingBox();
   if (box === null) throw new Error("the page is not on the screen");
   const session = await page.context().newCDPSession(page);
-  await session.send("Input.synthesizeScrollGesture", {
-    x: box.x + box.width * 0.8,
-    y: box.y + box.height / 2,
-    xDistance: -box.width * 0.7,
-    gestureSourceType: "touch",
-  });
+  const finger = (share: number) => [
+    { x: box.x + box.width * share, y: box.y + box.height / 2 },
+  ];
+  await touch(session, "touchStart", finger(0.8));
+  for (const share of [0.7, 0.55, 0.4, 0.25, 0.1])
+    await touch(session, "touchMove", finger(share));
+  await touch(session, "touchEnd", []);
   await expect(pageNumber(page, 3, 3)).toBeVisible();
 });
 
@@ -178,7 +181,10 @@ test("uploads MusicXML and MIDI files, which the member only downloads", async (
   page,
 }: WithPage) => {
   const title = `E2E score formats ${Date.now()}`;
-  const { id, catalogNumber } = await createVersion(page, title);
+  const { id, catalog_number: catalogNumber } = await createVersion(
+    page,
+    title,
+  );
   await page.goto(`/versions/${id}/score`);
   await expect(page.getByText("還沒有樂譜檔。")).toBeVisible();
   const form = page.getByRole("form", { name: "上傳樂譜檔" });
@@ -293,7 +299,7 @@ test("lets a contributor and a viewer read the score but not upload one", async 
   if (!browser) throw new Error("the test runs in a browser");
   const score = await createScore(page, `E2E score roles ${Date.now()}`);
   for (const role of ["contributor", "viewer"]) {
-    const email = `e2e-score-${role}@selah.test`;
+    const email = `e2e-score-${role}-${Date.now()}@selah.test`;
     const context = await browser.newContext({
       baseURL: baseURL ?? "",
       ignoreHTTPSErrors: true,

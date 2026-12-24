@@ -129,7 +129,11 @@ function ScorePage({
             width={width}
             height={(width * size.height) / size.width}
           />
-          <div ref={sheet} className="absolute inset-0 *:size-full" />
+          {/* A redraw removes the canvas, and a touch that began on a removed element no longer reaches the reader. */}
+          <div
+            ref={sheet}
+            className="pointer-events-none absolute inset-0 *:size-full"
+          />
         </div>
       </div>
     </div>

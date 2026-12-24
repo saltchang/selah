@@ -3,6 +3,10 @@ import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
 import {
   createWorkWithScore as createScoredWork,
   describeVersion,
+  musicXml,
+  onlyVersion,
+  scorePages,
+  uploadScore,
   workOf,
 } from "./fields";
 
@@ -91,6 +95,37 @@ test("opens a saved work and its PDF score file offline", async ({
     ),
   );
   expect(loaded).toContain("loaded");
+  await page.context().setOffline(false);
+});
+
+test("switches the score type of a saved work offline, and says which downloads need a connection", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const title = `E2E offline score types ${Date.now()}`;
+  const created = await createWorkWithScore(page, title);
+  const { id } = await onlyVersion(
+    page,
+    await workOf(created.getByRole("link", { name: title })),
+  );
+  await uploadScore(page, id, "chord", scorePages(2));
+  await uploadScore(page, id, "chord", musicXml);
+  await created.getByRole("button", { name: `把「${title}」存到裝置` }).click();
+  await expect(created.getByText(`已把「${title}」存到裝置。`)).toBeVisible();
+
+  await page.context().setOffline(true);
+  await page.goto(`/versions/${id}/score`);
+  await expect(page.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  await page.getByRole("tab", { name: "和弦譜" }).click();
+
+  await expect(
+    page.locator("span", { hasText: "第 1 頁，共 2 頁" }),
+  ).toBeVisible();
+  await expect(page.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "MUSICXML" }),
+  ).toContainText("需要連線");
   await page.context().setOffline(false);
 });
 

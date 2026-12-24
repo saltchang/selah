@@ -1,16 +1,16 @@
 # 樂譜檔
 
-管理者或編輯者為一個版本上傳 PDF 樂譜檔，成員在作品列表頁以樂譜閱讀器閱讀它。Server 以內容的 SHA-256 為 key 把檔案存在檔案系統，下載時檢查登入工作階段。維運者以 `selah check-storage` 檢查儲存中的檔案。
+管理者或編輯者為一個版本上傳 PDF、MusicXML 或 MIDI 的樂譜檔，成員在[樂譜頁](score-page.md)閱讀或下載它。Server 以內容的 SHA-256 為 key 把檔案存在檔案系統，下載時檢查登入工作階段。維運者以 `selah check-storage` 檢查儲存中的檔案。
 
 ## Sub-features
 
-- `score-files.upload`：作品列表的每件作品有「「<標題>」的樂譜」按鈕。按下後，每個版本有「上傳 PDF 樂譜檔」表單；成員選擇譜種與 PDF 檔並按「上傳」後，頁面寫出「已上傳<譜種>。」。
-- `score-files.reader`：版本的每個 PDF 樂譜檔有「閱讀<譜種>」按鈕。按下後，樂譜閱讀器以 PDF.js 顯示每一頁，含 JBIG2 與 JPEG 2000 影像，瀏覽器沒有 CSP 違規的訊息。
-- `score-files.validation`：`PUT /api/v1/versions/<id>/score-files/<譜種>` 的 body 不是 PDF 時回 `422`，code 是 `unsupported_format`；超過 50 MB 時回 `413`。Web client 對兩者寫出「請選擇不超過 50 MB 的 PDF 檔。」。
-- `score-files.download`：`GET /api/v1/score-files/<id>/content` 回 `200`、`Cache-Control: private, no-cache` 與以 SHA-256 為值的 `ETag`。帶一個 `Range` 時回 `206` 與要求的 bytes。沒有登入工作階段時回 `401`。
+- `score-files.upload`：作品列表的每件作品有「「<標題>」的樂譜」按鈕。按下後，每個版本有「上傳樂譜檔」表單；成員選擇譜種與檔案並按「上傳」後，頁面寫出「已上傳<譜種>。」。
+- `score-files.reader`：版本的每種譜種有「打開樂譜：<譜種>」連結。連結開啟樂譜頁，樂譜閱讀器以 PDF.js 顯示 PDF 樂譜檔，含 JBIG2 與 JPEG 2000 影像，瀏覽器沒有 CSP 違規的訊息。
+- `score-files.validation`：`PUT /api/v1/versions/<id>/score-files/<譜種>` 依 body 的內容判斷樂譜格式，不看副檔名與 `Content-Type`。內容不是 PDF、MusicXML（`.musicxml` 或 `.mxl`）或 MIDI 時回 `422`，code 是 `unsupported_format`；超過 50 MB 時回 `413`。Web client 對兩者寫出「請選擇不超過 50 MB 的 PDF、MusicXML 或 MIDI 檔。」。
+- `score-files.download`：`GET /api/v1/score-files/<id>/content` 回 `200`、`Cache-Control: private, no-cache`、以 SHA-256 為值的 `ETag` 與 `Content-Disposition: attachment`，所以瀏覽器不在頁面中開啟檔案。帶一個 `Range` 時回 `206` 與要求的 bytes。沒有登入工作階段時回 `401`。
 - `score-files.access`：`viewer` 能下載與閱讀樂譜檔；`viewer` 上傳時回 `403`。
 - `score-files.slow-upload`：上傳速度每秒 200 KB 的成員約 4 分鐘上傳完 50 MB 的 PDF 樂譜檔。Client 在上傳途中 30 秒沒有送出資料，或整個上傳超過 10 分鐘時，server 回 `408`，`type` 是 `/problems/timeout`。上傳以外的請求仍在 30 秒逾時。
-- `score-files.replace`：上傳同一個譜種的新檔案取代舊的。沒有樂譜檔使用的檔案留在儲存中至少 24 小時，之後每小時執行的清理 task 刪除它。上傳中斷時留在 `staging/` 的暫存檔，清理 task 在 1 小時後刪除。
+- `score-files.replace`：上傳同一個譜種與同一個樂譜格式的新檔案取代舊的。`.musicxml` 與 `.mxl` 是兩種格式，所以一種譜種能同時有兩者。沒有樂譜檔使用的檔案留在儲存中至少 24 小時，之後每小時執行的清理 task 刪除它。上傳中斷時留在 `staging/` 的暫存檔，清理 task 在 1 小時後刪除。
 - `score-files.storage-down`：儲存無法讀寫時，上傳與下載回 `503`，作品列表照常回 `200`。
 - `score-files.check-storage`：`selah check-storage` 為每個缺少或內容與 hash 不符的檔案印出一行 `missing <路徑>` 或 `changed <路徑>`，有任何一行時以非 0 結束。
 
@@ -30,7 +30,7 @@ Preconditions:
 
 以下的 `curl` 除了「未登入的下載」都帶 `-H "Cookie: $(cat "$STATE/cookie")"`，scenario 中省略不寫。`<work>` 是 `GET /api/v1/music-works?limit=1` 的第一件作品的 ID，`<version>` 是 `GET /api/v1/music-works/<work>/versions` 的第一個版本的 ID。Scenario：
 
-- **上傳並閱讀**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e`。`uploads a PDF score file and shows its JBIG2 and JPEG 2000 images under the CSP` 通過：上傳 `frontend/apps/web/e2e/scores/jbig2-jpx.pdf` 後頁面寫出「已上傳五線譜。」；「第 1 頁」的 canvas 中 JBIG2 影像的範圍有 8% 到 24% 的黑色像素，JPEG 2000 影像的範圍有超過 50% 的彩色像素；瀏覽器下載 `/pdfjs/jbig2.wasm` 與 `/pdfjs/openjpeg.wasm`；console 沒有 CSP 的訊息；axe 沒有回報違規。`rejects a score file that is not a PDF` 通過。
+- **上傳並閱讀**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e`。`uploads a PDF score file and shows its JBIG2 and JPEG 2000 images under the CSP` 通過：上傳 `frontend/apps/web/e2e/scores/jbig2-jpx.pdf` 後頁面寫出「已上傳五線譜。」；「第 1 頁」的 canvas 中 JBIG2 影像的範圍有 8% 到 24% 的黑色像素，JPEG 2000 影像的範圍有超過 50% 的彩色像素；瀏覽器下載 `/pdfjs/jbig2.wasm` 與 `/pdfjs/openjpeg.wasm`；console 沒有 CSP 的訊息；axe 沒有回報違規。`rejects a file whose content is not a score` 通過。
 - **上傳的驗證**：執行 `curl -sS -D - -X PUT -H 'Content-Type: application/pdf' --data-binary 'plain text' http://localhost:18080/api/v1/versions/<version>/score-files/staff`，回應是 `422`，body 的 `errors[0].code` 是 `unsupported_format`。以 `head -c 52428801 /dev/zero` 的輸出為 body 再送一次，回應是 `413`。
 - **未登入的下載與 Range**：以 `--data-binary @frontend/apps/web/e2e/scores/jbig2-jpx.pdf` 上傳到 `<version>` 的 `staff`，回應是 `200`，body 有 `id`。不帶 cookie 執行 `curl -sS -D - http://localhost:18080/api/v1/score-files/<id>/content`，回應是 `401`。帶 cookie 與 `-H 'Range: bytes=0-4'` 再送一次，回應是 `206`、`content-range: bytes 0-4/1867` 與 body `%PDF-`。
 - **viewer 閱讀但不能上傳**：執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "UPDATE member SET role = 'viewer' WHERE email = 'curl@selah.test'"`。以上一個 scenario 的 `<id>` 下載，回應是 `200`；上傳到 `<version>`，回應是 `403`。執行後以 `role = 'administrator'` 改回來。

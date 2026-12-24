@@ -123,7 +123,7 @@ export const openNewVersion = async (page: Page, title: string) => {
 
 type ApiVersion = Readonly<{
   id: string;
-  catalogNumber: number;
+  catalog_number: number;
   revision: number;
 }>;
 
