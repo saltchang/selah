@@ -18,7 +18,10 @@ import type {
 } from "@selah/core/application/search";
 import type { getVersion } from "@selah/core/application/version";
 import type { CreditTarget } from "@selah/core/domain/person";
-import { canChangeMusicWorks } from "@selah/core/domain/role";
+import {
+  canChangeMusicWorks,
+  canDeleteMusicWorks,
+} from "@selah/core/domain/role";
 import {
   queryOptions,
   skipToken,
@@ -74,7 +77,10 @@ export const musicWorkQuery = (get: GetMusicWork, id: string) =>
     queryFn: () => loaded(get(id)),
   });
 
-export const versionKey = (id: string) => ["version", id];
+/** Every version that a screen of one version read. */
+export const versionRecordsKey = ["version"];
+
+export const versionKey = (id: string) => [...versionRecordsKey, id];
 
 export const versionQuery = (get: GetVersion, id: string) =>
   queryOptions({
@@ -111,7 +117,10 @@ export const personQuery = (get: PersonGateway["get"], id: string) =>
     queryFn: () => loaded(get(id)),
   });
 
-export const personCreditsKey = (id: string) => ["person-credits", id];
+/** The credits of every person, which name works and versions. */
+export const peopleCreditsKey = ["person-credits"];
+
+export const personCreditsKey = (id: string) => [...peopleCreditsKey, id];
 
 export const creditsKey = ["credits"];
 
@@ -144,6 +153,12 @@ export const useCanChangeMusicWorks = (role: CurrentRole): boolean => {
   // A server that is older than the App has no operation for the role, and refuses a change that the role forbids.
   if (isKind(error, "notFound")) return true;
   return data !== undefined && canChangeMusicWorks(data);
+};
+
+/** Whether the member may delete works and versions. False until the server answers. */
+export const useCanDeleteMusicWorks = (role: CurrentRole): boolean => {
+  const { data } = useRole(role);
+  return data !== undefined && canDeleteMusicWorks(data);
 };
 
 /** Reads everything again that failed, such as the work and the role after the server could not be reached. */

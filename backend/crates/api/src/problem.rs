@@ -7,6 +7,8 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 
+use crate::request::IDEMPOTENCY_KEY;
+
 const CONTENT_TYPE: &str = "application/problem+json";
 
 /// An RFC 9457 problem. `render` writes it as the response body, with the request's ID.
@@ -17,7 +19,7 @@ pub struct Problem {
     title: &'static str,
     status: u16,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    errors: Vec<FieldError>,
+    pub errors: Vec<FieldError>,
     #[serde(skip)]
     retry_after_seconds: Option<u64>,
 }
@@ -77,6 +79,18 @@ impl Problem {
                 "/problems/validation",
                 "The request is not valid.",
             )
+        }
+    }
+
+    /// The problem of an object that lies at `pointer` in the request body.
+    pub fn within(self, pointer: &str) -> Self {
+        let errors = self.errors.into_iter().map(|error| FieldError {
+            pointer: format!("{pointer}{}", error.pointer),
+            ..error
+        });
+        Self {
+            errors: errors.collect(),
+            ..self
         }
     }
 
@@ -259,6 +273,10 @@ impl From<AppError> for Problem {
             AppError::CatalogNumberTaken => Self::validation(vec![FieldError {
                 pointer: "/catalog_number".to_owned(),
                 code: "taken",
+            }]),
+            AppError::IdempotencyKeyReused => Self::validation(vec![FieldError {
+                pointer: IDEMPOTENCY_KEY.to_owned(),
+                code: "reused",
             }]),
             AppError::UnsupportedFormat => Self::validation(vec![FieldError {
                 pointer: String::new(),

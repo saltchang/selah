@@ -154,6 +154,7 @@ export default function PersonDetail({
         )
       }
       canChange={canChange}
+      deletion={null}
       onEdit={person && (() => edit.start(person))}
       edit={edit}
       form={

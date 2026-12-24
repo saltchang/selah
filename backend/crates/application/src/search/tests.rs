@@ -208,9 +208,9 @@ fn suggests_a_work_by_its_title_or_with_the_catalog_number_that_matches() {
         let works = suggestions(&Ranked(ranks), "12").unwrap().works;
         works.into_iter().map(|work| work.catalog_number).collect()
     };
-    assert_eq!(numbers(0..3), [Some(12), None, Some(12)]);
-    assert_eq!(numbers(2..5), [Some(12)]);
-    assert_eq!(numbers(3..6), []);
+    assert_eq!(numbers(0..4), [Some(12), None, None, Some(12)]);
+    assert_eq!(numbers(3..6), [Some(12)]);
+    assert_eq!(numbers(4..7), []);
 }
 
 #[test]

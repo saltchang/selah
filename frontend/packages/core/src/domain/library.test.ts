@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseMusicWorkFields } from "./library";
+import { parseMusicWorkFields, worksTitled } from "./library";
 
 const typed = {
   title: "Amazing Grace",
@@ -87,4 +87,16 @@ test("names every invalid field in the order of the form", () => {
     ok: false,
     invalid: ["title", "year"],
   });
+});
+
+test("finds the works with the whole title, without regard to case and outer spaces", () => {
+  const works = ["Amazing Grace", "Grace", "amazing grace"].map((title) => ({
+    title,
+  }));
+
+  expect(worksTitled(works, " amazing Grace ")).toEqual([
+    { title: "Amazing Grace" },
+    { title: "amazing grace" },
+  ]);
+  expect(worksTitled(works, "Amazing")).toEqual([]);
 });

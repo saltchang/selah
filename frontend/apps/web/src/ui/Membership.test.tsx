@@ -106,7 +106,13 @@ const open = async (
         searchFilters: refused,
         create: refused,
         update: refused,
-        version: { get: refused, update: refused },
+        remove: refused,
+        version: {
+          get: refused,
+          create: refused,
+          update: refused,
+          remove: refused,
+        },
         links: noLinks,
         people: noPeople,
         role,
@@ -245,7 +251,7 @@ test("the next member to sign in gets only what their own role allows", async ()
   const role = vi.fn<CurrentRole>(roleIs("administrator"));
   const invitations = vi.fn(gateway.invitations);
   await open("/", { role, invitations });
-  await screen.findByRole("button", { name: "Create" });
+  await screen.findByRole("link", { name: "New music work" });
   fireEvent.click(await screen.findByRole("link", { name: "Administration" }));
   await screen.findByText("guest@example.com");
 
@@ -262,7 +268,7 @@ test("the next member to sign in gets only what their own role allows", async ()
   await screen.findByText("No music works yet.");
   await waitFor(() => expect(role).toHaveBeenCalled());
   expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "New music work" })).toBeNull();
 });
 
 test("the members' page turns its actions off while the device is offline", async () => {

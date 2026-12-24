@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT music_work_id, version_id, coalesce(content_hash = sha256($4), true) AS \"is_same!\"\n           FROM idempotency_key WHERE member_id = $1 AND key = $2 AND created_at > $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "music_work_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "idempotency_key",
+            "name": "music_work_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "version_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "idempotency_key",
+            "name": "version_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "is_same!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "eaab188c7e2ce29fc8901925084c4cbd573f41d18bdf7a8ece0b420e50371f03"
+}

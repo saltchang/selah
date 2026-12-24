@@ -2,9 +2,10 @@ import type {
   MusicWorkReader,
   MusicWorkWriter,
 } from "@selah/core/application/library";
-import type { MusicWork } from "@selah/core/domain/library";
+import type { MusicWork, NewMusicWork } from "@selah/core/domain/library";
 import { createApiClient, type Fetch, type Schemas } from "@selah/api-client";
-import { failure, answered, unreachable } from "./problem";
+import { toNewVersion } from "./versionBody";
+import { answered, done, failure, unreachable } from "./problem";
 
 type Item = Readonly<Schemas["MusicWorkItem"]>;
 
@@ -59,17 +60,25 @@ export const musicWorkReader = (
   };
 };
 
+const toNewWork = ({
+  version,
+  ...work
+}: NewMusicWork): Schemas["NewMusicWork"] => ({
+  ...work,
+  version: toNewVersion(version),
+});
+
 export const musicWorkWriter = (
   baseUrl: string,
   fetch?: Fetch,
 ): MusicWorkWriter => {
   const client = createApiClient(baseUrl, fetch);
   return {
-    create: (title, idempotencyKey) =>
+    create: (work, idempotencyKey) =>
       answered(
         client.POST("/api/v1/music-works", {
           params: { header: { "Idempotency-Key": idempotencyKey } },
-          body: { title },
+          body: toNewWork(work),
         }),
         toSummary,
       ),
@@ -81,6 +90,10 @@ export const musicWorkWriter = (
           body: change,
         }),
         toWork,
+      ),
+    delete: (id) =>
+      done(
+        client.DELETE("/api/v1/music-works/{id}", { params: { path: { id } } }),
       ),
   };
 };

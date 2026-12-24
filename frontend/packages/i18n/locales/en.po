@@ -660,16 +660,36 @@ msgid "identity.totp.title"
 msgstr "Enter your code"
 
 #. js-lingui-explicit-id
-msgid "library.createMusicWork.created"
-msgstr "Created “{title}”."
+msgid "library.create.unchanged"
+msgstr "Nothing entered yet"
 
 #. js-lingui-explicit-id
-msgid "library.createMusicWork.submit"
-msgstr "Create"
+msgid "library.createMusicWork.done"
+msgstr "Create work"
 
 #. js-lingui-explicit-id
 msgid "library.createMusicWork.title"
 msgstr "New music work"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.unsaved"
+msgstr "The work is not created yet"
+
+#. js-lingui-explicit-id
+msgid "library.createMusicWork.version"
+msgstr "First version"
+
+#. js-lingui-explicit-id
+msgid "library.createVersion.done"
+msgstr "Add version"
+
+#. js-lingui-explicit-id
+msgid "library.createVersion.title"
+msgstr "New version"
+
+#. js-lingui-explicit-id
+msgid "library.createVersion.unsaved"
+msgstr "The version is not added yet"
 
 #. js-lingui-explicit-id
 msgid "library.credit.arranger"
@@ -754,6 +774,26 @@ msgstr "Role"
 #. js-lingui-explicit-id
 msgid "library.credits.title"
 msgstr "Credits"
+
+#. js-lingui-explicit-id
+msgid "library.delete.action"
+msgstr "Delete"
+
+#. js-lingui-explicit-id
+msgid "library.delete.question"
+msgstr "Delete “{title}”?"
+
+#. js-lingui-explicit-id
+msgid "library.deleteMusicWork.consequence"
+msgstr "{count, plural, one {The work's version, its lyrics and its scores are deleted with it.} other {The work's # versions, their lyrics and their scores are deleted with it.}} You cannot undo this."
+
+#. js-lingui-explicit-id
+msgid "library.deleteVersion.consequence"
+msgstr "The lyrics and scores of the version are deleted with it. You cannot undo this."
+
+#. js-lingui-explicit-id
+msgid "library.deleteVersion.onlyVersion"
+msgstr "This is the work's only version, so selah cannot delete it."
 
 #. js-lingui-explicit-id
 msgid "library.language.hak"
@@ -916,10 +956,6 @@ msgid "library.musicWork.year"
 msgstr "Year"
 
 #. js-lingui-explicit-id
-msgid "library.musicWorks.created"
-msgstr "Created on this page"
-
-#. js-lingui-explicit-id
 msgid "library.musicWorks.empty"
 msgstr "No music works yet."
 
@@ -1026,6 +1062,22 @@ msgstr "Search for the work to add."
 #. js-lingui-explicit-id
 msgid "library.related.title"
 msgstr "Choose related works"
+
+#. js-lingui-explicit-id
+msgid "library.sameTitle.failed"
+msgstr "selah cannot check for works with the same title."
+
+#. js-lingui-explicit-id
+msgid "library.sameTitle.none"
+msgstr "No work has the same title."
+
+#. js-lingui-explicit-id
+msgid "library.sameTitle.searching"
+msgstr "Looking for works with the same title…"
+
+#. js-lingui-explicit-id
+msgid "library.sameTitle.title"
+msgstr "Works with the same title"
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.choose"
@@ -1242,6 +1294,10 @@ msgstr "Lyrics only"
 #. js-lingui-explicit-id
 msgid "library.version.name"
 msgstr "Version"
+
+#. js-lingui-explicit-id
+msgid "library.version.nextNumber"
+msgstr "When it is blank, selah uses the highest number plus 1."
 
 #. js-lingui-explicit-id
 msgid "library.version.notFilledIn"

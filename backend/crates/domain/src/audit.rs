@@ -29,6 +29,7 @@ pub enum AuditAction {
     InvitationAccepted,
     MusicWorkCreated,
     MusicWorkUpdated,
+    MusicWorkDeleted,
     ThemeAdded,
     ThemeRemoved,
     ScriptureReferenceAdded,
@@ -36,10 +37,12 @@ pub enum AuditAction {
     RelatedWorkAdded,
     RelatedWorkRemoved,
     ScoreFileUploaded,
+    VersionCreated,
     /// `renumbered` holds the old and the new catalog number when the change gave the version another one.
     VersionUpdated {
         renumbered: Option<(u32, u32)>,
     },
+    VersionDeleted,
     PersonCreated,
     PersonUpdated,
     /// `role` is the name of the credit role. The target of the record is the music work or the version.
@@ -80,6 +83,7 @@ impl AuditAction {
             Self::InvitationAccepted => "invitation.accepted",
             Self::MusicWorkCreated => "music_work.created",
             Self::MusicWorkUpdated => "music_work.updated",
+            Self::MusicWorkDeleted => "music_work.deleted",
             Self::ThemeAdded => "music_work.theme_added",
             Self::ThemeRemoved => "music_work.theme_removed",
             Self::ScriptureReferenceAdded => "music_work.scripture_reference_added",
@@ -87,7 +91,9 @@ impl AuditAction {
             Self::RelatedWorkAdded => "music_work.related_work_added",
             Self::RelatedWorkRemoved => "music_work.related_work_removed",
             Self::ScoreFileUploaded => "score_file.uploaded",
+            Self::VersionCreated => "version.created",
             Self::VersionUpdated { .. } => "version.updated",
+            Self::VersionDeleted => "version.deleted",
             Self::PersonCreated => "person.created",
             Self::PersonUpdated => "person.updated",
             Self::CreditAdded { .. } => "credit.added",

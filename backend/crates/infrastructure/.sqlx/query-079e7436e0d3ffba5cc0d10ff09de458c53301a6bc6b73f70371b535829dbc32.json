@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM version v\n             WHERE v.id = $1\n                 AND EXISTS (SELECT 1 FROM version o WHERE o.music_work_id = v.music_work_id AND o.id <> v.id)\n             RETURNING v.catalog_number",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "catalog_number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "version",
+            "name": "catalog_number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "079e7436e0d3ffba5cc0d10ff09de458c53301a6bc6b73f70371b535829dbc32"
+}

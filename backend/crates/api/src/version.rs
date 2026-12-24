@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
-use application::library::version::{get_version, list_versions, update_version};
+use application::library::version::{create_version, delete_version, get_version, list_versions, update_version};
 use axum::extract::{Path, State};
-use axum::http::HeaderMap;
+use axum::http::header::LOCATION;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use domain::library::{
@@ -14,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::json::JsonBody;
+use crate::json::{JsonBody, NewResource};
 use crate::library::{MusicWorkItem, field_change, if_match, parsed, required, with_etag};
 use crate::problem::{FieldError, Problem};
 use crate::request::nfc;
@@ -56,7 +57,7 @@ pub struct VersionRecord {
     music_work: MusicWorkItem,
 }
 
-/// The JSON Merge Patch of `updateVersion`.
+/// The JSON Merge Patch of `updateVersion`, and the fields of a new version.
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct VersionPatch {
@@ -121,6 +122,37 @@ pub async fn get(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> 
     Ok(record(found))
 }
 
+pub async fn create(
+    State(state): State<Arc<AppState>>,
+    Extension(actor): Extension<Actor>,
+    Path(id): Path<String>,
+    NewResource { body, request }: NewResource<VersionPatch>,
+) -> Result<impl IntoResponse, Problem> {
+    let work = uuid(&id).map(MusicWorkId::new)?;
+    let created = create_version(
+        state.versions.as_ref(),
+        state.music_works.as_ref(),
+        state.clock.as_ref(),
+        &actor,
+        work,
+        &version_change(body)?,
+        request.as_ref(),
+    )
+    .await?;
+    let location = format!("/api/v1/versions/{}", created.0.id.as_uuid());
+    Ok((StatusCode::CREATED, [(LOCATION, location)], record(created)))
+}
+
+pub async fn remove(
+    State(state): State<Arc<AppState>>,
+    Extension(actor): Extension<Actor>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, Problem> {
+    let id = uuid(&id).map(VersionId::new)?;
+    delete_version(state.versions.as_ref(), state.clock.as_ref(), &actor, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn update(
     State(state): State<Arc<AppState>>,
     Extension(actor): Extension<Actor>,
@@ -183,7 +215,7 @@ fn section(index: usize, item: &SectionItem, errors: &mut Vec<FieldError>) -> Op
 }
 
 /// The change that the patch asks for, or a problem that names each invalid field.
-fn version_change(body: VersionPatch) -> Result<VersionChange, Problem> {
+pub(crate) fn version_change(body: VersionPatch) -> Result<VersionChange, Problem> {
     let mut errors = Vec::new();
     let number = parsed(body.catalog_number, "/catalog_number", &mut errors, CatalogNumber::new);
     let kind = parsed(body.kind, "/kind", &mut errors, |kind| {

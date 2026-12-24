@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
+use application::error::AppError;
 use application::library::link::list_works_with_theme;
-use application::library::{create_music_work, get_music_work, list_music_works, update_music_work};
+use application::library::{create_music_work, delete_music_work, get_music_work, list_music_works, update_music_work};
 use application::page::Page;
 use axum::extract::{Path, Query, State};
 use axum::http::header::{ETAG, IF_MATCH, LOCATION};
@@ -9,23 +10,37 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use domain::library::{
-    FieldChange, LibraryError, MusicWork, MusicWorkSummary, Prose, Revision, Subtitle, ThemeName, WorkChange,
-    WorkTitle, Year,
+    self, FieldChange, LibraryError, MusicWork, MusicWorkSummary, Prose, Revision, Subtitle, ThemeName, WorkChange,
+    WorkDetails, WorkTitle, Year,
 };
 use domain::shared::{Actor, MusicWorkId};
 use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::json::JsonBody;
+use crate::json::{JsonBody, NewResource};
 use crate::problem::{FieldError, Problem};
-use crate::request::{idempotency_key, nfc, page_request};
+use crate::request::{nfc, page_request};
+use crate::version::{VersionPatch, version_change};
+
+/// The JSON pointer of the first version in the body of `createMusicWork`.
+const VERSION: &str = "/version";
 
 /// The body of `createMusicWork`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewMusicWork {
     title: String,
+    #[serde(default, deserialize_with = "field_change")]
+    subtitle: FieldChange<String>,
+    #[serde(default, deserialize_with = "field_change")]
+    year: FieldChange<i64>,
+    #[serde(default, deserialize_with = "field_change")]
+    background: FieldChange<String>,
+    #[serde(default, deserialize_with = "field_change")]
+    interpretation: FieldChange<String>,
+    #[serde(default)]
+    version: VersionPatch,
 }
 
 /// The JSON Merge Patch of `updateMusicWork`.
@@ -150,20 +165,21 @@ pub async fn get(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> 
 pub async fn create(
     State(state): State<Arc<AppState>>,
     Extension(actor): Extension<Actor>,
-    headers: HeaderMap,
-    JsonBody(body): JsonBody<NewMusicWork>,
+    NewResource { body, request }: NewResource<NewMusicWork>,
 ) -> Result<impl IntoResponse, Problem> {
-    let key = idempotency_key(&headers)?;
-    let title =
-        WorkTitle::parse(&nfc(&body.title)).map_err(|_| Problem::validation(vec![FieldError::invalid("/title")]))?;
+    let new = new_work(body)?;
     let work = create_music_work(
         state.music_works.as_ref(),
         state.clock.as_ref(),
         &actor,
-        &title,
-        key.as_ref(),
+        &new,
+        request.as_ref(),
     )
-    .await?;
+    .await
+    .map_err(|error| match error {
+        AppError::CatalogNumberTaken => Problem::from(error).within(VERSION),
+        _ => error.into(),
+    })?;
     let location = format!("/api/v1/music-works/{}", work.id.as_uuid());
     Ok((
         StatusCode::CREATED,
@@ -194,30 +210,70 @@ pub async fn update(
     Ok(with_etag(work.summary.revision, MusicWorkBody::from(work)))
 }
 
+pub async fn remove(
+    State(state): State<Arc<AppState>>,
+    Extension(actor): Extension<Actor>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, Problem> {
+    let id = music_work_id(&id)?;
+    delete_music_work(state.music_works.as_ref(), state.clock.as_ref(), &actor, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub(crate) fn music_work_id(id: &str) -> Result<MusicWorkId, Problem> {
     Uuid::parse_str(id)
         .map(MusicWorkId::new)
         .map_err(|_| Problem::not_found())
 }
 
+/// The music work that the body asks for, or a problem that names each invalid field of the work and its version.
+fn new_work(body: NewMusicWork) -> Result<library::NewMusicWork, Problem> {
+    let mut errors = Vec::new();
+    let work = MusicWorkChange {
+        title: FieldChange::Set(body.title),
+        subtitle: body.subtitle,
+        year: body.year,
+        background: body.background,
+        interpretation: body.interpretation,
+    };
+    let work = work_fields(work, &mut errors);
+    let version = version_change(body.version).map_err(|problem| errors.extend(problem.within(VERSION).errors));
+    match (work.title, version) {
+        (Some(title), Ok(version)) if errors.is_empty() => Ok(library::NewMusicWork {
+            title,
+            details: WorkDetails {
+                subtitle: work.subtitle.apply(None),
+                year: work.year.apply(None),
+                background: work.background.apply(None),
+                interpretation: work.interpretation.apply(None),
+            },
+            version,
+        }),
+        _ => Err(Problem::validation(errors)),
+    }
+}
+
 /// The change that the patch asks for, or a problem that names each invalid field.
 fn work_change(body: MusicWorkChange) -> Result<WorkChange, Problem> {
     let mut errors = Vec::new();
-    let title = parsed(body.title, "/title", &mut errors, |text| WorkTitle::parse(&nfc(&text)));
-    let prose = |text: String| Prose::parse(&nfc(&text));
-    let change = WorkChange {
-        title: required(title, "/title", &mut errors),
-        subtitle: parsed(body.subtitle, "/subtitle", &mut errors, |text| {
-            Subtitle::parse(&nfc(&text))
-        }),
-        year: parsed(body.year, "/year", &mut errors, Year::new),
-        background: parsed(body.background, "/background", &mut errors, prose),
-        interpretation: parsed(body.interpretation, "/interpretation", &mut errors, prose),
-    };
+    let change = work_fields(body, &mut errors);
     if errors.is_empty() {
         Ok(change)
     } else {
         Err(Problem::validation(errors))
+    }
+}
+
+/// The change with its valid fields. Each invalid field adds an error.
+fn work_fields(body: MusicWorkChange, errors: &mut Vec<FieldError>) -> WorkChange {
+    let title = parsed(body.title, "/title", errors, |text| WorkTitle::parse(&nfc(&text)));
+    let prose = |text: String| Prose::parse(&nfc(&text));
+    WorkChange {
+        title: required(title, "/title", errors),
+        subtitle: parsed(body.subtitle, "/subtitle", errors, |text| Subtitle::parse(&nfc(&text))),
+        year: parsed(body.year, "/year", errors, Year::new),
+        background: parsed(body.background, "/background", errors, prose),
+        interpretation: parsed(body.interpretation, "/interpretation", errors, prose),
     }
 }
 

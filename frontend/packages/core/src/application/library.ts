@@ -2,6 +2,7 @@ import type {
   MusicWork,
   MusicWorkFields,
   MusicWorkSummary,
+  NewMusicWork,
 } from "../domain/library";
 import type { Result } from "./result";
 
@@ -19,9 +20,12 @@ export interface MusicWorkReader {
 }
 
 export interface MusicWorkWriter {
-  /** A request again with the same key returns the work of the first request. */
+  /**
+   * A request again with the same key and the same work returns the work of the first request. Fails with
+   * `catalogNumberTaken` when another version has the catalog number.
+   */
   readonly create: (
-    title: string,
+    work: NewMusicWork,
     idempotencyKey: string,
   ) => Promise<Result<MusicWorkSummary>>;
   /** Keeps each field that `change` leaves out. Fails with `conflict` when `revision` is not the work's current revision. */
@@ -29,6 +33,8 @@ export interface MusicWorkWriter {
     work: Readonly<Pick<MusicWorkSummary, "id" | "revision">>,
     change: Readonly<Partial<MusicWorkFields>>,
   ) => Promise<Result<MusicWork>>;
+  /** Deletes the work with its versions and their score files. */
+  readonly delete: (id: string) => Promise<Result<null>>;
 }
 
 export const listMusicWorks =
@@ -43,8 +49,11 @@ export const getMusicWork =
 
 export const createMusicWork =
   (writer: MusicWorkWriter) =>
-  (title: string, idempotencyKey: string): Promise<Result<MusicWorkSummary>> =>
-    writer.create(title, idempotencyKey);
+  (
+    work: NewMusicWork,
+    idempotencyKey: string,
+  ): Promise<Result<MusicWorkSummary>> =>
+    writer.create(work, idempotencyKey);
 
 export const updateMusicWork =
   (writer: MusicWorkWriter) =>
@@ -53,3 +62,8 @@ export const updateMusicWork =
     change: Readonly<Partial<MusicWorkFields>>,
   ): Promise<Result<MusicWork>> =>
     writer.update(work, change);
+
+export const deleteMusicWork =
+  (writer: MusicWorkWriter) =>
+  (id: string): Promise<Result<null>> =>
+    writer.delete(id);

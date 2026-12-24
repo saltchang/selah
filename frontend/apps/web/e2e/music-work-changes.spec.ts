@@ -1,11 +1,6 @@
-import {
-  expect,
-  test,
-  type Page,
-  type Response,
-  type Route,
-} from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectAccessible } from "./a11y";
+import { createListedWork } from "./fields";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -29,37 +24,15 @@ const listedTitles = async (
     : [...titles, ...(await listedTitles(page, list.next_cursor))];
 };
 
-/** Creates a work on the list page. Resolves to its region and its ID. */
-const createWork = async (page: Page, title: string) => {
-  await page.goto("/");
-  await page
-    .getByRole("form", { name: "新增作品" })
-    .getByLabel("標題")
-    .fill(title);
-  // The page lists the works with a GET to the same URL, and that GET can still be loading.
-  const response = page.waitForResponse(
-    (candidate: Readonly<Response>) =>
-      candidate.request().method() === "POST" &&
-      new URL(candidate.url()).pathname === "/api/v1/music-works",
-  );
-  await page.getByRole("button", { name: "新增", exact: true }).click();
-  const { id } = (await (await response).json()) as { readonly id: string };
-  return {
-    id,
-    created: page.getByRole("region", { name: "在這個頁面新增的作品" }),
-  };
-};
-
-test("creates a music work and changes its details in the side panel", async ({
+test("changes the details of a music work in the side panel", async ({
   page,
 }: {
   readonly page: Page;
 }) => {
   const title = `E2E work ${Date.now()}`;
-  const { id, created } = await createWork(page, title);
-  await expect(page.getByRole("status")).toHaveText(`已新增「${title}」。`);
+  const { id, list } = await createListedWork(page, title);
 
-  await created.getByRole("link", { name: title }).click();
+  await list.getByRole("link", { name: title }).click();
   const panel = page.getByRole("dialog", { name: title });
   await panel.getByRole("button", { name: "編輯", exact: true }).click();
   await panel
@@ -82,9 +55,9 @@ test("creates a music work and changes its details in the side panel", async ({
   await expectAccessible(page);
 
   await renamed.getByRole("button", { name: "關閉" }).click();
-  await expect(created.getByRole("listitem")).toContainText(
-    `${title} renamed · 1 個版本`,
-  );
+  await expect(
+    list.getByRole("link", { name: `${title} renamed`, exact: true }),
+  ).toBeVisible();
   // The new work is on the last of about 100 pages, so the test reads the list through the API the page uses.
   const titles = await listedTitles(page);
   expect(titles).toContain(`${title} renamed`);
@@ -103,8 +76,8 @@ test("reads back a created work that someone else changed first (#15)", async ({
   readonly page: Page;
 }) => {
   const title = `E2E stale work ${Date.now()}`;
-  const { id, created } = await createWork(page, title);
-  await created.getByRole("link", { name: title }).click();
+  const { id, list } = await createListedWork(page, title);
+  await list.getByRole("link", { name: title }).click();
   const panel = page.getByRole("dialog");
   await panel.getByRole("button", { name: "編輯", exact: true }).click();
   const theirs = await page.request.patch(`/api/v1/music-works/${id}`, {
@@ -136,9 +109,9 @@ test("reads back a created work that someone else changed first (#15)", async ({
     panel.getByRole("heading", { level: 1, name: `${title} mine` }),
   ).toBeVisible();
   await panel.getByRole("button", { name: "關閉" }).click();
-  await expect(created.getByRole("listitem")).toContainText(
-    `${title} mine · 1 個版本`,
-  );
+  await expect(
+    list.getByRole("link", { name: `${title} mine`, exact: true }),
+  ).toBeVisible();
 });
 
 test.describe("with animations", () => {
@@ -150,8 +123,8 @@ test.describe("with animations", () => {
     readonly page: Page;
   }) => {
     const title = `E2E focus ${Date.now()}`;
-    const { created } = await createWork(page, title);
-    const link = created.getByRole("link", { name: title });
+    const { list } = await createListedWork(page, title);
+    const link = list.getByRole("link", { name: title });
     const panel = page.getByRole("dialog", { name: title });
 
     await link.press("Enter");
@@ -173,8 +146,8 @@ test.describe("with animations", () => {
     readonly page: Page;
   }) => {
     const title = `E2E failed save ${Date.now()}`;
-    const { id, created } = await createWork(page, title);
-    await created.getByRole("link", { name: title }).click();
+    const { id, list } = await createListedWork(page, title);
+    await list.getByRole("link", { name: title }).click();
     const panel = page.getByRole("dialog", { name: title });
     const edit = panel.getByRole("button", { name: "編輯", exact: true });
     // A click scrolls to a button outside the screen, and a scroll while the panel slides in closes the panel.

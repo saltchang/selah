@@ -1,6 +1,8 @@
 use std::time::SystemTime;
 
+use application::idempotency::IdempotencyKey;
 use domain::audit::AuditAction;
+use domain::library::FieldChange;
 use domain::shared::MemberId;
 use sqlx::Executor;
 
@@ -42,16 +44,7 @@ async fn library(pool: &PgPool) -> Library {
 }
 
 fn empty(number: i64) -> VersionDetails {
-    VersionDetails {
-        catalog_number: CatalogNumber::new(number).unwrap(),
-        kind: VersionKind::Translation,
-        language: None,
-        key: None,
-        time_signature: None,
-        bpm: None,
-        copyright: None,
-        lyrics: Lyrics::default(),
-    }
+    VersionDetails::empty(CatalogNumber::new(number).unwrap())
 }
 
 fn section(label: &str, text: &str) -> LyricSection {
@@ -210,4 +203,151 @@ async fn a_closed_pool_is_unavailable(pool: PgPool) {
     for result in results {
         assert!(matches!(result, Err(AppError::Unavailable(_))), "{result:?}");
     }
+}
+
+fn done(member: MemberId, action: AuditAction) -> AuditEvent {
+    AuditEvent {
+        action,
+        ..event(member, None)
+    }
+}
+
+fn request(content: &str) -> IdempotentRequest {
+    IdempotentRequest {
+        key: IdempotencyKey::parse("draft-1").unwrap(),
+        content: content.into(),
+    }
+}
+
+/// The change that makes a new version have the details of `full`.
+fn filled(number: Option<i64>) -> VersionChange {
+    let details = full(1);
+    VersionChange {
+        catalog_number: number.map(|number| CatalogNumber::new(number).unwrap()),
+        kind: Some(details.kind),
+        language: details.language.map_or(FieldChange::Keep, FieldChange::Set),
+        key: details.key.map_or(FieldChange::Keep, FieldChange::Set),
+        time_signature: details.time_signature.map_or(FieldChange::Keep, FieldChange::Set),
+        bpm: details.bpm.map_or(FieldChange::Keep, FieldChange::Set),
+        copyright: details.copyright.map_or(FieldChange::Keep, FieldChange::Set),
+        lyrics: Some(details.lyrics),
+    }
+}
+
+#[sqlx::test]
+async fn create_adds_a_version_with_its_details_a_document_and_a_record(pool: PgPool) {
+    let library = library(&pool).await;
+    let repository = PgVersionRepository::new(pool.clone());
+    let created = done(library.member, AuditAction::VersionCreated);
+    let assigned = repository
+        .create(library.work, &filled(None), None, created)
+        .await
+        .unwrap();
+    assert_eq!((&assigned.details, assigned.revision), (&full(3), Revision(1)));
+    assert_eq!(repository.find(assigned.id).await.unwrap(), assigned);
+    let custom = repository
+        .create(library.work, &filled(Some(90)), None, created)
+        .await
+        .unwrap();
+    assert_eq!(custom.details, full(90));
+    let taken = repository.create(library.work, &filled(Some(90)), None, created).await;
+    assert_eq!(taken, Err(AppError::CatalogNumberTaken));
+    let missing = MusicWorkId::new(Uuid::nil());
+    let missing = repository.create(missing, &filled(None), None, created).await;
+    assert_eq!(missing, Err(AppError::NotFound));
+    let lyrics: String = sqlx::query_scalar("SELECT lyrics FROM search_document WHERE target_id = $1")
+        .bind(assigned.id.as_uuid())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(lyrics.contains("清晨的光"), "{lyrics}");
+    let record = |version: &Version| ("version.created".to_owned(), Some(version.id.as_uuid()), None);
+    assert_eq!(records(&pool).await, vec![record(&assigned), record(&custom)]);
+}
+
+#[sqlx::test]
+async fn the_same_request_creates_one_version(pool: PgPool) {
+    let library = library(&pool).await;
+    let repository = PgVersionRepository::new(pool.clone());
+    let created = done(library.member, AuditAction::VersionCreated);
+    let create = async |content| {
+        repository
+            .create(library.work, &filled(None), Some(&request(content)), created)
+            .await
+    };
+    let first = create("one").await.unwrap();
+    assert_eq!(create("one").await.unwrap(), first);
+    assert_eq!(create("two").await, Err(AppError::IdempotencyKeyReused));
+    assert_eq!(repository.of_work(library.work).await.unwrap().len(), 3);
+    // A key that created a music work.
+    sqlx::query("UPDATE idempotency_key SET version_id = NULL, content_hash = NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(create("one").await, Err(AppError::IdempotencyKeyReused));
+}
+
+#[sqlx::test]
+async fn delete_removes_a_version_until_one_is_left(pool: PgPool) {
+    let library = library(&pool).await;
+    let repository = PgVersionRepository::new(pool.clone());
+    let deleted = done(library.member, AuditAction::VersionDeleted);
+    let [first, last] = library.versions;
+    assert_eq!(repository.delete(first, deleted).await, Ok(()));
+    assert_eq!(repository.delete(first, deleted).await, Err(AppError::NotFound));
+    assert_eq!(repository.delete(last, deleted).await, Err(AppError::Conflict));
+    let left = repository.of_work(library.work).await.unwrap();
+    assert_eq!(left.iter().map(|version| version.id).collect::<Vec<_>>(), [last]);
+    let documents: i64 = sqlx::query_scalar("SELECT count(*) FROM search_document WHERE version_id = $1")
+        .bind(first.as_uuid())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(documents, 0);
+    assert_eq!(
+        records(&pool).await,
+        vec![(
+            "version.deleted".to_owned(),
+            Some(first.as_uuid()),
+            Some(r#"{"catalog_number": "1"}"#.to_owned())
+        )]
+    );
+}
+
+#[sqlx::test]
+async fn two_deletions_at_the_same_time_keep_one_version(pool: PgPool) {
+    let library = library(&pool).await;
+    let repository = PgVersionRepository::new(pool);
+    let deleted = done(library.member, AuditAction::VersionDeleted);
+    let [first, second] = library.versions;
+    let results = tokio::join!(repository.delete(first, deleted), repository.delete(second, deleted));
+    assert!(
+        matches!(
+            results,
+            (Ok(()), Err(AppError::Conflict)) | (Err(AppError::Conflict), Ok(()))
+        ),
+        "{results:?}"
+    );
+    assert_eq!(repository.of_work(library.work).await.unwrap().len(), 1);
+}
+
+#[sqlx::test]
+async fn a_failing_record_keeps_the_versions(pool: PgPool) {
+    let library = library(&pool).await;
+    let repository = PgVersionRepository::new(pool);
+    let nobody = MemberId::new(Uuid::nil());
+    let created = done(nobody, AuditAction::VersionCreated);
+    assert!(
+        repository
+            .create(library.work, &filled(None), None, created)
+            .await
+            .is_err()
+    );
+    let deleted = done(nobody, AuditAction::VersionDeleted);
+    assert!(repository.delete(library.versions[0], deleted).await.is_err());
+    let left = repository.of_work(library.work).await.unwrap();
+    assert_eq!(
+        left.iter().map(|version| version.id).collect::<Vec<_>>(),
+        library.versions
+    );
 }

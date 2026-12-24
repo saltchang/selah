@@ -17,7 +17,8 @@ const library: LibraryActions = {
   searchFilters: unused,
   create: unused,
   update: unused,
-  version: { get: unused, update: unused },
+  remove: unused,
+  version: { get: unused, create: unused, update: unused, remove: unused },
   links: {
     themes: unused,
     themesOf: unused,

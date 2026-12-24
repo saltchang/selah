@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use domain::search::{
     FilterOptions, LyricsHit, PersonHit, ResultType, SearchHit, SearchKey, SearchQuery, SearchText, ThemeHit,
 };
@@ -12,10 +14,10 @@ pub const PEOPLE_COUNT: usize = 20;
 /// How many suggestions of each kind the search box shows at most.
 pub const SUGGESTION_COUNT: usize = 3;
 
-/// The rank of the works whose title or subtitle matches.
-const TITLE_RANK: u8 = 1;
+/// The ranks of the works whose whole title, or a part of the title or the subtitle, matches.
+const TITLE_RANKS: RangeInclusive<u8> = 1..=2;
 /// The last rank of the works whose own title, subtitle or catalog number matches.
-const LAST_OWN_RANK: u8 = 2;
+const LAST_OWN_RANK: u8 = 3;
 
 pub trait SearchRepository: Send + Sync {
     /// Up to `count` hits in key order, starting after the key `after`.
@@ -117,13 +119,13 @@ pub async fn suggest(repository: &dyn SearchRepository, text: &SearchText) -> Re
 }
 
 fn work_suggestion(hit: SearchHit, text: &SearchText) -> WorkSuggestion {
-    let catalog_number = match hit.key.rank {
-        TITLE_RANK => None,
-        _ => hit
-            .versions
+    let catalog_number = if TITLE_RANKS.contains(&hit.key.rank) {
+        None
+    } else {
+        hit.versions
             .iter()
             .map(|version| version.catalog_number)
-            .find(|number| number.to_string().starts_with(text.as_str())),
+            .find(|number| number.to_string().starts_with(text.as_str()))
     };
     WorkSuggestion {
         id: hit.key.work,

@@ -1,9 +1,10 @@
 use application::error::{AppError, PortFuture};
+use application::idempotency::IdempotentRequest;
 use application::library::version::VersionRepository;
 use domain::audit::AuditEvent;
 use domain::library::{
     Bpm, CatalogNumber, Language, LibraryError, LyricSection, Lyrics, MusicalKey, Prose, Revision, ScoreFile,
-    SectionKind, SectionLabel, TimeSignature, Version, VersionDetails, VersionKind,
+    SectionKind, SectionLabel, TimeSignature, Version, VersionChange, VersionDetails, VersionKind,
 };
 use domain::shared::{MusicWorkId, VersionId};
 use serde::{Deserialize, Serialize};
@@ -11,10 +12,11 @@ use sqlx::types::Json;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use super::CATALOG_NUMBER_LOCK;
 use super::score_file::{self, score_file};
+use super::{created_before, lock_versions};
 use crate::audit;
-use crate::postgres::to_app_error;
+use crate::idempotency::{self, Created};
+use crate::postgres::{port, to_app_error};
 
 const UNIQUE_VIOLATION: &str = "23505";
 
@@ -86,6 +88,59 @@ impl PgVersionRepository {
         only(&mut connection, id).await
     }
 
+    async fn create_in(
+        &self,
+        work: MusicWorkId,
+        change: &VersionChange,
+        request: Option<&IdempotentRequest>,
+        event: AuditEvent,
+    ) -> Result<Version, AppError> {
+        let mut transaction = port(self.pool.begin().await)?;
+        lock_versions(&mut transaction).await?;
+        if let Some(existing) = created_before(&mut transaction, request, event).await? {
+            // A key without a version created a music work.
+            let id = existing.version.ok_or(AppError::IdempotencyKeyReused)?;
+            return only(&mut transaction, VersionId::new(id)).await;
+        }
+        if !work_exists(&mut transaction, work).await? {
+            return Err(AppError::NotFound);
+        }
+        let id = insert(&mut transaction, work.as_uuid(), change).await?;
+        port(audit::insert(&mut *transaction, event, Some(id)).await)?;
+        if let Some(request) = request {
+            let created = Created {
+                work: work.as_uuid(),
+                version: Some(id),
+            };
+            idempotency::remember(&mut transaction, request, event, created).await?;
+        }
+        let version = only(&mut transaction, VersionId::new(id)).await?;
+        port(transaction.commit().await)?;
+        Ok(version)
+    }
+
+    async fn remove(&self, id: VersionId, event: AuditEvent) -> Result<(), AppError> {
+        let mut transaction = port(self.pool.begin().await)?;
+        lock_versions(&mut transaction).await?;
+        let deleted = sqlx::query_scalar!(
+            "DELETE FROM version v
+             WHERE v.id = $1
+                 AND EXISTS (SELECT 1 FROM version o WHERE o.music_work_id = v.music_work_id AND o.id <> v.id)
+             RETURNING v.catalog_number",
+            id.as_uuid(),
+        )
+        .fetch_optional(&mut *transaction)
+        .await;
+        let Some(number) = port(deleted)? else {
+            // Fails with `AppError::NotFound` when the version does not exist.
+            only(&mut transaction, id).await?;
+            return Err(AppError::Conflict);
+        };
+        let number = number.to_string();
+        port(audit::insert_with_detail(&mut *transaction, event, id.as_uuid(), ("catalog_number", &number)).await)?;
+        port(transaction.commit().await)
+    }
+
     async fn save(
         &self,
         id: VersionId,
@@ -96,11 +151,7 @@ impl PgVersionRepository {
         let revision = i32::try_from(revision.0).map_err(|_| AppError::PreconditionFailed)?;
         let mut transaction = self.pool.begin().await.map_err(|error| to_app_error(&error))?;
         // A work created meanwhile picks a free number, which may be the new number of this version.
-        sqlx::query!("SELECT pg_advisory_xact_lock($1)", CATALOG_NUMBER_LOCK)
-            .execute(&mut *transaction)
-            .await
-            .map_err(|error| to_app_error(&error))?;
-        let sections: Vec<SectionRow> = details.lyrics.sections().iter().map(SectionRow::from).collect();
+        lock_versions(&mut transaction).await?;
         let updated = sqlx::query!(
             "UPDATE version
              SET catalog_number = $3, kind = $4, language = $5, musical_key = $6, time_signature = $7, bpm = $8,
@@ -108,14 +159,14 @@ impl PgVersionRepository {
              WHERE id = $1 AND revision = $2",
             id.as_uuid(),
             revision,
-            i32::try_from(details.catalog_number.get()).map_err(|error| AppError::Unexpected(error.to_string()))?,
+            number(details)?,
             details.kind.as_str(),
             details.language.as_ref().map(Language::as_str),
             details.key.as_ref().map(MusicalKey::as_str),
             details.time_signature.map(|signature| signature.to_string()),
             details.bpm.map(|bpm| i32::from(bpm.get())),
             details.copyright.as_ref().map(Prose::as_str),
-            Json(sections) as _,
+            sections(details) as _,
         )
         .execute(&mut *transaction)
         .await
@@ -133,6 +184,61 @@ impl PgVersionRepository {
     }
 }
 
+/// Inserts a version of the work and returns its ID. The caller holds the lock of `lock_versions`.
+pub(super) async fn insert(
+    connection: &mut PgConnection,
+    work: Uuid,
+    change: &VersionChange,
+) -> Result<Uuid, AppError> {
+    let catalog_number = match change.catalog_number {
+        Some(number) => number,
+        None => next_number(connection).await?,
+    };
+    let details = &change.clone().apply(VersionDetails::empty(catalog_number));
+    sqlx::query_scalar!(
+        "INSERT INTO version
+             (music_work_id, catalog_number, kind, language, musical_key, time_signature, bpm, copyright, lyrics)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING id",
+        work,
+        number(details)?,
+        details.kind.as_str(),
+        details.language.as_ref().map(Language::as_str),
+        details.key.as_ref().map(MusicalKey::as_str),
+        details.time_signature.map(|signature| signature.to_string()),
+        details.bpm.map(|bpm| i32::from(bpm.get())),
+        details.copyright.as_ref().map(Prose::as_str),
+        sections(details) as _,
+    )
+    .fetch_one(connection)
+    .await
+    .map_err(|error| number_error(&error))
+}
+
+/// The largest number plus 1. An editor may have used the largest `integer`, so then the next lower free number.
+async fn next_number(connection: &mut PgConnection) -> Result<CatalogNumber, AppError> {
+    let number = sqlx::query_scalar!(
+        r#"SELECT coalesce(
+             (SELECT v.catalog_number + 1 FROM version v
+              WHERE v.catalog_number < 2147483647
+                  AND NOT EXISTS (SELECT 1 FROM version n WHERE n.catalog_number = v.catalog_number + 1)
+              ORDER BY v.catalog_number DESC
+              LIMIT 1),
+             1) AS "number!""#
+    )
+    .fetch_one(connection)
+    .await;
+    CatalogNumber::new(port(number)?.into()).map_err(|error| AppError::Unexpected(format!("{error:?}")))
+}
+
+fn number(details: &VersionDetails) -> Result<i32, AppError> {
+    i32::try_from(details.catalog_number.get()).map_err(|error| AppError::Unexpected(error.to_string()))
+}
+
+fn sections(details: &VersionDetails) -> Json<Vec<SectionRow>> {
+    Json(details.lyrics.sections().iter().map(SectionRow::from).collect())
+}
+
 pub(super) async fn work_exists(connection: &mut PgConnection, work: MusicWorkId) -> Result<bool, AppError> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM music_work WHERE id = $1) AS "exists!""#,
@@ -143,7 +249,7 @@ pub(super) async fn work_exists(connection: &mut PgConnection, work: MusicWorkId
     .map_err(|error| to_app_error(&error))
 }
 
-/// An update to a catalog number that another version has is `AppError::CatalogNumberTaken`.
+/// A change to a catalog number that another version has is `AppError::CatalogNumberTaken`.
 fn number_error(error: &sqlx::Error) -> AppError {
     let code = error.as_database_error().and_then(sqlx::error::DatabaseError::code);
     if code.as_deref() == Some(UNIQUE_VIOLATION) {
@@ -245,6 +351,20 @@ impl VersionRepository for PgVersionRepository {
 
     fn find(&self, id: VersionId) -> PortFuture<'_, Version> {
         Box::pin(self.one(id))
+    }
+
+    fn create<'a>(
+        &'a self,
+        work: MusicWorkId,
+        version: &'a VersionChange,
+        request: Option<&'a IdempotentRequest>,
+        event: AuditEvent,
+    ) -> PortFuture<'a, Version> {
+        Box::pin(self.create_in(work, version, request, event))
+    }
+
+    fn delete(&self, id: VersionId, event: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(self.remove(id, event))
     }
 
     fn update<'a>(

@@ -12,7 +12,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
@@ -90,9 +89,12 @@ const writes: Omit<LibraryActions, "list"> = {
   searchFilters: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
+  remove: failing("unexpected"),
   version: {
     get: failing("unexpected"),
+    create: failing("unexpected"),
     update: failing("unexpected"),
+    remove: failing("unexpected"),
   },
   links: noLinks,
   people: noPeople,
@@ -818,73 +820,6 @@ test("stays on the sign-in link page and says why when the server cannot be reac
   expect(
     screen.getByRole("heading", { level: 1, name: "以連結登入" }),
   ).toBeDefined();
-});
-
-const created = { id: "w9", title: "New work", versionCount: 1, revision: 1 };
-
-test("creates a work and keeps it in sight", async () => {
-  const keys: string[] = [];
-  const lists = [listing(pages), listing(pages)];
-  await show(
-    (cursor) => lists.shift()!(cursor),
-    {},
-    {},
-    {
-      create: (_title, key) => {
-        keys.push(key);
-        return Promise.resolve({ ok: true, value: created });
-      },
-    },
-  );
-  await screen.findByText(workText("Work 1 · 1 個版本"));
-
-  fill("標題", "New work");
-  fireEvent.click(screen.getByRole("button", { name: "新增" }));
-
-  expect((await screen.findByRole("status")).textContent).toBe(
-    "已新增「New work」。",
-  );
-  expect(
-    within(
-      screen.getByRole("region", { name: "在這個頁面新增的作品" }),
-    ).getByText(workText("New work · 1 個版本")),
-  ).toBeDefined();
-  await waitFor(() => expect(lists).toHaveLength(0));
-  expect(keys).toHaveLength(1);
-});
-
-test("sends the same idempotency key again after a failed create", async () => {
-  const keys: string[] = [];
-  const answers = [
-    { ok: false as const, error: { kind: "unavailable" as const } },
-    { ok: true as const, value: created },
-  ];
-  await show(
-    listing(pages),
-    {},
-    {},
-    {
-      create: (_title, key) => {
-        keys.push(key);
-        return Promise.resolve(answers.shift()!);
-      },
-    },
-  );
-  await screen.findByText(workText("Work 1 · 1 個版本"));
-
-  fill("標題", "New work");
-  fireEvent.click(screen.getByRole("button", { name: "新增" }));
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "無法連上 selah。請檢查網路連線後再試一次。",
-  );
-  expect(screen.getByLabelText<HTMLInputElement>(/^標題/).value).toBe(
-    "New work",
-  );
-  fireEvent.click(screen.getByRole("button", { name: "新增" }));
-
-  await screen.findByRole("status");
-  expect(keys).toHaveLength(2);
-  expect(keys[1]).toBe(keys[0]);
 });
 
 const savedVersion = {

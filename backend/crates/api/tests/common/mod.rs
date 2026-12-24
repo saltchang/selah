@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime};
 use application::audit::AuditLog;
 use application::clock::Clock;
 use application::error::{AppError, PortFuture};
-use application::idempotency::IdempotencyKey;
+use application::idempotency::{IdempotencyKey, IdempotentRequest};
 use application::identity::membership::{InvitationClaim, MemberStore, Membership, NewInvitation};
 use application::identity::passkey::{
     OtherSignIns, PasskeyAttempt, PasskeyChallenge, PasskeyClaim, PasskeyCredential, PasskeyStore, PasskeyVerifier,
@@ -35,10 +35,10 @@ use domain::identity::{
     PasskeyName, Password, Provider, RecoveryCode, Token, TokenHash, TotpCode,
 };
 use domain::library::{
-    CatalogNumber, ContentHash, Credit, CreditRole, CreditTarget, CreditedVersion, Lyrics, MusicWorkSummary, Person,
+    CatalogNumber, ContentHash, Credit, CreditRole, CreditTarget, CreditedVersion, MusicWorkSummary, Person,
     PersonCredit, PersonCreditKey, PersonName, RelatedPair, RelatedWork, Revision, ScoreFile, ScoreFormat,
-    ScriptureBook, ScripturePassage, ScriptureReference, Theme, ThemeName, Version, VersionDetails, VersionKind,
-    WorkTitle,
+    ScriptureBook, ScripturePassage, ScriptureReference, Theme, ThemeName, Version, VersionChange, VersionDetails,
+    VersionKind, WorkTitle,
 };
 use domain::search::{
     FilterOptions, LyricsHit, PersonHit, SearchFilters, SearchHit, SearchKey, SearchQuery, SearchText, ThemeHit,
@@ -1002,6 +1002,8 @@ pub struct Scores {
 }
 
 pub const VERSION: VersionId = VersionId::new(Uuid::from_u128(7));
+/// The only version of its work.
+pub const ONLY_VERSION: VersionId = VersionId::new(Uuid::from_u128(9));
 pub const TAKEN_NUMBER: u32 = 2;
 
 /// A small file that starts with the PDF signature.
@@ -1145,19 +1147,12 @@ impl ScoreFileRepository for Scores {
 impl Scores {
     /// The version `VERSION` with the uploaded score files, as the last update left it.
     fn version(&self) -> Version {
-        let (revision, details) = self.details.lock().unwrap().clone().unwrap_or_else(|| {
-            let details = VersionDetails {
-                catalog_number: CatalogNumber::new(1).unwrap(),
-                kind: VersionKind::Translation,
-                language: None,
-                key: None,
-                time_signature: None,
-                bpm: None,
-                copyright: None,
-                lyrics: Lyrics::default(),
-            };
-            (Revision(1), details)
-        });
+        let (revision, details) = self
+            .details
+            .lock()
+            .unwrap()
+            .clone()
+            .unwrap_or_else(|| (Revision(1), VersionDetails::empty(CatalogNumber::new(1).unwrap())));
         Version {
             id: VERSION,
             work: MusicWorkId::new(Uuid::from_u128(1)),
@@ -1195,6 +1190,33 @@ impl VersionRepository for Scores {
             *self.details.lock().unwrap() = Some((Revision(revision.0 + 1), details.clone()));
             Ok(self.version())
         })
+    }
+
+    /// Answers with `VERSION` without storing it.
+    fn create<'a>(
+        &'a self,
+        work: MusicWorkId,
+        version: &'a VersionChange,
+        _: Option<&'a IdempotentRequest>,
+        _: AuditEvent,
+    ) -> PortFuture<'a, Version> {
+        let current = self.version();
+        let details = version.clone().apply(current.details.clone());
+        let result = match details.catalog_number.get() {
+            _ if work != current.work => Err(AppError::NotFound),
+            TAKEN_NUMBER => Err(AppError::CatalogNumberTaken),
+            _ => Ok(Version { details, ..current }),
+        };
+        Box::pin(async { result })
+    }
+
+    fn delete(&self, id: VersionId, _: AuditEvent) -> PortFuture<'_, ()> {
+        let result = match id {
+            VERSION => Ok(()),
+            ONLY_VERSION => Err(AppError::Conflict),
+            _ => Err(AppError::NotFound),
+        };
+        Box::pin(async { result })
     }
 }
 

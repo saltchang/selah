@@ -1,17 +1,17 @@
-use std::time::{Duration, SystemTime};
-
 use application::error::{AppError, PortFuture};
-use application::idempotency::IdempotencyKey;
+use application::idempotency::IdempotentRequest;
 use application::library::MusicWorkRepository;
 use domain::audit::AuditEvent;
-use domain::library::{MusicWork, MusicWorkSummary, Prose, Revision, Subtitle, WorkDetails, WorkTitle, Year};
+use domain::library::{
+    MusicWork, MusicWorkSummary, NewMusicWork, Prose, Revision, Subtitle, WorkDetails, WorkTitle, Year,
+};
 use domain::shared::MusicWorkId;
-use sqlx::{PgExecutor, PgPool};
-use time::OffsetDateTime;
+use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 use crate::audit;
-use crate::postgres::{limit, to_app_error};
+use crate::idempotency::{self, Created};
+use crate::postgres::{limit, port, to_app_error};
 
 pub mod file_store;
 pub mod link;
@@ -19,9 +19,8 @@ pub mod person;
 pub mod score_file;
 pub mod version;
 
-const IDEMPOTENCY_KEY_LIFETIME: Duration = Duration::from_hours(24);
-/// The advisory lock that orders the transactions that pick a catalog number, so two never pick the same one.
-const CATALOG_NUMBER_LOCK: i64 = 1;
+/// The advisory lock of `lock_versions`.
+const VERSIONS_LOCK: i64 = 1;
 
 pub struct PgMusicWorkRepository {
     pool: PgPool,
@@ -73,67 +72,34 @@ impl PgMusicWorkRepository {
 
     async fn insert(
         &self,
-        title: &WorkTitle,
-        key: Option<&IdempotencyKey>,
+        new: &NewMusicWork,
+        request: Option<&IdempotentRequest>,
         event: AuditEvent,
     ) -> Result<MusicWorkSummary, AppError> {
-        let member = event.member.map(domain::shared::MemberId::as_uuid);
-        let since = event
-            .occurred_at
-            .checked_sub(IDEMPOTENCY_KEY_LIFETIME)
-            .unwrap_or(SystemTime::UNIX_EPOCH);
-        let since = OffsetDateTime::from(since);
-        if let Some(existing) = self.created_with(member, key, since).await? {
-            return Ok(one(&self.pool, existing).await?.summary);
+        let mut transaction = port(self.pool.begin().await)?;
+        lock_versions(&mut transaction).await?;
+        if let Some(existing) = created_before(&mut transaction, request, event).await? {
+            return Ok(one(&mut *transaction, existing.work).await?.summary);
         }
-        let mut transaction = self.pool.begin().await.map_err(|error| to_app_error(&error))?;
-        let id = insert_work(&mut transaction, title, event)
-            .await
-            .map_err(|error| to_app_error(&error))?;
-        let Some(key) = key else {
-            return Ok(commit_with(transaction, id).await?.summary);
-        };
-        let claimed = sqlx::query_scalar!(
-            "INSERT INTO idempotency_key (member_id, key, music_work_id, created_at) VALUES ($1, $2, $3, $4)
-             ON CONFLICT (member_id, key) DO UPDATE
-                 SET music_work_id = EXCLUDED.music_work_id, created_at = EXCLUDED.created_at
-                 WHERE idempotency_key.created_at <= $5
-             RETURNING music_work_id",
-            member,
-            key.as_str(),
-            id,
-            OffsetDateTime::from(event.occurred_at),
-            since,
-        )
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|error| to_app_error(&error))?;
-        if claimed.is_some() {
-            return Ok(commit_with(transaction, id).await?.summary);
+        let work = insert_work(&mut transaction, new).await?;
+        version::insert(&mut transaction, work, &new.version).await?;
+        port(audit::insert(&mut *transaction, event, Some(work)).await)?;
+        if let Some(request) = request {
+            let created = Created { work, version: None };
+            idempotency::remember(&mut transaction, request, event, created).await?;
         }
-        // A request with the same key committed while this one waited, so this one changes nothing.
-        transaction.rollback().await.map_err(|error| to_app_error(&error))?;
-        let existing = self.created_with(member, Some(key), since).await?;
-        let existing = existing.ok_or_else(|| AppError::Unexpected("the idempotency key vanished".to_owned()))?;
-        Ok(one(&self.pool, existing).await?.summary)
+        Ok(commit_with(transaction, work).await?.summary)
     }
 
-    async fn created_with(
-        &self,
-        member: Option<Uuid>,
-        key: Option<&IdempotencyKey>,
-        since: OffsetDateTime,
-    ) -> Result<Option<Uuid>, AppError> {
-        let Some(key) = key else { return Ok(None) };
-        sqlx::query_scalar!(
-            "SELECT music_work_id FROM idempotency_key WHERE member_id = $1 AND key = $2 AND created_at > $3",
-            member,
-            key.as_str(),
-            since,
-        )
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|error| to_app_error(&error))
+    async fn remove(&self, id: MusicWorkId, event: AuditEvent) -> Result<(), AppError> {
+        let mut transaction = port(self.pool.begin().await)?;
+        lock_versions(&mut transaction).await?;
+        let title = sqlx::query_scalar!("DELETE FROM music_work WHERE id = $1 RETURNING title", id.as_uuid())
+            .fetch_optional(&mut *transaction)
+            .await;
+        let title = port(title)?.ok_or(AppError::NotFound)?;
+        port(audit::insert_with_detail(&mut *transaction, event, id.as_uuid(), ("title", &title)).await)?;
+        port(transaction.commit().await)
     }
 
     async fn save(
@@ -211,37 +177,41 @@ async fn one(executor: impl PgExecutor<'_>, id: Uuid) -> Result<MusicWork, AppEr
     detailed(row.ok_or(AppError::NotFound)?)
 }
 
-/// Inserts the work, its first version and the event's record, and returns the work's ID.
-async fn insert_work(
-    transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    title: &WorkTitle,
+/// Waits for the other transactions that create or delete works and versions or change a catalog number, and holds the
+/// lock until the transaction ends. Two of them never pick one catalog number, store one idempotency key, or together
+/// delete every version of a work.
+async fn lock_versions(connection: &mut PgConnection) -> Result<(), AppError> {
+    let locked = sqlx::query!("SELECT pg_advisory_xact_lock($1)", VERSIONS_LOCK)
+        .execute(connection)
+        .await;
+    port(locked).map(|_| ())
+}
+
+/// What the event's member created before with the same request, when the request has a key.
+async fn created_before(
+    connection: &mut PgConnection,
+    request: Option<&IdempotentRequest>,
     event: AuditEvent,
-) -> Result<Uuid, sqlx::Error> {
+) -> Result<Option<Created>, AppError> {
+    match request {
+        Some(request) => idempotency::created_with(connection, request, event).await,
+        None => Ok(None),
+    }
+}
+
+async fn insert_work(connection: &mut PgConnection, new: &NewMusicWork) -> Result<Uuid, AppError> {
     let id = sqlx::query_scalar!(
-        "INSERT INTO music_work (title) VALUES ($1) RETURNING id",
-        title.as_str()
+        "INSERT INTO music_work (title, subtitle, year, background, interpretation) VALUES ($1, $2, $3, $4, $5)
+         RETURNING id",
+        new.title.as_str(),
+        new.details.subtitle.as_ref().map(Subtitle::as_str),
+        new.details.year.map(|year| i32::from(year.get())),
+        new.details.background.as_ref().map(Prose::as_str),
+        new.details.interpretation.as_ref().map(Prose::as_str),
     )
-    .fetch_one(&mut **transaction)
-    .await?;
-    sqlx::query!("SELECT pg_advisory_xact_lock($1)", CATALOG_NUMBER_LOCK)
-        .execute(&mut **transaction)
-        .await?;
-    // The largest number plus 1. An editor may have used the largest `integer`, so then the next lower free number.
-    sqlx::query!(
-        "INSERT INTO version (music_work_id, catalog_number)
-         SELECT $1, coalesce(
-             (SELECT v.catalog_number + 1 FROM version v
-              WHERE v.catalog_number < 2147483647
-                  AND NOT EXISTS (SELECT 1 FROM version n WHERE n.catalog_number = v.catalog_number + 1)
-              ORDER BY v.catalog_number DESC
-              LIMIT 1),
-             1)",
-        id,
-    )
-    .execute(&mut **transaction)
-    .await?;
-    audit::insert(&mut **transaction, event, Some(id)).await?;
-    Ok(id)
+    .fetch_one(connection)
+    .await;
+    port(id)
 }
 
 fn summary(row: &Row) -> Result<MusicWorkSummary, AppError> {
@@ -300,11 +270,15 @@ impl MusicWorkRepository for PgMusicWorkRepository {
 
     fn create<'a>(
         &'a self,
-        title: &'a WorkTitle,
-        key: Option<&'a IdempotencyKey>,
+        work: &'a NewMusicWork,
+        request: Option<&'a IdempotentRequest>,
         event: AuditEvent,
     ) -> PortFuture<'a, MusicWorkSummary> {
-        Box::pin(self.insert(title, key, event))
+        Box::pin(self.insert(work, request, event))
+    }
+
+    fn delete(&self, id: MusicWorkId, event: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(self.remove(id, event))
     }
 
     fn update<'a>(

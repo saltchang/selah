@@ -192,6 +192,23 @@ pub struct VersionDetails {
     pub lyrics: Lyrics,
 }
 
+impl VersionDetails {
+    /// A translation with the catalog number and without other details.
+    #[must_use]
+    pub fn empty(catalog_number: CatalogNumber) -> Self {
+        Self {
+            catalog_number,
+            kind: VersionKind::Translation,
+            language: None,
+            key: None,
+            time_signature: None,
+            bpm: None,
+            copyright: None,
+            lyrics: Lyrics::default(),
+        }
+    }
+}
+
 /// A version of a music work with its score files.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Version {
@@ -202,7 +219,8 @@ pub struct Version {
     pub score_files: Vec<ScoreFile>,
 }
 
-/// A change of a version. A catalog number, a kind or lyrics of `None` keeps the current one.
+/// A change of a version. A catalog number, a kind or lyrics of `None` keeps the current one. For a new version it is
+/// the change of `VersionDetails::empty`, and a catalog number of `None` lets the server pick one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct VersionChange {
     pub catalog_number: Option<CatalogNumber>,

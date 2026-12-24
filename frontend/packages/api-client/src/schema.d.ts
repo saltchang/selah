@@ -762,7 +762,7 @@ export interface paths {
         put?: never;
         /**
          * Create a music work
-         * @description Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. When 2147483647 is taken, the catalog number is a lower free number. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours.
+         * @description Creates a music work and its first version. Without `version.catalog_number`, the catalog number of the version is the largest catalog number plus 1. When 2147483647 is taken, it is then a lower free number. The code `taken` at `/version/catalog_number` in a `422` says that another version has the catalog number. Only an administrator or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the music work of the first request for 24 hours. The code `reused` at `idempotency-key` in a `422` says that the member sent the key with another request.
          */
         post: operations["createMusicWork"];
         delete?: never;
@@ -787,7 +787,11 @@ export interface paths {
         get: operations["getMusicWork"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a music work
+         * @description Deletes the music work with its versions, lyrics, credits, scripture references, links and score files. The people and the themes stay. Only an administrator deletes a music work. A deletion cannot be undone.
+         */
+        delete: operations["deleteMusicWork"];
         options?: never;
         head?: never;
         /**
@@ -813,7 +817,11 @@ export interface paths {
          */
         get: operations["listVersions"];
         put?: never;
-        post?: never;
+        /**
+         * Create a version
+         * @description Creates a version of the music work. Without `catalog_number`, the catalog number is the largest catalog number plus 1. When 2147483647 is taken, it is then a lower free number. The code `taken` at `/catalog_number` in a `422` says that another version has the catalog number. Only an administrator or an editor creates a version. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the version of the first request for 24 hours. The code `reused` at `idempotency-key` in a `422` says that the member sent the key with another request.
+         */
+        post: operations["createVersion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1065,7 +1073,11 @@ export interface paths {
         get: operations["getVersion"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a version
+         * @description Deletes the version with its lyrics, credits and score files. Another version can then use its catalog number. Only an administrator deletes a version. A deletion cannot be undone. A `409` says that the version is the only version of its music work.
+         */
+        delete: operations["deleteVersion"];
         options?: never;
         head?: never;
         /**
@@ -1258,7 +1270,7 @@ export interface paths {
         };
         /**
          * Search the library
-         * @description Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose title or subtitle matches come next. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come after them. Those that match only in lyrics come last. The first page also has the themes and the people whose name matches. The filters narrow the results. A parameter that repeats, such as `key`, accepts any of its values, and a result meets the conditions of every parameter. `theme` is a condition on a music work, and the other filters are conditions on a version. With a condition on a version, the results have only the versions that meet it and their music works. With any filter, the results have no themes and no people. Without `q`, the results have every music work that meets the filters, and a request without `q` and without a filter is not valid. To read the next page, send the same parameters and the page's `next_cursor` as `cursor`.
+         * @description Returns one page of the music works that `q` matches. `q` matches a title, a subtitle, a catalog number, a theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog number, the music work of that version comes first, with that version first. The music works whose whole title is `q` come next, in any letter case. Those whose title or subtitle contains `q` come after them. The music works that credit a person whose name matches follow, also when only a version credits the person. The music works that only a theme or a book matches come after them. Those that match only in lyrics come last. The first page also has the themes and the people whose name matches. The filters narrow the results. A parameter that repeats, such as `key`, accepts any of its values, and a result meets the conditions of every parameter. `theme` is a condition on a music work, and the other filters are conditions on a version. With a condition on a version, the results have only the versions that meet it and their music works. With any filter, the results have no themes and no people. Without `q`, the results have every music work that meets the filters, and a request without `q` and without a filter is not valid. To read the next page, send the same parameters and the page's `next_cursor` as `cursor`.
          */
         get: operations["search"];
         put?: never;
@@ -1536,9 +1548,6 @@ export interface components {
             /** @description The cursor of the next page, or `null` on the last page. */
             next_cursor: string | null;
         };
-        NewMusicWork: {
-            title: components["schemas"]["Title"];
-        };
         /** @description The subtitle, such as the title in another language, or `null` without one. */
         Subtitle: string | null;
         /** @description The year that the music work was written in, or `null` when it is not known. */
@@ -1547,25 +1556,6 @@ export interface components {
         Background: string | null;
         /** @description What the music work expresses, as plain text with the rules of `background`, or `null` without one. */
         Interpretation: string | null;
-        MusicWork: {
-            /** Format: uuid */
-            id: string;
-            title: components["schemas"]["Title"];
-            version_count: number;
-            /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
-            revision: number;
-            subtitle: components["schemas"]["Subtitle"];
-            year: components["schemas"]["Year"];
-            background: components["schemas"]["Background"];
-            interpretation: components["schemas"]["Interpretation"];
-        };
-        MusicWorkChange: {
-            title?: components["schemas"]["Title"];
-            subtitle?: components["schemas"]["Subtitle"];
-            year?: components["schemas"]["Year"];
-            background?: components["schemas"]["Background"];
-            interpretation?: components["schemas"]["Interpretation"];
-        };
         /** @description The number of the version, which no other version of the church has. */
         CatalogNumber: number;
         /**
@@ -1596,6 +1586,44 @@ export interface components {
         };
         /** @description The sections of the lyrics in their order. A version without lyrics has none. A change replaces all of them. The texts of the sections hold at most 10,000 characters together. */
         Lyrics: components["schemas"]["LyricSection"][];
+        /** @description The fields of a new version. The `kind` is `translation` when it is absent. */
+        NewVersion: {
+            catalog_number?: components["schemas"]["CatalogNumber"];
+            kind?: components["schemas"]["VersionKind"];
+            language?: components["schemas"]["Language"];
+            key?: components["schemas"]["Key"];
+            time_signature?: components["schemas"]["TimeSignature"];
+            bpm?: components["schemas"]["Bpm"];
+            copyright?: components["schemas"]["Copyright"];
+            lyrics?: components["schemas"]["Lyrics"];
+        };
+        NewMusicWork: {
+            title: components["schemas"]["Title"];
+            subtitle?: components["schemas"]["Subtitle"];
+            year?: components["schemas"]["Year"];
+            background?: components["schemas"]["Background"];
+            interpretation?: components["schemas"]["Interpretation"];
+            version?: components["schemas"]["NewVersion"];
+        };
+        MusicWork: {
+            /** Format: uuid */
+            id: string;
+            title: components["schemas"]["Title"];
+            version_count: number;
+            /** @description The revision that `If-Match` sends back. It is the number in `ETag`. */
+            revision: number;
+            subtitle: components["schemas"]["Subtitle"];
+            year: components["schemas"]["Year"];
+            background: components["schemas"]["Background"];
+            interpretation: components["schemas"]["Interpretation"];
+        };
+        MusicWorkChange: {
+            title?: components["schemas"]["Title"];
+            subtitle?: components["schemas"]["Subtitle"];
+            year?: components["schemas"]["Year"];
+            background?: components["schemas"]["Background"];
+            interpretation?: components["schemas"]["Interpretation"];
+        };
         /**
          * @description The kind of notation: `staff` (staff notation), `numbered` (numbered notation), `chord` (chord chart) or `lead` (lead sheet).
          * @enum {string}
@@ -1630,6 +1658,22 @@ export interface components {
         };
         VersionList: {
             items: components["schemas"]["Version"][];
+        };
+        VersionRecord: {
+            /** Format: uuid */
+            id: string;
+            catalog_number: components["schemas"]["CatalogNumber"];
+            kind: components["schemas"]["VersionKind"];
+            language: components["schemas"]["Language"];
+            key: components["schemas"]["Key"];
+            time_signature: components["schemas"]["TimeSignature"];
+            bpm: components["schemas"]["Bpm"];
+            copyright: components["schemas"]["Copyright"];
+            lyrics: components["schemas"]["Lyrics"];
+            /** @description The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`. */
+            revision: number;
+            music_work: components["schemas"]["MusicWorkItem"];
+            score_files: components["schemas"]["ScoreFileItem"][];
         };
         Theme: {
             /** Format: uuid */
@@ -1706,22 +1750,6 @@ export interface components {
          * @enum {string}
          */
         MusicWorkCreditRole: "lyricist" | "composer";
-        VersionRecord: {
-            /** Format: uuid */
-            id: string;
-            catalog_number: components["schemas"]["CatalogNumber"];
-            kind: components["schemas"]["VersionKind"];
-            language: components["schemas"]["Language"];
-            key: components["schemas"]["Key"];
-            time_signature: components["schemas"]["TimeSignature"];
-            bpm: components["schemas"]["Bpm"];
-            copyright: components["schemas"]["Copyright"];
-            lyrics: components["schemas"]["Lyrics"];
-            /** @description The revision that `If-Match` sends back. It is the number in the `ETag` of `getVersion`. */
-            revision: number;
-            music_work: components["schemas"]["MusicWorkItem"];
-            score_files: components["schemas"]["ScoreFileItem"][];
-        };
         VersionChange: {
             catalog_number?: components["schemas"]["CatalogNumber"];
             kind?: components["schemas"]["VersionKind"];
@@ -2060,6 +2088,15 @@ export interface components {
         };
         /** @description No version has the ID. */
         VersionNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The change conflicts with a rule about another resource. */
+        Conflict: {
             headers: {
                 [name: string]: unknown;
             };
@@ -3539,6 +3576,33 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    deleteMusicWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The music work is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     updateMusicWork: {
         parameters: {
             query?: never;
@@ -3606,6 +3670,48 @@ export interface operations {
             404: components["responses"]["NotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key the client creates for each new version, such as a UUID. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                /** @description The ID of the music work. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVersion"];
+            };
+        };
+        responses: {
+            /** @description The version is created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    /** @description The path of the version. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRecord"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
@@ -4043,6 +4149,34 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["VersionNotFound"];
             408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["VersionNotFound"];
+            408: components["responses"]["Timeout"];
+            409: components["responses"]["Conflict"];
             413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

@@ -1,6 +1,7 @@
 import { currentRole, signOut } from "@selah/core/application/identity";
 import {
   createMusicWork,
+  deleteMusicWork,
   getMusicWork,
   listMusicWorks,
   updateMusicWork,
@@ -12,7 +13,12 @@ import {
   uploadScoreFile,
 } from "@selah/core/application/scoreFile";
 import { searchLibrary, suggestMatches } from "@selah/core/application/search";
-import { getVersion, updateVersion } from "@selah/core/application/version";
+import {
+  createVersion,
+  deleteVersion,
+  getVersion,
+  updateVersion,
+} from "@selah/core/application/version";
 import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
@@ -55,6 +61,7 @@ const { ensureRecent } = reauthenticationGateway(origin, sensitiveFetch);
 const gateway = identityGateway(origin, fetch);
 const reader = musicWorkReader(origin, fetch);
 const writer = musicWorkWriter(origin, fetch);
+const versions = versionWriter(origin, fetch);
 const search = searchReader(origin, fetch);
 const versionsReader = scoreFileReader(origin, fetch);
 const content = scoreFileContent(origin, fetch);
@@ -76,9 +83,12 @@ if (root) {
           get: getMusicWork(reader),
           create: createMusicWork(writer),
           update: updateMusicWork(writer),
+          remove: deleteMusicWork(writer),
           version: {
             get: getVersion(versionReader(origin, fetch)),
-            update: updateVersion(versionWriter(origin, fetch)),
+            create: createVersion(versions),
+            update: updateVersion(versions),
+            remove: deleteVersion(versions),
           },
           links: {
             ...workLinkReader(origin, fetch),

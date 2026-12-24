@@ -58,10 +58,12 @@ paths:
       tags: [library]
       summary: Create a music work
       description: >-
-        Creates a music work and its first version, whose catalog number is the largest catalog number plus 1. When
-        2147483647 is taken, the catalog number is a lower free number. Only an administrator or an editor creates a
-        music work. A client that sends the request again sends the same `Idempotency-Key`. The server then returns the
-        music work of the first request for 24 hours.
+        Creates a music work and its first version. Without `version.catalog_number`, the catalog number of the version
+        is the largest catalog number plus 1. When 2147483647 is taken, it is then a lower free number. The code `taken`
+        at `/version/catalog_number` in a `422` says that another version has the catalog number. Only an administrator
+        or an editor creates a music work. A client that sends the request again sends the same `Idempotency-Key`. The
+        server then returns the music work of the first request for 24 hours. The code `reused` at `idempotency-key` in
+        a `422` says that the member sent the key with another request.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -197,6 +199,30 @@ paths:
           $ref: problem.yaml#/components/responses/Internal
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
+    delete:
+      operationId: deleteMusicWork
+      tags: [library]
+      summary: Delete a music work
+      description: >-
+        Deletes the music work with its versions, lyrics, credits, scripture references, links and score files. The people
+        and the themes stay. Only an administrator deletes a music work. A deletion cannot be undone.
+      responses:
+        "204":
+          description: The music work is deleted.
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
   version:
     parameters:
       - name: id
@@ -290,6 +316,33 @@ paths:
           $ref: problem.yaml#/components/responses/Internal
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
+    delete:
+      operationId: deleteVersion
+      tags: [library]
+      summary: Delete a version
+      description: >-
+        Deletes the version with its lyrics, credits and score files. Another version can then use its catalog number.
+        Only an administrator deletes a version. A deletion cannot be undone. A `409` says that the version is the only
+        version of its music work.
+      responses:
+        "204":
+          description: The version is deleted.
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/VersionNotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "409":
+          $ref: problem.yaml#/components/responses/Conflict
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
   versions:
     parameters:
       - name: id
@@ -321,6 +374,63 @@ paths:
           $ref: problem.yaml#/components/responses/Timeout
         "413":
           $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+    post:
+      operationId: createVersion
+      tags: [library]
+      summary: Create a version
+      description: >-
+        Creates a version of the music work. Without `catalog_number`, the catalog number is the largest catalog number
+        plus 1. When 2147483647 is taken, it is then a lower free number. The code `taken` at `/catalog_number` in a `422`
+        says that another version has the catalog number. Only an administrator or an editor creates a version. A client
+        that sends the request again sends the same `Idempotency-Key`. The server then returns the version of the first
+        request for 24 hours. The code `reused` at `idempotency-key` in a `422` says that the member sent the key with
+        another request.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: A key the client creates for each new version, such as a UUID.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewVersion"
+      responses:
+        "201":
+          description: The version is created.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              description: The path of the version.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionRecord"
+        "400":
+          $ref: problem.yaml#/components/responses/BadRequest
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "422":
+          $ref: problem.yaml#/components/responses/Validation
         "500":
           $ref: problem.yaml#/components/responses/Internal
         "503":
@@ -960,6 +1070,16 @@ components:
       properties:
         title:
           $ref: "#/components/schemas/Title"
+        subtitle:
+          $ref: "#/components/schemas/Subtitle"
+        year:
+          $ref: "#/components/schemas/Year"
+        background:
+          $ref: "#/components/schemas/Background"
+        interpretation:
+          $ref: "#/components/schemas/Interpretation"
+        version:
+          $ref: "#/components/schemas/NewVersion"
     MusicWorkChange:
       type: object
       additionalProperties: false
@@ -1291,6 +1411,27 @@ components:
           items:
             $ref: "#/components/schemas/ScoreFileItem"
     VersionChange:
+      type: object
+      additionalProperties: false
+      properties:
+        catalog_number:
+          $ref: "#/components/schemas/CatalogNumber"
+        kind:
+          $ref: "#/components/schemas/VersionKind"
+        language:
+          $ref: "#/components/schemas/Language"
+        key:
+          $ref: "#/components/schemas/Key"
+        time_signature:
+          $ref: "#/components/schemas/TimeSignature"
+        bpm:
+          $ref: "#/components/schemas/Bpm"
+        copyright:
+          $ref: "#/components/schemas/Copyright"
+        lyrics:
+          $ref: "#/components/schemas/Lyrics"
+    NewVersion:
+      description: The fields of a new version. The `kind` is `translation` when it is absent.
       type: object
       additionalProperties: false
       properties:

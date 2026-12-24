@@ -65,7 +65,13 @@ export const library: LibraryActions = {
   searchFilters: fails,
   create: fails,
   update: fails,
-  version: { get: () => ok({ work, version }), update: fails },
+  remove: fails,
+  version: {
+    get: () => ok({ work, version }),
+    create: fails,
+    update: fails,
+    remove: fails,
+  },
   links: noLinks,
   people: noPeople,
   role: () => ok("editor" as const),
@@ -118,12 +124,19 @@ export const withVersion = (
 ): Partial<LibraryActions> => ({
   version: {
     get: () => ok({ work, version: { ...version, ...change } }),
+    create: fails,
     update: fails,
+    remove: fails,
   },
 });
 
 export const offlineCopy: Partial<LibraryActions> = {
-  version: { get: failsAs("unavailable"), update: fails },
+  version: {
+    get: failsAs("unavailable"),
+    create: fails,
+    update: fails,
+    remove: fails,
+  },
   offline: {
     ...library.offline,
     works: () => ok([{ work, versions: [version] }]),

@@ -56,9 +56,12 @@ const readable: LibraryActions = {
   searchFilters: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
+  remove: failing("unexpected"),
   version: {
     get: failing("unexpected"),
+    create: failing("unexpected"),
     update: failing("unexpected"),
+    remove: failing("unexpected"),
   },
   links: noLinks,
   people: noPeople,
@@ -533,46 +536,30 @@ test("opens a work saved on the device from its list", async () => {
   expect(await within(panel).findByText("1779")).toBeDefined();
 });
 
-test("reads back a created work that someone else changed first (#15)", async () => {
-  const created = { ...summary, id: "w9", title: "New work" };
-  const mine: MusicWork = { ...hymn, ...created };
-  const theirs = { ...mine, title: "Theirs", revision: 2 };
-  const reads = [mine];
+test("saves over the change of someone else once the member reloaded it (#15)", async () => {
+  const theirs = { ...hymn, title: "Theirs", revision: 2 };
+  const reads = [hymn];
   const revisions: number[] = [];
-  await show(
-    {
-      create: () => ok(created),
-      get: () => ok(reads.shift() ?? theirs),
-      update: ({ revision }, change) => {
-        revisions.push(revision);
-        return revision === theirs.revision
-          ? ok({ ...theirs, ...change, revision: 3 })
-          : failing("conflict")();
-      },
+  await show({
+    get: () => ok(reads.shift() ?? theirs),
+    update: ({ revision }, change) => {
+      revisions.push(revision);
+      return revision === theirs.revision
+        ? ok({ ...theirs, ...change, revision: 3 })
+        : failing("conflict")();
     },
-    "/",
-  );
-  const createdWorks = () =>
-    within(
-      screen.getByRole("region", {
-        name: "在這個頁面新增的作品",
-        hidden: true,
-      }),
-    );
-  await fill("標題", "New work");
-  await press("新增");
-  await openFromList("New work");
+  });
 
   await press("編輯");
   await fill("標題", "Mine");
   await press("儲存");
   await press("重新載入");
-  expect(await createdWorks().findByText("Theirs")).toBeDefined();
+  expect(await recordTitle("Theirs")).toBeDefined();
 
   await press("編輯");
   await fill("標題", "Mine");
   await press("儲存");
-  expect(await createdWorks().findByText("Mine")).toBeDefined();
+  expect(await recordTitle("Mine")).toBeDefined();
   expect(revisions).toEqual([1, 2]);
 });
 
@@ -753,3 +740,122 @@ test("says why the device cannot read the saved work", async () => {
     "這台裝置無法儲存 selah 的離線資料。",
   );
 });
+
+const asAdministrator = { role: () => ok<Role>("administrator") };
+const confirmDeletion = async () => {
+  const dialog = await screen.findByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "刪除" }));
+};
+
+test("adds a version without a number and shows the versions again", async () => {
+  const added: unknown[] = [];
+  const reads = [
+    versions,
+    [...versions, { ...versions[0]!, id: "v3", catalogNumber: 216 }],
+  ];
+  await show({
+    scoreFiles: { ...readable.scoreFiles, versions: () => ok(reads.shift()!) },
+    version: {
+      ...readable.version,
+      create: (musicWorkId, version) => {
+        added.push([musicWorkId, version.catalogNumber, version.bpm]);
+        return ok({
+          work: hymn,
+          version: {
+            ...undescribedVersion,
+            id: "v3",
+            catalogNumber: 216,
+            lyrics: [],
+            copyright: null,
+            revision: 1,
+            scoreFiles: [],
+          },
+        });
+      },
+    },
+  });
+
+  await press("新增版本");
+  await fill("BPM", "72");
+  await press("新增版本");
+
+  expect(await screen.findByRole("link", { name: "編號 216" })).toBeDefined();
+  expect(added).toEqual([["w1", null, 72]]);
+});
+
+test("says beside the number that another version has it", async () => {
+  await show({
+    version: {
+      ...readable.version,
+      create: failing("catalogNumberTaken"),
+    },
+  });
+
+  await press("新增版本");
+  await fill("編號", "101");
+  await press("新增版本");
+
+  await waitFor(async () =>
+    expect((await field("編號")).getAttribute("aria-invalid")).toBe("true"),
+  );
+  expect((await field("編號")).value).toBe("101");
+});
+
+test("deletes the work after a confirmation and returns to the list", async () => {
+  const removed: string[] = [];
+  const lists = [[summary], []];
+  await show(
+    {
+      ...asAdministrator,
+      list: () => ok({ items: lists.shift() ?? [], nextCursor: null }),
+      remove: (id) => {
+        removed.push(id);
+        return ok(null);
+      },
+    },
+    "/",
+  );
+  await openFromList("Work 1");
+
+  await press("刪除");
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "刪除「Work 1」？",
+  });
+  expect(dialog.textContent).toContain("2 個版本");
+  expect(removed).toEqual([]);
+  await confirmDeletion();
+
+  expect(await screen.findByText("還沒有作品。")).toBeDefined();
+  expect(removed).toEqual(["w1"]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("keeps the work and says why when the deletion fails", async () => {
+  await show({ ...asAdministrator, remove: failing("unavailable") });
+
+  await press("刪除");
+  await confirmDeletion();
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "無法連上 selah。請檢查網路連線後再試一次。",
+  );
+  expect(await recordTitle("Work 1")).toBeDefined();
+});
+
+test("offers an editor to add a version, but not to delete the work", async () => {
+  await show();
+
+  expect(await button("新增版本")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "刪除" })).toBeNull();
+});
+
+test.each<Role>(["contributor", "viewer"])(
+  "offers a %s neither a new version nor the deletion",
+  async (role) => {
+    await show({ role: () => ok(role) });
+    await screen.findByRole("link", { name: "編號 101" });
+
+    expect(screen.queryByRole("button", { name: "新增版本" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "刪除" })).toBeNull();
+  },
+);

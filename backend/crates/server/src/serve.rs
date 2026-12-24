@@ -16,6 +16,7 @@ use axum::Router;
 use domain::identity::{MfaPolicy, Provider};
 use infrastructure::audit::PgAuditLog;
 use infrastructure::clock::SystemClock;
+use infrastructure::idempotency::delete_expired_keys;
 use infrastructure::identity::{
     Argon2Hasher, OpenIdClient, OpenIdSettings, PgIdentityStore, PgMemberStore, RandomTokens, SealedTotpSecrets,
     TotpKey, WebauthnVerifier,
@@ -37,7 +38,8 @@ use tokio::signal::unix::{SignalKind, signal};
 use crate::config::{self, Config, Smtp};
 use crate::failure::Failure;
 
-/// How often the server deletes the stored files that no score file has used for 24 hours.
+/// How often the server deletes the stored files that no score file has used for 24 hours, and the expired idempotency
+/// keys.
 const SWEEP_INTERVAL: Duration = Duration::from_hours(1);
 /// How long the worker waits before it looks for a due job again.
 const WORKER_POLL: Duration = Duration::from_secs(1);
@@ -211,7 +213,7 @@ pub(crate) fn store(config: &Config) -> Arc<FsScoreFileStore> {
 // only with SMTP configured, and the table has no recurring job. Move the sweep there once the worker runs recurring
 // jobs without SMTP. The sweep's row locks keep two servers from deleting one file twice.
 async fn sweep_every_hour(pool: PgPool, store: Arc<FsScoreFileStore>) {
-    let repository = PgScoreFileRepository::new(pool);
+    let repository = PgScoreFileRepository::new(pool.clone());
     let mut interval = tokio::time::interval(SWEEP_INTERVAL);
     loop {
         interval.tick().await;
@@ -219,6 +221,17 @@ async fn sweep_every_hour(pool: PgPool, store: Arc<FsScoreFileStore>) {
             Ok(deleted) => tracing::info!(deleted, "deleted the unused score files"),
             Err(error) => tracing::warn!(?error, "deleting the unused score files failed; the next sweep retries"),
         }
+        sweep_keys(&pool).await;
+    }
+}
+
+async fn sweep_keys(pool: &PgPool) {
+    match delete_expired_keys(pool, SystemTime::now()).await {
+        Ok(deleted) => tracing::info!(deleted, "deleted the expired idempotency keys"),
+        Err(error) => tracing::warn!(
+            ?error,
+            "deleting the expired idempotency keys failed; the next sweep retries"
+        ),
     }
 }
 

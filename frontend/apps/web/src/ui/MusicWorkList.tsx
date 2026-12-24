@@ -1,30 +1,29 @@
 import { useLingui } from "@lingui/react";
 import type { PersonGateway } from "@selah/core/application/person";
-import type { updateVersion } from "@selah/core/application/version";
+import type {
+  createVersion,
+  deleteVersion,
+  updateVersion,
+} from "@selah/core/application/version";
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { Button } from "@selah/ui/Button";
-import { SectionHeading } from "@selah/ui/SectionHeading";
+import { Link } from "@selah/ui/Link";
 import { StateView } from "@selah/ui/StateView";
-import {
-  useInfiniteQuery,
-  useQueries,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { errors, LoadError } from "./errors";
 import {
-  CreateMusicWorkForm,
   MusicWorkItem,
   type CreateMusicWork,
+  type RemoveMusicWork,
   type UpdateMusicWork,
 } from "./MusicWork";
+import { newWorkTitle } from "./musicWorkLabels";
 import { SavedMusicWorks, type OfflineActions } from "./Offline";
 import { PageTitle } from "./PageTitle";
 import {
   loaded,
-  musicWorkQuery,
   musicWorksKey,
-  searchKey,
   useCanChangeMusicWorks,
   useRetry,
   type CurrentRole,
@@ -39,6 +38,8 @@ import {
 import type { ScoreFileActions } from "./ScoreFiles";
 import { SearchForm } from "./SearchForm";
 
+type CreateVersion = ReturnType<typeof createVersion>;
+type RemoveVersion = ReturnType<typeof deleteVersion>;
 type UpdateVersion = ReturnType<typeof updateVersion>;
 
 export interface LibraryActions {
@@ -49,9 +50,12 @@ export interface LibraryActions {
   readonly get: GetMusicWork;
   readonly create: CreateMusicWork;
   readonly update: UpdateMusicWork;
+  readonly remove: RemoveMusicWork;
   readonly version: {
     readonly get: GetVersion;
+    readonly create: CreateVersion;
     readonly update: UpdateVersion;
+    readonly remove: RemoveVersion;
   };
   /** The themes, scripture references and related works. */
   readonly links: WorkLinkActions;
@@ -64,10 +68,6 @@ export interface LibraryActions {
 
 const messages = {
   title: /*i18n*/ { id: "library.musicWorks.title", message: "Music works" },
-  created: /*i18n*/ {
-    id: "library.musicWorks.created",
-    message: "Created on this page",
-  },
   loading: /*i18n*/ {
     id: "library.musicWorks.loading",
     message: "Loading music works…",
@@ -84,23 +84,6 @@ const messages = {
 };
 
 type Item = (work: MusicWorkSummary) => ReactNode;
-
-function CreatedWorks({
-  works,
-  item,
-}: {
-  readonly works: readonly MusicWorkSummary[];
-  readonly item: Item;
-}) {
-  const { _ } = useLingui();
-  if (works.length === 0) return null;
-  return (
-    <section aria-label={_(messages.created)} className="flex flex-col gap-3">
-      <SectionHeading title={_(messages.created)} />
-      <ul className="flex flex-col gap-3">{works.map(item)}</ul>
-    </section>
-  );
-}
 
 function Works({
   works,
@@ -137,16 +120,6 @@ export default function MusicWorkList({
   readonly onSearch: (text: string) => void;
 }) {
   const { _ } = useLingui();
-  const queryClient = useQueryClient();
-  // The list is in creation order, so a new work is on its last page; this keeps the works created here in sight.
-  const [created, setCreated] = useState<readonly MusicWorkSummary[]>([]);
-  // A work that the member opened since then has its latest title and version count in the cache of its detail page.
-  const latest = useQueries({
-    queries: created.map((work) => ({
-      ...musicWorkQuery(library.get, work.id),
-      enabled: false,
-    })),
-  });
   const canChange = useCanChangeMusicWorks(library.role);
   const query = useInfiniteQuery({
     queryKey: musicWorksKey,
@@ -174,19 +147,12 @@ export default function MusicWorkList({
       <PageTitle>{_(messages.title)}</PageTitle>
       <SavedMusicWorks offline={library.offline} />
       {canChange && (
-        <CreateMusicWorkForm
-          create={library.create}
-          onCreated={(work) => {
-            setCreated((works) => [work, ...works]);
-            void queryClient.invalidateQueries({ queryKey: musicWorksKey });
-            void queryClient.invalidateQueries({ queryKey: searchKey });
-          }}
-        />
+        <div>
+          <Link variant="plain" href="/works/new">
+            {_(newWorkTitle)}
+          </Link>
+        </div>
       )}
-      <CreatedWorks
-        works={created.map((work, index) => latest[index]?.data ?? work)}
-        item={item}
-      />
       {query.isLoading && (
         <StateView state="loading" title={_(messages.loading)} />
       )}
