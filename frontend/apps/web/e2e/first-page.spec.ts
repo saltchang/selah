@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { setPassword, setupLink, signIn } from "./admin";
+import { setPassword, setupLink, submitPassword } from "./admin";
 import { allowAndTrade, appSignInRequest } from "./app";
 
 const entryScript = /\/assets\/initial-[^/]+\.js$/u;
@@ -110,7 +110,7 @@ test("a member who signs in on the App sign-in page before the JavaScript runs t
   );
   const request = appSignInRequest("before-hydration");
   await page.goto(request.page, { waitUntil: "commit" });
-  await signIn(page, email);
+  await submitPassword(page, email);
   await release();
 
   await expect(page.getByRole("button", { name: "允許 App 登入" })).toHaveCount(
