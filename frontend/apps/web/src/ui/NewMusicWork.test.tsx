@@ -18,6 +18,7 @@ import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
+import { noReauthentication } from "./testReauthentication";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -81,6 +82,7 @@ const show = async (
       totp: refusedTotp,
       passkeys: refusedPasskeys,
       membership: refusedMembership,
+      reauthentication: noReauthentication,
       identity: {
         setPassword: done,
         signIn: () => ok("signedIn" as const),

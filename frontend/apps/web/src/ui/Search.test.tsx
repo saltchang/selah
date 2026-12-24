@@ -22,6 +22,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import type { SearchLibrary, SuggestMatches } from "./queries";
 import { refusedPasskeys } from "./testPasskeys";
+import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
@@ -127,6 +128,7 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
       },
       totp: refusedTotp,
       passkeys: refusedPasskeys,
+      reauthentication: noReauthentication,
       membership: refusedMembership,
       identity: {
         setPassword: done,
@@ -502,10 +504,11 @@ test("asks once for five letters typed fast, and a late answer does not replace 
     works: [{ id: title, title, subtitle: null, catalogNumber: null }],
   });
   await show({ suggest }, "/");
-  await type("old");
+  const input = await type("old");
   await waitFor(() => expect(suggest).toHaveBeenCalledTimes(1));
 
-  for (const text of ["g", "gr", "gra", "grac", "grace"]) await type(text);
+  for (const value of ["g", "gr", "gra", "grac", "grace"])
+    fireEvent.change(input, { target: { value } });
   await waitFor(() => expect(suggest).toHaveBeenCalledTimes(2));
   expect(suggest).toHaveBeenLastCalledWith("grace");
   answers.get("grace")?.(named("grace"));

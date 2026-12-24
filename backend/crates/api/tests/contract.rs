@@ -1107,6 +1107,129 @@ async fn creates_and_deletes_a_version(checker: &mut Checker) {
 }
 
 const INVITATIONS: &str = "/api/v1/invitations";
+const REAUTHENTICATION: &str = "/api/v1/reauthentication";
+const RECENT: &str = "/api/v1/recent-authentication";
+const WITH_PASSWORD: &str = "/api/v1/reauthentication/password";
+const PASSKEY_CHALLENGE: &str = "/api/v1/reauthentication/passkey-challenge";
+const WITH_PASSKEY: &str = "/api/v1/reauthentication/passkey";
+const WITH_APP: &str = "/api/v1/reauthentication/app";
+
+impl Checker {
+    /// Whether the member can do a sensitive operation. Afterwards, their last verification is too long ago again.
+    async fn takes_verification(&mut self) -> bool {
+        let (status, _) = self.get(Works::Count(0), RECENT, RECENT).await;
+        self.members.needs_reauthentication.store(true, Ordering::Relaxed);
+        status == 204
+    }
+}
+
+/// Verifies the member again with each method and each documented status. The member has a password and one passkey.
+async fn reauthenticates(checker: &mut Checker) {
+    checker.identity = common::identity(&checker.members);
+    checker.totp = common::totp(&checker.members);
+    assert!(checker.takes_verification().await, "a new session");
+    assert!(!checker.takes_verification().await);
+    let methods = json!({ "passkey": true, "password": true, "code": false });
+    let (status, body) = checker.get(Works::Count(0), REAUTHENTICATION, REAUTHENTICATION).await;
+    assert_eq!((status, body), (200, methods));
+
+    reauthenticates_with_a_passkey(checker).await;
+    reauthenticates_the_app(checker).await;
+    reauthenticates_with_a_password(checker).await;
+    limits_wrong_passwords(checker).await;
+    checker.members.needs_reauthentication.store(false, Ordering::Relaxed);
+}
+
+async fn reauthenticates_with_a_passkey(checker: &mut Checker) {
+    let answer = common::passkey_answer("sign-in", 8);
+    assert_eq!(checker.post(WITH_PASSKEY, &answer).await.0, 422, "no attempt");
+    for (credential, expected) in [(9, 422), (8, 204)] {
+        let answer = common::passkey_answer("sign-in", credential);
+        let (status, _, headers) = checker.post(PASSKEY_CHALLENGE, &Value::Null).await;
+        assert_eq!(status, 200);
+        let cookie = pairs(&headers);
+        assert!(cookie.starts_with("__Host-selah_passkey_reauthentication="), "{cookie}");
+        let with_attempt = format!("{}; {cookie}", checker.cookie);
+        let session = std::mem::replace(&mut checker.cookie, with_attempt);
+        let (status, ..) = checker.post(WITH_PASSKEY, &answer).await;
+        assert_eq!(status, expected);
+        assert_eq!(checker.post(WITH_PASSKEY, &answer).await.0, 422, "an answer works once");
+        checker.cookie = session;
+        assert_eq!(checker.takes_verification().await, expected == 204);
+    }
+
+    let passkeys = checker.passkeys.take();
+    let (_, methods) = checker.get(Works::Count(0), REAUTHENTICATION, REAUTHENTICATION).await;
+    assert_eq!(methods["passkey"], json!(false));
+    assert_eq!(checker.post(PASSKEY_CHALLENGE, &Value::Null).await.0, 404);
+    assert_eq!(checker.post(WITH_PASSKEY, &answer).await.0, 404);
+    checker.passkeys = passkeys;
+}
+
+async fn reauthenticates_the_app(checker: &mut Checker) {
+    let verifier = "v".repeat(43);
+    let request = json!({ "code_challenge": common::challenge_of(&verifier) });
+    let (_, authorized, _) = checker.post("/api/v1/app-authorizations", &request).await;
+    let exchange = json!({ "code": authorized["code"], "code_verifier": verifier });
+    assert_eq!(checker.post(WITH_APP, &exchange).await.0, 204);
+    assert!(checker.takes_verification().await);
+    let (status, used, _) = checker.post(WITH_APP, &exchange).await;
+    assert_eq!(
+        (status, &used["errors"]),
+        (422, &json!([{ "pointer": "/code", "code": "invalid" }]))
+    );
+    assert!(!checker.takes_verification().await);
+}
+
+async fn reauthenticates_with_a_password(checker: &mut Checker) {
+    let right = json!({ "password": common::PASSWORD });
+    assert_eq!(checker.post(WITH_PASSWORD, &right).await.0, 204);
+    assert!(checker.takes_verification().await);
+    let (status, invalid, _) = checker
+        .post(WITH_PASSWORD, &json!({ "password": "short", "code": "x" }))
+        .await;
+    let errors = json!([{ "pointer": "/password", "code": "invalid" }, { "pointer": "/code", "code": "invalid" }]);
+    assert_eq!((status, &invalid["errors"]), (422, &errors));
+
+    checker.members.needs_reauthentication.store(false, Ordering::Relaxed);
+    checker.post(ENROL_PATH, &Value::Null).await;
+    checker.post(ACTIVATE_PATH, &code("000001")).await;
+    checker.members.needs_reauthentication.store(true, Ordering::Relaxed);
+    let (status, no_code, _) = checker.post(WITH_PASSWORD, &right).await;
+    assert_eq!(
+        (status, &no_code["errors"]),
+        (422, &json!([{ "pointer": "/code", "code": "invalid" }]))
+    );
+    assert!(!checker.takes_verification().await);
+    let with_code = json!({ "password": common::PASSWORD, "code": "000002" });
+    assert_eq!(checker.post(WITH_PASSWORD, &with_code).await.0, 204);
+    assert!(checker.takes_verification().await);
+    checker.members.needs_reauthentication.store(false, Ordering::Relaxed);
+    assert_eq!(checker.post(DEACTIVATE_PATH, &code("000003")).await.0, 204);
+    checker.members.needs_reauthentication.store(true, Ordering::Relaxed);
+}
+
+/// A wrong password counts as a failed sign-in of the member's email.
+async fn limits_wrong_passwords(checker: &mut Checker) {
+    let right = json!({ "password": common::PASSWORD });
+    let wrong = json!({ "password": "an incorrect password" });
+    for _ in 0..5 {
+        let (status, problem, _) = checker.post(WITH_PASSWORD, &wrong).await;
+        assert_eq!(
+            (status, &problem["errors"]),
+            (422, &json!([{ "pointer": "/password", "code": "invalid" }]))
+        );
+    }
+    let (status, _, headers) = checker.post(WITH_PASSWORD, &right).await;
+    assert_eq!((status, headers[header::RETRY_AFTER].to_str().unwrap()), (429, "900"));
+    let sign_in = json!({ "email": common::EMAIL, "password": common::PASSWORD });
+    assert_eq!(
+        checker.post("/api/v1/session", &sign_in).await.0,
+        429,
+        "one limit for both"
+    );
+}
+
 const HELD: &str = "/api/v1/held-invitation";
 const ACCEPT: &str = "/api/v1/invitation-acceptances";
 
@@ -1993,7 +2116,7 @@ async fn lists_music_works(checker: &mut Checker) {
 }
 
 /// The operations of a session that a member who must set up MFA can still call.
-const MFA_SETUP: [&str; 10] = [
+const MFA_SETUP: [&str; 16] = [
     "signOut",
     "getTotpStatus",
     "enrolTotp",
@@ -2004,6 +2127,26 @@ const MFA_SETUP: [&str; 10] = [
     "startPasskeyRegistration",
     "finishPasskeyRegistration",
     "removePasskey",
+    "getReauthenticationMethods",
+    "checkRecentAuthentication",
+    "reauthenticateWithPassword",
+    "startPasskeyReauthentication",
+    "finishPasskeyReauthentication",
+    "reauthenticateApp",
+];
+
+/// The operations that a member can do only within 15 minutes after they verified their identity.
+const SENSITIVE: [&str; 10] = [
+    "checkRecentAuthentication",
+    "enrolTotp",
+    "activateTotp",
+    "deactivateTotp",
+    "regenerateRecoveryCodes",
+    "startPasskeyRegistration",
+    "finishPasskeyRegistration",
+    "removePasskey",
+    "resetMemberMfa",
+    "createInvitationLink",
 ];
 
 async fn signed_in() -> Checker {
@@ -2024,10 +2167,9 @@ async fn signed_in() -> Checker {
     }
 }
 
-#[tokio::test]
-async fn a_member_who_must_set_up_mfa_can_do_nothing_else() {
-    let mut checker = signed_in().await;
-    checker.members.needs_mfa.store(true, Ordering::Relaxed);
+/// Calls each operation that needs a session as a newly signed-in member. The operations whose problem has the type
+/// `refusal` must be the ones that `is_refused` names.
+async fn refuses(checker: &mut Checker, refusal: &str, is_refused: impl Fn(&str) -> bool) {
     let paths = checker.contract["paths"].as_object().unwrap().clone();
     let body = json!({ "code_challenge": common::challenge_of(&"v".repeat(43)) }).to_string();
     for (template, method) in paths.keys().flat_map(|path| METHODS.map(|method| (path, method))) {
@@ -2047,13 +2189,32 @@ async fn a_member_who_must_set_up_mfa_can_do_nothing_else() {
         // `signOut` ends the session.
         checker.cookie = common::session_cookie(&checker.identity).await;
         let (status, problem, _) = checker.write(Works::Count(1), request, &headers, &body).await;
-        let is_refused = (status, &problem["type"]) == (403, &json!("/problems/mfa-required"));
         assert_eq!(
-            is_refused,
-            !MFA_SETUP.contains(&operation),
+            (status, &problem["type"]) == (403, &json!(refusal)),
+            is_refused(operation),
             "{operation} {status} {problem}"
         );
     }
+}
+
+#[tokio::test]
+async fn a_member_who_must_set_up_mfa_can_do_nothing_else() {
+    let mut checker = signed_in().await;
+    checker.members.needs_mfa.store(true, Ordering::Relaxed);
+    refuses(&mut checker, "/problems/mfa-required", |operation| {
+        !MFA_SETUP.contains(&operation)
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_member_who_verified_their_identity_too_long_ago_can_do_no_sensitive_operation() {
+    let mut checker = signed_in().await;
+    checker.members.needs_reauthentication.store(true, Ordering::Relaxed);
+    refuses(&mut checker, "/problems/reauthentication-required", |operation| {
+        SENSITIVE.contains(&operation)
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -2143,6 +2304,7 @@ async fn every_operation_conforms_to_the_contract() {
     signs_in_with_a_link(&mut checker).await;
     enables_and_uses_totp(&mut checker, google_with_totp).await;
     uses_passkeys(&mut checker).await;
+    reauthenticates(&mut checker).await;
     creates_and_updates_a_music_work(&mut checker).await;
     deletes_a_music_work(&mut checker).await;
     creates_and_deletes_a_version(&mut checker).await;

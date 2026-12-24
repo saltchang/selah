@@ -12,7 +12,7 @@ use std::time::SystemTime;
 
 use application::error::{AppError, PortFuture};
 use application::identity::provider::SignInAttempt;
-use application::identity::{Credential, FirstFactor, IdentityStore, Session};
+use application::identity::{Credential, FirstFactor, IdentityStore, Session, VerificationMethods};
 use domain::audit::{AuditAction, AuditEvent};
 use domain::identity::{Client, CodeChallenge, Email, MfaPolicy, PENDING_SIGN_IN_LIFETIME, Provider, TokenHash};
 use domain::shared::{Actor, MemberId, Role};
@@ -321,7 +321,7 @@ impl PgIdentityStore {
         if let Some(member) = member {
             lock_member(&mut transaction, member).await?;
         }
-        let is_right = delete_app_authorization(&mut transaction, code, challenge, now).await?;
+        let authorized = delete_app_authorization(&mut transaction, code, challenge, now).await?;
         // Waiting for a row that another request deletes can deadlock, so this skips it.
         sqlx::query!(
             "DELETE FROM app_authorization WHERE code_hash IN
@@ -330,16 +330,55 @@ impl PgIdentityStore {
         )
         .execute(&mut *transaction)
         .await?;
-        if let Some(member) = member.filter(|_| is_right) {
+        if let Some(authorized) = &authorized {
+            let member = authorized.member;
             let signed_in = AuditEvent {
                 member: Some(member),
                 action: AuditAction::SignInSucceeded,
                 occurred_at: now,
             };
             insert_session(&mut transaction, member, session, Client::App, signed_in).await?;
+            sqlx::query!(
+                "UPDATE session SET authenticated_at = $2 WHERE token_hash = $1",
+                session.0.as_slice(),
+                authorized.authenticated_at,
+            )
+            .execute(&mut *transaction)
+            .await?;
         }
         transaction.commit().await?;
-        Ok(is_right)
+        Ok(authorized.is_some())
+    }
+
+    async fn find_verification_methods(&self, member: MemberId) -> Result<VerificationMethods, sqlx::Error> {
+        let row = sqlx::query!(
+            r#"SELECT email, password_hash, role = ANY($2) AS "needs_mfa!",
+                   EXISTS (SELECT FROM totp WHERE member_id = $1 AND enabled_at IS NOT NULL) AS "needs_code!",
+                   EXISTS (SELECT FROM passkey WHERE member_id = $1) AS "has_passkey!"
+               FROM member WHERE id = $1"#,
+            member.as_uuid(),
+            &self.mfa_roles,
+        )
+        .fetch_one(&self.pool)
+        .await?;
+        let only_passkey = row.needs_mfa && row.has_passkey && !row.needs_code;
+        Ok(VerificationMethods {
+            email: Email::parse(&row.email).map_err(|error| sqlx::Error::Decode(format!("{error:?}").into()))?,
+            password_hash: row.password_hash.filter(|_| !only_passkey),
+            needs_code: row.needs_code,
+            has_passkey: row.has_passkey,
+        })
+    }
+
+    async fn find_authenticated_at(&self, session: TokenHash) -> Result<Option<SystemTime>, sqlx::Error> {
+        let at = sqlx::query_scalar!(
+            r#"SELECT COALESCE(authenticated_at, created_at) AS "at!" FROM session
+               WHERE token_hash = $1 AND revoked_at IS NULL"#,
+            session.0.as_slice(),
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(at.map(Into::into))
     }
 
     /// Starts a web session, or stores a pending sign-in when the member enabled TOTP. When the member must have MFA and
@@ -451,35 +490,91 @@ async fn has_session(
     .await
 }
 
-/// Removes the code, and tells whether it had the challenge and expires after `now`.
+struct AppAuthorization {
+    member: MemberId,
+    authenticated_at: Option<OffsetDateTime>,
+}
+
+/// Removes the code, and returns what it held when it had the challenge and expires after `now`.
 async fn delete_app_authorization(
     transaction: &mut sqlx::PgTransaction<'_>,
     code: TokenHash,
     challenge: CodeChallenge,
     now: SystemTime,
-) -> Result<bool, sqlx::Error> {
+) -> Result<Option<AppAuthorization>, sqlx::Error> {
     let row = sqlx::query!(
-        "DELETE FROM app_authorization WHERE code_hash = $1 RETURNING code_challenge, expires_at",
+        "DELETE FROM app_authorization WHERE code_hash = $1
+         RETURNING member_id, code_challenge, expires_at, authenticated_at",
         code.0.as_slice(),
     )
     .fetch_optional(&mut **transaction)
     .await?;
-    Ok(row.is_some_and(|row| row.code_challenge == challenge.0 && row.expires_at > OffsetDateTime::from(now)))
+    Ok(row
+        .filter(|row| row.code_challenge == challenge.0 && row.expires_at > OffsetDateTime::from(now))
+        .map(|row| AppAuthorization {
+            member: MemberId::new(row.member_id),
+            authenticated_at: row.authenticated_at,
+        }))
+}
+
+/// Gives the member's session the authentication time of the code, unless its own is later.
+async fn use_app_reauthentication(
+    mut transaction: sqlx::PgTransaction<'_>,
+    code: TokenHash,
+    challenge: CodeChallenge,
+    member: MemberId,
+    session: TokenHash,
+    event: AuditEvent,
+) -> Result<bool, sqlx::Error> {
+    let authorized = delete_app_authorization(&mut transaction, code, challenge, event.occurred_at).await?;
+    let authorized = authorized.filter(|authorized| authorized.member == member);
+    let is_right = authorized.is_some();
+    if let Some(authorized) = authorized {
+        sqlx::query!(
+            "UPDATE session SET authenticated_at = GREATEST(authenticated_at, created_at, $2) WHERE token_hash = $1",
+            session.0.as_slice(),
+            authorized.authenticated_at,
+        )
+        .execute(&mut *transaction)
+        .await?;
+        audit::insert(&mut *transaction, event, None).await?;
+    }
+    transaction.commit().await?;
+    Ok(is_right)
+}
+
+/// Records that the member verified their identity in the session at the time of the event, and writes the event.
+async fn renew_authentication(
+    transaction: &mut sqlx::PgTransaction<'_>,
+    session: TokenHash,
+    event: AuditEvent,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE session SET authenticated_at = $2 WHERE token_hash = $1",
+        session.0.as_slice(),
+        OffsetDateTime::from(event.occurred_at),
+    )
+    .execute(&mut **transaction)
+    .await?;
+    audit::insert(&mut **transaction, event, None).await
 }
 
 async fn insert_app_authorization(
     mut transaction: sqlx::PgTransaction<'_>,
     code: TokenHash,
     member: MemberId,
+    session: TokenHash,
     challenge: CodeChallenge,
     expires_at: SystemTime,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO app_authorization (code_hash, member_id, code_challenge, expires_at) VALUES ($1, $2, $3, $4)",
+        "INSERT INTO app_authorization (code_hash, member_id, code_challenge, expires_at, authenticated_at)
+         SELECT $1, $2, $3, $4, COALESCE(authenticated_at, created_at) FROM session WHERE token_hash = $5",
         code.0.as_slice(),
         member.as_uuid(),
         challenge.0.as_slice(),
         OffsetDateTime::from(expires_at),
+        session.0.as_slice(),
     )
     .execute(&mut *transaction)
     .await?;
@@ -583,6 +678,36 @@ impl IdentityStore for PgIdentityStore {
         Box::pin(async move { port(self.delete_session(session, event).await) })
     }
 
+    fn verification_methods(&self, member: MemberId) -> PortFuture<'_, VerificationMethods> {
+        Box::pin(async move { port(self.find_verification_methods(member).await) })
+    }
+
+    fn authenticated_at(&self, session: TokenHash) -> PortFuture<'_, Option<SystemTime>> {
+        Box::pin(async move { port(self.find_authenticated_at(session).await) })
+    }
+
+    fn reauthenticate(&self, member: MemberId, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()> {
+        Box::pin(async move {
+            let mut transaction = self.begin_as(member, session).await?;
+            port(renew_authentication(&mut transaction, session, event).await)?;
+            port(transaction.commit().await)
+        })
+    }
+
+    fn reauthenticate_app(
+        &self,
+        code: TokenHash,
+        challenge: CodeChallenge,
+        member: MemberId,
+        session: TokenHash,
+        event: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        Box::pin(async move {
+            let transaction = self.begin_as(member, session).await?;
+            port(use_app_reauthentication(transaction, code, challenge, member, session, event).await)
+        })
+    }
+
     fn authorize_app(
         &self,
         code: TokenHash,
@@ -593,7 +718,7 @@ impl IdentityStore for PgIdentityStore {
     ) -> PortFuture<'_, ()> {
         Box::pin(async move {
             let transaction = self.begin_as(member, session).await?;
-            port(insert_app_authorization(transaction, code, member, challenge, expires_at).await)
+            port(insert_app_authorization(transaction, code, member, session, challenge, expires_at).await)
         })
     }
 

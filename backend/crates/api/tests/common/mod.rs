@@ -20,7 +20,7 @@ use application::identity::passkey::{
 use application::identity::provider::{OpenIdProvider, ProviderAccount, ProviderSignIn, SignInAttempt};
 use application::identity::{
     Credential, FirstFactor, Identity, IdentityStore, Mailer, NewSecret, PasswordHasher, Proof, Session,
-    SignInLinkStore, SignInLinks, TokenSource, Totp, TotpSecrets, TotpStatus, TotpStore,
+    SignInLinkStore, SignInLinks, TokenSource, Totp, TotpSecrets, TotpStatus, TotpStore, VerificationMethods,
 };
 use application::library::link::WorkLinkRepository;
 use application::library::person::PersonRepository;
@@ -115,6 +115,8 @@ pub struct Members {
     pub needs_mfa: AtomicBool,
     /// The member must have MFA, and each removal takes the last one.
     pub keeps_mfa: AtomicBool,
+    /// The member last verified their identity too long ago. A re-authentication clears it.
+    pub needs_reauthentication: AtomicBool,
 }
 
 const MEMBER: MemberId = MemberId::new(Uuid::from_u128(1));
@@ -138,6 +140,16 @@ impl Members {
             None => Ok(change(&mut self.state.lock().unwrap())),
         };
         Box::pin(async move { result })
+    }
+
+    /// As `respond_as`, and clears `needs_reauthentication` when the change accepts what the member sent.
+    fn verify(&self, session: TokenHash, change: impl FnOnce(&mut State) -> bool) -> PortFuture<'_, bool> {
+        let result = self.respond_as(session, change);
+        Box::pin(async move {
+            let accepted = result.await?;
+            self.needs_reauthentication.fetch_and(!accepted, Ordering::Relaxed);
+            Ok(accepted)
+        })
     }
 
     /// As `respond`, but fails when no session has the token.
@@ -278,6 +290,16 @@ impl TotpStore for Members {
             Some(left)
         })
     }
+
+    fn reauthenticate_with_code(
+        &self,
+        _: MemberId,
+        session: TokenHash,
+        proof: Proof,
+        _: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        self.verify(session, move |state| state.use_proof(proof).is_some())
+    }
 }
 
 /// The TOTP code of a time step is its number. `WRONG_CODE` belongs to no time step.
@@ -380,6 +402,47 @@ impl IdentityStore for Members {
         self.respond(move |state| state.sessions.retain(|(known, _)| *known != session))
     }
 
+    fn verification_methods(&self, _: MemberId) -> PortFuture<'_, VerificationMethods> {
+        self.respond(|state| VerificationMethods {
+            email: Email::parse(EMAIL).unwrap(),
+            password_hash: state.password_hash.clone(),
+            needs_code: state.enabled_totp().is_some(),
+            has_passkey: !state.passkeys.is_empty(),
+        })
+    }
+
+    fn authenticated_at(&self, session: TokenHash) -> PortFuture<'_, Option<SystemTime>> {
+        let at = if self.needs_reauthentication.load(Ordering::Relaxed) {
+            SystemTime::UNIX_EPOCH
+        } else {
+            Clock::now(self)
+        };
+        self.respond(move |state| {
+            let mut sessions = state.sessions.iter();
+            sessions.any(|(known, _)| *known == session).then_some(at)
+        })
+    }
+
+    fn reauthenticate(&self, _: MemberId, session: TokenHash, _: AuditEvent) -> PortFuture<'_, ()> {
+        let verified = self.verify(session, |_| true);
+        Box::pin(async move { verified.await.map(|_| ()) })
+    }
+
+    fn reauthenticate_app(
+        &self,
+        code: TokenHash,
+        challenge: CodeChallenge,
+        _: MemberId,
+        session: TokenHash,
+        _: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        self.verify(session, move |state| {
+            let is_right = state.app_authorizations.contains(&(code, challenge));
+            state.app_authorizations.retain(|(known, _)| *known != code);
+            is_right
+        })
+    }
+
     fn authorize_app(
         &self,
         code: TokenHash,
@@ -459,7 +522,11 @@ impl PasskeyStore for Members {
     }
 
     fn registered(&self, _: MemberId) -> PortFuture<'_, (Email, Vec<Vec<u8>>)> {
-        self.respond(|_| (Email::parse(EMAIL).unwrap(), Vec::new()))
+        self.respond(|state| {
+            let ids = state.passkeys.iter().map(|passkey| passkey.id.as_uuid().as_u128());
+            let ids = ids.map(|id| vec![u8::try_from(id).unwrap()]).collect();
+            (Email::parse(EMAIL).unwrap(), ids)
+        })
     }
 
     fn start_attempt(&self, browser: TokenHash, attempt: PasskeyAttempt, _: SystemTime) -> PortFuture<'_, ()> {
@@ -518,6 +585,19 @@ impl PasskeyStore for Members {
         })
     }
 
+    fn reauthenticate_with_passkey(
+        &self,
+        _: MemberId,
+        id: PasskeyId,
+        _: u32,
+        session: TokenHash,
+        _: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        self.verify(session, move |state| {
+            state.passkeys.iter().any(|passkey| passkey.id == id)
+        })
+    }
+
     fn remove(&self, _: MemberId, id: PasskeyId, _: OtherSignIns, _: AuditEvent) -> PortFuture<'_, Removal> {
         if self.keeps_mfa.load(Ordering::Relaxed) {
             return self.respond(|_| Removal::LastMfa);
@@ -571,7 +651,7 @@ impl PasskeyVerifier for Members {
         Ok(answered(state, answer).map(credential))
     }
 
-    fn start_sign_in(&self) -> Result<PasskeyChallenge, AppError> {
+    fn start_sign_in(&self, _: &[Vec<u8>]) -> Result<PasskeyChallenge, AppError> {
         Ok(PasskeyChallenge {
             options: r#"{"userVerification":"required"}"#.to_owned(),
             state: "sign-in".to_owned(),

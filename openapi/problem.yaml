@@ -47,7 +47,10 @@ components:
       description: >-
         The member's role may not do this, or another site sent the request. The type is `/problems/mfa-required` when
         the member must have MFA and has none: they can then only set it up, read `getTotpStatus` and `listPasskeys`,
-        and sign out.
+        verify their identity again, and sign out. The type is `/problems/reauthentication-required` when the operation
+        is sensitive and the member last verified their identity more than 15 minutes ago: they first verify it with an
+        operation of `/api/v1/reauthentication`. The sensitive operations are the changes of the member's TOTP and
+        passkeys, `createInvitationLink` and `resetMemberMfa`.
       content:
         application/problem+json:
           schema:

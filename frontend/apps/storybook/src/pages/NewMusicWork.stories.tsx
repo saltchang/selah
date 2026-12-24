@@ -4,7 +4,15 @@ import { useState } from "react";
 import { screen, userEvent } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
-import { fails, membership, page, passkeys, succeeds, totp } from "./page";
+import {
+  fails,
+  membership,
+  page,
+  passkeys,
+  reauthentication,
+  succeeds,
+  totp,
+} from "./page";
 import { library, ok, work } from "./versionPage";
 
 const nobody = { themes: [], people: [], nextCursor: null };
@@ -30,6 +38,7 @@ function NewWorkPage({
       membership,
       totp,
       passkeys,
+      reauthentication,
       signOut: succeeds,
       SignInScreen: () => <></>,
       guest: false,

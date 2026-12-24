@@ -22,6 +22,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { noLinks } from "./testLinks";
+import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
 import { refusedPasskeys } from "./testPasskeys";
@@ -114,6 +115,7 @@ const show = async (
         },
         ...library,
       },
+      reauthentication: noReauthentication,
       membership: refusedMembership,
       totp: refusedTotp,
       passkeys: refusedPasskeys,

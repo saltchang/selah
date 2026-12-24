@@ -60,6 +60,18 @@ paths:
     $ref: passkey.yaml#/paths/passkey-registration
   /api/v1/passkeys/{id}:
     $ref: passkey.yaml#/paths/passkey
+  /api/v1/reauthentication:
+    $ref: reauthentication.yaml#/paths/reauthentication
+  /api/v1/reauthentication/password:
+    $ref: reauthentication.yaml#/paths/reauthentication-password
+  /api/v1/reauthentication/passkey-challenge:
+    $ref: reauthentication.yaml#/paths/reauthentication-passkey-challenge
+  /api/v1/reauthentication/passkey:
+    $ref: reauthentication.yaml#/paths/reauthentication-passkey
+  /api/v1/reauthentication/app:
+    $ref: reauthentication.yaml#/paths/reauthentication-app
+  /api/v1/recent-authentication:
+    $ref: reauthentication.yaml#/paths/recent-authentication
   /api/v1/me:
     $ref: identity.yaml#/paths/me
   /api/v1/members:

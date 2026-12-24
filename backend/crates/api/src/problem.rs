@@ -158,6 +158,14 @@ impl Problem {
         )
     }
 
+    const fn reauthentication_required() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            "/problems/reauthentication-required",
+            "The member must verify their identity again before this operation.",
+        )
+    }
+
     const fn passkey_required() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,
@@ -251,6 +259,7 @@ impl From<AppError> for Problem {
             AppError::Unauthenticated => Self::unauthenticated(),
             AppError::SessionRevoked => Self::session_revoked(),
             AppError::MfaRequired => Self::mfa_required(),
+            AppError::ReauthenticationRequired => Self::reauthentication_required(),
             AppError::PasskeyRequired => Self::passkey_required(),
             AppError::LastMfa => Self::last_mfa(),
             AppError::Forbidden => Self::forbidden(),
@@ -258,6 +267,7 @@ impl From<AppError> for Problem {
             AppError::PreconditionFailed => Self::precondition_failed(),
             AppError::RateLimited(retry_after) => Self::rate_limited(retry_after),
             AppError::TooLarge => Self::too_large(),
+            AppError::WrongPassword => Self::validation(vec![FieldError::invalid("/password")]),
             AppError::WrongCode => Self::validation(vec![FieldError::invalid("/code")]),
             AppError::PasskeyRefused => Self::validation(vec![FieldError::invalid("/credential")]),
             AppError::CatalogNumberTaken => Self::validation(vec![FieldError {

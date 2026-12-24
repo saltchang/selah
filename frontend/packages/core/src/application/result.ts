@@ -14,6 +14,8 @@ export type AppErrorKind =
   /** An administrator or editor without TOTP can sign in only with their passkey. */
   | "passkeyRequired"
   | "rateLimited"
+  /** The member signed in more than 15 minutes ago and did not verify their identity again. */
+  | "reauthenticationRequired"
   | "sessionRevoked"
   | "storageFailed"
   | "unauthenticated"

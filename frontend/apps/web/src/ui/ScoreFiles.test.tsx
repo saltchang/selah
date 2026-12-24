@@ -14,6 +14,7 @@ import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { webApp } from "./App";
 import type { ScoreFileActions } from "./ScoreFiles";
 import { refusedPasskeys } from "./testPasskeys";
+import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
@@ -88,6 +89,7 @@ const show = async (
       },
       totp: refusedTotp,
       passkeys: refusedPasskeys,
+      reauthentication: noReauthentication,
       membership: refusedMembership,
       identity: {
         setPassword: failing("unexpected"),

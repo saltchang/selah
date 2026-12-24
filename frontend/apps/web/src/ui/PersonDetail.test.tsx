@@ -16,6 +16,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { noLinks } from "./testLinks";
 import { refusedPasskeys } from "./testPasskeys";
+import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
@@ -86,6 +87,7 @@ const show = async (
       },
       totp: refusedTotp,
       passkeys: refusedPasskeys,
+      reauthentication: noReauthentication,
       membership: refusedMembership,
       identity: {
         setPassword: done,

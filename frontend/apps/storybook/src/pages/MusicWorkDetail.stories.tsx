@@ -15,6 +15,7 @@ import {
   page,
   succeeds,
   passkeys,
+  reauthentication,
   totp,
 } from "./page";
 
@@ -117,6 +118,7 @@ function WorkPage({ actions, isPanel }: WorkPageProps) {
       membership,
       totp,
       passkeys,
+      reauthentication,
       signOut: succeeds,
       SignInScreen: () => <></>,
       guest: false,

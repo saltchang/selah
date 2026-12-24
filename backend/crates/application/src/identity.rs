@@ -15,6 +15,7 @@ use crate::error::{AppError, PortFuture};
 pub mod membership;
 pub mod passkey;
 pub mod provider;
+mod reauthentication;
 mod sign_in_link;
 mod throttle;
 mod totp;
@@ -57,6 +58,16 @@ pub struct Credential {
     pub password_hash: Option<String>,
 }
 
+/// How a signed-in member can verify their identity again.
+pub struct VerificationMethods {
+    pub email: Email,
+    /// `None` when the member has no password, or must have MFA and only a passkey is one.
+    pub password_hash: Option<String>,
+    /// The member enabled TOTP, so the password needs a code.
+    pub needs_code: bool,
+    pub has_passkey: bool,
+}
+
 /// Each method that takes an event writes it to the activity log in the same transaction as its change.
 pub trait IdentityStore: Send + Sync {
     /// The administrator with this email. Creates the member when no member has the email, and fails with
@@ -94,8 +105,14 @@ pub trait IdentityStore: Send + Sync {
     /// Whether the session is revoked, so the device deletes its offline storage.
     fn session_revoked(&self, session: TokenHash) -> PortFuture<'_, bool>;
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
-    /// Stores an App authorization code of the member for the code challenge. Fails with `AppError::Unauthenticated`, and
-    /// stores nothing, when the member's `session` has ended.
+    fn verification_methods(&self, member: MemberId) -> PortFuture<'_, VerificationMethods>;
+    /// When the member last verified their identity in the session: at the sign-in or at a later re-authentication.
+    fn authenticated_at(&self, session: TokenHash) -> PortFuture<'_, Option<SystemTime>>;
+    /// Records that the member verified their identity in the session at the time of the event. Fails with
+    /// `AppError::Unauthenticated`, and changes nothing, when the member's `session` has ended.
+    fn reauthenticate(&self, member: MemberId, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
+    /// Stores an App authorization code of the member for the code challenge, with the authentication time of the
+    /// member's `session`. Fails with `AppError::Unauthenticated`, and stores nothing, when the session has ended.
     fn authorize_app(
         &self,
         code: TokenHash,
@@ -105,13 +122,26 @@ pub trait IdentityStore: Send + Sync {
         expires_at: SystemTime,
     ) -> PortFuture<'_, ()>;
     /// Removes the App authorization code. Starts an App session of its member, and writes a successful sign-in, when the
-    /// code expires after `now` and has the challenge. Resolves to whether the session started.
+    /// code expires after `now` and has the challenge. The session takes over the authentication time of the code.
+    /// Resolves to whether the session started.
     fn use_app_authorization(
         &self,
         code: TokenHash,
         challenge: CodeChallenge,
         session: TokenHash,
         now: SystemTime,
+    ) -> PortFuture<'_, bool>;
+    /// Removes the App authorization code. When the code belongs to the member, expires at a later time than the event
+    /// and has the challenge, the member's App `session` takes over the authentication time of the code, unless its own
+    /// is later. Resolves to whether it did. Fails with `AppError::Unauthenticated`, and changes nothing, when the
+    /// session has ended.
+    fn reauthenticate_app(
+        &self,
+        code: TokenHash,
+        challenge: CodeChallenge,
+        member: MemberId,
+        session: TokenHash,
+        event: AuditEvent,
     ) -> PortFuture<'_, bool>;
     /// Stores the browser's attempt and deletes every attempt that expired before `now`.
     fn start_provider_attempt(&self, browser: TokenHash, attempt: SignInAttempt, now: SystemTime)

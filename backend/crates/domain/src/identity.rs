@@ -17,6 +17,8 @@ pub const INVITATION_LIFETIME: Duration = Duration::from_hours(7 * 24);
 pub const SESSION_IDLE_TIMEOUT: Duration = Duration::from_hours(30 * 24);
 pub const SESSION_ABSOLUTE_TIMEOUT: Duration = Duration::from_hours(90 * 24);
 pub const APP_AUTHORIZATION_LIFETIME: Duration = Duration::from_mins(5);
+/// How long after a member verified their identity a session may do a sensitive operation.
+pub const RECENT_AUTHENTICATION: Duration = Duration::from_mins(15);
 
 const EMAIL_MAX_CHARS: usize = 254;
 const DISPLAY_NAME_MAX_CHARS: usize = 100;

@@ -23,6 +23,7 @@ import {
   saveMusicWork,
   savedVersions,
 } from "@selah/core/application/offline";
+import { reauthenticationPrompt } from "@selah/core/application/reauthentication";
 import {
   listVersions,
   uploadScoreFile,
@@ -51,7 +52,11 @@ import {
   scoreFileReader,
   scoreFileWriter,
 } from "./infrastructure/scoreFile";
-import { forgettingRevokedSession } from "./infrastructure/problem";
+import {
+  forgettingRevokedSession,
+  reauthenticating,
+} from "./infrastructure/problem";
+import { reauthenticationGateway } from "./infrastructure/reauthentication";
 import { passkeyGateway } from "./infrastructure/passkey";
 import { personGateway } from "./infrastructure/person";
 import { searchReader } from "./infrastructure/search";
@@ -80,7 +85,10 @@ if ((setupToken ?? signInLinkToken ?? invitationToken) !== null)
 
 const origin = window.location.origin;
 const storage = indexedDbStorage();
+const prompt = reauthenticationPrompt();
 const apiFetch = forgettingRevokedSession(fetch, storage.clear);
+const sensitiveFetch = reauthenticating(apiFetch, prompt.ask);
+const reauthentication = reauthenticationGateway(origin, sensitiveFetch);
 const gateway = identityGateway(origin, apiFetch);
 const reader = musicWorkReader(origin, apiFetch);
 const writer = musicWorkWriter(origin, apiFetch);
@@ -124,10 +132,18 @@ const app = await webApp({
       versions: savedVersions(storage),
     },
   },
-  totp: totpGateway(origin, apiFetch),
-  passkeys: passkeyGateway(origin, apiFetch),
+  totp: {
+    ...totpGateway(origin, sensitiveFetch),
+    ensureRecent: reauthentication.ensureRecent,
+  },
+  passkeys: passkeyGateway(origin, sensitiveFetch),
+  reauthentication: { prompt, gateway: reauthentication },
   membership: {
-    members: memberGateway(origin, () => Promise.resolve(origin), apiFetch),
+    members: memberGateway(
+      origin,
+      () => Promise.resolve(origin),
+      sensitiveFetch,
+    ),
     copy: copyText,
     invitationToken,
   },
@@ -143,7 +159,10 @@ const app = await webApp({
     signInWithPasskey: signInWithPasskey(gateway),
   },
   setupToken,
-  authorizeApp: appLinkFor(authorizeApp(gateway)),
+  authorizeApp: appLinkFor(
+    authorizeApp(gateway),
+    reauthentication.ensureRecent,
+  ),
   signInLinkToken,
   offer,
 });

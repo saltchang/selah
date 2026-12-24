@@ -45,10 +45,15 @@ const messages = {
   },
 };
 
+/** The code in the form without the spaces and hyphens that group it. */
+export const codeOf = (form: Readonly<FormData>): string =>
+  textOf(form, "code").replaceAll(/[\s-]/gu, "");
+
 // As the server does, so the kind of a code does not depend on the field that the member entered it in.
 const isTotpCode = (code: string): boolean => /^\d{6}$/u.test(code);
 
-function CodeField({ isRecovery }: { readonly isRecovery: boolean }) {
+/** The field for a TOTP code, or for a recovery code in its place. */
+export function CodeField({ isRecovery }: { readonly isRecovery: boolean }) {
   const { _ } = useLingui();
   return isRecovery ? (
     <TextField
@@ -72,6 +77,28 @@ function CodeField({ isRecovery }: { readonly isRecovery: boolean }) {
       isMono
       isRequired
     />
+  );
+}
+
+/** Switches `CodeField` between a TOTP code and a recovery code. */
+export function CodeKindButton({
+  isRecovery,
+  isDisabled,
+  onChange,
+}: {
+  readonly isRecovery: boolean;
+  readonly isDisabled: boolean;
+  readonly onChange: (isRecovery: boolean) => void;
+}) {
+  const { _ } = useLingui();
+  return (
+    <Button
+      variant="ghost"
+      isDisabled={isDisabled}
+      onPress={() => onChange(!isRecovery)}
+    >
+      {_(isRecovery ? messages.useTotpCode : messages.useRecoveryCode)}
+    </Button>
   );
 }
 
@@ -101,7 +128,7 @@ export function CodeForm<T>({
       _previous: Message | null,
       form: Readonly<FormData>,
     ): Promise<Message | null> => {
-      const code = textOf(form, "code").replaceAll(/[\s-]/gu, "");
+      const code = codeOf(form);
       const result = await verify(code);
       if (result.ok) {
         onVerified(result.value, !isTotpCode(code));
@@ -132,13 +159,11 @@ export function CodeForm<T>({
         </Button>
         {children}
         {acceptsRecoveryCode && (
-          <Button
-            variant="ghost"
+          <CodeKindButton
+            isRecovery={isRecovery}
             isDisabled={pending}
-            onPress={() => setIsRecovery(!isRecovery)}
-          >
-            {_(isRecovery ? messages.useTotpCode : messages.useRecoveryCode)}
-          </Button>
+            onChange={setIsRecovery}
+          />
         )}
       </div>
     </Form>

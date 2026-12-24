@@ -25,6 +25,7 @@ const totp = {
         uri: `otpauth://totp/selah:member%40example.org?secret=${secret}&issuer=selah`,
       },
     }),
+  ensureRecent: succeeds,
   activate: newCodes,
   deactivate: succeeds,
   regenerateRecoveryCodes: newCodes,

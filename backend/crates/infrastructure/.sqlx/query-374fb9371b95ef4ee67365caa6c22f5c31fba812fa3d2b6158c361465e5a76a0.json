@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO app_authorization (code_hash, member_id, code_challenge, expires_at, authenticated_at)\n         SELECT $1, $2, $3, $4, COALESCE(authenticated_at, created_at) FROM session WHERE token_hash = $5",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid",
+        "Bytea",
+        "Timestamptz",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "374fb9371b95ef4ee67365caa6c22f5c31fba812fa3d2b6158c361465e5a76a0"
+}

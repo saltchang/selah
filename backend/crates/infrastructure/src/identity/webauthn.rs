@@ -1,5 +1,7 @@
 use application::error::AppError;
 use application::identity::passkey::{PasskeyChallenge, PasskeyClaim, PasskeyCredential, PasskeyVerifier};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use domain::identity::Email;
 use domain::shared::MemberId;
 use serde::Serialize;
@@ -72,10 +74,16 @@ impl PasskeyVerifier for WebauthnVerifier {
         }))
     }
 
-    fn start_sign_in(&self) -> Result<PasskeyChallenge, AppError> {
+    fn start_sign_in(&self, allowed: &[Vec<u8>]) -> Result<PasskeyChallenge, AppError> {
         let (challenge, state) = self.webauthn.start_discoverable_authentication().map_err(unexpected)?;
+        let mut options = serde_json::to_value(challenge.public_key).map_err(unexpected)?;
+        // The state holds no list of passkeys, so the caller checks which passkey answered.
+        options["allowCredentials"] = allowed
+            .iter()
+            .map(|id| json!({ "type": "public-key", "id": URL_SAFE_NO_PAD.encode(id) }))
+            .collect();
         Ok(PasskeyChallenge {
-            options: to_json(&challenge.public_key)?,
+            options: options.to_string(),
             state: to_json(&state)?,
         })
     }

@@ -20,6 +20,7 @@ import { refusedPasskeys } from "./testPasskeys";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
+import { noReauthentication } from "./testReauthentication";
 import { refusedTotp } from "./testTotp";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
@@ -112,6 +113,7 @@ const show = async (changes: Changes = {}, search = "") => {
       totp: refusedTotp,
       passkeys: refusedPasskeys,
       membership: refusedMembership,
+      reauthentication: noReauthentication,
       identity: {
         setPassword: done,
         signIn: () => ok("signedIn" as const),

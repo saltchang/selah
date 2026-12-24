@@ -18,6 +18,7 @@ pub(super) struct Session {
     pub(super) client: Client,
     created_at: SystemTime,
     used_at: SystemTime,
+    pub(super) authenticated_at: SystemTime,
     pub(super) revoked: bool,
 }
 
@@ -28,6 +29,7 @@ impl Session {
             client,
             created_at: event.occurred_at,
             used_at: event.occurred_at,
+            authenticated_at: event.occurred_at,
             revoked: false,
         }
     }
@@ -40,6 +42,13 @@ pub(super) struct StoredTotp {
     pub(super) recovery_codes: Vec<TokenHash>,
 }
 
+struct AppAuthorization {
+    member: MemberId,
+    challenge: CodeChallenge,
+    expires_at: SystemTime,
+    authenticated_at: SystemTime,
+}
+
 #[derive(Default)]
 pub(crate) struct State {
     pub(super) members: Vec<(Email, Option<String>)>,
@@ -47,7 +56,7 @@ pub(crate) struct State {
     pub(super) sessions: HashMap<TokenHash, Session>,
     pub(super) attempts: HashMap<TokenHash, SignInAttempt>,
     pub(super) identities: HashMap<(Provider, String), MemberId>,
-    app_authorizations: HashMap<TokenHash, (MemberId, CodeChallenge, SystemTime)>,
+    app_authorizations: HashMap<TokenHash, AppAuthorization>,
     pub(super) totps: HashMap<MemberId, StoredTotp>,
     pub(super) passkeys: Vec<(StoredPasskey, Passkey)>,
     pub(super) passkey_attempts: HashMap<TokenHash, PasskeyAttempt>,
@@ -63,6 +72,22 @@ pub(crate) struct State {
 }
 
 impl State {
+    fn use_app_authorization(
+        &mut self,
+        code: TokenHash,
+        challenge: CodeChallenge,
+        now: SystemTime,
+    ) -> Option<AppAuthorization> {
+        let code = self.app_authorizations.remove(&code)?;
+        (code.challenge == challenge && code.expires_at > now).then_some(code)
+    }
+
+    /// Records that the member verified their identity in the session.
+    pub(super) fn reauthenticate(&mut self, session: TokenHash, event: AuditEvent) {
+        self.sessions.get_mut(&session).unwrap().authenticated_at = event.occurred_at;
+        self.events.push((event.member, event.action));
+    }
+
     pub(super) fn requires_mfa(&self) -> bool {
         self.mfa == Some(MfaPolicy::Required)
     }
@@ -158,7 +183,7 @@ impl IdentityStore for InMemory {
         self.respond(move |state| {
             state.members[index_of(member)].1 = None;
             state.sessions.retain(|_, session| session.member != member);
-            state.app_authorizations.retain(|_, (owner, _, _)| *owner != member);
+            state.app_authorizations.retain(|_, code| code.member != member);
             state.links.retain(|_, (owner, _, _)| *owner != member);
             state.identities.retain(|_, owner| *owner != member);
             state.passkeys.retain(|(passkey, _)| passkey.member != member);
@@ -253,6 +278,49 @@ impl IdentityStore for InMemory {
         })
     }
 
+    fn verification_methods(&self, member: MemberId) -> PortFuture<'_, VerificationMethods> {
+        self.respond(move |state| {
+            let (email, password_hash) = state.members[index_of(member)].clone();
+            let needs_code = state.totps.get(&member).is_some_and(|totp| totp.enabled);
+            let has_passkey = state.passkeys.iter().any(|(passkey, _)| passkey.member == member);
+            let only_passkey = state.requires_mfa() && has_passkey && !needs_code;
+            VerificationMethods {
+                email,
+                password_hash: password_hash.filter(|_| !only_passkey),
+                needs_code,
+                has_passkey,
+            }
+        })
+    }
+
+    fn authenticated_at(&self, session: TokenHash) -> PortFuture<'_, Option<SystemTime>> {
+        self.respond(move |state| state.sessions.get(&session).map(|session| session.authenticated_at))
+    }
+
+    fn reauthenticate(&self, _: MemberId, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()> {
+        self.respond_as(session, move |state| state.reauthenticate(session, event))
+    }
+
+    fn reauthenticate_app(
+        &self,
+        code: TokenHash,
+        challenge: CodeChallenge,
+        member: MemberId,
+        session: TokenHash,
+        event: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        self.respond_as(session, move |state| {
+            let code = state.use_app_authorization(code, challenge, event.occurred_at);
+            let Some(code) = code.filter(|code| code.member == member) else {
+                return false;
+            };
+            let app = state.sessions.get_mut(&session).unwrap();
+            app.authenticated_at = app.authenticated_at.max(code.authenticated_at);
+            state.events.push((event.member, event.action));
+            true
+        })
+    }
+
     fn authorize_app(
         &self,
         code: TokenHash,
@@ -262,7 +330,13 @@ impl IdentityStore for InMemory {
         expires_at: SystemTime,
     ) -> PortFuture<'_, ()> {
         self.respond_as(session, move |state| {
-            state.app_authorizations.insert(code, (member, challenge, expires_at));
+            let authorization = AppAuthorization {
+                member,
+                challenge,
+                expires_at,
+                authenticated_at: state.sessions[&session].authenticated_at,
+            };
+            state.app_authorizations.insert(code, authorization);
         })
     }
 
@@ -274,13 +348,16 @@ impl IdentityStore for InMemory {
         now: SystemTime,
     ) -> PortFuture<'_, bool> {
         self.respond(move |state| {
-            let stored = state.app_authorizations.remove(&code);
-            let right = stored.filter(|(_, expected, expires_at)| *expected == challenge && *expires_at > now);
-            let Some((member, _, _)) = right else { return false };
+            let Some(code) = state.use_app_authorization(code, challenge, now) else {
+                return false;
+            };
+            let member = code.member;
             let signed_in = event(Some(member), AuditAction::SignInSucceeded, now);
-            state
-                .sessions
-                .insert(session, Session::new(member, Client::App, signed_in));
+            let app = Session {
+                authenticated_at: code.authenticated_at,
+                ..Session::new(member, Client::App, signed_in)
+            };
+            state.sessions.insert(session, app);
             state.events.push((signed_in.member, signed_in.action));
             true
         })
@@ -354,7 +431,7 @@ fn challenge_of(verifier: &CodeVerifier) -> CodeChallenge {
     CodeChallenge(challenge)
 }
 
-fn verifier(letter: &str) -> CodeVerifier {
+pub(super) fn verifier(letter: &str) -> CodeVerifier {
     CodeVerifier::parse(letter.repeat(43)).unwrap()
 }
 
@@ -399,7 +476,7 @@ pub(super) fn right() -> Password {
     password("correct horse battery")
 }
 
-fn wrong() -> Password {
+pub(super) fn wrong() -> Password {
     password("incorrect horse battery")
 }
 

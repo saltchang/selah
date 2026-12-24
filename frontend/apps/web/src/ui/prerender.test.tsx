@@ -6,6 +6,7 @@ import { hydrate } from "./hydrate";
 import { renderSignInPage } from "./prerender";
 import { webApp } from "./App";
 import { refusedPasskeys } from "./testPasskeys";
+import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
@@ -51,6 +52,7 @@ const client = (offer: SignInPage) =>
     },
     totp: refusedTotp,
     passkeys: refusedPasskeys,
+    reauthentication: noReauthentication,
     membership: refusedMembership,
     identity: {
       setPassword: failing,

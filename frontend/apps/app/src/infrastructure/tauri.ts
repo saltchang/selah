@@ -80,6 +80,7 @@ export const appConnection = ({ invoke: call, listen: on }: Tauri = tauri) => ({
   setServer: (url: string) => succeeds(call("set_server", { url })),
   signedIn: () => call<boolean>("signed_in"),
   signIn: () => succeeds(call("sign_in")),
+  reauthenticate: () => succeeds(call("reauthenticate")),
   on,
 });
 
