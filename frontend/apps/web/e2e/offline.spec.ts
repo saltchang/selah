@@ -223,15 +223,15 @@ test("keeps the side panel open when the connection returns after the member had
   await savedOnDevice(page).getByRole("link", { name: title }).click();
   const panel = page.getByRole("dialog", { name: title });
   await expect(panel.getByText("背景說明需要連線。")).toBeVisible();
-  const scrolled = await page.evaluate(() => scrollY);
   await page.context().setOffline(false);
 
   await expect(
     panel.getByRole("button", { name: "編輯", exact: true }),
   ).toBeEnabled();
-  // A scroll of the page now would close the panel once it has finished opening.
+  // A scroll back to where the member was would close the panel once it has finished opening. The offline notices above
+  // the list go away, so the browser itself moves the page a little.
   await page.waitForTimeout(500);
-  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);
   await expect(panel).toBeVisible();
 });
 

@@ -8,7 +8,7 @@ import {
 import { readFileSync } from "node:fs";
 import { expectAccessible } from "./a11y";
 import { runSql, setPassword, setupLink, signIn } from "./admin";
-import { choose, createWork, scorePdf } from "./fields";
+import { choose, createVersion, createWork, scorePdf } from "./fields";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -39,15 +39,6 @@ const deleteRecord = async (page: Page) => {
   await expectAccessible(page);
   await question.getByRole("button", { name: "刪除" }).click();
   await expect(question).toHaveCount(0);
-};
-
-const createVersion = async (page: Page, work: string, data: object = {}) => {
-  const created = await page.request.post(
-    `${api}/music-works/${work}/versions`,
-    { data },
-  );
-  expect(created.status()).toBe(201);
-  return ((await created.json()) as { readonly id: string }).id;
 };
 
 /** Uploads a PDF score file to the version. Resolves to the path that downloads it. */

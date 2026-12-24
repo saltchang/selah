@@ -14,7 +14,13 @@ import {
   signIn,
   signOut,
 } from "./admin";
-import { createWork, createWorkWithScore, onlyVersion, workOf } from "./fields";
+import {
+  createVersion,
+  createWork,
+  createWorkWithScore,
+  onlyVersion,
+  workOf,
+} from "./fields";
 
 type WithPage = Readonly<{ page: Page }>;
 type WithBrowser = WithPage &
@@ -47,8 +53,9 @@ const box = (page: Page) => page.getByRole("searchbox", { name: "搜尋曲庫" }
 const createVersions = async (page: Page, titled: readonly string[]) => {
   const created = [];
   for (const title of titled) {
-    const { id } = await onlyVersion(page, await createWork(page, title));
-    created.push({ title, id });
+    const work = await createWork(page, title);
+    const { id } = await onlyVersion(page, work);
+    created.push({ title, work, id });
   }
   return created;
 };
@@ -142,7 +149,9 @@ test("keeps the last 20 versions, drops a deleted one, and shows an administrato
   expect(await listed.text()).not.toContain(`E2E recent ${stamp}`);
   await context.close();
 
-  const last = versions.at(-1)?.id ?? "";
+  const { id: last = "", work = "" } = versions.at(-1) ?? {};
+  // The server refuses to delete the only version of a work.
+  await createVersion(page, work);
   const found = await page.request.get(`/api/v1/versions/${last}`);
   const deleted = await page.request.delete(`/api/v1/versions/${last}`, {
     headers: { "If-Match": found.headers()["etag"] ?? "" },
