@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { AppSignIn } from "web/ui/AppSignIn";
+import AppSignIn from "web/ui/AppSignIn";
 import { nothing, page } from "./page";
 
 const meta = {

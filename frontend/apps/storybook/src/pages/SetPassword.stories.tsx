@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { SetPassword } from "web/ui/SetPassword";
+import SetPassword from "web/ui/SetPassword";
 import { nothing, page, succeeds } from "./page";
 
 const meta = {

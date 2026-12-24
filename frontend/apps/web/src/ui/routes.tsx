@@ -34,17 +34,14 @@ import {
 } from "react";
 import { RouterProvider as DesignSystemRouter } from "react-aria-components";
 import * as v from "valibot";
-import { AppSignIn, type AuthorizeAppAction } from "./AppSignIn";
+import type { AuthorizeAppAction } from "./AppSignIn";
 import { focusHeading } from "./focusHeading";
 import { MemberActions } from "./MemberActions";
 import type { Message } from "./errors";
 import type { CopyText } from "./Invitations";
 import type { LibraryActions } from "./MusicWorkList";
-import {
-  ReauthenticationDialog,
-  type ReauthenticationStepProps,
-} from "./Reauthentication";
-import { SetPassword, type SetPasswordAction } from "./SetPassword";
+import type { ReauthenticationStepProps } from "./Reauthentication";
+import type { SetPasswordAction } from "./SetPassword";
 import { useRole, type CurrentRole } from "./queries";
 import type { PanelState, RecordLink } from "./recordLink";
 import {
@@ -67,7 +64,7 @@ import {
   type SignInOffer,
   type SignInWithPasskeyAction,
 } from "./SignIn";
-import { SignInWithLink, type SignInWithLinkAction } from "./SignInWithLink";
+import type { SignInWithLinkAction } from "./SignInWithLink";
 import { SignOut, type SignOutAction } from "./SignOut";
 import type { FinishSignInAction } from "./TotpStep";
 import { useOnline } from "./useOnline";
@@ -392,12 +389,15 @@ function Reauthenticate() {
     prompt.isOpen,
   );
   return isOpen ? (
-    <ReauthenticationDialog onCancel={() => prompt.settle(false)}>
-      <Step
-        onVerified={() => prompt.settle(true)}
-        onSignedOut={() => showSignIn(null)}
-      />
-    </ReauthenticationDialog>
+    // Keeps the page in view while the code of the dialog loads.
+    <Suspense>
+      <ReauthenticationDialog onCancel={() => prompt.settle(false)}>
+        <Step
+          onVerified={() => prompt.settle(true)}
+          onSignedOut={() => showSignIn(null)}
+        />
+      </ReauthenticationDialog>
+    </Suspense>
   ) : null;
 }
 
@@ -463,6 +463,12 @@ const SetUpMfa = lazy(() => import("./SetUpMfa"));
 const TotpStep = lazy(() => import("./TotpStep"));
 const AdminMembers = lazy(() => import("./AdminMembers"));
 const AcceptInvitation = lazy(() => import("./AcceptInvitation"));
+const AppSignIn = lazy(() => import("./AppSignIn"));
+const SetPassword = lazy(() => import("./SetPassword"));
+const SignInWithLink = lazy(() => import("./SignInWithLink"));
+const ReauthenticationDialog = lazy(async () => ({
+  default: (await import("./Reauthentication")).ReauthenticationDialog,
+}));
 const MusicWorkDetail = lazy(() => import("./MusicWorkDetail"));
 const NewMusicWork = lazy(() => import("./NewMusicWork"));
 const VersionDetail = lazy(() => import("./VersionDetail"));

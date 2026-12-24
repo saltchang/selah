@@ -2,6 +2,7 @@
   display: inline-flex;
   gap: var(--spacing);
   align-items: center;
+  max-width: 100%;
   padding-inline: var(--spacing);
   border: var(--border-width-thin) solid var(--color-line);
   border-radius: var(--radius-full);

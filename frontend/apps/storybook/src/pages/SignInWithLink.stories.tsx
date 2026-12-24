@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { SignInWithLink } from "web/ui/SignInWithLink";
+import SignInWithLink from "web/ui/SignInWithLink";
 import { nothing, page } from "./page";
 
 const meta = {

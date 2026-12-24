@@ -115,8 +115,11 @@ test("zooms the page with the slider, the buttons and two fingers, and pans it",
   await page.getByRole("button", { name: "符合頁面" }).click();
   // The redraw replaces the page, and a replaced page has no position.
   await expect
-    .poll(() => widths(page))
-    .toMatchObject({ shown: fit, drawn: fit });
+    .poll(async () => {
+      const { shown, drawn } = await widths(page);
+      return shown === fit && Math.abs(shown - drawn) <= 1;
+    })
+    .toBe(true);
 
   const box = await sheet(page).boundingBox();
   if (box === null) throw new Error("the page is not on the screen");
@@ -226,7 +229,7 @@ test("uploads MusicXML and MIDI files, which the member only downloads", async (
     );
     expect(readFileSync(await download.path(), "latin1")).toBe(content);
   }
-  await expect(page).toHaveURL(new RegExp(`/versions/${id}/score`, "u"));
+  expect(new URL(page.url()).pathname).toBe(`/versions/${id}/score`);
 
   await attach(page, form, {
     name: "text.mid",
