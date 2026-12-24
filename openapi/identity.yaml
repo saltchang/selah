@@ -126,7 +126,7 @@ paths:
       tags: [identity]
       summary: Read the signed-in member
       description: >-
-        Returns the role of the member and whether this deployment requires MFA. A client hides the operations that the role does not allow; the server checks
+        Returns the ID and the role of the member and whether this deployment requires MFA. A client hides the operations that the role does not allow; the server checks
         the role of each request again.
       responses:
         "200":
@@ -746,8 +746,11 @@ components:
     CurrentMember:
       type: object
       additionalProperties: false
-      required: [role, mfa_required]
+      required: [id, role, mfa_required]
       properties:
+        id:
+          type: string
+          format: uuid
         role:
           $ref: member.yaml#/components/schemas/Role
         mfa_required:

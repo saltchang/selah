@@ -34,22 +34,6 @@ impl PgIdentityStore {
         })
     }
 
-    async fn insert_secret(&self, member: MemberId, sealed: Vec<u8>) -> Result<Option<Email>, sqlx::Error> {
-        let email = sqlx::query_scalar!(
-            r#"INSERT INTO totp (member_id, sealed_secret) VALUES ($1, $2)
-               ON CONFLICT (member_id) DO UPDATE SET sealed_secret = EXCLUDED.sealed_secret
-                   WHERE totp.enabled_at IS NULL
-               RETURNING (SELECT email FROM member WHERE id = $1) AS "email!""#,
-            member.as_uuid(),
-            sealed,
-        )
-        .fetch_optional(&self.pool)
-        .await?;
-        email
-            .map(|email| Email::parse(&email).map_err(|error| sqlx::Error::Decode(format!("{error:?}").into())))
-            .transpose()
-    }
-
     async fn find_secret(&self, member: MemberId, enabled: bool) -> Result<Option<Vec<u8>>, sqlx::Error> {
         sqlx::query_scalar!(
             "SELECT sealed_secret FROM totp WHERE member_id = $1 AND (enabled_at IS NOT NULL) = $2",
@@ -60,40 +44,11 @@ impl PgIdentityStore {
         .await
     }
 
-    async fn enable_secret(
-        &self,
-        member: MemberId,
-        sealed: Vec<u8>,
-        time_step: i64,
-        recovery_codes: Vec<TokenHash>,
-        event: AuditEvent,
-    ) -> Result<bool, sqlx::Error> {
-        let mut transaction = self.pool.begin().await?;
-        let enabled = sqlx::query!(
-            "UPDATE totp SET enabled_at = $2, last_time_step = $3
-             WHERE member_id = $1 AND enabled_at IS NULL AND sealed_secret = $4",
-            member.as_uuid(),
-            OffsetDateTime::from(event.occurred_at),
-            time_step,
-            sealed,
-        )
-        .execute(&mut *transaction)
-        .await?;
-        if enabled.rows_affected() == 0 {
-            return Ok(false);
-        }
-        insert_recovery_codes(&mut transaction, member, recovery_codes).await?;
-        audit::insert(&mut *transaction, event, None).await?;
-        transaction.commit().await?;
-        Ok(true)
-    }
-
     async fn delete_totp(&self, member: MemberId, proof: Proof, event: AuditEvent) -> Result<Disabling, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
         if !use_proof(&mut transaction, member, proof).await? {
             return Ok(Disabling::Refused);
         }
-        lock_member(&mut transaction, member).await?;
         remove_totp(&mut transaction, member).await?;
         if self.lacks_mfa(&mut transaction, member).await? {
             return Ok(Disabling::LastMfa);
@@ -179,16 +134,58 @@ impl PgIdentityStore {
     }
 }
 
-/// Uses the proof up. The lock of the `totp` row makes a second request of the member wait, and then find nothing when it
-/// has the same proof. Each transaction locks `totp`, then `recovery_code`, then `member`, then `passkey` or
-/// `pending_sign_in`; another order can deadlock.
-async fn use_proof(transaction: &mut PgTransaction<'_>, member: MemberId, proof: Proof) -> Result<bool, sqlx::Error> {
-    sqlx::query!(
-        "SELECT member_id FROM totp WHERE member_id = $1 FOR UPDATE",
-        member.as_uuid()
+async fn insert_secret(
+    mut transaction: PgTransaction<'_>,
+    member: MemberId,
+    sealed: Vec<u8>,
+) -> Result<Option<Email>, sqlx::Error> {
+    let email = sqlx::query_scalar!(
+        r#"INSERT INTO totp (member_id, sealed_secret) VALUES ($1, $2)
+           ON CONFLICT (member_id) DO UPDATE SET sealed_secret = EXCLUDED.sealed_secret
+               WHERE totp.enabled_at IS NULL
+           RETURNING (SELECT email FROM member WHERE id = $1) AS "email!""#,
+        member.as_uuid(),
+        sealed,
     )
-    .fetch_optional(&mut **transaction)
+    .fetch_optional(&mut *transaction)
     .await?;
+    transaction.commit().await?;
+    email
+        .map(|email| Email::parse(&email).map_err(|error| sqlx::Error::Decode(format!("{error:?}").into())))
+        .transpose()
+}
+
+async fn enable_secret(
+    mut transaction: PgTransaction<'_>,
+    member: MemberId,
+    sealed: Vec<u8>,
+    time_step: i64,
+    recovery_codes: Vec<TokenHash>,
+    event: AuditEvent,
+) -> Result<bool, sqlx::Error> {
+    let enabled = sqlx::query!(
+        "UPDATE totp SET enabled_at = $2, last_time_step = $3
+         WHERE member_id = $1 AND enabled_at IS NULL AND sealed_secret = $4",
+        member.as_uuid(),
+        OffsetDateTime::from(event.occurred_at),
+        time_step,
+        sealed,
+    )
+    .execute(&mut *transaction)
+    .await?;
+    if enabled.rows_affected() == 0 {
+        return Ok(false);
+    }
+    insert_recovery_codes(&mut transaction, member, recovery_codes).await?;
+    audit::insert(&mut *transaction, event, None).await?;
+    transaction.commit().await?;
+    Ok(true)
+}
+
+/// Uses the proof up. The lock of the member makes a second request of the member wait, and then find nothing when it has
+/// the same proof.
+async fn use_proof(transaction: &mut PgTransaction<'_>, member: MemberId, proof: Proof) -> Result<bool, sqlx::Error> {
+    lock_member(transaction, member).await?;
     let used = match proof {
         Proof::TimeStep(time_step) => {
             sqlx::query!(
@@ -249,8 +246,11 @@ impl TotpStore for PgIdentityStore {
         Box::pin(async move { port(self.totp_status(member).await) })
     }
 
-    fn enrol(&self, member: MemberId, sealed: Vec<u8>) -> PortFuture<'_, Option<Email>> {
-        Box::pin(async move { port(self.insert_secret(member, sealed).await) })
+    fn enrol(&self, member: MemberId, session: TokenHash, sealed: Vec<u8>) -> PortFuture<'_, Option<Email>> {
+        Box::pin(async move {
+            let transaction = self.begin_as(member, session).await?;
+            port(insert_secret(transaction, member, sealed).await)
+        })
     }
 
     fn sealed_secret(&self, member: MemberId, enabled: bool) -> PortFuture<'_, Option<Vec<u8>>> {
@@ -260,16 +260,15 @@ impl TotpStore for PgIdentityStore {
     fn enable(
         &self,
         member: MemberId,
+        session: TokenHash,
         sealed: Vec<u8>,
         time_step: i64,
         recovery_codes: Vec<TokenHash>,
         event: AuditEvent,
     ) -> PortFuture<'_, bool> {
         Box::pin(async move {
-            port(
-                self.enable_secret(member, sealed, time_step, recovery_codes, event)
-                    .await,
-            )
+            let transaction = self.begin_as(member, session).await?;
+            port(enable_secret(transaction, member, sealed, time_step, recovery_codes, event).await)
         })
     }
 

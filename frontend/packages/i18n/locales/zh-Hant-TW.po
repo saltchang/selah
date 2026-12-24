@@ -120,6 +120,10 @@ msgid "admin.invite.title"
 msgstr "寄送邀請"
 
 #. js-lingui-explicit-id
+msgid "admin.members.actions"
+msgstr "操作"
+
+#. js-lingui-explicit-id
 msgid "admin.members.empty"
 msgstr "還沒有成員。"
 
@@ -138,6 +142,26 @@ msgstr "這個部署沒有要求 MFA，所以管理者與編輯者只用密碼�
 #. js-lingui-explicit-id
 msgid "admin.members.noName"
 msgstr "還沒有姓名"
+
+#. js-lingui-explicit-id
+msgid "admin.members.resetMfa"
+msgstr "重設 MFA"
+
+#. js-lingui-explicit-id
+msgid "admin.members.resetMfa.body"
+msgstr "請先確認是這位成員本人提出要求。selah 會移除這位成員的 TOTP、復原碼與 passkey，並登出這位成員的所有裝置。這位成員以其他方法登入後，重新設定 MFA。"
+
+#. js-lingui-explicit-id
+msgid "admin.members.resetMfa.done"
+msgstr "「{name}」的 MFA 已重設。"
+
+#. js-lingui-explicit-id
+msgid "admin.members.resetMfa.running"
+msgstr "正在重設「{name}」的 MFA…"
+
+#. js-lingui-explicit-id
+msgid "admin.members.resetMfa.title"
+msgstr "重設「{name}」的 MFA？"
 
 #. js-lingui-explicit-id
 msgid "admin.members.role"

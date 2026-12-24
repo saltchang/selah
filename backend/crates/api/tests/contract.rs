@@ -1118,6 +1118,12 @@ impl Checker {
         let (status, body, _) = self.write(Works::Count(0), ("POST", &template, &path), &[], "").await;
         (status, body)
     }
+
+    async fn reset_mfa(&mut self, member: &str) -> u16 {
+        let template = "/api/v1/members/{id}/mfa-reset";
+        let path = format!("/api/v1/members/{member}/mfa-reset");
+        self.write(Works::Count(0), ("POST", template, &path), &[], "").await.0
+    }
 }
 
 /// Calls the operations of members and invitations as an administrator, with each status that only they return.
@@ -1249,6 +1255,17 @@ async fn hides_invitations_from_a_viewer(checker: &mut Checker) {
     checker.members.viewer.store(false, Ordering::Relaxed);
 }
 
+/// Calls `resetMemberMfa` for another member, for the administrator's own account, for unknown members and as a viewer.
+async fn resets_the_mfa_of_a_member(checker: &mut Checker) {
+    let [own, other, unknown] = [1, 2, 9].map(|id| Uuid::from_u128(id).to_string());
+    for (id, expected) in [(other.as_str(), 204), (&own, 403), (&unknown, 404), ("not-a-uuid", 404)] {
+        assert_eq!(checker.reset_mfa(id).await, expected, "{id}");
+    }
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    assert_eq!(checker.reset_mfa(&other).await, 403);
+    checker.members.viewer.store(false, Ordering::Relaxed);
+}
+
 /// Calls `updateMusicWork` with each detail set, cleared and invalid, and as a viewer.
 async fn changes_the_details_of_a_music_work(checker: &mut Checker, update: (&str, &str, &str)) {
     let headers = [("content-type", "application/merge-patch+json"), ("if-match", "\"1\"")];
@@ -1291,12 +1308,18 @@ async fn changes_the_details_of_a_music_work(checker: &mut Checker, update: (&st
     let me = "/api/v1/me";
     assert_eq!(
         checker.get(Works::Count(0), me, me).await,
-        (200, json!({ "role": "viewer", "mfa_required": true }))
+        (
+            200,
+            json!({ "id": Uuid::from_u128(1), "role": "viewer", "mfa_required": true })
+        )
     );
     checker.members.viewer.store(false, Ordering::Relaxed);
     assert_eq!(
         checker.get(Works::Count(0), me, me).await,
-        (200, json!({ "role": "administrator", "mfa_required": true }))
+        (
+            200,
+            json!({ "id": Uuid::from_u128(1), "role": "administrator", "mfa_required": true })
+        )
     );
 }
 
@@ -2060,6 +2083,7 @@ async fn every_operation_conforms_to_the_contract() {
     accepts_an_invitation(&mut checker).await;
     revokes_an_invitation(&mut checker).await;
     hides_invitations_from_a_viewer(&mut checker).await;
+    resets_the_mfa_of_a_member(&mut checker).await;
     lists_versions(&mut checker).await;
     reads_and_changes_a_version(&mut checker).await;
     let content = uploads_a_score_file(&mut checker).await;

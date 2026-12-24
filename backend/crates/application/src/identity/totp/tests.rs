@@ -40,8 +40,8 @@ impl TotpStore for InMemory {
         })
     }
 
-    fn enrol(&self, member: MemberId, sealed: Vec<u8>) -> PortFuture<'_, Option<Email>> {
-        self.respond(move |state| {
+    fn enrol(&self, member: MemberId, session: TokenHash, sealed: Vec<u8>) -> PortFuture<'_, Option<Email>> {
+        self.respond_as(session, move |state| {
             if state.totps.get(&member).is_some_and(|totp| totp.enabled) {
                 return None;
             }
@@ -66,12 +66,13 @@ impl TotpStore for InMemory {
     fn enable(
         &self,
         member: MemberId,
+        session: TokenHash,
         sealed: Vec<u8>,
         time_step: i64,
         recovery_codes: Vec<TokenHash>,
         event: AuditEvent,
     ) -> PortFuture<'_, bool> {
-        self.respond(move |state| {
+        self.respond_as(session, move |state| {
             let races = state.link_races;
             let to_enable = |totp: &&mut StoredTotp| !totp.enabled && totp.sealed == sealed && !races;
             let Some(totp) = state.totps.get_mut(&member).filter(to_enable) else {
@@ -210,6 +211,10 @@ fn admin() -> MemberId {
     member_id(0)
 }
 
+fn own(ports: &InMemory) -> Token {
+    ports.own_session(admin())
+}
+
 fn totp() -> (Totp, Identity, Arc<InMemory>) {
     let (identity, ports) = with_admin();
     let totp = Totp::new(
@@ -225,8 +230,8 @@ fn totp() -> (Totp, Identity, Arc<InMemory>) {
 /// An administrator who enabled TOTP one time step ago, with the recovery codes.
 fn enabled() -> (Totp, Identity, Arc<InMemory>, Vec<RecoveryCode>) {
     let (totp, identity, ports) = totp();
-    block_on(totp.enrol(admin())).unwrap();
-    let codes = block_on(totp.activate(admin(), &shown(&ports))).unwrap();
+    block_on(totp.enrol(admin(), &own(&ports))).unwrap();
+    let codes = block_on(totp.activate(admin(), &own(&ports), &shown(&ports))).unwrap();
     ports.advance(TIME_STEP);
     ports.state.lock().unwrap().events.clear();
     (totp, identity, ports, codes)
@@ -253,12 +258,12 @@ const DISABLED: TotpStatus = TotpStatus {
 #[test]
 fn a_code_of_the_new_secret_enables_totp_with_10_recovery_codes() {
     let (totp, _, ports) = totp();
-    let enrolment = block_on(totp.enrol(admin())).unwrap();
+    let enrolment = block_on(totp.enrol(admin(), &own(&ports))).unwrap();
     assert_eq!(enrolment.secret, "SECRET");
     assert_eq!(enrolment.uri, "otpauth://totp/admin@example.org?secret=SECRET");
     assert_eq!(block_on(totp.status(admin())), Ok(DISABLED));
 
-    let codes = block_on(totp.activate(admin(), &shown(&ports))).unwrap();
+    let codes = block_on(totp.activate(admin(), &own(&ports), &shown(&ports))).unwrap();
     assert_eq!(codes.len(), 10);
     assert_eq!(block_on(totp.status(admin())), Ok(left(10)));
     assert_eq!(ports.events().last(), Some(&(Some(admin()), AuditAction::TotpEnabled)));
@@ -266,10 +271,13 @@ fn a_code_of_the_new_secret_enables_totp_with_10_recovery_codes() {
 
 #[test]
 fn a_wrong_code_does_not_enable_totp() {
-    let (totp, ..) = totp();
-    block_on(totp.enrol(admin())).unwrap();
+    let (totp, _, ports) = totp();
+    block_on(totp.enrol(admin(), &own(&ports))).unwrap();
     for code in [wrong(), parse("ab0c-d3ef-gh4j-km5n")] {
-        assert_eq!(block_on(totp.activate(admin(), &code)), Err(AppError::WrongCode));
+        assert_eq!(
+            block_on(totp.activate(admin(), &own(&ports), &code)),
+            Err(AppError::WrongCode)
+        );
     }
     assert_eq!(block_on(totp.status(admin())), Ok(DISABLED));
 }
@@ -278,18 +286,47 @@ fn a_wrong_code_does_not_enable_totp() {
 fn totp_needs_a_new_secret_before_it_is_enabled() {
     let (totp, _, ports) = totp();
     let code = shown(&ports);
-    assert_eq!(block_on(totp.activate(admin(), &code)), Err(AppError::NotFound));
-    block_on(totp.enrol(admin())).unwrap();
+    assert_eq!(
+        block_on(totp.activate(admin(), &own(&ports), &code)),
+        Err(AppError::NotFound)
+    );
+    block_on(totp.enrol(admin(), &own(&ports))).unwrap();
     ports.state.lock().unwrap().link_races = true;
-    assert_eq!(block_on(totp.activate(admin(), &code)), Err(AppError::NotFound));
+    assert_eq!(
+        block_on(totp.activate(admin(), &own(&ports), &code)),
+        Err(AppError::NotFound)
+    );
+}
+
+/// Issue #126: an administrator resets the member's MFA while the request runs.
+#[test]
+fn a_session_that_ended_sets_up_no_totp() {
+    let (totp, _, ports) = totp();
+    let session = own(&ports);
+    ports.state.lock().unwrap().sessions.clear();
+    assert_eq!(
+        block_on(totp.enrol(admin(), &session)).err(),
+        Some(AppError::Unauthenticated)
+    );
+
+    block_on(totp.enrol(admin(), &own(&ports))).unwrap();
+    ports.state.lock().unwrap().sessions.clear();
+    assert_eq!(
+        block_on(totp.activate(admin(), &session, &shown(&ports))),
+        Err(AppError::Unauthenticated)
+    );
+    assert_eq!(block_on(totp.status(admin())), Ok(DISABLED));
 }
 
 #[test]
 fn an_enabled_secret_is_not_replaced() {
     let (totp, _, ports, _) = enabled();
-    assert_eq!(block_on(totp.enrol(admin())).err(), Some(AppError::NotFound));
     assert_eq!(
-        block_on(totp.activate(admin(), &shown(&ports))),
+        block_on(totp.enrol(admin(), &own(&ports))).err(),
+        Some(AppError::NotFound)
+    );
+    assert_eq!(
+        block_on(totp.activate(admin(), &own(&ports), &shown(&ports))),
         Err(AppError::NotFound)
     );
 }
@@ -402,8 +439,8 @@ fn right_codes_do_not_count_toward_the_limit() {
     }
     block_on(totp.deactivate(admin(), &shown(&ports))).unwrap();
     for _ in 0..5 {
-        block_on(totp.enrol(admin())).unwrap();
-        block_on(totp.activate(admin(), &shown(&ports))).unwrap();
+        block_on(totp.enrol(admin(), &own(&ports))).unwrap();
+        block_on(totp.activate(admin(), &own(&ports), &shown(&ports))).unwrap();
         ports.advance(TIME_STEP);
         block_on(totp.deactivate(admin(), &shown(&ports))).unwrap();
     }
@@ -414,11 +451,14 @@ fn requests_without_a_secret_do_not_count_toward_the_limit() {
     let (totp, _, ports) = totp();
     let code = shown(&ports);
     for _ in 0..5 {
-        assert_eq!(block_on(totp.activate(admin(), &code)), Err(AppError::NotFound));
+        assert_eq!(
+            block_on(totp.activate(admin(), &own(&ports), &code)),
+            Err(AppError::NotFound)
+        );
         assert_eq!(block_on(totp.deactivate(admin(), &code)), Err(AppError::NotFound));
     }
-    block_on(totp.enrol(admin())).unwrap();
-    assert!(block_on(totp.activate(admin(), &shown(&ports))).is_ok());
+    block_on(totp.enrol(admin(), &own(&ports))).unwrap();
+    assert!(block_on(totp.activate(admin(), &own(&ports), &shown(&ports))).is_ok());
 }
 
 #[test]

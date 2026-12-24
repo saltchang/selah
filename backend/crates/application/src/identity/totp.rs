@@ -35,15 +35,18 @@ pub enum Proof {
 pub trait TotpStore: Send + Sync {
     fn status(&self, member: MemberId) -> PortFuture<'_, TotpStatus>;
     /// Stores the encrypted secret, not enabled, in place of an earlier one that is not enabled. Resolves to the
-    /// member's email, or to `None` when TOTP is enabled.
-    fn enrol(&self, member: MemberId, sealed: Vec<u8>) -> PortFuture<'_, Option<Email>>;
+    /// member's email, or to `None` when TOTP is enabled. Fails with `AppError::Unauthenticated`, and stores nothing,
+    /// when the member's `session` has ended.
+    fn enrol(&self, member: MemberId, session: TokenHash, sealed: Vec<u8>) -> PortFuture<'_, Option<Email>>;
     /// The member's encrypted secret, if it has one that is or is not `enabled`.
     fn sealed_secret(&self, member: MemberId, enabled: bool) -> PortFuture<'_, Option<Vec<u8>>>;
     /// Enables the secret, uses the time step up and stores the recovery codes. Resolves to `false` when `sealed` is not
-    /// the member's secret to enable, such as after another tab replaced it.
+    /// the member's secret to enable, such as after another tab replaced it. Fails with `AppError::Unauthenticated`, and
+    /// changes nothing, when the member's `session` has ended.
     fn enable(
         &self,
         member: MemberId,
+        session: TokenHash,
         sealed: Vec<u8>,
         time_step: i64,
         recovery_codes: Vec<TokenHash>,
@@ -163,10 +166,13 @@ impl Totp {
     ///
     /// # Errors
     ///
-    /// Returns `AppError::NotFound` when TOTP is enabled, or a port's error.
-    pub async fn enrol(&self, member: MemberId) -> Result<Enrolment, AppError> {
+    /// Returns `AppError::NotFound` when TOTP is enabled, `AppError::Unauthenticated` when the member's `session` has
+    /// ended, or a port's error.
+    pub async fn enrol(&self, member: MemberId, session: &Token) -> Result<Enrolment, AppError> {
         let NewSecret { secret, sealed } = self.secrets.generate(member)?;
-        let email = self.store.enrol(member, sealed).await?.ok_or(AppError::NotFound)?;
+        let session = self.tokens.hash(session);
+        let enrolled = self.store.enrol(member, session, sealed).await?;
+        let email = enrolled.ok_or(AppError::NotFound)?;
         let uri = self.secrets.uri(&secret, &email)?;
         Ok(Enrolment { secret, uri })
     }
@@ -176,8 +182,14 @@ impl Totp {
     /// # Errors
     ///
     /// Returns `AppError::RateLimited` after 5 wrong codes in 15 minutes, `AppError::NotFound` when the member has no
-    /// secret to enable, `AppError::WrongCode` when the code is wrong or a recovery code, or a port's error.
-    pub async fn activate(&self, member: MemberId, code: &SecondFactorCode) -> Result<Vec<RecoveryCode>, AppError> {
+    /// secret to enable, `AppError::WrongCode` when the code is wrong or a recovery code, `AppError::Unauthenticated`
+    /// when the member's `session` has ended, or a port's error.
+    pub async fn activate(
+        &self,
+        member: MemberId,
+        session: &Token,
+        code: &SecondFactorCode,
+    ) -> Result<Vec<RecoveryCode>, AppError> {
         let sealed = self.sealed_secret(member, false).await?;
         let now = self.admit(member)?;
         let SecondFactorCode::Totp(code) = code else {
@@ -186,7 +198,11 @@ impl Totp {
         let time_step = self.time_step(member, &sealed, code, now)?;
         let (codes, hashes) = self.recovery_codes()?;
         let event = event(Some(member), AuditAction::TotpEnabled, now);
-        let enabled = self.store.enable(member, sealed, time_step, hashes, event).await?;
+        let session = self.tokens.hash(session);
+        let enabled = self
+            .store
+            .enable(member, session, sealed, time_step, hashes, event)
+            .await?;
         enabled.then_some(()).ok_or(AppError::NotFound)?;
         self.throttle.forgive(&member, now);
         Ok(codes)

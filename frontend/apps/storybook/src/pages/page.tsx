@@ -76,8 +76,9 @@ export const peopleFailing = { ...noPeople, credits: fails };
 /** The membership of a page that does not use it. */
 export const membership: Membership = {
   members: {
-    requiresMfa: fails,
+    currentMember: fails,
     members: fails,
+    resetMfa: fails,
     invitations: fails,
     invite: fails,
     revoke: fails,

@@ -31,6 +31,35 @@ paths:
           $ref: problem.yaml#/components/responses/Internal
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
+  member-mfa-reset:
+    parameters:
+      - $ref: "#/components/parameters/MemberId"
+    post:
+      operationId: resetMemberMfa
+      tags: [identity]
+      summary: Reset the MFA of a member
+      description: >-
+        Removes the TOTP secret, the recovery codes and the passkeys of a member who lost them, and ends all sessions
+        of the member. The next request of an ended session gets `/problems/unauthenticated`, so a client keeps its
+        offline data. The password and the linked sign-in identities stay. Only an administrator resets MFA. The
+        response is also `403` for the administrator's own MFA.
+      responses:
+        "204":
+          description: The member has no MFA and no session.
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/MemberNotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
   invitations:
     get:
       operationId: listInvitations
@@ -295,6 +324,14 @@ components:
       description: The `next_cursor` of the page before. Clients treat it as an opaque string.
       schema:
         type: string
+    MemberId:
+      name: id
+      in: path
+      required: true
+      description: The ID of the member.
+      schema:
+        type: string
+        format: uuid
     InvitationId:
       name: id
       in: path
@@ -304,6 +341,12 @@ components:
         type: string
         format: uuid
   responses:
+    MemberNotFound:
+      description: No member has the ID.
+      content:
+        application/problem+json:
+          schema:
+            $ref: problem.yaml#/components/schemas/Problem
     InvitationNotFound:
       description: >-
         No invitation has the ID, the invitation is accepted, revoked or, for a new link, expired, or the member is not

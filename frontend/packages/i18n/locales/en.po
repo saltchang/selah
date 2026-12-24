@@ -120,6 +120,10 @@ msgid "admin.invite.title"
 msgstr "Send an invitation"
 
 #. js-lingui-explicit-id
+msgid "admin.members.actions"
+msgstr "Actions"
+
+#. js-lingui-explicit-id
 msgid "admin.members.empty"
 msgstr "No members yet."
 
@@ -138,6 +142,26 @@ msgstr "This deployment does not require MFA, so administrators and editors can 
 #. js-lingui-explicit-id
 msgid "admin.members.noName"
 msgstr "No name yet"
+
+#. js-lingui-explicit-id
+msgid "admin.members.resetMfa"
+msgstr "Reset MFA"
+
+#. js-lingui-explicit-id
+msgid "admin.members.resetMfa.body"
+msgstr "First make sure that this member asked for it. selah removes their TOTP, recovery codes and passkeys, and signs them out on every device. They then sign in another way and set up MFA again."
+
+#. js-lingui-explicit-id
+msgid "admin.members.resetMfa.done"
+msgstr "The MFA of “{name}” was reset."
+
+#. js-lingui-explicit-id
+msgid "admin.members.resetMfa.running"
+msgstr "Resetting the MFA of “{name}”…"
+
+#. js-lingui-explicit-id
+msgid "admin.members.resetMfa.title"
+msgstr "Reset the MFA of “{name}”?"
 
 #. js-lingui-explicit-id
 msgid "admin.members.role"

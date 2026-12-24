@@ -11,7 +11,7 @@ use domain::shared::Actor;
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
-use crate::identity::{no_pending_sign_in, pending_sign_in, session_cookie};
+use crate::identity::{credentials, no_pending_sign_in, pending_sign_in, session_cookie};
 use crate::json::JsonBody;
 use crate::problem::{FieldError, Problem};
 
@@ -88,17 +88,21 @@ pub async fn status(
 pub async fn enrol(
     State(state): State<Arc<AppState>>,
     Extension(actor): Extension<Actor>,
+    headers: HeaderMap,
 ) -> Result<Json<TotpEnrolment>, Problem> {
-    let identity::Enrolment { secret, uri } = state.totp.enrol(actor.member).await?;
+    let (session, _) = credentials(&headers).ok_or_else(Problem::unauthenticated)?;
+    let identity::Enrolment { secret, uri } = state.totp.enrol(actor.member, &session).await?;
     Ok(Json(TotpEnrolment { secret, uri }))
 }
 
 pub async fn activate(
     State(state): State<Arc<AppState>>,
     Extension(actor): Extension<Actor>,
+    headers: HeaderMap,
     JsonBody(body): JsonBody<SecondFactor>,
 ) -> Result<Json<RecoveryCodes>, Problem> {
-    let codes = state.totp.activate(actor.member, &body.parse()?).await?;
+    let (session, _) = credentials(&headers).ok_or_else(Problem::unauthenticated)?;
+    let codes = state.totp.activate(actor.member, &session, &body.parse()?).await?;
     Ok(Json(codes.into()))
 }
 

@@ -60,10 +60,15 @@ export const memberGateway = (
   });
   const at = (id: string) => ({ params: { path: { id } } });
   return {
-    requiresMfa: () =>
-      answered(client.GET("/api/v1/me"), (data) => data.mfa_required),
+    currentMember: () =>
+      answered(client.GET("/api/v1/me"), ({ id, mfa_required }) => ({
+        id,
+        requiresMfa: mfa_required,
+      })),
     members: (cursor) =>
       answered(client.GET("/api/v1/members", page(cursor)), toPage(toMember)),
+    resetMfa: (id) =>
+      done(client.POST("/api/v1/members/{id}/mfa-reset", at(id))),
     invitations: (cursor) =>
       answered(
         client.GET("/api/v1/invitations", page(cursor)),
