@@ -11,6 +11,8 @@ const scoreFiles = "score-files";
 const recentVersions = "recent-versions";
 /** The key of the only list in its store. */
 const mine = "mine";
+/** The key of how often the device deleted that list. Every tab reads it, because each can receive a late list. */
+const deletions = "deletions";
 
 const storageFailed: Result<never> = {
   ok: false,
@@ -69,6 +71,17 @@ const fileIdsOf = (saved: SavedMusicWork | undefined): readonly string[] =>
     version.scoreFiles.map(({ id }) => id),
   ) ?? [];
 
+const deletionsIn = (read: Readonly<Pick<IDBRequest, "result">>): number =>
+  (read.result as number | undefined) ?? 0;
+
+const deleteList = (
+  lists: Readonly<Pick<IDBObjectStore, "delete" | "get" | "put">>,
+): void => {
+  lists.delete(mine);
+  const count = lists.get(deletions);
+  count.onsuccess = () => lists.put(deletionsIn(count) + 1, deletions);
+};
+
 /**
  * The offline storage in the browser's IndexedDB, which the web client and the Tauri App share.
  * It keeps score files as `ArrayBuffer`: WebKit's private browsing cannot store a `Blob` in IndexedDB.
@@ -76,71 +89,73 @@ const fileIdsOf = (saved: SavedMusicWork | undefined): readonly string[] =>
 export const indexedDbStorage = (
   // The default reads the global inside the transaction's try, so a browser without IndexedDB fails with storageFailed.
   factory: () => IDBFactory = () => indexedDB,
-): OfflineStorage<Readonly<ArrayBuffer>> => {
-  // shortcut: counts what this page deleted; share the count in IndexedDB when a late list of another tab matters.
-  let deletions = 0;
-  return {
-    save: (saved, files) =>
-      transaction(factory, "readwrite", (store) => {
-        const previous = store(works).get(saved.work.id);
-        previous.onsuccess = () => {
-          for (const id of fileIdsOf(
-            previous.result as SavedMusicWork | undefined,
-          ))
-            store(scoreFiles).delete(id);
-          store(works).put(saved);
-          for (const [id, content] of files) store(scoreFiles).put(content, id);
+): OfflineStorage<Readonly<ArrayBuffer>> => ({
+  save: (saved, files) =>
+    transaction(factory, "readwrite", (store) => {
+      const previous = store(works).get(saved.work.id);
+      previous.onsuccess = () => {
+        for (const id of fileIdsOf(
+          previous.result as SavedMusicWork | undefined,
+        ))
+          store(scoreFiles).delete(id);
+        store(works).put(saved);
+        for (const [id, content] of files) store(scoreFiles).put(content, id);
+      };
+      return () => null;
+    }),
+  works: () =>
+    transaction(factory, "readonly", (store) => {
+      const all = store(works).getAll();
+      return () => (all.result as SavedMusicWork[]).map(described);
+    }),
+  scoreFile: async (fileId) => {
+    const read = await transaction(factory, "readonly", (store) => {
+      const file = store(scoreFiles).get(fileId);
+      return () => file.result as ArrayBuffer | undefined;
+    });
+    if (!read.ok) return read;
+    return read.value === undefined
+      ? notFound
+      : { ok: true, value: read.value };
+  },
+  keepRecentVersions: () => {
+    const asked = transaction(factory, "readonly", (store) => {
+      const count = store(recentVersions).get(deletions);
+      return () => deletionsIn(count);
+    });
+    return async (versions) => {
+      const before = await asked;
+      if (!before.ok) return before;
+      return transaction(factory, "readwrite", (store) => {
+        const lists = store(recentVersions);
+        const count = lists.get(deletions);
+        count.onsuccess = () => {
+          if (deletionsIn(count) === before.value) lists.put(versions, mine);
         };
         return () => null;
-      }),
-    works: () =>
-      transaction(factory, "readonly", (store) => {
-        const all = store(works).getAll();
-        return () => (all.result as SavedMusicWork[]).map(described);
-      }),
-    scoreFile: async (fileId) => {
-      const read = await transaction(factory, "readonly", (store) => {
-        const file = store(scoreFiles).get(fileId);
-        return () => file.result as ArrayBuffer | undefined;
       });
-      if (!read.ok) return read;
-      return read.value === undefined
-        ? notFound
-        : { ok: true, value: read.value };
-    },
-    keepRecentVersions: () => {
-      const before = deletions;
-      return (versions) =>
-        transaction(factory, "readwrite", (store) => {
-          if (deletions === before) store(recentVersions).put(versions, mine);
-          return () => null;
-        });
-    },
-    recentVersions: async () => {
-      const read = await transaction(factory, "readonly", (store) => {
-        const kept = store(recentVersions).get(mine);
-        return () => kept.result as readonly RecentVersion[] | undefined;
-      });
-      if (!read.ok) return read;
-      return read.value === undefined
-        ? notFound
-        : { ok: true, value: read.value };
-    },
-    forgetRecentVersions: () => {
-      deletions += 1;
-      return transaction(factory, "readwrite", (store) => {
-        store(recentVersions).clear();
-        return () => null;
-      });
-    },
-    clear: () => {
-      deletions += 1;
-      return transaction(factory, "readwrite", (store) => {
-        store(works).clear();
-        store(scoreFiles).clear();
-        store(recentVersions).clear();
-        return () => null;
-      });
-    },
-  };
-};
+    };
+  },
+  recentVersions: async () => {
+    const read = await transaction(factory, "readonly", (store) => {
+      const kept = store(recentVersions).get(mine);
+      return () => kept.result as readonly RecentVersion[] | undefined;
+    });
+    if (!read.ok) return read;
+    return read.value === undefined
+      ? notFound
+      : { ok: true, value: read.value };
+  },
+  forgetRecentVersions: () =>
+    transaction(factory, "readwrite", (store) => {
+      deleteList(store(recentVersions));
+      return () => null;
+    }),
+  clear: () =>
+    transaction(factory, "readwrite", (store) => {
+      store(works).clear();
+      store(scoreFiles).clear();
+      deleteList(store(recentVersions));
+      return () => null;
+    }),
+});

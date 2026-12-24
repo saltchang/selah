@@ -168,6 +168,21 @@ describe("indexedDbStorage with recent versions", () => {
     expect((await storage.scoreFile("f1")).ok).toBe(true);
   });
 
+  it("deletes everything on clear", async () => {
+    const storage = freshStorage();
+    await storage.save(saved(["f1"]), [["f1", bytes(1)]]);
+    await storage.keepRecentVersions()([recent]);
+
+    expect(await storage.clear()).toEqual({ ok: true, value: null });
+
+    expect(await storage.works()).toEqual({ ok: true, value: [] });
+    const notFound = { ok: false, error: { kind: "notFound" } };
+    expect(await storage.scoreFile("f1")).toEqual(notFound);
+    expect(await storage.recentVersions()).toEqual(notFound);
+  });
+});
+
+describe("indexedDbStorage with a late list", () => {
   it.each(["clear", "forgetRecentVersions"] as const)(
     "does not keep a list that the client asked for before %s",
     async (forget) => {
@@ -183,18 +198,26 @@ describe("indexedDbStorage with recent versions", () => {
     },
   );
 
-  it("deletes everything on clear", async () => {
-    const storage = freshStorage();
-    await storage.save(saved(["f1"]), [["f1", bytes(1)]]);
-    await storage.keepRecentVersions()([recent]);
+  it.each(["clear", "forgetRecentVersions"] as const)(
+    "does not keep a list that one tab asked for before %s in another tab",
+    async (forget) => {
+      const factory = new IDBFactory();
+      const [tab, otherTab] = [
+        indexedDbStorage(() => factory),
+        indexedDbStorage(() => factory),
+      ];
+      const keepLate = tab.keepRecentVersions();
+      await otherTab[forget]();
+      await otherTab.keepRecentVersions()([recent]);
 
-    expect(await storage.clear()).toEqual({ ok: true, value: null });
+      await keepLate([recent, recent]);
 
-    expect(await storage.works()).toEqual({ ok: true, value: [] });
-    const notFound = { ok: false, error: { kind: "notFound" } };
-    expect(await storage.scoreFile("f1")).toEqual(notFound);
-    expect(await storage.recentVersions()).toEqual(notFound);
-  });
+      expect(await tab.recentVersions()).toEqual({
+        ok: true,
+        value: [recent],
+      });
+    },
+  );
 });
 
 describe("indexedDbStorage failures", () => {
