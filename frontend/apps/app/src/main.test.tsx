@@ -1,5 +1,8 @@
 import { screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+// Their first import can take seconds, which here do not count towards the time limit of the test.
+import "web/ui/Home";
+import "./ui/App";
 
 const commands: Record<string, unknown> = {
   server: "https://selah.example.org/",
@@ -27,16 +30,16 @@ vi.mock("@tauri-apps/api/event", () => ({
   listen: () => Promise.resolve(() => undefined),
 }));
 
-test("shows the music works of a member who signed in before, in the system's language", async () => {
+test("shows the home page of a member who signed in before, in the system's language", async () => {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
   document.body.innerHTML = '<div id="root"></div>';
 
-  // The first import of the lazy page can take longer than the 1 second that findBy waits.
-  await import("web/ui/MusicWorkList");
   await import("./main");
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Music works" }),
+    await screen.findByRole("heading", { level: 1, name: "Home" }),
   ).toBeDefined();
-  expect(await screen.findByText("No music works yet.")).toBeDefined();
+  expect(
+    await screen.findByText("You have not opened a version yet"),
+  ).toBeDefined();
 });

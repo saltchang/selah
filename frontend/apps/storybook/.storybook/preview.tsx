@@ -96,7 +96,7 @@ export default {
     // scripts/story.ts opens a story at its viewport's size, as Vitest does.
     viewport: {
       options: Object.fromEntries(
-        [639, 640, 767, 1199, 1200].map((width) => [
+        [360, 639, 640, 767, 1199, 1200].map((width) => [
           `w${width}`,
           {
             name: `${width} px`,

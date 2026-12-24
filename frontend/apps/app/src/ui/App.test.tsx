@@ -1,6 +1,8 @@
 import type { PasskeyGateway } from "@selah/core/application/passkey";
 import { reauthenticationPrompt } from "@selah/core/application/reauthentication";
+import type { AppErrorKind } from "@selah/core/application/result";
 import type { TotpGateway } from "@selah/core/application/totp";
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 import { activate } from "@selah/i18n";
 import {
   act,
@@ -36,9 +38,8 @@ const connected = (overrides: Partial<AppConnection> = {}) => {
     },
     ...overrides,
   };
-  const emit = (event: Event) => {
-    act(() => handlers.get(event)?.());
-  };
+  const emit = (event: Event) =>
+    act(() => Promise.resolve(handlers.get(event)?.()));
   return { connection, emit, handlers };
 };
 
@@ -46,20 +47,43 @@ const offline = {
   works: () => Promise.resolve({ ok: true, value: [] }),
 };
 
+const forget = () => Promise.resolve({ ok: true, value: null });
+
 const library = {
   offline,
   role: () => Promise.resolve({ ok: true, value: "viewer" }),
-  list: () =>
-    Promise.resolve({
-      ok: true,
-      value: {
-        items: [
-          { id: "w1", title: "Amazing Grace", versionCount: 1, revision: 1 },
-        ],
-        nextCursor: null,
-      },
-    }),
+  recentVersions: {
+    list: () =>
+      Promise.resolve({
+        ok: true,
+        value: {
+          versions: [
+            {
+              work: { id: "w1", title: "Amazing Grace" },
+              version: {
+                ...undescribedVersion,
+                id: "v1",
+                catalogNumber: 101,
+                kind: "translation",
+                scoreFiles: [],
+              },
+            },
+          ],
+          isCopy: false,
+        },
+      }),
+    forget,
+  },
 } as unknown as LibraryActions;
+
+const refusing = (kind: AppErrorKind) =>
+  ({
+    offline,
+    recentVersions: {
+      list: () => Promise.resolve({ ok: false, error: { kind } }),
+      forget,
+    },
+  }) as unknown as LibraryActions;
 
 const unexpected = () =>
   Promise.resolve({
@@ -158,7 +182,7 @@ test("says how to type the server URL when the Rust process refuses it", async (
   );
 });
 
-test("opens the browser to sign in and shows the music works once the deep link signed the member in", async () => {
+test("opens the browser to sign in and shows the home page once the deep link signed the member in", async () => {
   const signIn = vi.fn(() => Promise.resolve(true));
   const { connection, emit } = connected({ signIn });
   render(
@@ -177,15 +201,15 @@ test("opens the browser to sign in and shows the music works once the deep link 
     await screen.findByRole("button", { name: "Sign in in the browser" }),
   );
   await vi.waitFor(() => expect(signIn).toHaveBeenCalled());
-  emit("signed-in");
+  await emit("signed-in");
 
-  await heading("Music works");
+  await heading("Home");
   expect(
     await screen.findByText(/Amazing Grace/, { selector: "a" }),
   ).toBeDefined();
 });
 
-test("shows the music works at once when the member signed in before", async () => {
+test("shows the home page at once when the member signed in before", async () => {
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
   render(
     <App
@@ -219,7 +243,7 @@ test("asks the member to sign in again when the sign-in did not finish", async (
   );
 
   await heading("Sign in");
-  emit("sign-in-failed");
+  await emit("sign-in-failed");
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "The sign-in did not finish. Sign in again.",
@@ -266,7 +290,7 @@ test("asks for an upgrade of the server when the server's release is too old for
   );
 
   await screen.findByText(/Amazing Grace/, { selector: "a" });
-  emit("server-outdated");
+  await emit("server-outdated");
 
   await heading("The selah server needs an upgrade");
   expect(screen.queryByText(/Amazing Grace/, { selector: "a" })).toBeNull();
@@ -275,7 +299,7 @@ test("asks for an upgrade of the server when the server's release is too old for
 test("asks for an upgrade of the server when the server has no App sign-in at connect", async () => {
   const outdated = connected({ server: () => Promise.resolve(null) });
   const setServer = () => {
-    outdated.emit("server-outdated");
+    outdated.handlers.get("server-outdated")?.();
     return Promise.resolve(false);
   };
   render(
@@ -302,16 +326,11 @@ test("asks for an upgrade of the server when the server has no App sign-in at co
 
 test("asks the member to sign in when the server ends the App session", async () => {
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
-  const ended = {
-    offline,
-    list: () =>
-      Promise.resolve({ ok: false, error: { kind: "unauthenticated" } }),
-  } as unknown as LibraryActions;
   render(
     <App
       totp={totp}
       passkeys={passkeys}
-      library={ended}
+      library={refusing("unauthenticated")}
       membership={membership}
       connection={connection}
       prompt={prompt}
@@ -324,16 +343,11 @@ test("asks the member to sign in when the server ends the App session", async ()
 
 test("asks the member to sign in when the server revoked the session", async () => {
   const { connection } = connected({ signedIn: () => Promise.resolve(true) });
-  const revoked = {
-    offline,
-    list: () =>
-      Promise.resolve({ ok: false, error: { kind: "sessionRevoked" } }),
-  } as unknown as LibraryActions;
   render(
     <App
       totp={totp}
       passkeys={passkeys}
-      library={revoked}
+      library={refusing("sessionRevoked")}
       membership={membership}
       connection={connection}
       prompt={prompt}
@@ -381,7 +395,7 @@ test("asks for an update of the App when the server's release is newer than the 
   );
 
   await screen.findByText(/Amazing Grace/, { selector: "a" });
-  emit("app-outdated");
+  await emit("app-outdated");
 
   await heading("The App needs an update");
   expect(screen.queryByText(/needs an upgrade/)).toBeNull();
@@ -428,9 +442,7 @@ test("stays signed in and says why when the server cannot sign the member out", 
   fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
 
   expect(await screen.findByRole("alert")).toBeDefined();
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Music works" }),
-  ).toBeDefined();
+  expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeDefined();
 });
 
 test("shows the page not found at the URL of a page that only the web client has", async () => {
@@ -540,7 +552,7 @@ test("verifies the member again in the browser, also after a failure", async () 
 
   fireEvent.click(await verifyButton());
   await vi.waitFor(() => expect(reauthenticate).toHaveBeenCalledOnce());
-  emit("reauthentication-failed");
+  await emit("reauthentication-failed");
   expect((await screen.findByRole("alert")).textContent).toContain(
     "selah could not verify you.",
   );
@@ -549,7 +561,7 @@ test("verifies the member again in the browser, also after a failure", async () 
   );
   fireEvent.click(await verifyButton());
   await vi.waitFor(() => expect(reauthenticate).toHaveBeenCalledTimes(2));
-  emit("reauthenticated");
+  await emit("reauthenticated");
 
   await vi.waitFor(() => expect(answers).toEqual([true]));
   expect(screen.queryByRole("dialog")).toBeNull();

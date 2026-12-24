@@ -4,7 +4,7 @@ import { AppShell } from "./AppShell";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { Link } from "./Link";
-import { dark } from "./play";
+import { dark, viewport } from "./play";
 import { text } from "./storyText";
 
 const meta = {
@@ -51,6 +51,7 @@ export const Offline: Story = {
 export const OfflineDark: Story = { ...Offline, ...dark };
 
 export const ActionsInOneRow: Story = {
+  ...viewport(360),
   args: {
     actions: (
       <>
@@ -64,11 +65,6 @@ export const ActionsInOneRow: Story = {
       </>
     ),
   },
-  render: (args) => (
-    <div className="w-90">
-      <AppShell {...args} />
-    </div>
-  ),
   play: async () => {
     const bar = screen.getByRole("banner");
     await expect(bar.getBoundingClientRect().height).toBe(60);
