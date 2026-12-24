@@ -28,7 +28,7 @@ Preconditions:
 - Playwright 的 Chromium 已安裝。
 - 實機的 scenario 需要一台裝置，它的螢幕會在閒置後自動關閉。
 
-`<e2e>` 是 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member`。`<speed>` 是同一個指令，但以 `--project=speed --no-deps` 取代 `--project=member`。它使用 `<e2e>` 保存的登入工作階段，所以先執行一次 `<e2e>`。測試自己建立作品與樂譜檔。Scenario：
+`<e2e>` 是 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member`。`<speed>` 是同一個指令，但以 `--project=speed --no-deps --output=test-results/speed` 取代 `--project=member`。它使用 `<e2e>` 保存的登入工作階段，所以先執行一次 `<e2e>`。Playwright 開始時清空輸出的目錄，所以 `<speed>` 使用它自己的目錄。測試自己建立作品與樂譜檔。Scenario：
 
 - **只用鍵盤**：執行 `<e2e> service-mode.spec.ts -g "with the keyboard only"`。測試通過：以 Tab 與 Enter 開始服事模式後，頁面在全螢幕。五個翻頁的按鍵各翻一頁。切換深色與譜種後，頁面仍在全螢幕。按 Esc 後，樂譜頁顯示離開時的頁數。
 - **點畫面與滑動**：執行 `<e2e> service-mode.spec.ts -g "with a tap"`。測試通過：點右側、點左側、向左滑動與向右滑動各翻一頁。控制列隱藏後，以觸控點畫面下緣的右側與左側，各翻一頁。
@@ -41,6 +41,8 @@ Preconditions:
 
 ## Gotchas
 
+- 編輯者以大小相同的新檔取代 PDF 樂譜檔時，已存這件作品的裝置在服事模式仍顯示舊檔。裝置只比較檔案的 ID 與大小。樂譜頁顯示新檔。
+- 按過控制列的按鈕後，focus 留在該按鈕，空白鍵會再按它一次，不翻頁。方向鍵、Page Up 與 Page Down 仍翻頁。
 - `<e2e> service-mode.spec.ts -g "keeps the screen on"` 只檢查瀏覽器的 wake lock，沒有等螢幕關閉。它通過時，實機的螢幕仍可能關閉。
 - 裝置的「保持清醒」開啟時，螢幕在離開服事模式後也不關閉，原因不在 feature。
 - 裝置在省電模式或電量低時，作業系統可以拒絕讓螢幕保持開啟。
