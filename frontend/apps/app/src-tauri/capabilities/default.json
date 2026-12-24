@@ -11,6 +11,7 @@
     "allow-signed-in",
     "allow-sign-in",
     "allow-forget-session",
-    "allow-api-request"
+    "allow-api-request",
+    "allow-save-score-file"
   ]
 }

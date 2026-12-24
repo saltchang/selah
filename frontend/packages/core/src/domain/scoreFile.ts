@@ -8,7 +8,7 @@ export const maxScoreFileBytes = 52_428_800;
 export interface ScoreFile {
   readonly id: string;
   readonly scoreType: ScoreType;
-  /** `pdf`, or a format this client does not know, which members download instead. */
+  /** `pdf`, `musicxml`, `mxl`, `midi`, or a format this client does not know. */
   readonly format: string;
   readonly size: number;
 }
@@ -16,3 +16,31 @@ export interface ScoreFile {
 /** The score reader shows only PDF score files. */
 export const isReadable = (file: Readonly<ScoreFile>): boolean =>
   file.format === "pdf";
+
+/** The score types that have a score file, in the order of `scoreTypes`. */
+export const scoreTypesOf = (
+  files: readonly ScoreFile[],
+): readonly ScoreType[] =>
+  scoreTypes.filter((type) =>
+    files.some(({ scoreType }) => scoreType === type),
+  );
+
+/** The score type to show first: the first one with a file that the score reader shows, or else the first one. */
+export const firstScoreType = (
+  files: readonly ScoreFile[],
+): ScoreType | undefined =>
+  scoreTypesOf(files.filter(isReadable))[0] ?? scoreTypesOf(files)[0];
+
+const extensionOf = (format: string): string =>
+  format === "midi" ? "mid" : format;
+
+/** The name of a downloaded score file, without the characters that an operating system refuses in a file name. */
+export const scoreFileName = (
+  { catalogNumber, title }: Readonly<{ catalogNumber: number; title: string }>,
+  scoreTypeName: string,
+  format: string,
+): string =>
+  `${catalogNumber} ${title} ${scoreTypeName}`.replace(
+    /[\\/:*?"<>|\p{Cc}]/gu,
+    "_",
+  ) + `.${extensionOf(format)}`;

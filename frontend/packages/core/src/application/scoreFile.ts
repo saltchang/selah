@@ -10,6 +10,29 @@ export interface Sized {
   readonly size: number;
 }
 
+/** A page that the score reader is drawing. */
+export interface PageDrawing<Drawing> {
+  /** Null once the drawing is cancelled. It rejects when the page cannot be drawn. */
+  readonly drawn: Promise<Drawing | null>;
+  readonly cancel: () => void;
+}
+
+/** An open score file, whose pages the score reader draws one by one. */
+export interface ScoreDocument<Drawing> {
+  /** The size of each page, in points. */
+  readonly pages: readonly Readonly<{ width: number; height: number }>[];
+  /** Draws the page at `index` about `width` pixels wide. */
+  readonly draw: (index: number, width: number) => PageDrawing<Drawing>;
+  /** Frees the memory of the file. */
+  readonly close: () => void;
+}
+
+/** Downloads a score file to a place on the member's device under the name. */
+export type DownloadScoreFile = (
+  fileId: string,
+  name: string,
+) => Promise<Result<null>>;
+
 export interface ScoreFileReader {
   /** Fails with `notFound` when no work has the ID. */
   readonly versions: (
@@ -18,7 +41,7 @@ export interface ScoreFileReader {
 }
 
 export interface ScoreFileWriter<Content extends Sized> {
-  /** The new file replaces the version's file of the same score type. */
+  /** The new file replaces the version's file of the same score type and format. */
   readonly upload: (
     versionId: string,
     scoreType: ScoreType,

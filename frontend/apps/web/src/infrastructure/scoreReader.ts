@@ -1,50 +1,82 @@
 import type { ScoreFileContent } from "@selah/core/application/offline";
 import type { Result } from "@selah/core/application/result";
+import type {
+  PageDrawing,
+  ScoreDocument,
+} from "@selah/core/application/scoreFile";
 import type { PDFPageProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
-const drawPage = async (
-  getPage: (number: number) => Promise<PDFPageProxy>,
-  number: number,
-  label: (page: number) => string,
-): Promise<HTMLCanvasElement> => {
-  const page = await getPage(number);
-  const viewport = page.getViewport({ scale: 1.5 });
+type Page = Readonly<Pick<PDFPageProxy, "getViewport" | "render">>;
+
+// shortcut: Safari draws nothing on a larger canvas, so a large page at the largest zoom is less sharp; draw the part
+// on view alone when members need more: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/canvas#maximum_canvas_size
+const maxCanvasPixels = 16_777_216;
+
+const drawPage = (
+  page: Page,
+  width: number,
+): PageDrawing<HTMLCanvasElement> => {
+  const size = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({
+    scale: Math.min(
+      width / size.width,
+      Math.sqrt(maxCanvasPixels / (size.width * size.height)),
+    ),
+  });
   const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
-  canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", label(number));
-  await page.render({ canvas, viewport }).promise;
-  return canvas;
+  canvas.width = Math.floor(viewport.width);
+  canvas.height = Math.floor(viewport.height);
+  const task = page.render({ canvas, viewport });
+  let isCancelled = false;
+  return {
+    drawn: task.promise.then(
+      () => (isCancelled ? null : canvas),
+      (error: unknown) => {
+        if (isCancelled) return null;
+        throw error;
+      },
+    ),
+    cancel: () => {
+      isCancelled = true;
+      task.cancel();
+    },
+  };
 };
 
 /**
- * Draws each page of a PDF score file into a canvas, from the bytes that `content` reads: from the server, or from
- * the offline storage. PDF.js loads only when a member opens a score file, so the first page does not load it.
+ * Opens a PDF score file from the bytes that `content` reads. PDF.js loads only when a member opens a score file, so
+ * the first page does not load it.
  */
 export const pdfScoreReader =
   (content: ScoreFileContent<Readonly<ArrayBuffer>>) =>
-  async (
-    fileId: string,
-    label: (page: number) => string,
-  ): Promise<Result<readonly HTMLCanvasElement[]>> => {
+  async (fileId: string): Promise<Result<ScoreDocument<HTMLCanvasElement>>> => {
     const bytes = await content(fileId);
     if (!bytes.ok) return bytes;
     try {
       const pdfjs = await import("pdfjs-dist");
       pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-      const pdf = await pdfjs.getDocument({
+      const task = pdfjs.getDocument({
         data: new Uint8Array(bytes.value),
         wasmUrl: "/pdfjs/",
-      }).promise;
-      // shortcut: draws every page at once; the serve mode issue draws the pages near the current one instead.
+      });
+      const pdf = await task.promise;
       const pages = await Promise.all(
         Array.from({ length: pdf.numPages }, (_, index) =>
-          drawPage((number) => pdf.getPage(number), index + 1, label),
+          pdf.getPage(index + 1),
         ),
       );
-      return { ok: true, value: pages };
+      return {
+        ok: true,
+        value: {
+          pages: pages.map((page: Page) => {
+            const { width, height } = page.getViewport({ scale: 1 });
+            return { width, height };
+          }),
+          draw: (index, width) => drawPage(pages[index]!, width),
+          close: () => void task.destroy(),
+        },
+      };
     } catch {
       return { ok: false, error: { kind: "unexpected" } };
     }

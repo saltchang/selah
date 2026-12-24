@@ -5,6 +5,7 @@ mod server;
 mod sign_in;
 
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -15,9 +16,11 @@ use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
 #[cfg(not(target_os = "android"))]
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_fs::{FsExt, OpenOptions};
 use tauri_plugin_opener::OpenerExt;
-use ureq::Agent;
-use ureq::http::{Request, StatusCode};
+use ureq::http::{Request, Response as HttpResponse, StatusCode};
+use ureq::{Agent, Body};
 use url::Url;
 
 use crate::server::Outdated;
@@ -178,13 +181,8 @@ fn forget_session(state: State<'_, Arc<Selah>>) -> Result<(), Failure> {
     Ok(())
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri passes the arguments of a command by value"
-)]
-#[tauri::command(async)]
-fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest) -> Result<Response, Failure> {
-    let server = state.server()?;
+/// Sends a request to the server's API with the token, and tells the webview when the server or the App is outdated.
+fn send(app: &AppHandle, state: &Selah, server: &Url, request: ApiRequest) -> Result<HttpResponse<Body>, Failure> {
     if !server::is_api(&request.path) {
         return Err(Failure::NotApi);
     }
@@ -194,13 +192,13 @@ fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest
         Request::builder().method(request.method.as_str()).uri(url.as_str()),
         |builder, (name, value)| builder.header(name, value),
     );
-    if let Some(token) = token(&server) {
+    if let Some(token) = token(server) {
         builder = builder.header("authorization", format!("Bearer {token}"));
     }
     let outgoing = builder
         .body(request.body.unwrap_or_default())
         .map_err(|_| Failure::NotApi)?;
-    let mut response = state.http.run(outgoing).map_err(|_| Failure::Unreachable)?;
+    let response = state.http.run(outgoing).map_err(|_| Failure::Unreachable)?;
 
     let release = response
         .headers()
@@ -213,6 +211,26 @@ fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest
         };
         let _ = app.emit(event, ());
     }
+    Ok(response)
+}
+
+fn body_of(response: &mut HttpResponse<Body>) -> Result<Vec<u8>, Failure> {
+    response
+        .body_mut()
+        .with_config()
+        .limit(RESPONSE_LIMIT)
+        .read_to_vec()
+        .map_err(|_| Failure::Unreachable)
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes the arguments of a command by value"
+)]
+#[tauri::command(async)]
+fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest) -> Result<Response, Failure> {
+    let server = state.server()?;
+    let mut response = send(&app, &state, &server, request)?;
     if response.status() == StatusCode::UNAUTHORIZED {
         forget_token(&server);
     }
@@ -225,15 +243,42 @@ fn api_request(app: AppHandle, state: State<'_, Arc<Selah>>, request: ApiRequest
             .collect(),
     })
     .map_err(|_| Failure::Unreachable)?;
-    let body = response
-        .body_mut()
-        .with_config()
-        .limit(RESPONSE_LIMIT)
-        .read_to_vec()
-        .map_err(|_| Failure::Unreachable)?;
+    let body = body_of(&mut response)?;
     server::framed(&head, &body)
         .map(Response::new)
         .ok_or(Failure::Unreachable)
+}
+
+/// Writes a score file where the member picks, and gives the status of the server's response. It keeps the token after
+/// a 401, so the next `api_request` learns from the server whether the session was revoked.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes the arguments of a command by value"
+)]
+#[tauri::command(async)]
+fn save_score_file(app: AppHandle, state: State<'_, Arc<Selah>>, file_id: &str, name: &str) -> Result<u16, Failure> {
+    let request = ApiRequest {
+        method: "GET".to_owned(),
+        path: format!("/api/v1/score-files/{file_id}/content"),
+        headers: Vec::new(),
+        body: None,
+    };
+    let mut response = send(&app, &state, &state.server()?, request)?;
+    let status = response.status();
+    if status != StatusCode::OK {
+        return Ok(status.as_u16());
+    }
+    let body = body_of(&mut response)?;
+    if let Some(place) = app.dialog().file().set_file_name(name).blocking_save_file() {
+        // On Android the place is a content URI, which only the file system plugin opens.
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        app.fs()
+            .open(place, options)
+            .and_then(|mut file| file.write_all(&body))
+            .map_err(|_| Failure::Storage)?;
+    }
+    Ok(status.as_u16())
 }
 
 /// The App authorization code of a deep link that answers the pending sign-in, with that sign-in. The App takes the
@@ -341,6 +386,9 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
+        // Only `save_score_file` uses these two. The webview has no permission for their commands.
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             server,
@@ -348,7 +396,8 @@ pub fn run() {
             signed_in,
             sign_in,
             forget_session,
-            api_request
+            api_request,
+            save_score_file
         ])
         .build(tauri::generate_context!())
         .expect("Tauri starts the App")

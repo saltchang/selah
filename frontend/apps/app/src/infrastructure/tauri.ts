@@ -5,6 +5,8 @@ import {
   signedOut,
   type IdentityGateway,
 } from "@selah/core/application/identity";
+import type { DownloadScoreFile } from "@selah/core/application/scoreFile";
+import { failure, unreachable } from "web/infrastructure/problem";
 
 /** The commands and events of the App's Rust process, in src-tauri/src/lib.rs. */
 export interface Tauri {
@@ -95,3 +97,19 @@ export const appSignOut = (
     return result;
   },
 });
+
+/** Lets the member pick where the Rust process writes a score file. A member who picks no place has no error. */
+export const appDownload =
+  ({ invoke: call }: Tauri = tauri): DownloadScoreFile =>
+  async (fileId, name) => {
+    try {
+      const status = await call<number>("save_score_file", { fileId, name });
+      return status === 200
+        ? { ok: true, value: null }
+        : failure(status, undefined);
+    } catch (reason) {
+      return reason === "storage"
+        ? { ok: false, error: { kind: "storageFailed" } }
+        : unreachable;
+    }
+  };
