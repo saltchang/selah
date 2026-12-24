@@ -208,6 +208,18 @@ msgid "app.appOutdated.title"
 msgstr "App 需要更新"
 
 #. js-lingui-explicit-id
+msgid "app.reauthentication.failed"
+msgstr "selah 無法驗證你的身分。請再試一次。"
+
+#. js-lingui-explicit-id
+msgid "app.reauthentication.hint"
+msgstr "你登入超過 15 分鐘了。請在瀏覽器中驗證。瀏覽器再開回 App 後，selah 會繼續這次變更。"
+
+#. js-lingui-explicit-id
+msgid "app.reauthentication.openBrowser"
+msgstr "在瀏覽器驗證"
+
+#. js-lingui-explicit-id
 msgid "app.server.connect"
 msgstr "連線"
 

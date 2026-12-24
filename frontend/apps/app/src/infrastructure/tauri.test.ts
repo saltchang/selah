@@ -132,6 +132,8 @@ test("reports whether the Rust process kept the server and opened the browser", 
   expect(await connection.setServer("selah")).toBe(false);
   expect(invoke).toHaveBeenCalledWith("set_server", { url: "selah" });
   expect(await connection.signIn()).toBe(true);
+  expect(await connection.reauthenticate()).toBe(true);
+  expect(invoke).toHaveBeenLastCalledWith("reauthenticate");
 });
 
 test("reads a body larger than 10 MB from the Rust process byte for byte", async () => {

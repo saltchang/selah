@@ -1,4 +1,5 @@
 import type { PasskeyGateway } from "@selah/core/application/passkey";
+import { reauthenticationPrompt } from "@selah/core/application/reauthentication";
 import type { TotpGateway } from "@selah/core/application/totp";
 import { activate } from "@selah/i18n";
 import {
@@ -25,6 +26,7 @@ const connected = (overrides: Partial<AppConnection> = {}) => {
     setServer: () => Promise.resolve(true),
     signedIn: () => Promise.resolve(false),
     signIn: () => Promise.resolve(true),
+    reauthenticate: () => Promise.resolve(true),
     on: (event, handler) => {
       handlers.set(event, handler);
       return Promise.resolve(() => handlers.delete(event));
@@ -72,6 +74,7 @@ const totp: TotpGateway = {
       ok: true,
       value: { enabled: true, recoveryCodesLeft: 8 },
     }),
+  ensureRecent: unexpected,
   enrol: unexpected,
   activate: unexpected,
   deactivate: unexpected,
@@ -88,6 +91,8 @@ const membership = {
   },
   invitationToken: "t1",
 } as unknown as Membership;
+
+const prompt = reauthenticationPrompt();
 
 const signOut = () => Promise.resolve({ ok: true, value: null } as const);
 
@@ -107,6 +112,7 @@ test("asks for the server URL on the first start", async () => {
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -133,6 +139,7 @@ test("says how to type the server URL when the Rust process refuses it", async (
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -158,6 +165,7 @@ test("opens the browser to sign in and shows the music works once the deep link 
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -183,6 +191,7 @@ test("shows the music works at once when the member signed in before", async () 
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -201,6 +210,7 @@ test("asks the member to sign in again when the sign-in did not finish", async (
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -222,6 +232,7 @@ test("says when the App cannot open the browser", async () => {
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -246,6 +257,7 @@ test("asks for an upgrade of the server when the server's release is too old for
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -270,6 +282,7 @@ test("asks for an upgrade of the server when the server has no App sign-in at co
       library={library}
       membership={membership}
       connection={{ ...outdated.connection, setServer }}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -298,6 +311,7 @@ test("asks the member to sign in when the server ends the App session", async ()
       library={ended}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -319,6 +333,7 @@ test("asks the member to sign in when the server revoked the session", async () 
       library={revoked}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -335,6 +350,7 @@ test("stops listening to the Rust process when the App closes", async () => {
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -356,6 +372,7 @@ test("asks for an update of the App when the server's release is newer than the 
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -377,6 +394,7 @@ test("signs the member out and shows the sign-in screen", async () => {
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signingOut}
     />,
   );
@@ -397,6 +415,7 @@ test("stays signed in and says why when the server cannot sign the member out", 
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={() =>
         Promise.resolve({ ok: false, error: { kind: "unavailable" } })
       }
@@ -421,6 +440,7 @@ test("shows the page not found at the URL of a page that only the web client has
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -439,6 +459,7 @@ test("opens the personal settings of a signed-in member", async () => {
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -461,6 +482,7 @@ test("opens an invitation link without a sign-in, and offers no Google sign-in",
       library={library}
       membership={membership}
       connection={connection}
+      prompt={prompt}
       signOut={signOut}
     />,
   );
@@ -471,4 +493,69 @@ test("opens an invitation link without a sign-in, and offers no Google sign-in",
   );
   expect(screen.queryByRole("link", { name: /Google/ })).toBeNull();
   window.history.replaceState(null, "", "/");
+});
+
+test("verifies the member again in the browser", async () => {
+  const reauthenticate = vi.fn(() => Promise.resolve(true));
+  const { connection, emit } = connected({
+    signedIn: () => Promise.resolve(true),
+    reauthenticate,
+  });
+  render(
+    <App
+      totp={totp}
+      passkeys={passkeys}
+      library={library}
+      membership={membership}
+      connection={connection}
+      prompt={prompt}
+      signOut={signOut}
+    />,
+  );
+  await screen.findByText(/Amazing Grace/u, { selector: "a" });
+  const answers: Promise<boolean>[] = [];
+  act(() => void answers.push(prompt.ask()));
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Verify in the browser" }),
+  );
+  await vi.waitFor(() => expect(reauthenticate).toHaveBeenCalledOnce());
+  emit("reauthentication-failed");
+  expect(screen.getByRole("alert").textContent).toContain(
+    "selah could not verify you.",
+  );
+  emit("reauthenticated");
+
+  expect(await Promise.all(answers)).toEqual([true]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("says that the browser did not open to verify the member", async () => {
+  const { connection } = connected({
+    signedIn: () => Promise.resolve(true),
+    reauthenticate: () => Promise.resolve(false),
+  });
+  render(
+    <App
+      totp={totp}
+      passkeys={passkeys}
+      library={library}
+      membership={membership}
+      connection={connection}
+      prompt={prompt}
+      signOut={signOut}
+    />,
+  );
+  await screen.findByText(/Amazing Grace/u, { selector: "a" });
+  act(() => void prompt.ask());
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Verify in the browser" }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "The App cannot open the browser.",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(prompt.isOpen()).toBe(false);
 });

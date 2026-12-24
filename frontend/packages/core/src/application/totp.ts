@@ -1,3 +1,4 @@
+import type { EnsureRecent } from "./reauthentication";
 import type { Result } from "./result";
 
 export interface TotpStatus {
@@ -15,6 +16,11 @@ export interface TotpEnrolment {
 /** The TOTP of the signed-in member. A `code` is a TOTP code, and after the activation also a recovery code. */
 export interface TotpGateway {
   readonly status: () => Promise<Result<TotpStatus>>;
+  /**
+   * Verifies the member again when needed. Call it before asking for the code of a change, because the code that the
+   * member verifies with does not work a second time.
+   */
+  readonly ensureRecent: EnsureRecent;
   readonly enrol: () => Promise<Result<TotpEnrolment>>;
   /** Enables TOTP and returns the recovery codes, which the server shows only once. */
   readonly activate: (code: string) => Promise<Result<readonly string[]>>;

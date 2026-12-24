@@ -22,6 +22,7 @@ import type { AuthorizeAppAction } from "./AppSignIn";
 import type { LibraryActions } from "./MusicWorkList";
 import type { ListMusicWorks } from "./queries";
 import { refusedPasskeys } from "./testPasskeys";
+import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
@@ -154,6 +155,7 @@ const show = async (
       library: { list, ...writes, ...library },
       totp: refusedTotp,
       passkeys: refusedPasskeys,
+      reauthentication: noReauthentication,
       membership: refusedMembership,
       identity: { ...signedIn, ...identity },
       setupToken: arrival.setup ?? null,
@@ -440,6 +442,7 @@ test("shows only a loading state until it knows whether the member is signed in 
       library: { list: () => new Promise(() => {}), ...writes },
       totp: refusedTotp,
       passkeys: refusedPasskeys,
+      reauthentication: noReauthentication,
       membership: refusedMembership,
       identity: signedIn,
       setupToken: null,

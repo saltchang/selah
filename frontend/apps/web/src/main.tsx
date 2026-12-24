@@ -18,6 +18,7 @@ import {
   updateMusicWork,
 } from "@selah/core/application/library";
 import { saveMusicWork, savedVersions } from "@selah/core/application/offline";
+import { reauthenticationPrompt } from "@selah/core/application/reauthentication";
 import {
   listVersions,
   uploadScoreFile,
@@ -40,7 +41,11 @@ import {
   scoreFileReader,
   scoreFileWriter,
 } from "./infrastructure/scoreFile";
-import { forgettingRevokedSession } from "./infrastructure/problem";
+import {
+  forgettingRevokedSession,
+  reauthenticating,
+} from "./infrastructure/problem";
+import { reauthenticationGateway } from "./infrastructure/reauthentication";
 import { passkeyGateway } from "./infrastructure/passkey";
 import { personGateway } from "./infrastructure/person";
 import { searchReader } from "./infrastructure/search";
@@ -69,7 +74,12 @@ if ((setupToken ?? signInLinkToken ?? invitationToken) !== null)
 
 const origin = window.location.origin;
 const storage = indexedDbStorage();
-const apiFetch = forgettingRevokedSession(fetch, storage.clear);
+const prompt = reauthenticationPrompt();
+const apiFetch = reauthenticating(
+  forgettingRevokedSession(fetch, storage.clear),
+  prompt.ask,
+);
+const reauthentication = reauthenticationGateway(origin, apiFetch);
 const gateway = identityGateway(origin, apiFetch);
 const reader = musicWorkReader(origin, apiFetch);
 const writer = musicWorkWriter(origin, apiFetch);
@@ -111,8 +121,12 @@ const app = await webApp({
       },
     },
   },
-  totp: totpGateway(origin, apiFetch),
+  totp: {
+    ...totpGateway(origin, apiFetch),
+    ensureRecent: reauthentication.ensureRecent,
+  },
   passkeys: passkeyGateway(origin, apiFetch),
+  reauthentication: { prompt, gateway: reauthentication },
   membership: {
     members: memberGateway(origin, () => Promise.resolve(origin), apiFetch),
     copy: copyText,
@@ -130,7 +144,10 @@ const app = await webApp({
     signInWithPasskey: signInWithPasskey(gateway),
   },
   setupToken,
-  authorizeApp: appLinkFor(authorizeApp(gateway)),
+  authorizeApp: appLinkFor(
+    authorizeApp(gateway),
+    reauthentication.ensureRecent,
+  ),
   signInLinkToken,
   offer,
 });

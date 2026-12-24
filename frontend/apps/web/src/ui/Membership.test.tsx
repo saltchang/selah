@@ -13,6 +13,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { noReauthentication } from "./testReauthentication";
 import { webApp } from "./App";
 import type { CurrentRole } from "./queries";
 import type { IdentityActions, Membership } from "./routes";
@@ -117,6 +118,7 @@ const open = async (
       },
       totp: refusedTotp,
       passkeys: refusedPasskeys,
+      reauthentication: noReauthentication,
       membership: {
         members: { ...gateway, ...members },
         copy: () => Promise.resolve(true),

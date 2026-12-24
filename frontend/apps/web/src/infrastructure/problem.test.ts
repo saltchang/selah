@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { forgettingRevokedSession } from "./problem";
+import { forgettingRevokedSession, reauthenticating } from "./problem";
 
 const answering = (status: number, type: string) => () =>
   Promise.resolve(
@@ -41,4 +41,52 @@ test("keeps the offline storage when the session expired or a request failed oth
   )(request);
 
   expect(forget).not.toHaveBeenCalled();
+});
+
+const tooOld = answering(403, "/problems/reauthentication-required");
+
+test("sends a refused operation again with the same body once the member verified their identity", async () => {
+  const bodies: string[] = [];
+  const answers = [tooOld, () => Promise.resolve(new Response("done"))];
+  const ask = vi.fn(() => Promise.resolve(true));
+  const fetch = reauthenticating(async (input: unknown) => {
+    bodies.push(await (input as Request).text());
+    return (answers.shift() ?? tooOld)();
+  }, ask);
+
+  const response = await fetch(
+    new Request("https://selah.test/api/v1/passkeys", {
+      method: "POST",
+      body: "name",
+    }),
+  );
+
+  expect(await response.text()).toBe("done");
+  expect(bodies).toEqual(["name", "name"]);
+  expect(ask).toHaveBeenCalledOnce();
+});
+
+test("hands on the refusal when the member cancels", async () => {
+  const send = vi.fn(tooOld);
+
+  const response = await reauthenticating(send, () => Promise.resolve(false))(
+    request,
+  );
+
+  expect(send).toHaveBeenCalledOnce();
+  expect(await response.json()).toEqual({
+    type: "/problems/reauthentication-required",
+  });
+});
+
+test("does not ask the member to verify after another refusal", async () => {
+  const ask = vi.fn(() => Promise.resolve(true));
+
+  await reauthenticating(answering(403, "/problems/forbidden"), ask)(request);
+  await reauthenticating(
+    answering(401, "/problems/reauthentication-required"),
+    ask,
+  )(request);
+
+  expect(ask).not.toHaveBeenCalled();
 });

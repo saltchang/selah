@@ -13,6 +13,7 @@ import {
   page,
   succeeds,
   passkeys,
+  reauthentication,
   totp,
 } from "./page";
 
@@ -162,6 +163,7 @@ function SearchPage({
       },
       totp,
       passkeys,
+      reauthentication,
       membership,
       signOut,
       SignInScreen: () => <></>,

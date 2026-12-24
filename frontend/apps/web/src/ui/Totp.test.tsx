@@ -1,4 +1,5 @@
 import type { AppSignInRequest } from "@selah/core/application/identity";
+import { reauthenticationPrompt } from "@selah/core/application/reauthentication";
 import type { AppErrorKind } from "@selah/core/application/result";
 import type { TotpGateway } from "@selah/core/application/totp";
 import { activate } from "@selah/i18n";
@@ -11,10 +12,11 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { webApp } from "./App";
+import { webApp, type WebClient } from "./App";
 import type { IdentityActions } from "./routes";
 import { noLinks } from "./testLinks";
 import { refusedPasskeys } from "./testPasskeys";
+import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
 
@@ -28,6 +30,7 @@ const enabled = { enabled: true, recoveryCodesLeft: 8 };
 const disabled = { enabled: false, recoveryCodesLeft: 0 };
 const gateway: TotpGateway = {
   status: () => ok(enabled),
+  ensureRecent: () => ok(null),
   enrol: () => ok({ secret: "JBSWY3DPEHPK3PXP", uri: "otpauth://totp/x" }),
   activate: () => ok(codes),
   deactivate: () => ok(null),
@@ -39,6 +42,7 @@ interface Arrival {
   readonly guest?: boolean;
   readonly identity?: Partial<IdentityActions>;
   readonly totp?: Partial<TotpGateway>;
+  readonly reauthentication?: WebClient["reauthentication"];
 }
 
 const show = async ({
@@ -46,6 +50,7 @@ const show = async ({
   guest = false,
   identity = {},
   totp = {},
+  reauthentication = noReauthentication,
 }: Arrival) => {
   window.history.replaceState(null, "", path);
   render(
@@ -74,6 +79,7 @@ const show = async ({
       },
       totp: { ...gateway, ...totp },
       passkeys: { ...refusedPasskeys, list: () => ok([]) },
+      reauthentication,
       membership: refusedMembership,
       identity: {
         setPassword: unexpected,
@@ -440,4 +446,112 @@ test("shows that the settings are loading", async () => {
   });
 
   expect(await screen.findByText("Loading your TOTP settings…")).toBeDefined();
+});
+
+type Verification = WebClient["reauthentication"]["gateway"];
+
+/** Settings of a member who verified their identity too long ago. */
+const showStale = async (verification: Partial<Verification>) => {
+  const prompt = reauthenticationPrompt();
+  await show({
+    path: "/settings",
+    totp: {
+      ensureRecent: async () =>
+        (await prompt.ask()) ? ok(null) : failing("reauthenticationRequired")(),
+    },
+    reauthentication: {
+      prompt,
+      gateway: {
+        ...noReauthentication.gateway,
+        methods: () => ok({ passkey: true, password: true, code: true }),
+        ...verification,
+      },
+    },
+  });
+  await press("Disable TOTP");
+};
+const verifyDialog = () =>
+  screen.findByRole("dialog", { name: "Verify that it is you" });
+const codeDialog = () => screen.findByRole("dialog", { name: "Disable TOTP" });
+
+test("verifies the member with the password and a code before it asks for the code of the change", async () => {
+  const sent: unknown[] = [];
+  const answers = [failing("invalid"), () => ok(null)];
+  await showStale({
+    withPassword: (password, code) => {
+      sent.push([password, code]);
+      return (answers.shift() ?? unexpected)();
+    },
+  });
+  await verifyDialog();
+  await enter(/^Password/u, "correct horse battery");
+  await enter(/^TOTP code/u, "123456");
+  await press("Verify");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "The password or the code is wrong",
+  );
+  await enter(/^Password/u, "correct horse battery");
+  await enter(/^TOTP code/u, "654321");
+  await press("Verify");
+
+  await codeDialog();
+  expect(sent).toEqual([
+    ["correct horse battery", "123456"],
+    ["correct horse battery", "654321"],
+  ]);
+});
+
+test("verifies the member with a passkey", async () => {
+  await showStale({
+    methods: () => ok({ passkey: true, password: false, code: false }),
+    withPasskey: () => ok(null),
+  });
+  await press("Verify with a passkey");
+
+  expect(await codeDialog()).toBeDefined();
+});
+
+test("does not start the change when the member cancels the verification", async () => {
+  await showStale({});
+  await verifyDialog();
+  await press("Cancel");
+
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("loads how the member can verify again after an error", async () => {
+  const answers = [failing("unavailable")];
+  await showStale({
+    methods: () =>
+      (
+        answers.shift() ??
+        (() => ok({ passkey: true, password: false, code: false }))
+      )(),
+  });
+  await press("Try again");
+
+  expect(
+    await screen.findByRole("button", { name: "Verify with a passkey" }),
+  ).toBeDefined();
+});
+
+test("lets a member without a password or a passkey sign in again", async () => {
+  await showStale({
+    methods: () => ok({ passkey: false, password: false, code: false }),
+  });
+  const dialog = within(await verifyDialog());
+  fireEvent.click(await dialog.findByRole("button", { name: "Sign out" }));
+
+  await title("Sign in");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("shows the sign-in page when the session ended before the verification", async () => {
+  await showStale({ withPassword: failing("unauthenticated") });
+  await enter(/^Password/u, "correct horse battery");
+  await enter(/^TOTP code/u, "123456");
+  await press("Verify");
+
+  await title("Sign in");
 });

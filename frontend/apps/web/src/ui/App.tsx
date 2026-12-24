@@ -1,8 +1,13 @@
 import { RouterProvider } from "@tanstack/react-router";
 import type { PasskeyGateway } from "@selah/core/application/passkey";
+import type {
+  ReauthenticationGateway,
+  ReauthenticationPrompt,
+} from "@selah/core/application/reauthentication";
 import type { TotpGateway } from "@selah/core/application/totp";
 import type { ReactElement } from "react";
 import type { LibraryActions } from "./MusicWorkList";
+import { ReauthenticationStep } from "./Reauthentication";
 import {
   clientRouter,
   WebSignIn,
@@ -15,6 +20,10 @@ export type WebClient = WebPages & {
   readonly totp: TotpGateway;
   readonly passkeys: PasskeyGateway;
   readonly membership: Membership;
+  readonly reauthentication: Readonly<{
+    prompt: ReauthenticationPrompt;
+    gateway: ReauthenticationGateway;
+  }>;
 };
 
 /** The web client's router: the shared routes, with the web sign-in page and the pages that a link opens. */
@@ -23,6 +32,7 @@ const webRouter = ({
   totp,
   passkeys,
   membership,
+  reauthentication: { prompt, gateway },
   ...web
 }: WebClient) =>
   clientRouter({
@@ -30,6 +40,16 @@ const webRouter = ({
     totp,
     passkeys,
     membership,
+    reauthentication: {
+      prompt,
+      Step: (props) => (
+        <ReauthenticationStep
+          {...props}
+          gateway={gateway}
+          signOut={web.identity.signOut}
+        />
+      ),
+    },
     signOut: web.identity.signOut,
     SignInScreen: WebSignIn,
     guest: web.offer !== null,

@@ -218,20 +218,34 @@ function CodeDialog<T>({
   label,
   body,
   isDanger = false,
+  ensureRecent,
   verify,
   onVerified,
+  onRefused,
   onFailed,
 }: {
   readonly label: string;
   readonly body: string;
   readonly isDanger?: boolean;
+  readonly ensureRecent: TotpGateway["ensureRecent"];
   readonly verify: (code: string) => Promise<Result<T>>;
   readonly onVerified: (value: T) => void;
+  /** Says why the dialog does not open, or null when it does. */
+  readonly onRefused: (kind: AppErrorKind | null) => void;
   readonly onFailed: OnFailed;
 }) {
   const { _ } = useLingui();
+  const [isOpen, setIsOpen] = useState(false);
+  const open = async () => {
+    const recent = await ensureRecent();
+    onRefused(recent.ok ? null : recent.error.kind);
+    setIsOpen(recent.ok);
+  };
   return (
-    <DialogTrigger>
+    <DialogTrigger
+      isOpen={isOpen}
+      onOpenChange={(opens) => (opens ? void open() : setIsOpen(false))}
+    >
       <Button variant={isDanger ? "danger-text" : "secondary"}>{label}</Button>
       <Dialog title={label} isDismissable={false}>
         <p className="text-fs-sm text-ink-soft">{body}</p>
@@ -265,10 +279,16 @@ function On({
   readonly onFailed: OnFailed;
 }) {
   const { _ } = useLingui();
+  const [refusal, setRefusal] = useState<AppErrorKind | null>(null);
+  const onRefused = (kind: AppErrorKind | null) => {
+    setRefusal(kind);
+    if (kind !== null) onFailed(kind);
+  };
   return (
     <Card>
       <div className="flex flex-col items-start gap-4">
         <Badge tone="success">{_(messages.on)}</Badge>
+        {refusal && <Banner tone="danger">{_(errors[refusal])}</Banner>}
         <p className="text-fs-md">
           {_({ ...codesLeftMessage, values: { count: recoveryCodesLeft } })}
         </p>
@@ -276,6 +296,8 @@ function On({
           <CodeDialog
             label={_(messages.regenerate)}
             body={_(messages.regenerateBody)}
+            ensureRecent={totp.ensureRecent}
+            onRefused={onRefused}
             verify={totp.regenerateRecoveryCodes}
             onVerified={onNewCodes}
             onFailed={onFailed}
@@ -284,6 +306,8 @@ function On({
             label={_(messages.disable)}
             body={_(messages.disableBody)}
             isDanger
+            ensureRecent={totp.ensureRecent}
+            onRefused={onRefused}
             verify={totp.deactivate}
             onVerified={onDisabled}
             onFailed={onFailed}

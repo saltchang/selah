@@ -208,6 +208,18 @@ msgid "app.appOutdated.title"
 msgstr "The App needs an update"
 
 #. js-lingui-explicit-id
+msgid "app.reauthentication.failed"
+msgstr "selah could not verify you. Try again."
+
+#. js-lingui-explicit-id
+msgid "app.reauthentication.hint"
+msgstr "You signed in more than 15 minutes ago. Verify in the browser. The browser then opens the App again, and selah continues with this change."
+
+#. js-lingui-explicit-id
+msgid "app.reauthentication.openBrowser"
+msgstr "Verify in the browser"
+
+#. js-lingui-explicit-id
 msgid "app.server.connect"
 msgstr "Connect"
 

@@ -28,6 +28,7 @@ const gateway: Gateway = {
   methods: offers(true, true, true),
   withPassword: succeeds,
   withPasskey: succeeds,
+  ensureRecent: succeeds,
 };
 
 const verify = async (name: Readonly<RegExp>) =>

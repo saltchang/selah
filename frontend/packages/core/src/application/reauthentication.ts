@@ -16,7 +16,11 @@ export interface ReauthenticationGateway {
   ) => Promise<Result<null>>;
   /** Asks the device for one of the member's passkeys. */
   readonly withPasskey: () => Promise<Result<null>>;
+  /** Fails with `reauthenticationRequired` when the member verified their identity too long ago. */
+  readonly ensureRecent: EnsureRecent;
 }
+
+export type EnsureRecent = () => Promise<Result<null>>;
 
 /** The one question of a client whether the member can verify their identity again. */
 export interface ReauthenticationPrompt {

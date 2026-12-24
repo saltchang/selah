@@ -6,7 +6,10 @@ const codesOf = ({
   codes,
 }: Readonly<{ codes: readonly string[] }>): readonly string[] => codes;
 
-export const totpGateway = (baseUrl: string, fetch?: Fetch): TotpGateway => {
+export const totpGateway = (
+  baseUrl: string,
+  fetch?: Fetch,
+): Omit<TotpGateway, "ensureRecent"> => {
   const client = createApiClient(baseUrl, fetch);
   return {
     status: () =>

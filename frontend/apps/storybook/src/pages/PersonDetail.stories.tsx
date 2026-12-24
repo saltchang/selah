@@ -12,6 +12,7 @@ import {
   page,
   succeeds,
   passkeys,
+  reauthentication,
   totp,
 } from "./page";
 
@@ -91,6 +92,7 @@ function PersonPage({ actions, role, isPanel }: PersonPageProps) {
       },
       totp,
       passkeys,
+      reauthentication,
       membership,
       signOut: succeeds,
       SignInScreen: () => <></>,

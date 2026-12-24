@@ -30,6 +30,7 @@ const totp: TotpArgs = {
         uri: `otpauth://totp/selah:editor%40example.org?secret=${secret}&issuer=selah`,
       },
     }),
+  ensureRecent: succeeds,
   activate: newCodes,
   deactivate: succeeds,
   regenerateRecoveryCodes: newCodes,
