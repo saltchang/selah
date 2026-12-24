@@ -49,11 +49,9 @@ await activate(pickLocale(navigator.languages));
 const origin = window.location.origin;
 const storage = indexedDbStorage();
 const prompt = reauthenticationPrompt();
-const fetch = reauthenticating(
-  forgettingRevokedSession(appFetch(), storage.clear),
-  prompt.ask,
-);
-const { ensureRecent } = reauthenticationGateway(origin, fetch);
+const fetch = forgettingRevokedSession(appFetch(), storage.clear);
+const sensitiveFetch = reauthenticating(fetch, prompt.ask);
+const { ensureRecent } = reauthenticationGateway(origin, sensitiveFetch);
 const gateway = identityGateway(origin, fetch);
 const reader = musicWorkReader(origin, fetch);
 const writer = musicWorkWriter(origin, fetch);
@@ -103,11 +101,11 @@ if (root) {
             },
           },
         }}
-        totp={{ ...totpGateway(origin, fetch), ensureRecent }}
+        totp={{ ...totpGateway(origin, sensitiveFetch), ensureRecent }}
         // The webview cannot create a passkey for the domain of the server.
-        passkeys={{ ...passkeyGateway(origin, fetch), register: null }}
+        passkeys={{ ...passkeyGateway(origin, sensitiveFetch), register: null }}
         membership={{
-          members: memberGateway(origin, serverUrl, fetch),
+          members: memberGateway(origin, serverUrl, sensitiveFetch),
           copy: copyText,
           invitationToken,
         }}

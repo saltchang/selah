@@ -75,11 +75,9 @@ if ((setupToken ?? signInLinkToken ?? invitationToken) !== null)
 const origin = window.location.origin;
 const storage = indexedDbStorage();
 const prompt = reauthenticationPrompt();
-const apiFetch = reauthenticating(
-  forgettingRevokedSession(fetch, storage.clear),
-  prompt.ask,
-);
-const reauthentication = reauthenticationGateway(origin, apiFetch);
+const apiFetch = forgettingRevokedSession(fetch, storage.clear);
+const sensitiveFetch = reauthenticating(apiFetch, prompt.ask);
+const reauthentication = reauthenticationGateway(origin, sensitiveFetch);
 const gateway = identityGateway(origin, apiFetch);
 const reader = musicWorkReader(origin, apiFetch);
 const writer = musicWorkWriter(origin, apiFetch);
@@ -123,13 +121,17 @@ const app = await webApp({
     },
   },
   totp: {
-    ...totpGateway(origin, apiFetch),
+    ...totpGateway(origin, sensitiveFetch),
     ensureRecent: reauthentication.ensureRecent,
   },
-  passkeys: passkeyGateway(origin, apiFetch),
+  passkeys: passkeyGateway(origin, sensitiveFetch),
   reauthentication: { prompt, gateway: reauthentication },
   membership: {
-    members: memberGateway(origin, () => Promise.resolve(origin), apiFetch),
+    members: memberGateway(
+      origin,
+      () => Promise.resolve(origin),
+      sensitiveFetch,
+    ),
     copy: copyText,
     invitationToken,
   },

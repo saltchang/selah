@@ -123,14 +123,13 @@ export const forgettingRevokedSession =
 
 /**
  * Wraps `fetch` so that a sensitive operation continues once the member verified their identity again. `ask` resolves
- * to false when the member cancels, and the caller then sees the refusal of the server.
+ * to false when the member cancels, and the caller then sees the refusal of the server. Only for gateways with sensitive
+ * operations: it keeps a copy of each request body until the server answers, which is too much for a score file.
  */
 export const reauthenticating =
   (fetch: Fetch, ask: () => Promise<boolean>): Fetch =>
   async (input: unknown) => {
     const request = requestOf(input);
-    // shortcut: every request keeps a copy of its body until it is answered; copy only the sensitive ones when large
-    // score files need too much memory.
     const again = request.clone();
     const response = await fetch(request);
     const isRefused = await isProblem(response, 403, reauthenticationRequired);

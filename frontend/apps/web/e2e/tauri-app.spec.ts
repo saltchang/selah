@@ -286,12 +286,18 @@ const handOver = async (app: App, link: string) => {
 const openSignInPage = async () => {
   const app = await startApp();
   try {
-    await app.type("input[name=url]", server);
-    await app.click("form button");
     await expect
-      .poll(async () => (await app.find("input[name=url]")).length)
-      .toBe(0);
-    await app.click("form button");
+      .poll(async () => (await app.find("main form button")).length, {
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(0);
+    // The App keeps the server that an earlier test chose.
+    if ((await app.find("input[name=url]")).length > 0) {
+      await app.type("input[name=url]", server);
+      await app.click("main form button");
+    }
+    await atSignIn(app);
+    await app.click("main form button");
     await expect.poll(lastOpened).toContain(`${server}/app-sign-in#`);
   } catch (error) {
     await app.attachScreen();
