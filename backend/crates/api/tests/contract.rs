@@ -11,7 +11,7 @@ use std::sync::atomic::Ordering;
 
 use api::{AppState, SecurityHeaders, router};
 use application::error::{AppError, PortFuture};
-use application::idempotency::IdempotencyKey;
+use application::idempotency::IdempotentRequest;
 use application::identity::passkey::Passkeys;
 use application::identity::provider::ProviderSignIn;
 use application::identity::{Identity, SignInLinks, Totp};
@@ -21,7 +21,7 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Request, header};
 use domain::audit::AuditEvent;
 use domain::identity::MfaPolicy;
-use domain::library::{MusicWork, MusicWorkSummary, Revision, Subtitle, WorkDetails, WorkTitle};
+use domain::library::{MusicWork, MusicWorkSummary, NewMusicWork, Revision, Subtitle, WorkDetails, WorkTitle};
 use domain::shared::MusicWorkId;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -116,14 +116,25 @@ impl MusicWorkRepository for Works {
 
     fn create<'a>(
         &'a self,
-        title: &'a WorkTitle,
-        _: Option<&'a IdempotencyKey>,
+        new: &'a NewMusicWork,
+        request: Option<&'a IdempotentRequest>,
         _: AuditEvent,
     ) -> PortFuture<'a, MusicWorkSummary> {
         let result = match self {
             Self::Failing(error) => Err(error()),
+            Self::Count(_)
+                if new
+                    .version
+                    .catalog_number
+                    .is_some_and(|number| number.get() == common::TAKEN_NUMBER) =>
+            {
+                Err(AppError::CatalogNumberTaken)
+            }
+            Self::Count(_) if request.is_some_and(|request| request.key.as_str() == "used") => {
+                Err(AppError::IdempotencyKeyReused)
+            }
             Self::Count(_) => Ok(MusicWorkSummary {
-                title: title.clone(),
+                title: new.title.clone(),
                 version_count: 1,
                 ..work(1)
             }),
@@ -141,6 +152,11 @@ impl MusicWorkRepository for Works {
     ) -> PortFuture<'a, MusicWork> {
         let result = self.change(id, revision, title, details);
         Box::pin(async { result })
+    }
+
+    fn delete(&self, id: MusicWorkId, _: AuditEvent) -> PortFuture<'_, ()> {
+        let found = self.find(id);
+        Box::pin(async { found.await.map(|_| ()) })
     }
 }
 
@@ -946,6 +962,8 @@ async fn creates_and_updates_a_music_work(checker: &mut Checker) {
         .await;
     assert_eq!(status, 403);
 
+    creates_a_music_work_with_its_version(checker, create).await;
+
     let id = Uuid::from_u128(1);
     let path = format!("{list}/{id}");
     let update = ("PATCH", "/api/v1/music-works/{id}", path.as_str());
@@ -979,6 +997,113 @@ async fn creates_and_updates_a_music_work(checker: &mut Checker) {
     assert_eq!((status, &read["revision"]), (200, &json!(1)));
     assert_eq!(checker.get(Works::Count(0), one, &path).await.0, 404);
     assert_eq!(checker.get(Works::Count(0), one, &format!("{list}/x")).await.0, 404);
+}
+
+/// Calls `createMusicWork` with every field, and with errors in the work and in its version.
+async fn creates_a_music_work_with_its_version(checker: &mut Checker, create: (&str, &str, &str)) {
+    let json = ("content-type", "application/json");
+    let full = json!({
+        "title": "One", "subtitle": "Sub", "year": 1779, "background": "B", "interpretation": "I",
+        "version": { "catalog_number": 9, "kind": "arrangement", "language": "en", "lyrics": [section("V1", "Text")] },
+    });
+    let (status, ..) = checker.write(Works::Count(0), create, &[json], &full.to_string()).await;
+    assert_eq!(status, 201);
+    let taken = json!({ "title": "One", "version": { "catalog_number": common::TAKEN_NUMBER } });
+    let invalid = json!({ "title": " ", "year": 0, "version": { "bpm": 1, "lyrics": [section("", "Text")] } });
+    let errors = |errors: &[(&str, &str)]| {
+        json!(
+            errors
+                .iter()
+                .map(|(pointer, code)| json!({ "pointer": pointer, "code": code }))
+                .collect::<Vec<_>>()
+        )
+    };
+    for (key, body, expected) in [
+        ("k2", taken, errors(&[("/version/catalog_number", "taken")])),
+        (
+            "k2",
+            invalid,
+            errors(&[
+                ("/title", "invalid"),
+                ("/year", "invalid"),
+                ("/version/bpm", "invalid"),
+                ("/version/lyrics/0/label", "invalid"),
+            ]),
+        ),
+        (
+            "used",
+            json!({ "title": "One" }),
+            errors(&[("idempotency-key", "reused")]),
+        ),
+    ] {
+        let headers = [json, ("idempotency-key", key)];
+        let (status, problem, _) = checker
+            .write(Works::Count(0), create, &headers, &body.to_string())
+            .await;
+        assert_eq!((status, &problem["errors"]), (422, &expected));
+    }
+}
+
+/// Calls `deleteMusicWork` with each status that only it returns.
+async fn deletes_a_music_work(checker: &mut Checker) {
+    let path = format!("/api/v1/music-works/{}", Uuid::from_u128(1));
+    let delete = ("DELETE", "/api/v1/music-works/{id}", path.as_str());
+    assert_eq!(checker.write(Works::Count(1), delete, &[], "").await.0, 204);
+    assert_eq!(checker.write(Works::Count(0), delete, &[], "").await.0, 404);
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    assert_eq!(checker.write(Works::Count(1), delete, &[], "").await.0, 403);
+    checker.members.viewer.store(false, Ordering::Relaxed);
+}
+
+/// Calls `createVersion` and `deleteVersion` with each status that only they return.
+async fn creates_and_deletes_a_version(checker: &mut Checker) {
+    let template = "/api/v1/music-works/{id}/versions";
+    let path = |n| format!("/api/v1/music-works/{}/versions", Uuid::from_u128(n));
+    let json = ("content-type", "application/json");
+    let (work, missing) = (path(1), path(2));
+    let create = ("POST", template, work.as_str());
+    let body = r#"{"catalog_number":12,"kind":"arrangement","bpm":72}"#;
+    let (status, created, headers) = checker
+        .write(Works::Count(1), create, &[json, ("idempotency-key", "k1")], body)
+        .await;
+    assert_eq!(
+        (status, &created["catalog_number"], &created["music_work"]["title"]),
+        (201, &json!(12), &json!("Work 1"))
+    );
+    assert_eq!(headers[header::ETAG], "\"1\"");
+    let created = format!("/api/v1/versions/{}", common::VERSION.as_uuid());
+    assert_eq!(headers[header::LOCATION], created.as_str());
+    let taken = json!({ "catalog_number": common::TAKEN_NUMBER }).to_string();
+    for (body, expected) in [(taken.as_str(), 422), (r#"{"bpm":1}"#, 422), ("{", 400)] {
+        assert_eq!(
+            checker.write(Works::Count(1), create, &[json], body).await.0,
+            expected,
+            "{body}"
+        );
+    }
+    let to_missing = ("POST", template, missing.as_str());
+    assert_eq!(checker.write(Works::Count(1), to_missing, &[json], "{}").await.0, 404);
+
+    let of = |id: Uuid| format!("/api/v1/versions/{id}");
+    let (other, only, missing) = (
+        of(common::VERSION.as_uuid()),
+        of(common::ONLY_VERSION.as_uuid()),
+        of(Uuid::nil()),
+    );
+    let one = "/api/v1/versions/{id}";
+    for (path, expected) in [(&other, 204), (&only, 409), (&missing, 404)] {
+        assert_eq!(
+            checker.write(Works::Count(1), ("DELETE", one, path), &[], "").await.0,
+            expected
+        );
+    }
+    checker.members.viewer.store(true, Ordering::Relaxed);
+    assert_eq!(checker.write(Works::Count(1), create, &[json], "{}").await.0, 403);
+    assert_eq!(
+        checker.write(Works::Count(1), ("DELETE", one, &other), &[], "").await.0,
+        403
+    );
+    checker.members.viewer.store(false, Ordering::Relaxed);
 }
 
 const INVITATIONS: &str = "/api/v1/invitations";
@@ -1993,6 +2118,8 @@ async fn every_operation_conforms_to_the_contract() {
     enables_and_uses_totp(&mut checker, google_with_totp).await;
     uses_passkeys(&mut checker).await;
     creates_and_updates_a_music_work(&mut checker).await;
+    deletes_a_music_work(&mut checker).await;
+    creates_and_deletes_a_version(&mut checker).await;
     invites_a_member(&mut checker).await;
     accepts_an_invitation(&mut checker).await;
     revokes_an_invitation(&mut checker).await;

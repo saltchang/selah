@@ -58,6 +58,8 @@ test("shows the version with exactly the catalog number first", async ({
     page
       .getByRole("main")
       .getByRole("listitem")
+      // Another test can create a theme whose name contains 12, and the page lists themes before works.
+      .filter({ has: page.getByRole("heading") })
       .first()
       .getByRole("link", { name: "編號 12", exact: true }),
   ).toBeVisible();

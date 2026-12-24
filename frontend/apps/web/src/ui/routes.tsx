@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { MemberGateway } from "@selah/core/application/member";
+import { canChangeMusicWorks } from "@selah/core/domain/role";
 import { searchFor, type SearchQuery } from "@selah/core/domain/search";
 import type { PasskeyGateway } from "@selah/core/application/passkey";
 import type { TotpGateway } from "@selah/core/application/totp";
@@ -47,7 +48,7 @@ import {
   stringifySearch,
   type SearchParams,
 } from "./searchParams";
-import { Shell } from "./Shell";
+import { PageMain, Shell } from "./Shell";
 import {
   googleSignIn,
   SignIn,
@@ -310,11 +311,25 @@ function AdminEntry({ role }: { readonly role: CurrentRole }) {
   ) : null;
 }
 
-const usePageOfflineMessage = (isMember: boolean, isManagePage: boolean) => {
+const usePageOfflineMessage = (changesLibrary: boolean, isAdmin: boolean) => {
   const online = useOnline();
   if (online) return undefined;
-  if (isManagePage) return adminOfflineMessage;
-  return isMember ? offlineMessage : undefined;
+  if (isAdmin) return adminOfflineMessage;
+  return changesLibrary ? offlineMessage : undefined;
+};
+
+/** Which kind of page the URL shows. The sign-in screen takes the place of each of them. */
+const useShownPage = (isSignedIn: boolean) => {
+  const library = useMatch({ from: libraryRoute.id, shouldThrow: false });
+  const admin = useMatch({ from: adminMembersRoute.id, shouldThrow: false });
+  const newWork = useMatch({ from: newWorkRoute.id, shouldThrow: false });
+  const isMember = isSignedIn && library !== undefined;
+  return {
+    isMember,
+    isRecordPage: useOpenedRecord() === "page" && isMember,
+    isAdmin: isSignedIn && admin !== undefined,
+    isNewWork: isSignedIn && newWork !== undefined,
+  };
 };
 
 function HeaderActions() {
@@ -352,13 +367,13 @@ function Root() {
     signedIn: () => setGate(null),
   }));
   const session: Session = { gate, ...change };
-  const admin = useMatch({ from: adminMembersRoute.id, shouldThrow: false });
-  const isMember =
-    useMatch({ from: libraryRoute.id, shouldThrow: false }) !== undefined &&
-    gate === null;
-  const isRecordPage = useOpenedRecord() === "page" && isMember;
-  const isManagePage = admin !== undefined && gate === null;
-  const pageOfflineMessage = usePageOfflineMessage(isMember, isManagePage);
+  const { isMember, isRecordPage, isAdmin, isNewWork } = useShownPage(
+    gate === null,
+  );
+  const pageOfflineMessage = usePageOfflineMessage(
+    isMember || isNewWork,
+    isAdmin,
+  );
 
   return (
     <SessionContext value={session}>
@@ -375,7 +390,7 @@ function Root() {
           offlineMessage={pageOfflineMessage}
           isRecordPage={isRecordPage}
           actions={<HeaderActions />}
-          isManagePage={isManagePage}
+          isManagePage={isAdmin || isNewWork}
         >
           <Outlet />
         </Shell>
@@ -397,6 +412,7 @@ const TotpStep = lazy(() => import("./TotpStep"));
 const AdminMembers = lazy(() => import("./AdminMembers"));
 const AcceptInvitation = lazy(() => import("./AcceptInvitation"));
 const MusicWorkDetail = lazy(() => import("./MusicWorkDetail"));
+const NewMusicWork = lazy(() => import("./NewMusicWork"));
 const VersionDetail = lazy(() => import("./VersionDetail"));
 const VersionLyrics = lazy(() => import("./VersionLyrics"));
 const PersonDetail = lazy(() => import("./PersonDetail"));
@@ -543,6 +559,36 @@ const workRoute = createRoute({
         presentation={presentation}
         onClose={() => close("/")}
       />
+    );
+  },
+});
+
+const newWorkRoute = createRoute({
+  getParentRoute: () => memberRoute,
+  path: "/works/new",
+  component: function NewWork(): ReactElement {
+    const { library } = newWorkRoute.useRouteContext();
+    const navigate = useNavigate();
+    const { data: role } = useRole(library.role);
+    return role === undefined || canChangeMusicWorks(role) ? (
+      <NewMusicWork
+        library={library}
+        isAdministrator={role === "administrator"}
+        // The work exists, so the blocker does not ask about the form.
+        onCreated={(id) =>
+          navigate({
+            to: "/works/$workId",
+            params: { workId: id },
+            replace: true,
+            ignoreBlocker: true,
+          })
+        }
+        onClose={() => void navigate({ to: "/" })}
+      />
+    ) : (
+      <PageMain>
+        <NotFound />
+      </PageMain>
     );
   },
 });
@@ -884,6 +930,7 @@ const routeTree = rootRoute.addChildren([
       ]),
     ]),
     settingsRoute,
+    newWorkRoute,
     adminMembersRoute,
     appSignInRoute,
   ]),

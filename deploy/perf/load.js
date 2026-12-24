@@ -130,6 +130,10 @@ const changeLinks = { name: "change-work-links", p95: 200, p99: 400 };
 const updatePerson = { name: "update-person", p95: 200, p99: 400 };
 const addCredit = { name: "add-credit", p95: 200, p99: 400 };
 const resend = { name: "resend-invitation", p95: 200, p99: 400 };
+const createWork = { name: "create-music-work", p95: 200, p99: 400 };
+const createVersion = { name: "create-version", p95: 200, p99: 400 };
+const deleteVersion = { name: "delete-version", p95: 200, p99: 400 };
+const deleteWork = { name: "delete-music-work", p95: 200, p99: 400 };
 const signIn = { name: "sign-in", p95: 500, p99: 1000 };
 
 // The scenarios add up to the peak request rate of 50 requests per second. The server admits 20 sign-ins per minute from
@@ -146,11 +150,13 @@ const atRate = (rate, run, timeUnit = "1s") => ({
 
 export const options = {
   scenarios: {
-    reads: atRate(30, "read"),
+    reads: atRate(26, "read"),
     updates: atRate(4, "updateOwnWork"),
     versionUpdates: atRate(4, "updateOwnVersion"),
     linkChanges: atRate(4, "changeOwnLinks"),
     personUpdates: atRate(2, "updateOwnPerson"),
+    // Each iteration sends four requests.
+    libraryChanges: atRate(1, "createAndDelete"),
     credits: atRate(2, "creditOwnPerson"),
     resends: atRate(4, "resendOwnInvitation"),
     signIns: atRate(15, "signInOnce", "1m"),
@@ -165,6 +171,10 @@ export const options = {
       changeLinks,
       updatePerson,
       addCredit,
+      createWork,
+      createVersion,
+      deleteVersion,
+      deleteWork,
       resend,
       signIn,
     ].map(({ name, p95, p99, metric }) => [
@@ -289,18 +299,19 @@ const background = "A paragraph of the background.\n\n".repeat(30);
 let ownWork = null;
 let ownVersion = null;
 
-const createOwnWork = (cookie) => {
-  const created = http.post(
-    `${baseUrl}/api/v1/music-works`,
-    JSON.stringify({ title: `perf ${exec.vu.idInTest}` }),
-    {
-      headers: { ...json.headers, Cookie: cookie },
-      tags: { operation: "create-music-work" },
-    },
-  );
-  if (created.status !== 201) fail(`create answered ${created.status}`);
+const create = (cookie, { name }, path, body) => {
+  const created = http.post(`${baseUrl}${path}`, JSON.stringify(body), {
+    headers: { ...json.headers, Cookie: cookie },
+    tags: { operation: name },
+  });
+  if (created.status !== 201) fail(`${name} answered ${created.status}`);
   return created.json();
 };
+
+const createOwnWork = (cookie) =>
+  create(cookie, createWork, "/api/v1/music-works", {
+    title: `perf ${exec.vu.idInTest}`,
+  });
 
 const createOwnVersion = (cookie) => {
   const { id } = createOwnWork(cookie);
@@ -351,6 +362,28 @@ export function updateOwnVersion({ cookie }) {
     copyright: background,
     lyrics: [{ kind: "verse", label: "V1", text: background }],
   });
+}
+
+const lyrics = [{ kind: "verse", label: "V1", text: background }];
+
+// Creates a work and a second version with all their text, then deletes both.
+export function createAndDelete({ cookie }) {
+  const work = create(cookie, createWork, "/api/v1/music-works", {
+    title: `perf new ${exec.scenario.iterationInTest}`,
+    background,
+    interpretation: background,
+    version: { lyrics },
+  });
+  const path = `/api/v1/music-works/${work.id}`;
+  const version = create(cookie, createVersion, `${path}/versions`, { lyrics });
+  for (const [{ name }, url] of [
+    [deleteVersion, `/api/v1/versions/${version.id}`],
+    [deleteWork, path],
+  ])
+    http.del(`${baseUrl}${url}`, null, {
+      headers: { Cookie: cookie },
+      tags: { operation: name },
+    });
 }
 
 let ownLinks = null;

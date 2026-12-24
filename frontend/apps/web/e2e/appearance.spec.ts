@@ -119,6 +119,19 @@ const screens: readonly Screen[] = [
     },
   },
   {
+    name: "new-music-work",
+    visitor: false,
+    open: async (page) => {
+      await page.goto("/works/new");
+      await page
+        .getByRole("textbox", { name: "標題", exact: true })
+        .fill("Music work 0001");
+      await expect(
+        page.getByRole("region", { name: "標題相同的作品" }),
+      ).toBeVisible();
+    },
+  },
+  {
     name: "version",
     visitor: false,
     open: async (page) => {
@@ -178,17 +191,19 @@ const screens: readonly Screen[] = [
     name: "score-reader-and-saved",
     visitor: false,
     open: async (page) => {
-      await page.goto("/");
       const title = `E2E appearance ${test.info().title}`;
-      const created = await createWorkWithScore(page, title);
-      await created.getByRole("button", { name: "閱讀五線譜" }).click();
-      await expect(created.getByRole("img", { name: "第 1 頁" })).toBeVisible();
-      await created
+      const list = await createWorkWithScore(page, title);
+      await list
         .getByRole("button", { name: `把「${title}」存到裝置` })
         .click();
-      await expect(
-        page.getByRole("region", { name: "已存到裝置" }),
-      ).toBeVisible();
+      await expect(list.getByText(`已把「${title}」存到裝置。`)).toBeVisible();
+      await page.goto("/");
+      const saved = page.getByRole("region", { name: "已存到裝置" });
+      await saved
+        .getByRole("button", { name: `「${title}」已存的樂譜` })
+        .click();
+      await saved.getByRole("button", { name: "閱讀五線譜" }).click();
+      await expect(saved.getByRole("img", { name: "第 1 頁" })).toBeVisible();
     },
   },
   {

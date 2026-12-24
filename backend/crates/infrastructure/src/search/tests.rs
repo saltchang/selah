@@ -95,6 +95,18 @@ async fn the_exact_catalog_number_is_the_first_version_of_a_matching_title(pool:
 }
 
 #[sqlx::test]
+async fn the_whole_title_in_any_letter_case_comes_before_a_part_of_a_title(pool: PgPool) {
+    insert(&pool, "Grace upon grace", None, &[1]).await;
+    insert(&pool, "Hymn", Some("grace"), &[2]).await;
+    insert(&pool, "Grace", Some("恩典"), &[3]).await;
+    insert(&pool, "GRACE", None, &[4]).await;
+    assert_eq!(
+        titles(&pool, "grace").await,
+        ["Grace", "GRACE", "Grace upon grace", "Hymn"]
+    );
+}
+
+#[sqlx::test]
 async fn symbols_match_only_themselves(pool: PgPool) {
     insert(&pool, r#"100% a_b "q" it's \x"#, None, &[1]).await;
     insert(&pool, "100 aXb q its x", None, &[2]).await;
@@ -122,7 +134,7 @@ async fn symbols_match_only_themselves(pool: PgPool) {
 async fn a_work_without_versions_is_a_hit_without_versions(pool: PgPool) {
     let work = insert(&pool, "聖哉", None, &[]).await;
     let expected = SearchHit {
-        key: SearchKey { rank: 1, work },
+        key: SearchKey { rank: 2, work },
         title: "聖哉".to_owned(),
         subtitle: None,
         versions: vec![],
@@ -227,7 +239,7 @@ async fn finds_the_versions_whose_lyrics_match_in_the_order_of_the_results(pool:
     let lyrics = repository.lyrics(&text, 10).await.unwrap();
     let numbers = |hits: &[LyricsHit]| hits.iter().map(|hit| hit.catalog_number).collect::<Vec<_>>();
     let results = hits(&pool, "paper  boats").await;
-    let of_lyrics = results.iter().filter(|hit| hit.key.rank == 5);
+    let of_lyrics = results.iter().filter(|hit| hit.key.rank == 6);
     let in_results: Vec<u32> = of_lyrics
         .flat_map(|hit| hit.versions.iter().map(|version| version.catalog_number))
         .collect();
@@ -378,7 +390,7 @@ async fn the_works_that_credit_a_matching_person_come_after_titles_then_themes_t
     ];
     assert_eq!(found(&pool, "newton").await, expected);
     let ranks: Vec<u8> = hits(&pool, "newton").await.iter().map(|hit| hit.key.rank).collect();
-    assert_eq!(ranks, [1, 3, 3, 4, 5]);
+    assert_eq!(ranks, [2, 4, 4, 5, 6]);
 }
 
 #[sqlx::test]
@@ -580,7 +592,7 @@ async fn filters_narrow_the_versions_that_a_text_finds(pool: PgPool) {
     );
     assert_eq!(
         found("evening", "Eb").await,
-        (vec![("Morning".to_owned(), vec![2])], vec![5])
+        (vec![("Morning".to_owned(), vec![2])], vec![6])
     );
     assert_eq!(found("2", "D").await, (vec![], vec![]));
 }

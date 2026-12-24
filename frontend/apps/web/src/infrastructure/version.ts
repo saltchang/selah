@@ -5,13 +5,10 @@ import type {
 } from "@selah/core/application/version";
 import type { ScoreFile } from "@selah/core/domain/scoreFile";
 import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
-import type {
-  Version,
-  VersionFields,
-  VersionOfWork,
-} from "@selah/core/domain/version";
+import type { Version, VersionDetails } from "@selah/core/domain/version";
 import { toSummary } from "./library";
-import { answered } from "./problem";
+import { toChange, toNewVersion } from "./versionBody";
+import { answered, done } from "./problem";
 
 export const toScoreFile = ({
   id,
@@ -47,26 +44,14 @@ export const toVersion = (item: VersionItem): Version => ({
   scoreFiles: item.score_files.map(toScoreFile),
 });
 
-const toVersionOfWork = (
+const toVersionDetails = (
   record: VersionItem &
     Readonly<{
       music_work: Readonly<Schemas["VersionRecord"]["music_work"]>;
     }>,
-): VersionOfWork => ({
+): VersionDetails => ({
   work: toSummary(record.music_work),
   version: toVersion(record),
-});
-
-const toChange = ({
-  catalogNumber,
-  timeSignature,
-  lyrics,
-  ...change
-}: Readonly<Partial<VersionFields>>): Schemas["VersionChange"] => ({
-  ...change,
-  ...(catalogNumber === undefined ? {} : { catalog_number: catalogNumber }),
-  ...(timeSignature === undefined ? {} : { time_signature: timeSignature }),
-  ...(lyrics === undefined ? {} : { lyrics: [...lyrics] }),
 });
 
 export const versionReader = (
@@ -78,7 +63,7 @@ export const versionReader = (
     get: (id) =>
       answered(
         client.GET("/api/v1/versions/{id}", { params: { path: { id } } }),
-        toVersionOfWork,
+        toVersionDetails,
       ),
   };
 };
@@ -89,6 +74,17 @@ export const versionWriter = (
 ): VersionWriter => {
   const client = createApiClient(baseUrl, fetch);
   return {
+    create: (musicWorkId, version, idempotencyKey) =>
+      answered(
+        client.POST("/api/v1/music-works/{id}/versions", {
+          params: {
+            path: { id: musicWorkId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+          body: toNewVersion(version),
+        }),
+        toVersionDetails,
+      ),
     update: ({ id, revision }, change) =>
       answered(
         client.PATCH("/api/v1/versions/{id}", {
@@ -96,7 +92,11 @@ export const versionWriter = (
           headers: { "Content-Type": "application/merge-patch+json" },
           body: toChange(change),
         }),
-        toVersionOfWork,
+        toVersionDetails,
+      ),
+    delete: (id) =>
+      done(
+        client.DELETE("/api/v1/versions/{id}", { params: { path: { id } } }),
       ),
   };
 };

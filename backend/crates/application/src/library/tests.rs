@@ -1,11 +1,12 @@
 use std::sync::Mutex;
 use std::time::SystemTime;
 
-use domain::library::{FieldChange, Subtitle, Year};
+use domain::library::{FieldChange, Subtitle, VersionChange, Year};
 use domain::shared::MemberId;
 use uuid::Uuid;
 
 use super::*;
+use crate::idempotency::IdempotencyKey;
 use crate::page::Limit;
 use crate::tests::block_on;
 
@@ -13,8 +14,9 @@ const NOW: SystemTime = SystemTime::UNIX_EPOCH;
 
 #[derive(Debug, PartialEq, Eq)]
 enum Change {
-    Create(String, Option<String>, AuditEvent),
+    Create(NewMusicWork, Option<IdempotentRequest>, AuditEvent),
     Update(MusicWorkId, Revision, WorkTitle, WorkDetails, AuditEvent),
+    Delete(MusicWorkId, AuditEvent),
 }
 
 pub(super) struct InMemory {
@@ -51,16 +53,20 @@ impl MusicWorkRepository for InMemory {
 
     fn create<'a>(
         &'a self,
-        title: &'a WorkTitle,
-        key: Option<&'a IdempotencyKey>,
+        new: &'a NewMusicWork,
+        request: Option<&'a IdempotentRequest>,
         event: AuditEvent,
     ) -> PortFuture<'a, MusicWorkSummary> {
-        let key = key.map(|key| key.as_str().to_owned());
         self.changes
             .lock()
             .unwrap()
-            .push(Change::Create(title.as_str().to_owned(), key, event));
+            .push(Change::Create(new.clone(), request.cloned(), event));
         Box::pin(async move { Ok(work(1)) })
+    }
+
+    fn delete(&self, id: MusicWorkId, event: AuditEvent) -> PortFuture<'_, ()> {
+        self.changes.lock().unwrap().push(Change::Delete(id, event));
+        Box::pin(async { Ok(()) })
     }
 
     fn update<'a>(
@@ -96,10 +102,14 @@ impl MusicWorkRepository for Down {
 
     fn create<'a>(
         &'a self,
-        _: &'a WorkTitle,
-        _: Option<&'a IdempotencyKey>,
+        _: &'a NewMusicWork,
+        _: Option<&'a IdempotentRequest>,
         _: AuditEvent,
     ) -> PortFuture<'a, MusicWorkSummary> {
+        down()
+    }
+
+    fn delete(&self, _: MusicWorkId, _: AuditEvent) -> PortFuture<'_, ()> {
         down()
     }
 
@@ -167,6 +177,21 @@ pub(super) fn event(action: AuditAction) -> AuditEvent {
         member: Some(actor(Role::Editor).member),
         action,
         occurred_at: NOW,
+    }
+}
+
+fn new_work() -> NewMusicWork {
+    NewMusicWork {
+        title: title(),
+        details: detailed(work(1)).details,
+        version: VersionChange::default(),
+    }
+}
+
+pub(super) fn request() -> IdempotentRequest {
+    IdempotentRequest {
+        key: IdempotencyKey::parse("k1").unwrap(),
+        content: b"content".to_vec(),
     }
 }
 
@@ -244,20 +269,19 @@ fn only_administrators_and_editors_may_edit_the_library() {
 #[test]
 fn an_editor_creates_a_work_with_the_key_and_an_activity_record() {
     let repository = library(0);
-    let key = IdempotencyKey::parse("k1").unwrap();
     let created = block_on(create_music_work(
         &repository,
         &Fixed,
         &actor(Role::Editor),
-        &title(),
-        Some(&key),
+        &new_work(),
+        Some(&request()),
     ));
     assert_eq!(created, Ok(work(1)));
     assert_eq!(
         *repository.changes.lock().unwrap(),
         vec![Change::Create(
-            "奇異恩典".to_owned(),
-            Some("k1".to_owned()),
+            new_work(),
+            Some(request()),
             event(AuditAction::MusicWorkCreated)
         )]
     );
@@ -314,7 +338,7 @@ fn an_update_of_another_revision_or_a_missing_work_changes_nothing() {
 fn a_viewer_changes_nothing() {
     let repository = library(0);
     let viewer = actor(Role::Viewer);
-    let created = block_on(create_music_work(&repository, &Fixed, &viewer, &title(), None));
+    let created = block_on(create_music_work(&repository, &Fixed, &viewer, &new_work(), None));
     let updated = block_on(update_music_work(
         &repository,
         &Fixed,
@@ -332,8 +356,17 @@ fn a_change_passes_on_the_repository_error() {
     let editor = actor(Role::Editor);
     let unavailable = Err(AppError::Unavailable("database".to_owned()));
     assert_eq!(
-        block_on(create_music_work(&Down, &Fixed, &editor, &title(), None)),
+        block_on(create_music_work(&Down, &Fixed, &editor, &new_work(), None)),
         unavailable
+    );
+    assert_eq!(
+        block_on(delete_music_work(
+            &Down,
+            &Fixed,
+            &actor(Role::Administrator),
+            work(1).id
+        )),
+        Err(AppError::Unavailable("database".to_owned()))
     );
     assert_eq!(
         block_on(update_music_work(
@@ -345,5 +378,20 @@ fn a_change_passes_on_the_repository_error() {
             retitled()
         )),
         Err(AppError::Unavailable("database".to_owned()))
+    );
+}
+
+#[test]
+fn only_an_administrator_deletes_a_work_with_an_activity_record() {
+    let repository = library(1);
+    let delete = |role| block_on(delete_music_work(&repository, &Fixed, &actor(role), work(1).id));
+    for role in [Role::Editor, Role::Contributor, Role::Viewer] {
+        assert_eq!(delete(role), Err(AppError::Forbidden));
+    }
+    assert!(repository.changes.lock().unwrap().is_empty());
+    assert_eq!(delete(Role::Administrator), Ok(()));
+    assert_eq!(
+        *repository.changes.lock().unwrap(),
+        vec![Change::Delete(work(1).id, event(AuditAction::MusicWorkDeleted))]
     );
 }

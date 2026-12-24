@@ -52,6 +52,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: The change conflicts with a rule about another resource.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     PreconditionFailed:
       description: The resource changed after the revision in `If-Match`, or `If-Match` holds no revision.
       content:

@@ -195,6 +195,18 @@ const showsSearch = async (app: App) => {
     .toBeGreaterThan(1);
 };
 
+const showsNewWork = async (app: App) => {
+  await app.open("/works/new");
+  await expect
+    .poll(async () => (await app.find("main input[name=title]")).length)
+    .toBe(1);
+  await app.type("main input[name=title]", "Music work 0001");
+  // The page lists the seeded work with the same title.
+  await expect
+    .poll(async () => (await app.find("main section li a")).length)
+    .toBeGreaterThan(0);
+};
+
 /** Gives the first work of the list a theme, a scripture reference and a related work. */
 const addLinks = async (page: Page) => {
   const listed = await page.request.get("/api/v1/music-works?limit=2");
@@ -359,6 +371,7 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
       .toBe(0);
     await showsMembers(app);
     await showsSearch(app);
+    await showsNewWork(app);
     await showsPerson(app, credited);
     await app.open(invitation);
     expect(await app.valueOf("input[name=email]")).toBe(invited);

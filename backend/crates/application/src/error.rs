@@ -25,6 +25,8 @@ pub enum AppError {
     PreconditionFailed,
     /// Another version has the catalog number.
     CatalogNumberTaken,
+    /// The member sent the idempotency key with another request.
+    IdempotencyKeyReused,
     /// The request body is larger than the operation allows.
     TooLarge,
     /// The uploaded file is in no format that the operation accepts.

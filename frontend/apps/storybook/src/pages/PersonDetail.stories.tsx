@@ -63,7 +63,8 @@ const library: Omit<LibraryActions, "people" | "role"> = {
   searchFilters: fails,
   create: fails,
   update: fails,
-  version: { get: fails, update: fails },
+  remove: fails,
+  version: { get: fails, create: fails, update: fails, remove: fails },
   scoreFiles: { versions: fails, upload: null, read: fails },
   links: noLinks,
   offline: {

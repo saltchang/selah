@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page, type Response } from "@playwright/test";
 
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 // `exec`, not `run`: parallel tests that each start a container use up the few addresses of the proxy network.
@@ -47,7 +47,8 @@ export const setPassword = async (page: Page, link: string): Promise<void> => {
   await answered;
 };
 
-export const signIn = async (
+/** Submits the sign-in form. Before the JavaScript runs, the page sends no request until then. */
+export const submitPassword = async (
   page: Page,
   email: string,
   typed = password,
@@ -58,6 +59,29 @@ export const signIn = async (
   await page.getByLabel("Email").fill(email);
   await page.getByLabel(/^密碼/).fill(typed);
   await page.getByRole("button", { name: "登入", exact: true }).click();
+};
+
+/** Signs in, after a wait when the parallel tests used up the sign-ins that selah admits from one client in a minute. */
+export const signIn = async (
+  page: Page,
+  email: string,
+  typed = password,
+): Promise<void> => {
+  // A sign-out just before is a DELETE of the same path.
+  const answered = page.waitForResponse(
+    (response: Readonly<Response>) =>
+      response.url().endsWith("/api/v1/session") &&
+      response.request().method() === "POST",
+  );
+  await submitPassword(page, email, typed);
+  const answer = await answered;
+  if (answer.status() !== 429) return;
+  const wait = Number(answer.headers()["retry-after"] ?? "0") * 1000;
+  // The limit of one email lasts longer, and no test should reach it.
+  expect(wait).toBeLessThanOrEqual(60_000);
+  test.setTimeout(test.info().timeout + wait);
+  await page.waitForTimeout(wait);
+  await signIn(page, email, typed);
 };
 
 /** Waits for the sign-in page, because a navigation right after the click would cancel the request. */

@@ -1,5 +1,5 @@
 import { cleaned, isProse } from "./fields";
-import type { MusicWorkName } from "./library";
+import type { MusicWorkName, MusicWorkSummary } from "./library";
 import { areLyrics, cleanedSection, type LyricSection } from "./lyrics";
 import type { ScoreFile } from "./scoreFile";
 
@@ -28,6 +28,10 @@ export interface VersionFields {
   readonly lyrics: readonly LyricSection[];
 }
 
+/** What editors write about a version that they add. The server picks the catalog number when it is `null`. */
+export type NewVersion = Omit<VersionFields, "catalogNumber"> &
+  Readonly<{ catalogNumber: number | null }>;
+
 export type VersionField = keyof VersionFields;
 
 /** What an editor typed: a text for each field, and the sections of the lyrics. */
@@ -46,6 +50,11 @@ export interface Version extends VersionFields {
 export interface VersionOfWork {
   readonly work: MusicWorkName;
   readonly version: Version;
+}
+
+/** A version as the server has it. The copy on a device does not say how many versions the work has. */
+export interface VersionDetails extends VersionOfWork {
+  readonly work: MusicWorkSummary;
 }
 
 const maxCatalogNumber = 2_147_483_647;
@@ -99,12 +108,14 @@ const accepts = (typed: TypedVersion, field: VersionField): boolean =>
     ? areLyrics(typed.lyrics)
     : acceptsText[field](cleaned(typed[field]));
 
+type Parsed<Value> =
+  | { readonly ok: true; readonly value: Value }
+  | { readonly ok: false; readonly invalid: readonly VersionField[] };
+
 /** Checks what an editor typed by the rules of the server. A blank field besides the number and the kind becomes `null`. */
 export const parseVersionFields = (
   typed: TypedVersion,
-):
-  | { readonly ok: true; readonly value: VersionFields }
-  | { readonly ok: false; readonly invalid: readonly VersionField[] } => {
+): Parsed<VersionFields> => {
   const invalid = fieldsInOrder.filter((field) => !accepts(typed, field));
   if (invalid.length > 0) return { ok: false, invalid };
   return {
@@ -120,6 +131,15 @@ export const parseVersionFields = (
       lyrics: typed.lyrics.map(cleanedSection),
     },
   };
+};
+
+/** Checks what an editor typed for a version to add, whose catalog number may be blank. */
+export const parseNewVersion = (typed: TypedVersion): Parsed<NewVersion> => {
+  if (cleaned(typed.catalogNumber) !== "") return parseVersionFields(typed);
+  const parsed = parseVersionFields({ ...typed, catalogNumber: "1" });
+  return parsed.ok
+    ? { ok: true, value: { ...parsed.value, catalogNumber: null } }
+    : parsed;
 };
 
 export type VersionGroup = "language" | "arrangement";

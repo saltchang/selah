@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `music-work-detail.panel`：在作品列表按作品的標題後，side panel 在列表上方顯示作品詳情，網址變成 `/works/<id>`。Focus 移到 side panel，所以 Escape 可以關閉它。關閉 side panel 後，focus 回到作品的標題，列表與「在這個頁面新增的作品」保持原樣。以瀏覽器的「下一頁」重新開啟 side panel 時，focus 同樣移到 side panel。
+- `music-work-detail.panel`：在作品列表按作品的標題後，side panel 在列表上方顯示作品詳情，網址變成 `/works/<id>`。Focus 移到 side panel，所以 Escape 可以關閉它。關閉 side panel 後，focus 回到作品的標題，列表保持原樣。以瀏覽器的「下一頁」重新開啟 side panel 時，focus 同樣移到 side panel。
 - `music-work-detail.page`：在新的分頁開啟 `/works/<id>` 時，client 以全頁顯示同一件作品。
 - `music-work-detail.record`：作品沒有副標題或年份時，畫面不顯示該欄位。沒有背景說明或詮釋說明時，畫面寫出「還沒有背景說明。」或「還沒有詮釋說明。」。背景說明與詮釋說明中的 HTML 標籤顯示為文字，段落保留。
 - `music-work-detail.versions`：版本依版本類型分成「語言版本」與「編曲版本」兩組，每組寫出版本數。翻譯版本屬於語言版本，編曲版本與錄音版本屬於編曲版本。沒有版本的組不顯示。每個版本寫出編號、版本類型、語言與調，沒有值的語言或調不顯示。
@@ -14,7 +14,7 @@
 - `music-work-detail.credits`：「署名」區塊依署名角色列出人物。管理者與編輯者在這裡加入與移除署名，見[人物與署名](people.md)。
 - `music-work-detail.states`：作品詳情有載入中、讀取失敗與找不到作品的畫面。讀取失敗的畫面有「再試一次」按鈕。只有版本讀取失敗時，版本區塊顯示原因與「再試一次」按鈕。
 - `music-work-detail.offline`：裝置斷網時，「編輯」按鈕停用。作品只存在裝置上時，畫面顯示標題與版本，並寫出背景說明、詮釋說明、署名、主題、經文出處與相關的作品需要連線。成員從列表的「已存到裝置」開啟它。恢復連線後，畫面顯示全部欄位，管理者與編輯者可以按「編輯」；斷網時才開啟 client 的情況也一樣。Side panel 保持開啟。
-- `music-work-detail.access`：`contributor` 與 `viewer` 看不到「編輯」按鈕，也看不到作品列表的「新增作品」表單。Client 以 `GET /api/v1/me` 讀權限角色，讀到之前不顯示這兩項操作。較舊的 server 沒有這個 operation 而回 `404` 時，client 顯示這兩項操作，由 API 拒絕權限角色不允許的修改。
+- `music-work-detail.access`：`contributor` 與 `viewer` 看不到「編輯」按鈕，也看不到「新增作品」與「新增版本」。只有管理者看到「刪除」。見[新增與刪除](create-and-delete.md)。Client 以 `GET /api/v1/me` 讀權限角色，讀到之前不顯示這些操作。較舊的 server 沒有這個 operation 而回 `404` 時，client 顯示這些操作，由 API 拒絕權限角色不允許的修改。
 
 ## How to get to it (user POV)
 
@@ -31,7 +31,7 @@ Preconditions:
 
 以下的 `curl` 都帶 `-H "Cookie: $(cat "$STATE/cookie")"`，scenario 中省略不寫。`<id>` 是 `GET /api/v1/music-works?limit=1` 的作品的 ID。Scenario：
 
-- **在 side panel 修改並以全頁開啟**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member music-work-changes.spec.ts`。`creates a music work and changes its details in the side panel` 通過：side panel 顯示新的副標題與年份，並把 `<b>First</b>` 顯示為文字；開啟 `/works/<id>` 時，全頁顯示新的標題；axe 沒有回報違規。
+- **在 side panel 修改並以全頁開啟**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member music-work-changes.spec.ts`。`changes the details of a music work in the side panel` 通過：side panel 顯示新的副標題與年份，並把 `<b>First</b>` 顯示為文字；開啟 `/works/<id>` 時，全頁顯示新的標題；axe 沒有回報違規。
 - **斷網後開啟已存的作品**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member offline.spec.ts`。`opens the detail of a saved work offline, without its background and without editing` 通過：畫面寫出「背景說明需要連線。」與「詮釋說明需要連線。」，沒有可用的「編輯」按鈕；恢復連線後不重新載入頁面，「編輯」按鈕可用。
 - **不合法的值**：對 `http://localhost:18080/api/v1/music-works/<id>` 送出 `PATCH`，帶 `-H 'Content-Type: application/merge-patch+json'` 與 `-H 'If-Match: "<revision>"'`。Body 依序是 `{"year":0}`、`{"year":10000}` 與 201 個字元的 `subtitle`。每個回應都是 `422`，body 的 `type` 是 `/problems/validation`。
 - **清空欄位**：以同一個指令送出 `{"subtitle":null,"year":null}`。回應是 `200`，body 的 `subtitle` 與 `year` 是 `null`。

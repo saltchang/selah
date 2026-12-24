@@ -9,16 +9,17 @@ paths:
         theme, the Chinese or English name of a book in a scripture reference or lyrics when the text contains `q` in
         any letter case. In lyrics and in the `q` compared with them, each run of spaces and line breaks counts as one
         space. A Latin word or a number of `q` matches from the start of a word or a number. When `q` is a catalog
-        number, the music work of that version comes first, with that version first. The music works whose title or
-        subtitle matches come next. The music works that credit a person whose name matches follow, also when only a
-        version credits the person. The music works that only a theme or a book matches come after them. Those that
-        match only in lyrics come last. The first page also has the themes and the people whose name matches. The filters
-        narrow the results. A parameter that repeats, such as `key`, accepts any of its values, and a result meets the
-        conditions of every parameter. `theme` is a condition on a music work, and the other filters are conditions on a
-        version. With a condition on a version, the results have only the versions that meet it and their music works.
-        With any filter, the results have no themes and no people. Without `q`, the results have every music work that
-        meets the filters, and a request without `q` and without a filter is not valid. To read the next page, send the
-        same parameters and the page's `next_cursor` as `cursor`.
+        number, the music work of that version comes first, with that version first. The music works whose whole
+        title is `q` come next, in any letter case. Those whose title or subtitle contains `q` come after them. The
+        music works that credit a person whose name matches follow, also when only a version credits the person. The
+        music works that only a theme or a book matches come after them. Those that match only in lyrics come last. The
+        first page also has the themes and the people whose name matches. The filters narrow the results. A parameter
+        that repeats, such as `key`, accepts any of its values, and a result meets the conditions of every parameter.
+        `theme` is a condition on a music work, and the other filters are conditions on a version. With a condition on a
+        version, the results have only the versions that meet it and their music works. With any filter, the results
+        have no themes and no people. Without `q`, the results have every music work that meets the filters, and a
+        request without `q` and without a filter is not valid. To read the next page, send the same parameters and the
+        page's `next_cursor` as `cursor`.
       parameters:
         - name: q
           in: query

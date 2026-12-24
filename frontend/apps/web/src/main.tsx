@@ -13,6 +13,7 @@ import {
 } from "@selah/core/application/identity";
 import {
   createMusicWork,
+  deleteMusicWork,
   getMusicWork,
   listMusicWorks,
   updateMusicWork,
@@ -23,7 +24,12 @@ import {
   uploadScoreFile,
 } from "@selah/core/application/scoreFile";
 import { searchLibrary, suggestMatches } from "@selah/core/application/search";
-import { getVersion, updateVersion } from "@selah/core/application/version";
+import {
+  createVersion,
+  deleteVersion,
+  getVersion,
+  updateVersion,
+} from "@selah/core/application/version";
 import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
 import { StrictMode } from "react";
@@ -73,6 +79,7 @@ const apiFetch = forgettingRevokedSession(fetch, storage.clear);
 const gateway = identityGateway(origin, apiFetch);
 const reader = musicWorkReader(origin, apiFetch);
 const writer = musicWorkWriter(origin, apiFetch);
+const versions = versionWriter(origin, apiFetch);
 const search = searchReader(origin, apiFetch);
 const versionsReader = scoreFileReader(origin, apiFetch);
 const content = scoreFileContent(origin, apiFetch);
@@ -87,9 +94,12 @@ const app = await webApp({
     get: getMusicWork(reader),
     create: createMusicWork(writer),
     update: updateMusicWork(writer),
+    remove: deleteMusicWork(writer),
     version: {
       get: getVersion(versionReader(origin, apiFetch)),
-      update: updateVersion(versionWriter(origin, apiFetch)),
+      create: createVersion(versions),
+      update: updateVersion(versions),
+      remove: deleteVersion(versions),
     },
     links: {
       ...workLinkReader(origin, apiFetch),

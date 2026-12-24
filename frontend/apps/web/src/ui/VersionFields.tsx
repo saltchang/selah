@@ -1,4 +1,6 @@
 import { useLingui } from "@lingui/react";
+import type { AppErrorKind } from "@selah/core/application/result";
+import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 import {
   parseVersionFields,
   versionKinds,
@@ -17,6 +19,7 @@ import {
   invalidProse,
   RecordForm,
   type FieldState,
+  type InputsProps,
   type RecordFormProps,
 } from "./RecordForm";
 import type { EditableRecord } from "./useRecordEdit";
@@ -27,9 +30,20 @@ import {
   versionLabels,
 } from "./versionLabels";
 
-type Typed = TypedVersion & Readonly<{ lyrics: readonly TypedSection[] }>;
+export type TypedVersionForm = TypedVersion &
+  Readonly<{ lyrics: readonly TypedSection[] }>;
 
-export const versionEdit: EditableRecord<VersionOfWork, Fields, Typed> = {
+/** The field that is the reason why the server refused a version. */
+export const refusedVersionField = (
+  kind: AppErrorKind,
+): "catalogNumber" | undefined =>
+  kind === "catalogNumberTaken" ? "catalogNumber" : undefined;
+
+export const versionEdit: EditableRecord<
+  VersionOfWork,
+  Fields,
+  TypedVersionForm
+> = {
   fieldsOf: ({ version }) => version,
   typedOf: (version) => ({
     catalogNumber: version.catalogNumber.toString(),
@@ -42,10 +56,21 @@ export const versionEdit: EditableRecord<VersionOfWork, Fields, Typed> = {
     lyrics: typedLyrics(version.lyrics),
   }),
   parse: parseVersionFields,
-  refusedField: (kind) =>
-    kind === "catalogNumberTaken" ? "catalogNumber" : undefined,
+  refusedField: refusedVersionField,
   queryKey: ({ version }) => versionKey(version.id),
   listsKey: versionsKey,
+};
+
+/** The form of a version to add before the member types. */
+export const blankVersion: TypedVersionForm = {
+  catalogNumber: "",
+  kind: undescribedVersion.kind,
+  language: "",
+  key: "",
+  timeSignature: "",
+  bpm: "",
+  copyright: "",
+  lyrics: [],
 };
 
 const messages = {
@@ -53,6 +78,10 @@ const messages = {
     id: "library.version.stale",
     message:
       "Someone changed this version, and your changes are not saved. Reload shows the latest content and discards your changes.",
+  },
+  nextNumber: /*i18n*/ {
+    id: "library.version.nextNumber",
+    message: "When it is blank, selah uses the highest number plus 1.",
   },
 };
 
@@ -153,46 +182,73 @@ function LanguageField({
   );
 }
 
-/** The form of a version's fields. */
+/** The fields of a version. */
+export function VersionInputs({
+  field,
+  isSaving,
+  savedLanguage = null,
+  isNew = false,
+}: InputsProps<TypedVersionForm> &
+  Readonly<{
+    /** The language that the version has, which the list may lack. */
+    savedLanguage?: string | null;
+    /** True for a version that the server can give a catalog number. */
+    isNew?: boolean;
+  }>) {
+  const { _ } = useLingui();
+  const text = (name: keyof typeof textFields) => (
+    <TextField
+      {...textFields[name].look}
+      {...field(name, textFields[name].error)}
+      label={_(versionLabels[name])}
+      isReadOnly={isSaving}
+    />
+  );
+  return (
+    <>
+      {isNew ? (
+        <TextField
+          {...code}
+          {...field("catalogNumber", textFields.catalogNumber.error)}
+          label={_(versionLabels.catalogNumber)}
+          description={_(messages.nextNumber)}
+          isReadOnly={isSaving}
+        />
+      ) : (
+        text("catalogNumber")
+      )}
+      <KindField field={field("kind", errors.invalid)} isDisabled={isSaving} />
+      <LanguageField
+        field={field("language", errors.invalid)}
+        saved={savedLanguage}
+        isDisabled={isSaving}
+      />
+      {text("key")}
+      {text("timeSignature")}
+      {text("bpm")}
+      {text("copyright")}
+      <LyricsFields
+        field={field("lyrics", errors.invalid)}
+        isSaving={isSaving}
+      />
+    </>
+  );
+}
+
+/** The form that edits a version. */
 export function VersionFields({
   isSaving,
   ...form
-}: RecordFormProps<VersionOfWork, Typed>) {
-  const { _ } = useLingui();
+}: RecordFormProps<VersionOfWork, TypedVersionForm>) {
   return (
     <RecordForm {...form} stale={messages.stale}>
-      {(field) => {
-        const text = (name: keyof typeof textFields) => (
-          <TextField
-            {...textFields[name].look}
-            {...field(name, textFields[name].error)}
-            label={_(versionLabels[name])}
-            isReadOnly={isSaving}
-          />
-        );
-        return (
-          <>
-            {text("catalogNumber")}
-            <KindField
-              field={field("kind", errors.invalid)}
-              isDisabled={isSaving}
-            />
-            <LanguageField
-              field={field("language", errors.invalid)}
-              saved={form.draft.record.version.language}
-              isDisabled={isSaving}
-            />
-            {text("key")}
-            {text("timeSignature")}
-            {text("bpm")}
-            {text("copyright")}
-            <LyricsFields
-              field={field("lyrics", errors.invalid)}
-              isSaving={isSaving}
-            />
-          </>
-        );
-      }}
+      {(field) => (
+        <VersionInputs
+          field={field}
+          isSaving={isSaving}
+          savedLanguage={form.draft.record.version.language}
+        />
+      )}
     </RecordForm>
   );
 }

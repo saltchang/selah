@@ -237,6 +237,7 @@ test("an administrator resets the MFA of an editor, who keeps the saved works an
   await signIn(page, editor);
   await expect(title(page, "設定 MFA")).toBeVisible();
   await setUpTotp(page);
+  await page.goto("/");
 
   await expect(
     page

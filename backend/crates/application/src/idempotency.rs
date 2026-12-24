@@ -18,5 +18,13 @@ impl IdempotencyKey {
     }
 }
 
+/// A request that creates a resource, with its key. `content` holds what makes two requests the same one: a request with
+/// the same key and other content fails with `AppError::IdempotencyKeyReused`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IdempotentRequest {
+    pub key: IdempotencyKey,
+    pub content: Vec<u8>,
+}
+
 #[cfg(test)]
 mod tests;

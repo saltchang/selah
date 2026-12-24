@@ -42,9 +42,10 @@ impl PgSearchRepository {
         Self { pool }
     }
 
-    /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number,
-    /// rank 3 the name of a person whom the work or a version credits, rank 4 a theme or a book, which an empty line
-    /// separates from the title in the document, and rank 5 the lyrics, which the document holds single-spaced.
+    /// Rank 0 is the exact catalog number, rank 1 the whole title, which is the first line of the document,
+    /// rank 2 a part of the title or the subtitle, rank 3 the start of a catalog number, rank 4 the name of a person whom
+    /// the work or a version credits, rank 5 a theme or a book, which an empty line separates from the title in the
+    /// document, and rank 6 the lyrics, which the document holds single-spaced.
     /// Without a text, every work has rank 1. The index alone decides on a text of one token, so its content is not compared.
     async fn find(
         &self,
@@ -59,20 +60,21 @@ impl PgSearchRepository {
             WITH found AS (
                 SELECT music_work_id, version_id,
                     CASE
-                        WHEN version_id IS NOT NULL THEN CASE WHEN content = $1 THEN 0 ELSE 2 END
-                        WHEN strpos(lower(split_part(content, E'\n\n', 1)), lower($1)) > 0 THEN 1
-                        ELSE 4
+                        WHEN version_id IS NOT NULL THEN CASE WHEN content = $1 THEN 0 ELSE 3 END
+                        WHEN lower(split_part(content, E'\n', 1)) = lower($1) THEN 1
+                        WHEN strpos(lower(split_part(content, E'\n\n', 1)), lower($1)) > 0 THEN 2
+                        ELSE 5
                     END AS rank
                 FROM search_document
                 WHERE search_tokens(content) @@ search_query($1) AND ($15 OR strpos(lower(content), lower($1)) > 0)
                 UNION ALL
-                SELECT coalesce(c.music_work_id, v.music_work_id), c.version_id, 3
+                SELECT coalesce(c.music_work_id, v.music_work_id), c.version_id, 4
                 FROM person p
                 JOIN credit c ON c.person_id = p.id
                 LEFT JOIN version v ON v.id = c.version_id
                 WHERE search_tokens(p.name) @@ search_query($1) AND strpos(lower(p.name), lower($1)) > 0
                 UNION ALL
-                SELECT music_work_id, version_id, 5
+                SELECT music_work_id, version_id, 6
                 FROM search_document
                 WHERE search_tokens(lyrics) @@ search_query($1)
                     AND ($15 OR strpos(lower(lyrics), lower(single_spaced($1))) > 0)
@@ -91,7 +93,7 @@ impl PgSearchRepository {
                     AND ($13::integer IS NULL OR bpm <= $13)
             ), matched AS MATERIALIZED (
                 SELECT * FROM found
-                WHERE ($6::boolean IS NULL OR (rank = 5) = $6)
+                WHERE ($6::boolean IS NULL OR (rank = 6) = $6)
                     AND (cardinality($14::text[]) = 0 OR music_work_id IN (
                         SELECT mt.music_work_id
                         FROM music_work_theme mt
@@ -127,7 +129,7 @@ impl PgSearchRepository {
                     LATERAL (SELECT single_spaced($1) AS phrase) AS spaced,
                     LATERAL (SELECT strpos(lower(lyrics), lower(phrase)) AS place) AS found,
                     LATERAL (SELECT greatest(place - $5::integer, 1) AS first, place + length(phrase) + $5 AS past) AS part
-                WHERE version_id = v.id AND v.id IN (SELECT version_id FROM matched WHERE rank = 5)
+                WHERE version_id = v.id AND v.id IN (SELECT version_id FROM matched WHERE rank = 6)
             ) AS excerpt ON true
             ORDER BY page.rank, w.id, (v.catalog_number::text = $1) DESC, v.catalog_number
             "#,
@@ -147,9 +149,8 @@ impl PgSearchRepository {
             &filters.themes,
             query.text().is_some_and(is_one_token),
         )
-        .fetch_all(&self.pool)
-        .await;
-        hits(&port(rows)?)
+        .fetch_all(&self.pool);
+        hits(&port(rows.await)?)
     }
 
     async fn matching_themes(&self, text: &SearchText, count: usize) -> Result<Vec<ThemeHit>, AppError> {

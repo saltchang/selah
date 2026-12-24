@@ -2,7 +2,7 @@ import type { AppErrorKind } from "@selah/core/application/result";
 import type { MusicWork, MusicWorkSummary } from "@selah/core/domain/library";
 import type { Role } from "@selah/core/domain/role";
 import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
-import type { Version, VersionOfWork } from "@selah/core/domain/version";
+import type { Version, VersionDetails } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
 import {
   cleanup,
@@ -75,7 +75,7 @@ const recording: Version = {
   scoreFiles: [],
 };
 const versions = [version, arrangement, recording];
-const found: VersionOfWork = { work, version };
+const found: VersionDetails = { work, version };
 
 const readable: LibraryActions = {
   list: () => ok({ items: [work], nextCursor: null }),
@@ -85,7 +85,13 @@ const readable: LibraryActions = {
   searchFilters: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),
-  version: { get: () => ok(found), update: failing("unexpected") },
+  remove: failing("unexpected"),
+  version: {
+    get: () => ok(found),
+    create: failing("unexpected"),
+    update: failing("unexpected"),
+    remove: failing("unexpected"),
+  },
   links: noLinks,
   people: noPeople,
   role: () => ok<Role>("editor"),
@@ -553,6 +559,7 @@ test("keeps a language that the form does not list", async () => {
   );
   await show({
     version: {
+      ...readable.version,
       get: () => ok({ work, version: { ...version, language: "fr" } }),
       update,
     },
@@ -609,7 +616,12 @@ test("asks the member to reload a version that someone else changed first", asyn
   const theirs = { work, version: { ...version, bpm: 99, revision: 2 } };
   const reads = [found, theirs];
   await show({
-    version: { get: () => ok(reads.shift()!), update: failing("conflict") },
+    version: {
+      get: () => ok(reads.shift()!),
+      create: failing("unexpected"),
+      update: failing("conflict"),
+      remove: failing("unexpected"),
+    },
   });
 
   await press("編輯");
@@ -662,4 +674,67 @@ test("says that selah cannot be reached when the device has no copy of the versi
   expect((await screen.findByRole("alert")).textContent).toContain(
     "無法連上 selah。",
   );
+});
+
+const asAdministrator = { role: () => ok<Role>("administrator") };
+const severalVersions = { work: { ...work, versionCount: 3 }, version };
+const deleteVersion = async () => {
+  await press("刪除");
+  const dialog = await screen.findByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "刪除" }));
+};
+
+test("deletes the version after a confirmation and shows its work", async () => {
+  const removed: string[] = [];
+  await show({
+    ...asAdministrator,
+    version: {
+      ...readable.version,
+      get: () => ok(severalVersions),
+      remove: (id) => {
+        removed.push(id);
+        return ok(null);
+      },
+    },
+  });
+
+  await deleteVersion();
+
+  expect(await recordTitle(work.title)).toBeDefined();
+  expect(window.location.pathname).toBe(`/works/${work.id}`);
+  expect(removed).toEqual(["v1"]);
+});
+
+test("says that the only version stays when the server refuses the deletion", async () => {
+  await show({
+    ...asAdministrator,
+    version: {
+      ...readable.version,
+      get: () => ok(severalVersions),
+      remove: failing("alreadyExists"),
+    },
+  });
+
+  await deleteVersion();
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "這是作品唯一的版本，所以 selah 不能刪除它。",
+  );
+});
+
+test("does not offer to delete the only version of a work", async () => {
+  await show({
+    ...asAdministrator,
+    ...reading(() => ok({ work: { ...work, versionCount: 1 }, version })),
+  });
+
+  await button("編輯");
+  expect(screen.queryByRole("button", { name: "刪除" })).toBeNull();
+});
+
+test("does not offer an editor to delete a version", async () => {
+  await show(reading(() => ok(severalVersions)));
+
+  await button("編輯");
+  expect(screen.queryByRole("button", { name: "刪除" })).toBeNull();
 });

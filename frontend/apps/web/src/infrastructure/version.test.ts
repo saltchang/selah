@@ -131,3 +131,48 @@ test.each([
     ).toEqual({ ok: false, error: { kind, requestId: "r1" } });
   },
 );
+
+test("deletes a version by its ID", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(new Response(null, { status: 204 }))),
+  );
+
+  expect(await versionWriter("http://selah.test").delete("v1")).toEqual({
+    ok: true,
+    value: null,
+  });
+  expect(sent().method).toBe("DELETE");
+  expect(sent().url).toBe("http://selah.test/api/v1/versions/v1");
+});
+
+test("creates a version of a work with its catalog number and the idempotency key", async () => {
+  respond(201, item);
+  const {
+    id: _,
+    revision: _revision,
+    scoreFiles: _files,
+    ...fields
+  } = record.version as Version;
+
+  const result = await versionWriter("http://selah.test").create(
+    "w1",
+    fields,
+    "k1",
+  );
+
+  expect(result).toEqual({ ok: true, value: record });
+  expect(sent().method).toBe("POST");
+  expect(sent().url).toBe("http://selah.test/api/v1/music-works/w1/versions");
+  expect(sent().headers.get("Idempotency-Key")).toBe("k1");
+  expect(await sent().json()).toEqual({
+    catalog_number: 7,
+    kind: "recording",
+    language: "zh-Hant",
+    key: "Bb",
+    time_signature: "6/8",
+    bpm: 72,
+    copyright: "Public domain",
+    lyrics: [{ kind: "tag", label: "T", text: "One line" }],
+  });
+});
