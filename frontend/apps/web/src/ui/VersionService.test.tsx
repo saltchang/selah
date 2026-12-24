@@ -2,37 +2,39 @@ import {
   act,
   cleanup,
   fireEvent,
+  render,
   screen,
   waitFor,
 } from "@testing-library/react";
-import { beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import {
-  button,
   type Changes,
+  clientAt,
   closed,
   drawn,
   failing,
   FixedSize,
   ok,
-  page,
-  press,
   scoreOf,
-  showAt,
-  useFakeScores,
+  resetScores,
   version,
   work,
 } from "./testScorePage";
 
-const show = (changes: Changes = {}, search = "") =>
-  showAt(`/versions/v1/service${search}`, changes);
+const show = async (changes: Changes = {}, search = "") =>
+  render(await clientAt(`/versions/v1/service${search}`, changes));
+const button = (name: string) =>
+  screen.findByRole<HTMLButtonElement>("button", { name });
+const press = async (name: string) => fireEvent.click(await button(name));
 const saved = { works: () => ok([{ work, versions: [version] }]) };
-const shownPage = () =>
-  document
-    .querySelector('[role="tabpanel"]:not([inert]) [role="img"]')
-    ?.getAttribute("aria-label");
+const sheet = () =>
+  document.querySelector('[role="tabpanel"]:not([inert]) [role="img"]');
 // On a busy machine a page takes longer than the 1 second that waitFor waits.
 const showsPage = (number: number) =>
-  waitFor(() => expect(shownPage()).toBe(`第 ${number} 頁`), { timeout: 4000 });
+  waitFor(
+    () => expect(sheet()?.getAttribute("aria-label")).toBe(`第 ${number} 頁`),
+    { timeout: 4000 },
+  );
 const place = () => window.location.pathname + window.location.search;
 
 const colorScheme = () =>
@@ -43,7 +45,11 @@ beforeAll(async () => {
   await import("./VersionService");
   await import("./VersionScore");
 });
-useFakeScores();
+beforeEach(resetScores);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 beforeEach(() => {
   // jsdom has no layout, so the area of a tap is as large as the reader.
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
@@ -92,14 +98,15 @@ test("the space bar on a button presses only that button", async () => {
 
 test("turns the pages with a tap on the right and left, and not in the middle", async () => {
   await show(saved);
-  const tap = async (clientX: number) =>
-    fireEvent.click(await page(), { clientX });
+  await showsPage(1);
+  const tap = (clientX: number) =>
+    fireEvent.click(sheet() ?? document.body, { clientX });
 
-  await tap(390);
+  tap(390);
   await showsPage(2);
-  await tap(200);
+  tap(200);
   await showsPage(2);
-  await tap(10);
+  tap(10);
   await showsPage(1);
 });
 

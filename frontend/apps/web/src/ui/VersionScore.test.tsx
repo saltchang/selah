@@ -2,36 +2,58 @@ import type { Role } from "@selah/core/domain/role";
 import {
   cleanup,
   fireEvent,
+  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeAll, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import {
-  button,
   type Changes,
+  clientAt,
   closed,
   drawn,
   failing,
   FixedSize,
   ok,
-  page,
-  press,
   scoreOf,
-  showAt,
-  useFakeScores,
+  resetScores,
   version,
   work,
 } from "./testScorePage";
 
-const show = (changes: Changes = {}, search = "") =>
-  showAt(`/versions/v1/score${search}`, changes);
+const show = async (changes: Changes = {}, search = "") =>
+  render(await clientAt(`/versions/v1/score${search}`, changes));
+const button = (name: string) =>
+  screen.findByRole<HTMLButtonElement>("button", { name });
+const press = async (name: string) => fireEvent.click(await button(name));
+/** The page on view: the reader also draws the pages beside it, which are inert. */
+const page = async () => {
+  // On a busy machine the first page takes longer than the 1 second that findBy waits.
+  const sheets = await screen.findAllByRole(
+    "img",
+    { name: /^第 \d 頁$/ },
+    { timeout: 4000 },
+  );
+  const shown = sheets.find(
+    (sheet: Readonly<Pick<Element, "closest">>) => !sheet.closest("[inert]"),
+  );
+  if (!shown) throw new Error("no page on view");
+  return shown;
+};
 const zoom = () =>
   screen.getByRole<HTMLInputElement>("slider", { name: /縮放/ });
 
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
-beforeAll(() => import("./VersionScore"));
-useFakeScores();
+beforeAll(async () => {
+  await import("./VersionScore");
+  await import("./VersionService");
+});
+beforeEach(resetScores);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 test("shows the score type of the URL, and puts the one the member picks in the URL", async () => {
   await show({}, "?type=chord");

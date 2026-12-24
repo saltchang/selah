@@ -139,7 +139,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | 元件 | 用途 | 取代的原型樣式 | 起點 | Issue |
 | --- | --- | --- | --- | --- |
 | SortableList | 以拖曳或鍵盤調整順序的列表。Variant 與 GridList 相同 | `DragList`、`selah-pld__list`、`selah-pld__row*`、`selah-pld__handle`、`selah-pld__num`、`selah-alb__row-edit-tools`、`selah-alb__row-icon-btn`、`selah-ana__tools` | 組合（GridList 加 React Aria 的拖放） | #107 |
-| SwipePager | 以左右滑動，或在頁面標記上按方向鍵，切換項目。頁面標記可以隱藏 | `selah-pls-svc__viewport`、`selah-pls-svc__track`、`selah-pls-svc__slide` | 手寫 | #107 |
+| SwipePager | 以左右滑動，或在頁面標記上按方向鍵，切換項目。頁面標記可以隱藏。畫面改變目前的項目時，可以不捲動就切換 | `selah-pls-svc__viewport`、`selah-pls-svc__track`、`selah-pls-svc__slide` | 手寫 | #107 |
 | ServiceChrome | 服事模式的控制列，浮在歌詞或樂譜上，不操作 4 秒後隱藏。畫面窄或直放時，置中的標題自成一列。標題也可以靠左 | `selah-svc__chrome*`、`selah-svc__nav`、`selah-svc__foot`、`selah-svc__settings*`、`selah-pls-svc__chrome*`、`selah-pls-svc__controls`、`selah-pls-svc__cluster`、`selah-pls-svc__btn`、`selah-pls-svc__nav-arrow*`、`selah-pls-svc__foot*`、`selah-pls-svc__title-block`、`selah-pls-svc__eyebrow`、`selah-pls-svc__title`、`selah-pls-svc__sub` | 手寫 | #107 |
 | ServiceProgress | 服事模式中目前的位置。Variant：`bar`、`segments`。同一個檔案的 ServiceCounter 以數字顯示位置與總數，可以和進度條分開放 | `selah-svc__progress*`、`selah-pls-svc__progress*`、`selah-pls-svc__counter` | starter（ProgressBar） | #107 |
 | LyricSection | 歌詞的一個段落：標籤、文字與和弦。Size：`page`、`score`、`service`。服事模式的字級有 `md`、`lg` 與 `xl` | `selah-lyric-sec*`、`selah-chord-sec*`、`selah-svc__sec*`、`selah-pls-svc__sec*`、`selah-pls-svc__chord-row`、`selah-svc__chord-row`、`selah-vd__lyric-sec`、`selah-vd__lyric-label`、`selah-vd__lyric-line` | 手寫 | #107 |
@@ -395,8 +395,8 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 | `/versions/:versionId` | 版本詳情，使用 DetailLayout | 所有成員 | Phase 1（#111） |
 | `/people/:personId` | 人物頁，使用 DetailLayout | 所有成員 | Phase 1（#114） |
 | `/versions/:versionId/lyrics` | 純歌詞檢視 | 所有成員 | Phase 1（#113） |
-| `/versions/:versionId/score?type=` | 樂譜頁 | 所有成員 | Phase 1（#117） |
-| `/versions/:versionId/service?type=` | 單一版本的服事模式 | 所有成員 | Phase 1（#118） |
+| `/versions/:versionId/score?type=&page=` | 樂譜頁 | 所有成員 | Phase 1（#117） |
+| `/versions/:versionId/service?type=&page=` | 單一版本的服事模式 | 所有成員 | Phase 1（#118） |
 | `/settings` | 個人設定 | 所有成員 | Phase 1（#123、#124） |
 | `/admin/members` | 後台的成員頁 | `administrator` | Phase 1（#122） |
 | `/admin` | 後台的 dashboard | `administrator` | Phase 2 以後 |
@@ -416,7 +416,7 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 2. 沒有登入的人開啟需要登入的網址時，client 顯示登入頁，登入後回到原來的網址。
 3. 640 px 以上的寬度從列表開啟作品、版本或人物時，DetailLayout 在 side panel 顯示它，網址改成它的網址。直接開啟同一個網址時，DetailLayout 以全頁顯示它。從 side panel 中的作品開啟版本時，版本在同一個 side panel 顯示；關閉 side panel 時，client 回到列表。
 4. 搜尋的輸入框（窄於 1,200 px 的全螢幕輸入）、sheet、dialog 與編輯態沒有自己的網址。
-5. 服事模式的位置與樂譜的譜種寫在 search 參數，所以重新開啟連結時回到同一個位置。
+5. 服事模式的位置與樂譜的譜種寫在 search 參數，所以重新開啟連結時回到同一個位置。在服事模式翻頁與切換譜種，以及開始與離開服事模式，都取代目前的瀏覽紀錄，所以瀏覽器的「上一頁」離開樂譜。
 6. MFA 的驗證與重新驗證是登入頁與 dialog 的步驟，沒有自己的網址。
 
 ## 原型有而 domain model 沒有的功能

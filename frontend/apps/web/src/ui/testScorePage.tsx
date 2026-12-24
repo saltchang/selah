@@ -5,8 +5,6 @@ import type { Role } from "@selah/core/domain/role";
 import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 import type { Version } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import { refusedPasskeys } from "./testPasskeys";
@@ -99,53 +97,32 @@ export const libraryOf = (changes: Changes): LibraryActions => ({
   },
 });
 
-/** Opens the client at the path of a page that shows a score. */
-export const showAt = async (path: string, changes: Changes = {}) => {
+/** The client at the path of a page that shows a score. */
+export const clientAt = (path: string, changes: Changes = {}) => {
   window.history.replaceState(null, "", path);
   const done = () => ok(null);
-  render(
-    await webApp({
-      library: libraryOf(changes),
-      totp: refusedTotp,
-      passkeys: refusedPasskeys,
-      membership: refusedMembership,
-      reauthentication: noReauthentication,
-      identity: {
-        setPassword: done,
-        signIn: () => ok("signedIn" as const),
-        finishSignIn: () => ok(0),
-        signOut: done,
-        listSignInProviders: () => ok([]),
-        signInMethods: () => ok({ signInLink: false, passkey: false }),
-        requestSignInLink: done,
-        signInWithLink: () => ok({ next: "signedIn" as const, app: null }),
-        signInWithPasskey: failing("unexpected"),
-      },
-      setupToken: null,
-      signInLinkToken: null,
-      authorizeApp: failing("unexpected"),
-      offer: null,
-    }),
-  );
-};
-
-export const button = (name: string) =>
-  screen.findByRole<HTMLButtonElement>("button", { name });
-export const press = async (name: string) =>
-  fireEvent.click(await button(name));
-/** The page on view: the reader also draws the pages beside it, which are inert. */
-export const page = async () => {
-  // On a busy machine the first page takes longer than the 1 second that findBy waits.
-  const sheets = await screen.findAllByRole(
-    "img",
-    { name: /^第 \d 頁$/ },
-    { timeout: 4000 },
-  );
-  const shown = sheets.find(
-    (sheet: Readonly<Pick<Element, "closest">>) => !sheet.closest("[inert]"),
-  );
-  if (!shown) throw new Error("no page on view");
-  return shown;
+  return webApp({
+    library: libraryOf(changes),
+    totp: refusedTotp,
+    passkeys: refusedPasskeys,
+    membership: refusedMembership,
+    reauthentication: noReauthentication,
+    identity: {
+      setPassword: done,
+      signIn: () => ok("signedIn" as const),
+      finishSignIn: () => ok(0),
+      signOut: done,
+      listSignInProviders: () => ok([]),
+      signInMethods: () => ok({ signInLink: false, passkey: false }),
+      requestSignInLink: done,
+      signInWithLink: () => ok({ next: "signedIn" as const, app: null }),
+      signInWithPasskey: failing("unexpected"),
+    },
+    setupToken: null,
+    signInLinkToken: null,
+    authorizeApp: failing("unexpected"),
+    offer: null,
+  });
 };
 
 // jsdom has no layout: the reader is 400 by 600 pixels.
@@ -165,21 +142,13 @@ export class FixedSize {
   readonly disconnect = () => undefined;
 }
 
-/** Gives each test a screen and score files, and takes them away after it. */
-export const useFakeScores = () => {
-  beforeEach(() => {
-    vi.stubGlobal("ResizeObserver", FixedSize);
-    // jsdom has neither.
-    HTMLElement.prototype.scrollTo = () => undefined;
-    HTMLElement.prototype.getAnimations = () => [];
-    FixedSize.width = 400;
-    closed.length = 0;
-    drawn.length = 0;
-    return activate("zh-Hant-TW");
-  });
-  afterEach(() => {
-    cleanup();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
+/** Gives a test the screen that jsdom lacks, and forgets the scores of the test before. */
+export const resetScores = () => {
+  window.ResizeObserver = FixedSize;
+  HTMLElement.prototype.scrollTo = () => undefined;
+  HTMLElement.prototype.getAnimations = () => [];
+  FixedSize.width = 400;
+  closed.length = 0;
+  drawn.length = 0;
+  return activate("zh-Hant-TW");
 };
