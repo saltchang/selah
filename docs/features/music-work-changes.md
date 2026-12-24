@@ -29,7 +29,7 @@ Preconditions:
 
 以下的 `curl` 都帶 `-H "Cookie: $(cat "$STATE/cookie")"`，scenario 中省略不寫。Scenario：
 
-- **在 side panel 修改**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e`。`changes the details of a music work in the side panel` 通過：在 side panel 改名、儲存並關閉後，列表顯示 `E2E work <時間> renamed · 1 個版本`；`GET /api/v1/music-works` 的所有頁有新標題，沒有舊標題；axe 沒有回報違規。`reads back a created work that someone else changed first (#15)` 通過：以 API 改名後，在 side panel 儲存的修改顯示「這件作品已被修改」與「重新載入」；按「重新載入」後標題是 `E2E stale work <時間> theirs`；再修改、儲存並關閉後，列表顯示 `E2E stale work <時間> mine · 1 個版本`。
+- **在 side panel 修改**：執行 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm e2e`。`changes the details of a music work in the side panel` 通過：在 side panel 改名、儲存並關閉後，列表顯示 `E2E work <時間> renamed`；`GET /api/v1/music-works` 的所有頁有新標題，沒有舊標題；axe 沒有回報違規。`reads back a created work that someone else changed first (#15)` 通過：以 API 改名後，在 side panel 儲存的修改顯示「這件作品已被修改」與「重新載入」；按「重新載入」後標題是 `E2E stale work <時間> theirs`；再修改、儲存並關閉後，列表顯示 `E2E stale work <時間> mine`。
 - **第一個版本的編號**：先執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --tuples-only --command "SELECT max(catalog_number) FROM version"`。再執行 `curl -sS -D - -H 'Content-Type: application/json' -d '{"title":"Scenario work"}' http://localhost:18080/api/v1/music-works`。回應是 `201`，有 `etag: "1"` 與 `location: /api/v1/music-works/<id>`，body 的 `version_count` 是 `1`。以 `--command "SELECT catalog_number FROM version WHERE music_work_id = '<id>'"` 查到的編號是先前的最大值加 1。執行 `curl -sS -D - http://localhost:18080<location>`，回應是 `200`、`etag: "1"` 與同一件作品。把 `<id>` 的最後一個字元換掉再送一次，回應是 `404`。
 - **最大的編號已被使用**：以 `PATCH /api/v1/versions/<id>` 把一個版本的 `catalog_number` 改為 `2147483647`，回應是 `200`。再以上一個 scenario 的 `POST` 新增作品。回應是 `201`，以同一個查詢讀到的編號小於 `2147483647`，而且沒有其他版本使用它。執行後把該版本的編號改回原來的值。
 - **同時編輯**：對上一個 scenario 的作品執行 `curl -sS -D - -X PATCH -H 'Content-Type: application/merge-patch+json' -d '{"title":"Renamed"}' http://localhost:18080/api/v1/music-works/<id>`，回應是 `428`。加上 `-H 'If-Match: "1"'` 再送一次，回應是 `200` 與 `etag: "2"`。以 `If-Match: "1"` 再送一次，回應是 `412`，body 的 `type` 是 `/problems/precondition-failed`。
@@ -41,7 +41,7 @@ Preconditions:
 
 ## Gotchas
 
-- 新作品依建立的順序排在作品列表的最後一頁，所以 E2E 給新作品一個自己的主題，在該主題的列表看新標題，再讀 API 的所有頁。只看作品列表的第一頁時，新標題不在那裡，看起來像失敗。
+- 新作品依建立的順序排在作品列表的最後一頁，所以 E2E 給新作品一個自己的主題，在以該主題篩選的搜尋結果看新標題，再讀 API 的所有頁。只看作品列表的第一頁時，新標題不在那裡，看起來像失敗。
 - 沒有 `$STATE/cookie`，或它的登入工作階段已結束時，`curl` 的 scenario 回 `401`，原因不在 feature。
 - `curl` 不送 `Sec-Fetch-Site` 與 `Origin`，所以 server 不把它當成跨站的請求。跨站的 scenario 要自己加上 `Sec-Fetch-Site: cross-site`；漏加時回 `201`，看起來像 feature 壞了。
 - `selah create-admin` 拒絕 `viewer` 的 email。viewer 的 scenario 沒有把角色改回 `administrator` 時，之後以同一個 email 執行 README 的建立指令會失敗。

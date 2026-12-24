@@ -55,9 +55,9 @@ test("changes the details of a music work in the side panel", async ({
   await expectAccessible(page);
 
   await renamed.getByRole("button", { name: "關閉" }).click();
-  await expect(list.getByRole("listitem")).toContainText(
-    `${title} renamed · 1 個版本`,
-  );
+  await expect(
+    list.getByRole("link", { name: `${title} renamed`, exact: true }),
+  ).toBeVisible();
   // The new work is on the last of about 100 pages, so the test reads the list through the API the page uses.
   const titles = await listedTitles(page);
   expect(titles).toContain(`${title} renamed`);
@@ -109,9 +109,9 @@ test("reads back a created work that someone else changed first (#15)", async ({
     panel.getByRole("heading", { level: 1, name: `${title} mine` }),
   ).toBeVisible();
   await panel.getByRole("button", { name: "關閉" }).click();
-  await expect(list.getByRole("listitem")).toContainText(
-    `${title} mine · 1 個版本`,
-  );
+  await expect(
+    list.getByRole("link", { name: `${title} mine`, exact: true }),
+  ).toBeVisible();
 });
 
 test.describe("with animations", () => {

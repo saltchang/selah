@@ -46,20 +46,20 @@ export const createWork = (page: Page, title: string): Promise<string> =>
   post(page, "/api/v1/music-works", { title });
 
 /**
- * Creates a work and opens a list that has only this work: the works with its theme. In the list of all the works, a
- * new work is on the last page. Resolves to the region of the list and the ID of the work.
+ * Creates a work and opens a list that has only this work: the search results with its theme. In the list of all the
+ * works, a new work is on the last page. Resolves to the main part of the page and the ID of the work.
  */
 export const createListedWork = async (page: Page, title: string) => {
   const id = await createWork(page, title);
   const theme = crypto.randomUUID();
   await post(page, `/api/v1/music-works/${id}/themes`, { name: theme });
   await page.goto(`/search?theme=${theme}`);
-  const list = page.getByRole("region", { name: "作品", exact: true });
+  const list = page.getByRole("main");
   await expect(list.getByRole("link", { name: title })).toBeVisible();
   return { id, list };
 };
 
-/** Creates a listed work and uploads a PDF score file to it. Resolves to the region of the list. */
+/** Creates a listed work and uploads a PDF score file to it. Resolves to the main part of the page. */
 export const createWorkWithScore = async (page: Page, title: string) => {
   const { list } = await createListedWork(page, title);
   await list.getByRole("button", { name: `「${title}」的樂譜` }).click();
