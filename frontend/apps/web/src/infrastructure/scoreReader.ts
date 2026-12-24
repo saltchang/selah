@@ -1,4 +1,4 @@
-import type { ScoreFileContent } from "@selah/core/application/offline";
+import type { ScoreFileSource } from "@selah/core/application/offline";
 import type { Result } from "@selah/core/application/result";
 import type {
   PageDrawing,
@@ -49,9 +49,17 @@ const drawPage = (
  * the first page does not load it.
  */
 export const pdfScoreReader =
-  (content: ScoreFileContent<Readonly<ArrayBuffer>>) =>
-  async (fileId: string): Promise<Result<ScoreDocument<HTMLCanvasElement>>> => {
-    const bytes = await content(fileId);
+  (
+    content: (
+      fileId: string,
+      first?: ScoreFileSource,
+    ) => Promise<Result<Readonly<ArrayBuffer>>>,
+  ) =>
+  async (
+    fileId: string,
+    first?: ScoreFileSource,
+  ): Promise<Result<ScoreDocument<HTMLCanvasElement>>> => {
+    const bytes = await content(fileId, first);
     if (!bytes.ok) return bytes;
     try {
       const pdfjs = await import("pdfjs-dist");

@@ -104,10 +104,10 @@ type VersionPageProps = Readonly<{
   /** Whether the member opened the version from the side panel. */
   isPanel: boolean;
   /** The screen under the version. */
-  screen?: "lyrics" | "score";
+  screen?: "lyrics" | "score" | "service";
 }>;
 
-/** The client at the URL of a version, its lyrics or its score, with its own frame and routes. */
+/** The client at the URL of a version, its lyrics, its score or its service mode, with its own frame and routes. */
 export function VersionPage({ actions, isPanel, screen }: VersionPageProps) {
   const [router] = useState(() =>
     clientRouter({

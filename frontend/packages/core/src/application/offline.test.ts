@@ -3,7 +3,12 @@ import type { MusicWorkName } from "../domain/library";
 import { undescribedVersion } from "../domain/undescribedVersion";
 import type { Version } from "../domain/version";
 import type { OfflineStorage } from "./offline";
-import { contentOrSaved, saveMusicWork, savedVersions } from "./offline";
+import {
+  contentOrSaved,
+  isVersionSaved,
+  saveMusicWork,
+  savedVersions,
+} from "./offline";
 import type { Result } from "./result";
 import type { ScoreFileReader } from "./scoreFile";
 
@@ -129,4 +134,40 @@ test.each<[string, Result<string>, Result<string>, Result<string>]>([
   });
 
   expect(await read("f1")).toEqual(result);
+});
+
+test.each<[string, Result<string>, Result<string>, Result<string>]>([
+  ["the saved copy before the server's file", sent, kept, kept],
+  ["the server's file when the device has none", sent, missing, sent],
+  ["why neither has the file", unavailable, missing, unavailable],
+])("reads %s from the device first", async (_name, server, device, result) => {
+  const read = contentOrSaved(() => Promise.resolve(server), {
+    scoreFile: () => Promise.resolve(device),
+  });
+
+  expect(await read("f1", "device")).toEqual(result);
+});
+
+const saved = versions[0]!;
+
+test.each([
+  ["as the device saved it", saved, true],
+  [
+    "with another file that the reader does not show",
+    { ...saved, scoreFiles: [pdf, { ...musicXml, id: "f3" }] },
+    true,
+  ],
+  [
+    "with another PDF file",
+    { ...saved, scoreFiles: [pdf, { ...pdf, id: "f3" }] },
+    false,
+  ],
+  [
+    "with a new file in place of the saved one",
+    { ...saved, scoreFiles: [{ ...pdf, size: 4 }] },
+    false,
+  ],
+  ["that the device did not save", { ...saved, id: "v2" }, false],
+])("tells whether the device has a version %s", (_name, version, isSaved) => {
+  expect(isVersionSaved([{ work, versions }], version)).toBe(isSaved);
 });

@@ -1224,6 +1224,22 @@ msgid "library.sectionKind.verse"
 msgstr "Verse"
 
 #. js-lingui-explicit-id
+msgid "library.service.dark"
+msgstr "Dark theme"
+
+#. js-lingui-explicit-id
+msgid "library.service.eyebrow"
+msgstr "Service mode · {type}"
+
+#. js-lingui-explicit-id
+msgid "library.service.leave"
+msgstr "Leave service mode"
+
+#. js-lingui-explicit-id
+msgid "library.service.title"
+msgstr "Service mode"
+
+#. js-lingui-explicit-id
 msgid "library.themes.add"
 msgstr "Add"
 

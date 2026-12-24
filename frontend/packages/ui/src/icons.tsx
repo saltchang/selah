@@ -5,6 +5,7 @@ export {
   ChevronLeft,
   ChevronRight,
   Download,
+  Maximize,
   Moon,
   Music,
   Plus,

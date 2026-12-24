@@ -23,7 +23,7 @@ const messages = {
 type Found = Omit<FoundRecord<unknown, unknown>, "details" | "saved">;
 
 /** What the screen shows while it has no record: that the record loads, does not exist or could not load. */
-function NoRecord({
+export function NoRecord({
   found: { error, isPending, retry },
   loading,
   notFound,

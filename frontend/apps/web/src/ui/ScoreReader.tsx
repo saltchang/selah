@@ -1,26 +1,46 @@
 import { useLingui } from "@lingui/react";
+import type { ScoreFileSource } from "@selah/core/application/offline";
 import type { AppErrorKind, Result } from "@selah/core/application/result";
 import type {
   PageDrawing,
   ScoreDocument,
 } from "@selah/core/application/scoreFile";
-import { Button } from "@selah/ui/Button";
+import type { ScoreFile } from "@selah/core/domain/scoreFile";
+import { Button, type ButtonProps } from "@selah/ui/Button";
 import { Icon } from "@selah/ui/Icon";
 import { StateView } from "@selah/ui/StateView";
 import { SwipePager } from "@selah/ui/SwipePager";
 import { ZoomToolbar } from "@selah/ui/ZoomToolbar";
-import { ChevronLeft, ChevronRight } from "@selah/ui/icons";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Maximize } from "@selah/ui/icons";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 import { errors } from "./errors";
 import { maxZoom, usePageKeys, useScoreZoom } from "./useScoreZoom";
 
-type Score = ScoreDocument<HTMLCanvasElement>;
+export type Score = ScoreDocument<HTMLCanvasElement>;
 
 /** Opens a score file to draw its pages. */
-export type ReadScoreFile = (fileId: string) => Promise<Result<Score>>;
+export type ReadScoreFile = (
+  fileId: string,
+  first?: ScoreFileSource,
+) => Promise<Result<Score>>;
 
 // A slider or a pinch changes the width many times a second, so a drawn page waits for the last one.
 const REDRAW_DELAY_MS = 150;
+
+export const pageMessages = {
+  pageOf: /*i18n*/ {
+    id: "library.score.pageOf",
+    message: "Page {page} of {count}",
+  },
+  pages: /*i18n*/ { id: "library.score.pages", message: "Pages" },
+};
 
 const messages = {
   reading: /*i18n*/ {
@@ -28,11 +48,6 @@ const messages = {
     message: "Opening the score file…",
   },
   page: /*i18n*/ { id: "library.scoreFiles.page", message: "Page {page}" },
-  pageOf: /*i18n*/ {
-    id: "library.score.pageOf",
-    message: "Page {page} of {count}",
-  },
-  pages: /*i18n*/ { id: "library.score.pages", message: "Pages" },
   previous: /*i18n*/ { id: "library.score.previous", message: "Previous page" },
   next: /*i18n*/ { id: "library.score.next", message: "Next page" },
   zoom: /*i18n*/ { id: "library.score.zoom", message: "Zoom" },
@@ -43,39 +58,55 @@ const messages = {
     message: "selah cannot draw this page.",
   },
   retry: /*i18n*/ { id: "common.retry", message: "Try again" },
+  start: /*i18n*/ { id: "library.service.title", message: "Service mode" },
 };
 
-type Opened = Readonly<{ score: Score | null; failure: AppErrorKind | null }>;
+type Opened = Readonly<{
+  /** The file that was opened. */
+  file: string | null;
+  score: Score | null;
+  failure: AppErrorKind | null;
+}>;
 
-const unopened: Opened = { score: null, failure: null };
+const unopened: Opened = { file: null, score: null, failure: null };
 
-/** The open score file, which closes when the reader leaves the screen. */
-const useScore = (read: ReadScoreFile, fileId: string) => {
+/** The open score file, which closes when another one opens or the reader leaves the screen. */
+export const useScore = (read: ReadScoreFile, scoreFile?: ScoreFile) => {
   const [opened, setOpened] = useState(unopened);
   const [attempt, setAttempt] = useState(0);
+  const readFile = useEffectEvent(read);
+  const fileId = scoreFile?.id;
+  // A new file keeps the ID of the one it replaces.
+  const file = scoreFile ? `${scoreFile.id} ${scoreFile.size}` : null;
   useEffect(() => {
+    if (fileId === undefined) return undefined;
     let score: Score | null = null;
     let hasLeft = false;
     const open = async () => {
-      const result = await read(fileId);
+      const result = await readFile(fileId);
       if (hasLeft) {
         if (result.ok) result.value.close();
         return;
       }
       if (result.ok) score = result.value;
-      setOpened({ score, failure: result.ok ? null : result.error.kind });
+      setOpened({
+        file,
+        score,
+        failure: result.ok ? null : result.error.kind,
+      });
     };
     void open();
     return () => {
       hasLeft = true;
       score?.close();
     };
-  }, [read, fileId, attempt]);
+  }, [fileId, file, attempt]);
   const retry = () => {
     setOpened(unopened);
     setAttempt((count) => count + 1);
   };
-  return { ...opened, retry };
+  const { score, failure } = opened.file === file ? opened : unopened;
+  return { score, failure, retry };
 };
 
 type Size = Readonly<{ width: number; height: number }>;
@@ -140,14 +171,19 @@ function ScorePage({
   );
 }
 
-function PageButtons({
+/** The previous and next Buttons, with the place in the score between them. */
+export function PageButtons({
   index,
   count,
   onTurn,
+  variant,
+  children,
 }: Readonly<{
   index: number;
   count: number;
   onTurn: (step: 1 | -1) => void;
+  variant: ButtonProps["variant"];
+  children: Readonly<ReactElement>;
 }>) {
   const { _ } = useLingui();
   const group = useRef<HTMLDivElement>(null);
@@ -166,18 +202,16 @@ function PageButtons({
   return (
     <div ref={group} className="flex items-center gap-1">
       <Button
-        variant="icon"
+        variant={variant}
         aria-label={_(messages.previous)}
         isDisabled={index === 0}
         onPress={() => turn(-1)}
       >
         <Icon icon={ChevronLeft} />
       </Button>
-      <span className="text-fs-sm">
-        {_({ ...messages.pageOf, values: { page: index + 1, count } })}
-      </span>
+      {children}
       <Button
-        variant="icon"
+        variant={variant}
         aria-label={_(messages.next)}
         isDisabled={index === count - 1}
         onPress={() => turn(1)}
@@ -206,27 +240,97 @@ const useSize = (getArea: () => HTMLElement | null): Size => {
 const fitOf = (area: Size, page: Size): number =>
   Math.floor(Math.min(area.width, (area.height * page.width) / page.height));
 
-function Pages({ score }: Readonly<{ score: Score }>) {
+/** The width at which each page fits the area. */
+export const useFits = (getArea: () => HTMLElement | null, score: Score) => {
+  const size = useSize(getArea);
+  return { size, fits: score.pages.map((page) => fitOf(size, page)) };
+};
+
+/** The index of the page that a turn shows, which stays on the first or last page. */
+export const turned = (score: Score, index: number, step: 1 | -1): number =>
+  Math.min(Math.max(index + step, 0), score.pages.length - 1);
+
+/** The page on view, with the pages beside it already drawn. */
+export function ScorePager({
+  score,
+  index,
+  onIndexChange,
+  widths,
+  ...props
+}: Readonly<{
+  score: Score;
+  index: number;
+  onIndexChange: (index: number) => void;
+  /** The width to draw each page at. */
+  widths: readonly number[];
+  isDisabled?: boolean;
+  isInstant?: boolean;
+}>) {
   const { _ } = useLingui();
-  const [index, setIndex] = useState(0);
+  return (
+    <SwipePager
+      {...props}
+      aria-label={_(pageMessages.pages)}
+      items={score.pages.map((_page, position) => ({
+        id: String(position + 1),
+        position,
+      }))}
+      index={index}
+      onIndexChange={onIndexChange}
+      pageLabel={(page, count) =>
+        _({ ...pageMessages.pageOf, values: { page, count } })
+      }
+      hasMarkers={false}
+    >
+      {({ position }: Readonly<{ position: number }>) =>
+        Math.abs(position - index) > 1 ? null : (
+          <ScorePage
+            score={score}
+            index={position}
+            width={widths[position] ?? 0}
+          />
+        )
+      }
+    </SwipePager>
+  );
+}
+
+type Start = Readonly<{
+  /** The page to open the score on, counting from 1. */
+  startPage: number;
+  /** Starts service mode on the page on view, counting from 1. */
+  onStartService: (page: number) => void;
+}>;
+
+function Pages({
+  score,
+  startPage,
+  onStartService,
+}: Readonly<{ score: Score }> & Start) {
+  const { _ } = useLingui();
   const count = score.pages.length;
-  const turn = (step: 1 | -1) =>
-    setIndex((shown) => Math.min(Math.max(shown + step, 0), count - 1));
+  const [index, setIndex] = useState(Math.min(startPage, count) - 1);
+  const turn = (step: 1 | -1) => setIndex(turned(score, index, step));
   const area = useRef<HTMLDivElement>(null);
   const getArea = useCallback(() => area.current, []);
-  const size = useSize(getArea);
+  const { size, fits } = useFits(getArea, score);
   const { zoom, zoomTo } = useScoreZoom(getArea);
-  usePageKeys(getArea, index, zoom > 1, turn);
-  const fits = score.pages.map((page) => fitOf(size, page));
+  usePageKeys(getArea, index, turn, { isZoomed: zoom > 1 });
   const fit = fits[index] ?? 0;
-  const items = score.pages.map((_page, position) => ({
-    id: String(position + 1),
-    position,
-  }));
   return (
     <div className="flex h-svh flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <PageButtons index={index} count={count} onTurn={turn} />
+        <PageButtons variant="icon" index={index} count={count} onTurn={turn}>
+          <span className="text-fs-sm">
+            {_({ ...pageMessages.pageOf, values: { page: index + 1, count } })}
+          </span>
+        </PageButtons>
+        <Button variant="secondary" onPress={() => onStartService(index + 1)}>
+          <>
+            <Icon icon={Maximize} />
+            {_(messages.start)}
+          </>
+        </Button>
         <ZoomToolbar
           label={_(messages.zoom)}
           zoom={zoom}
@@ -245,54 +349,51 @@ function Pages({ score }: Readonly<{ score: Score }>) {
         ref={area}
         className="min-h-0 flex-1 touch-pan-x touch-pan-y bg-paper-soft"
       >
-        <SwipePager
-          aria-label={_(messages.pages)}
-          items={items}
+        <ScorePager
+          score={score}
           index={index}
           onIndexChange={setIndex}
-          pageLabel={(page, total) =>
-            _({ ...messages.pageOf, values: { page, count: total } })
-          }
-          hasMarkers={false}
+          widths={fits.map((width, position) =>
+            position === index ? width * zoom : width,
+          )}
           isDisabled={zoom > 1}
-        >
-          {({ position }: Readonly<{ position: number }>) =>
-            Math.abs(position - index) > 1 ? null : (
-              <ScorePage
-                score={score}
-                index={position}
-                width={(fits[position] ?? 0) * (position === index ? zoom : 1)}
-              />
-            )
-          }
-        </SwipePager>
+        />
       </div>
     </div>
   );
 }
 
+/** What the screen shows while it has no score: that the file opens, or why it could not open. */
+export function NoScore({
+  failure,
+  onRetry,
+}: Readonly<{ failure: AppErrorKind | null; onRetry: () => void }>) {
+  const { _ } = useLingui();
+  if (failure === null)
+    return <StateView state="loading" title={_(messages.reading)} />;
+  return (
+    <StateView
+      state="error"
+      title={_(errors[failure])}
+      action={
+        <Button variant="secondary" onPress={onRetry}>
+          {_(messages.retry)}
+        </Button>
+      }
+    />
+  );
+}
+
 /** Shows the pages of a PDF score file one at a time, which the member turns, zooms and pans. */
 export function ScoreReader({
-  fileId,
+  file,
   read,
-}: Readonly<{ fileId: string; read: ReadScoreFile }>) {
-  const { _ } = useLingui();
-  const { score, failure, retry } = useScore(read, fileId);
-  if (failure !== null)
-    return (
-      <StateView
-        state="error"
-        title={_(errors[failure])}
-        action={
-          <Button variant="secondary" onPress={retry}>
-            {_(messages.retry)}
-          </Button>
-        }
-      />
-    );
+  ...start
+}: Readonly<{ file: ScoreFile; read: ReadScoreFile }> & Start) {
+  const { score, failure, retry } = useScore(read, file);
   return score === null ? (
-    <StateView state="loading" title={_(messages.reading)} />
+    <NoScore failure={failure} onRetry={retry} />
   ) : (
-    <Pages score={score} />
+    <Pages score={score} {...start} />
   );
 }

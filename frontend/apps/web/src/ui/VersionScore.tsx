@@ -2,11 +2,11 @@ import { useLingui } from "@lingui/react";
 import type { AppErrorKind } from "@selah/core/application/result";
 import type { DownloadScoreFile } from "@selah/core/application/scoreFile";
 import {
-  firstScoreType,
   isReadable,
   scoreFileName,
   scoreTypes,
   scoreTypesOf,
+  scoreTypeToShow,
   type ScoreFile,
   type ScoreType,
 } from "@selah/core/domain/scoreFile";
@@ -32,6 +32,7 @@ import {
   useScoreUpload,
 } from "./ScoreFiles";
 import { ScoreReader, type ReadScoreFile } from "./ScoreReader";
+import type { ScorePlace } from "./scorePlace";
 import { lyricsOnly } from "./versionLabels";
 
 const messages = {
@@ -45,10 +46,6 @@ const messages = {
   needsConnection: /*i18n*/ {
     id: "library.score.needsConnection",
     message: "The download needs a connection",
-  },
-  notShown: /*i18n*/ {
-    id: "library.score.notShown",
-    message: "The score reader shows only PDF files.",
   },
 };
 
@@ -122,16 +119,20 @@ function Score({
   onTypeChange,
   read,
   download,
+  startPage,
+  onStartService,
 }: Omit<FilesProps, "type"> &
   Readonly<{
     type: ScoreType | undefined;
     onTypeChange: (type: ScoreType) => void;
     read: ReadScoreFile;
+    startPage: number;
+    onStartService: (place: ScorePlace) => void;
   }>) {
   const { _ } = useLingui();
   const { scoreFiles } = known.version;
   const types = scoreTypesOf(scoreFiles);
-  const shown = types.find((has) => has === type) ?? firstScoreType(scoreFiles);
+  const shown = scoreTypeToShow(scoreFiles, type);
   if (shown === undefined)
     return <StateView state="empty" title={_(scoreMessages.none)} />;
   const file = scoreFiles.find(
@@ -156,12 +157,18 @@ function Score({
       <TabPanel id={shown}>
         <div className="flex flex-col gap-6">
           {file ? (
-            <ScoreReader key={file.id} fileId={file.id} read={read} />
+            <ScoreReader
+              key={file.id}
+              file={file}
+              read={read}
+              startPage={startPage}
+              onStartService={(page) => onStartService({ type: shown, page })}
+            />
           ) : (
             <StateView
               state="empty"
               variant="row"
-              title={_(messages.notShown)}
+              title={_(scoreMessages.notShown)}
             />
           )}
           <Files key={shown} known={known} type={shown} download={download} />
@@ -175,18 +182,20 @@ type VersionScoreProps = RecordPlace &
   Readonly<{
     id: string;
     library: LibraryActions;
-    /** The score type of the URL. */
-    type: ScoreType | undefined;
+    /** The place of the URL. */
+    place: ScorePlace;
     onTypeChange: (type: ScoreType) => void;
+    onStartService: (place: ScorePlace) => void;
   }>;
 
 /** The score of a version: the reader, the downloads and, for an editor, the upload. */
 export default function VersionScore({
   id,
   library,
-  type,
+  place,
   onTypeChange,
-  ...place
+  onStartService,
+  ...recordPlace
 }: VersionScoreProps) {
   const { _ } = useLingui();
   const { found, known, title } = useVersion(library, id);
@@ -196,7 +205,7 @@ export default function VersionScore({
   const { scoreFiles } = library;
   return (
     <RecordDetail
-      {...place}
+      {...recordPlace}
       {...readOnly}
       title={title}
       breadcrumbs={
@@ -226,7 +235,9 @@ export default function VersionScore({
               // A new file keeps the ID of the one it replaces, so an upload opens the score again.
               key={uploads}
               known={known}
-              type={type}
+              type={place.type}
+              startPage={place.page ?? 1}
+              onStartService={onStartService}
               onTypeChange={onTypeChange}
               read={scoreFiles.read}
               download={found.isOffline ? null : scoreFiles.download}
