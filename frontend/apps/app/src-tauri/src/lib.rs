@@ -25,6 +25,8 @@ use crate::sign_in::PendingSignIn;
 
 const SIGNED_IN: &str = "signed-in";
 const SIGN_IN_FAILED: &str = "sign-in-failed";
+const REAUTHENTICATED: &str = "reauthenticated";
+const REAUTHENTICATION_FAILED: &str = "reauthentication-failed";
 const SERVER_OUTDATED: &str = "server-outdated";
 const APP_OUTDATED: &str = "app-outdated";
 /// The largest response the App reads: a score file of the server's largest size, 50 MiB, and 1 MiB to spare.
@@ -150,14 +152,10 @@ fn signed_in(state: State<'_, Arc<Selah>>) -> bool {
     state.server().ok().and_then(|server| token(&server)).is_some()
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri passes the arguments of a command by value"
-)]
-#[tauri::command]
-fn sign_in(app: AppHandle, state: State<'_, Arc<Selah>>) -> Result<(), Failure> {
+/// Opens the page that signs the member in, or that verifies them again, in the system browser.
+fn open_sign_in(app: &AppHandle, state: &Selah, reauthenticates: bool) -> Result<(), Failure> {
     let server = state.server()?;
-    let (pending, page) = sign_in::begin(&server, rand::random(), rand::random(), now());
+    let (pending, page) = sign_in::begin(&server, rand::random(), rand::random(), now(), reauthenticates);
     let stored = pending.stored().ok_or(Failure::Storage)?;
     let entry = pending_entry(&server)?;
     entry.set_password(&stored).map_err(|_| Failure::Storage)?;
@@ -166,6 +164,24 @@ fn sign_in(app: AppHandle, state: State<'_, Arc<Selah>>) -> Result<(), Failure> 
         let _ = entry.delete_credential();
         Failure::Unreachable
     })
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes the arguments of a command by value"
+)]
+#[tauri::command]
+fn sign_in(app: AppHandle, state: State<'_, Arc<Selah>>) -> Result<(), Failure> {
+    open_sign_in(&app, &state, false)
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes the arguments of a command by value"
+)]
+#[tauri::command]
+fn reauthenticate(app: AppHandle, state: State<'_, Arc<Selah>>) -> Result<(), Failure> {
+    open_sign_in(&app, &state, true)
 }
 
 #[expect(
@@ -268,18 +284,47 @@ fn finish_sign_in(state: &Selah, code: &str, pending: &PendingSignIn) -> Result<
         .map_err(|_| Failure::Storage)
 }
 
+/// Verifies the member of the App session again with the App authorization code of the deep link.
+fn finish_reauthentication(state: &Selah, code: &str, pending: &PendingSignIn) -> Result<(), Failure> {
+    let server = state.server()?;
+    let url = server
+        .join("/api/v1/reauthentication/app")
+        .map_err(|_| Failure::NotApi)?;
+    let token = token(&server).ok_or(Failure::Storage)?;
+    let response = state
+        .http
+        .post(url.as_str())
+        .header("authorization", format!("Bearer {token}"))
+        .send_json(serde_json::json!({ "code": code, "code_verifier": pending.verifier() }))
+        .map_err(|_| Failure::Unreachable)?;
+    if response.status() == StatusCode::NO_CONTENT {
+        Ok(())
+    } else {
+        Err(Failure::Unreachable)
+    }
+}
+
+/// Uses the App authorization code of the deep link, and returns the event that tells the webview the result.
+fn finish(state: &Selah, code: &str, pending: &PendingSignIn) -> &'static str {
+    let (result, done, failed) = if pending.reauthenticates() {
+        (
+            finish_reauthentication(state, code, pending),
+            REAUTHENTICATED,
+            REAUTHENTICATION_FAILED,
+        )
+    } else {
+        (finish_sign_in(state, code, pending), SIGNED_IN, SIGN_IN_FAILED)
+    };
+    if result.is_ok() { done } else { failed }
+}
+
 fn on_deep_links(app: &AppHandle, links: Vec<Url>) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Arc<Selah>>();
         // A link that does not answer the pending sign-in, such as a second tap on the same web page, changes nothing.
         for (code, pending) in links.iter().filter_map(|link| answer_of(&state, link)) {
-            let event = if finish_sign_in(&state, &code, &pending).is_ok() {
-                SIGNED_IN
-            } else {
-                SIGN_IN_FAILED
-            };
-            let _ = app.emit(event, ());
+            let _ = app.emit(finish(&state, &code, &pending), ());
         }
     });
 }
@@ -347,6 +392,7 @@ pub fn run() {
             set_server,
             signed_in,
             sign_in,
+            reauthenticate,
             forget_session,
             api_request
         ])

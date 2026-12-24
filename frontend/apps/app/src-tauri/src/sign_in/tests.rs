@@ -17,7 +17,7 @@ fn fragment_value(page: &Url, name: &str) -> String {
 
 #[test]
 fn opens_the_app_sign_in_page_of_the_server_with_the_challenge_and_state_in_the_fragment() {
-    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000);
+    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000, false);
 
     assert_eq!(page.path(), "/app-sign-in");
     assert_eq!(page.host_str(), Some("selah.example.org"));
@@ -31,7 +31,7 @@ fn opens_the_app_sign_in_page_of_the_server_with_the_challenge_and_state_in_the_
 
 #[test]
 fn makes_a_verifier_of_43_base64url_characters() {
-    let (pending, _) = begin(&server(), [1; 32], [2; 16], 1_000);
+    let (pending, _) = begin(&server(), [1; 32], [2; 16], 1_000, false);
 
     assert_eq!(pending.verifier(), URL_SAFE_NO_PAD.encode([1; 32]));
     assert_eq!(pending.verifier().len(), 43);
@@ -39,7 +39,7 @@ fn makes_a_verifier_of_43_base64url_characters() {
 
 #[test]
 fn reads_the_code_of_a_deep_link_that_answers_the_sign_in() {
-    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000);
+    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000, false);
     let state = fragment_value(&page, "state");
     let link = Url::parse(&format!("selah://app-sign-in?code=c1&state={state}")).unwrap();
 
@@ -48,7 +48,7 @@ fn reads_the_code_of_a_deep_link_that_answers_the_sign_in() {
 
 #[test]
 fn ignores_a_deep_link_with_another_state() {
-    let (pending, _) = begin(&server(), [1; 32], [2; 16], 1_000);
+    let (pending, _) = begin(&server(), [1; 32], [2; 16], 1_000, false);
     let link = Url::parse("selah://app-sign-in?code=c1&state=other").unwrap();
 
     assert_eq!(pending.code_in(&link), None);
@@ -56,7 +56,7 @@ fn ignores_a_deep_link_with_another_state() {
 
 #[test]
 fn ignores_a_link_with_another_scheme_or_host() {
-    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000);
+    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000, false);
     let state = fragment_value(&page, "state");
 
     for link in [
@@ -69,7 +69,7 @@ fn ignores_a_link_with_another_scheme_or_host() {
 
 #[test]
 fn ignores_a_deep_link_without_a_code() {
-    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000);
+    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000, false);
     let state = fragment_value(&page, "state");
     let link = Url::parse(&format!("selah://app-sign-in?state={state}")).unwrap();
 
@@ -78,7 +78,7 @@ fn ignores_a_deep_link_without_a_code() {
 
 #[test]
 fn keeps_a_pending_sign_in_through_the_secure_storage_for_15_minutes() {
-    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000);
+    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000, false);
     let stored = pending.stored().unwrap();
     let state = fragment_value(&page, "state");
     let link = Url::parse(&format!("selah://app-sign-in?code=c1&state={state}")).unwrap();
@@ -91,7 +91,7 @@ fn keeps_a_pending_sign_in_through_the_secure_storage_for_15_minutes() {
 
 #[test]
 fn drops_a_pending_sign_in_that_is_15_minutes_old_or_from_a_later_clock() {
-    let (pending, _) = begin(&server(), [1; 32], [2; 16], 1_000);
+    let (pending, _) = begin(&server(), [1; 32], [2; 16], 1_000, false);
     let stored = pending.stored().unwrap();
 
     for now in [1_000 + 15 * 60, 999] {
@@ -104,4 +104,23 @@ fn drops_a_stored_value_that_is_not_a_pending_sign_in() {
     for stored in ["", "{}", "token"] {
         assert!(PendingSignIn::from_stored(stored, 1_000).is_none(), "{stored}");
     }
+}
+
+#[test]
+fn asks_the_page_to_verify_the_member_again_and_remembers_it_through_the_secure_storage() {
+    let (sign_in, sign_in_page) = begin(&server(), [1; 32], [2; 16], 1_000, false);
+    let (pending, page) = begin(&server(), [1; 32], [2; 16], 1_000, true);
+    let kept = PendingSignIn::from_stored(&pending.stored().unwrap(), 1_000).unwrap();
+
+    assert_eq!(fragment_value(&page, "reauthenticate"), "");
+    assert!(kept.reauthenticates());
+    assert!(!sign_in_page.fragment().unwrap().contains("reauthenticate"));
+    assert!(!sign_in.reauthenticates());
+}
+
+#[test]
+fn reads_a_pending_sign_in_that_an_older_app_stored() {
+    let stored = r#"{"verifier":"v","state":"s","started_at":1000}"#;
+
+    assert!(!PendingSignIn::from_stored(stored, 1_000).unwrap().reauthenticates());
 }
