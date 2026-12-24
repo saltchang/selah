@@ -5,6 +5,7 @@ fn main() {
         "set_server",
         "signed_in",
         "sign_in",
+        "reauthenticate",
         "forget_session",
         "api_request",
     ];

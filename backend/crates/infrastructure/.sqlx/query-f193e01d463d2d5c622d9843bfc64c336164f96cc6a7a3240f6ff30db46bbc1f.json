@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE session SET authenticated_at = GREATEST(authenticated_at, created_at, $2) WHERE token_hash = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f193e01d463d2d5c622d9843bfc64c336164f96cc6a7a3240f6ff30db46bbc1f"
+}

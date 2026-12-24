@@ -18,3 +18,10 @@ const meta = {
 export default meta;
 
 export const Default: StoryObj<typeof meta> = {};
+
+/** The App opened the page to verify its member again. */
+export const Reauthentication: StoryObj<typeof meta> = {
+  args: {
+    request: { codeChallenge: "sample", state: "sample", reauthenticate: true },
+  },
+};

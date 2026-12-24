@@ -4,6 +4,7 @@ import type { MemberGateway } from "@selah/core/application/member";
 import { canChangeMusicWorks } from "@selah/core/domain/role";
 import { searchFor, type SearchQuery } from "@selah/core/domain/search";
 import type { PasskeyGateway } from "@selah/core/application/passkey";
+import type { ReauthenticationPrompt } from "@selah/core/application/reauthentication";
 import type { TotpGateway } from "@selah/core/application/totp";
 import { Link } from "@selah/ui/Link";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,6 +39,10 @@ import { MemberActions } from "./MemberActions";
 import type { Message } from "./errors";
 import type { CopyText } from "./Invitations";
 import type { LibraryActions } from "./MusicWorkList";
+import {
+  ReauthenticationDialog,
+  type ReauthenticationStepProps,
+} from "./Reauthentication";
 import { SetPassword, type SetPasswordAction } from "./SetPassword";
 import { useRole, type CurrentRole } from "./queries";
 import type { PanelState, RecordLink } from "./recordLink";
@@ -101,11 +106,18 @@ export interface Membership {
   readonly invitationToken: string | null;
 }
 
+export interface Reauthentication {
+  readonly prompt: ReauthenticationPrompt;
+  /** How the client verifies the member again, in the dialog that opens while the prompt is open. */
+  readonly Step: (props: ReauthenticationStepProps) => ReactElement;
+}
+
 export interface Client {
   readonly library: LibraryActions;
   readonly totp: TotpGateway;
   readonly passkeys: PasskeyGateway;
   readonly membership: Membership;
+  readonly reauthentication: Reauthentication;
   readonly signOut: SignOutAction;
   /** The client's sign-in screen, which a member's URL shows while no member is signed in. */
   readonly SignInScreen: (props: SignInScreenProps) => ReactElement;
@@ -355,14 +367,36 @@ function HeaderActions() {
   );
 }
 
+function Reauthenticate() {
+  const { reauthentication } = rootRoute.useRouteContext();
+  const { prompt, Step } = reauthentication;
+  const { showSignIn } = useSession();
+  const isOpen = useSyncExternalStore(
+    prompt.subscribe,
+    prompt.isOpen,
+    prompt.isOpen,
+  );
+  return isOpen ? (
+    <ReauthenticationDialog onCancel={() => prompt.settle(false)}>
+      <Step
+        onVerified={() => prompt.settle(true)}
+        onSignedOut={() => showSignIn(null)}
+      />
+    </ReauthenticationDialog>
+  ) : null;
+}
+
 function Root() {
-  const { guest } = rootRoute.useRouteContext();
+  const { guest, reauthentication } = rootRoute.useRouteContext();
   const router = useRouter();
   const [gate, setGate] = useState<Session["gate"]>(
     guest ? { screen: "signIn", notice: null } : null,
   );
   const [change] = useState(() => ({
-    showSignIn: (notice: SignInNotice) => setGate({ screen: "signIn", notice }),
+    showSignIn: (notice: SignInNotice) => {
+      reauthentication.prompt.settle(false);
+      setGate({ screen: "signIn", notice });
+    },
     showMfaSetup: () => setGate({ screen: "setUpMfa" }),
     signedIn: () => setGate(null),
   }));
@@ -392,7 +426,10 @@ function Root() {
           actions={<HeaderActions />}
           isManagePage={isAdmin || isNewWork}
         >
-          <Outlet />
+          <>
+            <Outlet />
+            <Reauthenticate />
+          </>
         </Shell>
         <FocusOnNavigation />
         <ReturnFocusOnClose />
@@ -693,6 +730,7 @@ const adminMembersRoute = createRoute({
 const appSignInFragment = v.object({
   code_challenge: v.pipe(v.string(), v.nonEmpty()),
   state: v.pipe(v.string(), v.nonEmpty()),
+  reauthenticate: v.optional(v.string()),
 });
 
 /** The request in the fragment of `/app-sign-in`, which the Tauri App or the server's redirect after a sign-in writes. */
@@ -705,6 +743,9 @@ const appSignInRequestOf = (hash: string): AppSignInRequest | null => {
     ? {
         codeChallenge: fragment.output.code_challenge,
         state: fragment.output.state,
+        ...(fragment.output.reauthenticate !== undefined && {
+          reauthenticate: true,
+        }),
       }
     : null;
 };
@@ -716,6 +757,7 @@ const waitsForCode = (hash: string): boolean =>
 const fragmentOf = (app: AppSignInRequest | null, needsCode: boolean): string =>
   new URLSearchParams({
     ...(app && { code_challenge: app.codeChallenge, state: app.state }),
+    ...(app?.reauthenticate && { reauthenticate: "" }),
     ...(needsCode && { totp: "" }),
   }).toString();
 

@@ -38,6 +38,13 @@ export const revokeSessions = (email: string): void => {
   );
 };
 
+/** Moves the last verification of the member's identity out of the 15 minutes in which sensitive operations need none. */
+export const endRecentAuthentication = (email: string): void => {
+  runSql(
+    `UPDATE session SET authenticated_at = now() - interval '16 minutes' WHERE member_id = (SELECT id FROM member WHERE email = '${email}');`,
+  );
+};
+
 export const setPassword = async (page: Page, link: string): Promise<void> => {
   await page.goto(link);
   await page.getByLabel("新密碼").fill(password);

@@ -193,6 +193,21 @@ async fn a_proof_finishes_a_pending_sign_in_once(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_proof_renews_the_authentication_time_once(pool: PgPool) {
+    let (store, member) = with_totp(&pool).await;
+    let session = own_session(&store, member).await;
+    let verified = event(member, AuditAction::ReauthenticationSucceeded, NOW + MINUTE);
+    let verify = |step| store.reauthenticate_with_code(member, session, Proof::TimeStep(step), verified);
+    let signed_in_at = store.authenticated_at(session).await.unwrap();
+    assert!(!verify(100).await.unwrap());
+    assert_eq!(store.authenticated_at(session).await.unwrap(), signed_in_at);
+    assert!(verify(101).await.unwrap());
+    assert!(!verify(101).await.unwrap());
+    assert_eq!(store.authenticated_at(session).await.unwrap(), Some(NOW + MINUTE));
+    assert_eq!(actions(&pool).await.last().unwrap(), "reauthentication.succeeded");
+}
+
+#[sqlx::test]
 async fn a_proof_replaces_the_recovery_codes(pool: PgPool) {
     let (store, member) = with_totp(&pool).await;
     let replaced = event(member, AuditAction::RecoveryCodesRegenerated, NOW);

@@ -132,6 +132,27 @@ async fn a_member_whose_only_mfa_is_a_passkey_signs_in_with_it(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_password_alone_does_not_verify_a_member_whose_only_mfa_is_a_passkey(pool: PgPool) {
+    let (required, member) = with_role(&pool, Role::Administrator).await;
+    let optional = PgIdentityStore::new(pool.clone(), MfaPolicy::Optional);
+    sqlx::query("UPDATE member SET password_hash = 'hash'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let methods = async |store: &PgIdentityStore| {
+        let methods = store.verification_methods(member).await.unwrap();
+        assert_eq!(methods.email, email());
+        (methods.password_hash.is_some(), methods.needs_code, methods.has_passkey)
+    };
+    assert_eq!(methods(&required).await, (true, false, false));
+    register(&required, member, 7).await;
+    assert_eq!(methods(&required).await, (false, false, true));
+    assert_eq!(methods(&optional).await, (true, false, true));
+    enable_totp(&required, member).await;
+    assert_eq!(methods(&required).await, (true, true, true));
+}
+
+#[sqlx::test]
 async fn a_viewer_with_a_passkey_signs_in_another_way(pool: PgPool) {
     let (store, member) = with_role(&pool, Role::Viewer).await;
     let passkey = register(&store, member, 7).await;

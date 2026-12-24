@@ -140,6 +140,22 @@ impl TotpStore for InMemory {
             u32::try_from(state.totps[&member].recovery_codes.len()).ok()
         })
     }
+
+    fn reauthenticate_with_code(
+        &self,
+        member: MemberId,
+        session: TokenHash,
+        proof: Proof,
+        event: AuditEvent,
+    ) -> PortFuture<'_, bool> {
+        self.respond_as(session, move |state| {
+            let accepted = use_proof(state, member, proof);
+            if accepted {
+                state.reauthenticate(session, event);
+            }
+            accepted
+        })
+    }
 }
 
 /// The code of a time step is the step itself, so a test can tell which code is right.
@@ -195,11 +211,11 @@ fn parse(raw: &str) -> SecondFactorCode {
 }
 
 /// The TOTP code that an authenticator App shows now.
-fn shown(ports: &InMemory) -> SecondFactorCode {
+pub(in crate::identity) fn shown(ports: &InMemory) -> SecondFactorCode {
     parse(&digits(time_step_of(ports.now())))
 }
 
-fn wrong() -> SecondFactorCode {
+pub(in crate::identity) fn wrong() -> SecondFactorCode {
     parse("500000")
 }
 
@@ -215,7 +231,7 @@ fn own(ports: &InMemory) -> Token {
     ports.own_session(admin())
 }
 
-fn totp() -> (Totp, Identity, Arc<InMemory>) {
+pub(in crate::identity) fn totp() -> (Totp, Identity, Arc<InMemory>) {
     let (identity, ports) = with_admin();
     let totp = Totp::new(
         ports.clone(),
@@ -228,7 +244,7 @@ fn totp() -> (Totp, Identity, Arc<InMemory>) {
 }
 
 /// An administrator who enabled TOTP one time step ago, with the recovery codes.
-fn enabled() -> (Totp, Identity, Arc<InMemory>, Vec<RecoveryCode>) {
+pub(in crate::identity) fn enabled() -> (Totp, Identity, Arc<InMemory>, Vec<RecoveryCode>) {
     let (totp, identity, ports) = totp();
     block_on(totp.enrol(admin(), &own(&ports))).unwrap();
     let codes = block_on(totp.activate(admin(), &own(&ports), &shown(&ports))).unwrap();

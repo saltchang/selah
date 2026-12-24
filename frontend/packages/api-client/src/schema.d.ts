@@ -431,6 +431,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reauthentication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read how the member can verify their identity again
+         * @description Before a sensitive operation, the member must have signed in or verified their identity in the last 15 minutes. Otherwise the operation is `403` with the type `/problems/reauthentication-required`. A member with neither a password nor a passkey signs in again.
+         */
+        get: operations["getReauthenticationMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reauthentication/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the member with their password
+         * @description Needs `code` too when the member enabled TOTP. A wrong password is `422` with the pointer `/password`, and a wrong or missing code is `422` with the pointer `/code`. A wrong password counts together with the failed sign-ins of the member's email, and a wrong code together with the other codes of the member. After 5 failures in 15 minutes, the response is `429` until the oldest one is 15 minutes old.
+         */
+        post: operations["reauthenticateWithPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reauthentication/passkey-challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start to verify the member with a passkey
+         * @description Starts a re-authentication that expires in 5 minutes, and binds it to the browser with the cookie `__Host-selah_passkey_reauthentication`. The options list only the passkeys of the member.
+         */
+        post: operations["startPasskeyReauthentication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reauthentication/passkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the member with a passkey
+         * @description Asks for no TOTP code, because the authenticator verified the member. The server ends the re-authentication at the first answer. When this member has no re-authentication in this browser, it is older than 5 minutes, or the credential fails a check, the response is `422` with the pointer `/credential`.
+         */
+        post: operations["finishPasskeyReauthentication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reauthentication/app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the member of an App session with an App authorization code
+         * @description Uses the App authorization code up. The App session takes over the time at which the member last verified their identity in the web session of `authorizeApp`. When the code is unknown, used, expired or of another member, or the code verifier does not match, the response is `422` with the pointer `/code`.
+         */
+        post: operations["reauthenticateApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recent-authentication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check whether the member can do a sensitive operation now
+         * @description Returns `403` with the type `/problems/reauthentication-required` when the member must verify their identity again first. A client calls it before it asks for a TOTP code, which works only once.
+         */
+        get: operations["checkRecentAuthentication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1332,6 +1452,19 @@ export interface components {
         NewPasskey: {
             name: components["schemas"]["PasskeyName"];
         };
+        ReauthenticationMethods: {
+            /** @description Whether the member has a passkey that the deployment accepts. */
+            passkey: boolean;
+            /** @description Whether the member's password verifies them. It does not when the member must have MFA and only a passkey is one. */
+            password: boolean;
+            /** @description Whether the password needs a TOTP code or a recovery code with it. */
+            code: boolean;
+        };
+        PasswordAndCode: {
+            password: components["schemas"]["Password"];
+            /** @description A TOTP code of 6 digits or a recovery code. Only a member who enabled TOTP needs it. */
+            code?: string | null;
+        };
         /** @enum {string} */
         Role: "administrator" | "editor" | "contributor" | "viewer";
         CurrentMember: {
@@ -1761,7 +1894,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The member's role may not do this, or another site sent the request. The type is `/problems/mfa-required` when the member must have MFA and has none: they can then only set it up, read `getTotpStatus` and `listPasskeys`, and sign out. */
+        /** @description The member's role may not do this, or another site sent the request. The type is `/problems/mfa-required` when the member must have MFA and has none: they can then only set it up, read `getTotpStatus` and `listPasskeys`, verify their identity again, and sign out. The type is `/problems/reauthentication-required` when the operation is sensitive and the member last verified their identity more than 15 minutes ago: they first verify it with an operation of `/api/v1/reauthentication`. The sensitive operations are the changes of the member's TOTP and passkeys, `createInvitationLink` and `resetMemberMfa`. */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -2848,6 +2981,186 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getReauthenticationMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The methods that verify the signed-in member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthenticationMethods"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    reauthenticateWithPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordAndCode"];
+            };
+        };
+        responses: {
+            /** @description The member verified their identity in this session. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    startPasskeyReauthentication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The re-authentication started. */
+            200: {
+                headers: {
+                    /** @description The cookie `__Host-selah_passkey_reauthentication`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyOptions"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The member has no passkey, or the deployment has no domain that a passkey can belong to. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    finishPasskeyReauthentication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyAnswer"];
+            };
+        };
+        responses: {
+            /** @description The member verified their identity in this session. */
+            204: {
+                headers: {
+                    /** @description The removal of `__Host-selah_passkey_reauthentication`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NoPasskeys"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    reauthenticateApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description The member verified their identity in this session. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    checkRecentAuthentication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member verified their identity in the last 15 minutes. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

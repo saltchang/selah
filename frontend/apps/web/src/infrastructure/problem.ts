@@ -17,19 +17,37 @@ export const kindOf = (status: number): AppErrorKind =>
   kinds[status] ?? "unexpected";
 
 const sessionRevoked = "/problems/session-revoked";
+const reauthenticationRequired = "/problems/reauthentication-required";
 
 const kindsOfType: Readonly<Record<string, AppErrorKind>> = {
   [sessionRevoked]: "sessionRevoked",
   "/problems/last-mfa": "lastMfa",
   "/problems/mfa-required": "mfaRequired",
   "/problems/passkey-required": "passkeyRequired",
+  [reauthenticationRequired]: "reauthenticationRequired",
 };
 
-const isRevoked = (problem: unknown): boolean =>
-  typeof problem === "object" &&
-  problem !== null &&
-  "type" in problem &&
-  problem.type === sessionRevoked;
+/** True when the response is the problem of this type. The caller can still read the body of the response. */
+const isProblem = async (
+  response: Readonly<Pick<Response, "status" | "clone">>,
+  status: number,
+  type: string,
+): Promise<boolean> => {
+  if (response.status !== status) return false;
+  const problem: unknown = await response
+    .clone()
+    .json()
+    .catch(() => null);
+  return (
+    typeof problem === "object" &&
+    problem !== null &&
+    "type" in problem &&
+    problem.type === type
+  );
+};
+
+const requestOf = (input: unknown): Request =>
+  input instanceof Request ? input : new Request(String(input));
 
 type ProblemBody = Readonly<{
   type?: string;
@@ -98,14 +116,22 @@ export const done = (
 export const forgettingRevokedSession =
   (fetch: Fetch, forget: () => Promise<unknown>): Fetch =>
   async (input: unknown) => {
-    const response = await fetch(
-      input instanceof Request ? input : new Request(String(input)),
-    );
-    if (response.status !== 401) return response;
-    const problem: unknown = await response
-      .clone()
-      .json()
-      .catch(() => null);
-    if (isRevoked(problem)) await forget();
+    const response = await fetch(requestOf(input));
+    if (await isProblem(response, 401, sessionRevoked)) await forget();
     return response;
+  };
+
+/**
+ * Wraps `fetch` so that a sensitive operation continues once the member verified their identity again. `ask` resolves
+ * to false when the member cancels, and the caller then sees the refusal of the server. Only for gateways with sensitive
+ * operations: it keeps a copy of each request body until the server answers, which is too much for a score file.
+ */
+export const reauthenticating =
+  (fetch: Fetch, ask: () => Promise<boolean>): Fetch =>
+  async (input: unknown) => {
+    const request = requestOf(input);
+    const again = request.clone();
+    const response = await fetch(request);
+    const isRefused = await isProblem(response, 403, reauthenticationRequired);
+    return isRefused && (await ask()) ? fetch(again) : response;
   };

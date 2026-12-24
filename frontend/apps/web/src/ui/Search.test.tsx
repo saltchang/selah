@@ -22,6 +22,7 @@ import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
 import type { SearchLibrary, SuggestMatches } from "./queries";
 import { refusedPasskeys } from "./testPasskeys";
+import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
@@ -129,6 +130,7 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
       },
       totp: refusedTotp,
       passkeys: refusedPasskeys,
+      reauthentication: noReauthentication,
       membership: refusedMembership,
       identity: {
         setPassword: done,

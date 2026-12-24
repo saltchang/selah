@@ -13,6 +13,7 @@ import {
   noPeople,
   page,
   passkeys,
+  reauthentication,
   succeeds,
   totp,
 } from "./page";
@@ -174,6 +175,7 @@ function SearchPage({
       },
       totp,
       passkeys,
+      reauthentication,
       membership,
       signOut,
       SignInScreen: () => <></>,

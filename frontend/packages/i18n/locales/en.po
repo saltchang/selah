@@ -208,6 +208,18 @@ msgid "app.appOutdated.title"
 msgstr "The App needs an update"
 
 #. js-lingui-explicit-id
+msgid "app.reauthentication.failed"
+msgstr "selah could not verify you. Try again."
+
+#. js-lingui-explicit-id
+msgid "app.reauthentication.hint"
+msgstr "You signed in more than 15 minutes ago. Verify in the browser. The browser then opens the App again, and selah continues with this change."
+
+#. js-lingui-explicit-id
+msgid "app.reauthentication.openBrowser"
+msgstr "Verify in the browser"
+
+#. js-lingui-explicit-id
 msgid "app.server.connect"
 msgstr "Connect"
 
@@ -316,6 +328,10 @@ msgid "error.rateLimited"
 msgstr "Too many tries. Try again in 15 minutes."
 
 #. js-lingui-explicit-id
+msgid "error.reauthenticationRequired"
+msgstr "Verify that it is you to make this change."
+
+#. js-lingui-explicit-id
 msgid "error.sessionRevoked"
 msgstr "This device was signed out. Sign in again."
 
@@ -358,6 +374,14 @@ msgstr "Open the selah App"
 #. js-lingui-explicit-id
 msgid "identity.appSignIn.title"
 msgstr "Sign in to the selah App"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.verify"
+msgstr "Verify and return to the App"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.verifyTitle"
+msgstr "Verify for the selah App"
 
 #. js-lingui-explicit-id
 msgid "identity.email"
@@ -422,6 +446,50 @@ msgstr "Accept the invitation"
 #. js-lingui-explicit-id
 msgid "identity.password"
 msgstr "Password"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.body"
+msgstr "You signed in more than 15 minutes ago. selah continues with this change after you verify."
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.checking"
+msgstr "Verifying…"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.loading"
+msgstr "Loading how you can verify…"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.none"
+msgstr "You have no password or passkey to verify with."
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.none.hint"
+msgstr "Sign out and sign in again. Then make the change within 15 minutes."
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.passkey"
+msgstr "Verify with a passkey"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.passkeyRefused"
+msgstr "selah did not accept this passkey. Try again."
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.submit"
+msgstr "Verify"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.title"
+msgstr "Verify that it is you"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.wrongPassword"
+msgstr "This password is wrong."
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.wrongPasswordOrCode"
+msgstr "The password or the code is wrong, or the code was already used. Enter the code that the App shows now."
 
 #. js-lingui-explicit-id
 msgid "identity.role.administrator"

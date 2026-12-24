@@ -7,6 +7,7 @@ import {
   updateMusicWork,
 } from "@selah/core/application/library";
 import { saveMusicWork, savedVersions } from "@selah/core/application/offline";
+import { reauthenticationPrompt } from "@selah/core/application/reauthentication";
 import {
   listVersions,
   uploadScoreFile,
@@ -32,7 +33,11 @@ import {
 import { identityGateway } from "web/infrastructure/identity";
 import { workLinkReader, workLinkWriter } from "web/infrastructure/link";
 import { memberGateway } from "web/infrastructure/member";
-import { forgettingRevokedSession } from "web/infrastructure/problem";
+import {
+  forgettingRevokedSession,
+  reauthenticating,
+} from "web/infrastructure/problem";
+import { reauthenticationGateway } from "web/infrastructure/reauthentication";
 import { passkeyGateway } from "web/infrastructure/passkey";
 import { personGateway } from "web/infrastructure/person";
 import { searchReader } from "web/infrastructure/search";
@@ -49,7 +54,10 @@ await activate(pickLocale(navigator.languages));
 // The Rust process sends each request to the server that the member chose; the webview's origin only fills the URL.
 const origin = window.location.origin;
 const storage = indexedDbStorage();
+const prompt = reauthenticationPrompt();
 const fetch = forgettingRevokedSession(appFetch(), storage.clear);
+const sensitiveFetch = reauthenticating(fetch, prompt.ask);
+const { ensureRecent } = reauthenticationGateway(origin, sensitiveFetch);
 const gateway = identityGateway(origin, fetch);
 const reader = musicWorkReader(origin, fetch);
 const writer = musicWorkWriter(origin, fetch);
@@ -103,15 +111,16 @@ if (root) {
             },
           },
         }}
-        totp={totpGateway(origin, fetch)}
+        totp={{ ...totpGateway(origin, sensitiveFetch), ensureRecent }}
         // The webview cannot create a passkey for the domain of the server.
-        passkeys={{ ...passkeyGateway(origin, fetch), register: null }}
+        passkeys={{ ...passkeyGateway(origin, sensitiveFetch), register: null }}
         membership={{
-          members: memberGateway(origin, serverUrl, fetch),
+          members: memberGateway(origin, serverUrl, sensitiveFetch),
           copy: copyText,
           invitationToken,
         }}
         connection={connection}
+        prompt={prompt}
         signOut={signOut(appSignOut(gateway), storage)}
       />
     </StrictMode>,

@@ -102,6 +102,31 @@ async fn a_sign_in_stores_the_uses_and_starts_a_session(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_passkey_of_the_member_renews_the_authentication_time(pool: PgPool) {
+    let (store, member) = with_link(&pool).await;
+    let id = register(&store, member, 7).await;
+    let session = own_session(&store, member).await;
+    let verified = event(member, AuditAction::ReauthenticationSucceeded, NOW + MINUTE);
+    let other = MemberId::new(uuid::Uuid::nil());
+    sqlx::query("INSERT INTO member (id, email, role) VALUES ($1, 'other@example.org', 'administrator')")
+        .bind(other.as_uuid())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let signed_in = event(other, AuditAction::SignInSucceeded, NOW);
+    IdentityStore::sign_in(&store, other, link(9), signed_in).await.unwrap();
+    let refused = store.reauthenticate_with_passkey(other, id, 3, link(9), verified);
+    assert!(!refused.await.unwrap());
+    assert_eq!(store.find(&[7; 16]).await.unwrap().unwrap().credential.uses, 0);
+
+    let accepted = store.reauthenticate_with_passkey(member, id, 3, session, verified);
+    assert!(accepted.await.unwrap());
+    assert_eq!(store.find(&[7; 16]).await.unwrap().unwrap().credential.uses, 3);
+    assert_eq!(store.authenticated_at(session).await.unwrap(), Some(NOW + MINUTE));
+    assert_eq!(actions(&pool).await.last().unwrap(), "reauthentication.succeeded");
+}
+
+#[sqlx::test]
 async fn an_attempt_is_taken_once_before_it_expires(pool: PgPool) {
     let (store, member) = with_link(&pool).await;
     let attempt = |purpose| PasskeyAttempt {
@@ -113,8 +138,14 @@ async fn an_attempt_is_taken_once_before_it_expires(pool: PgPool) {
         member,
         name: name("Tablet"),
     });
+    let reauthentication = attempt(PasskeyPurpose::Reauthentication { member });
     let sign_in = attempt(PasskeyPurpose::SignIn);
     store.start_attempt(link(1), registration.clone(), NOW).await.unwrap();
+    store
+        .start_attempt(link(5), reauthentication.clone(), NOW)
+        .await
+        .unwrap();
+    assert_eq!(store.take_attempt(link(5), NOW).await.unwrap(), Some(reauthentication));
     store.start_attempt(link(2), sign_in.clone(), NOW).await.unwrap();
     assert_eq!(store.take_attempt(link(1), NOW).await.unwrap(), Some(registration));
     assert_eq!(store.take_attempt(link(1), NOW).await.unwrap(), None);

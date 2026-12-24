@@ -208,6 +208,18 @@ msgid "app.appOutdated.title"
 msgstr "App 需要更新"
 
 #. js-lingui-explicit-id
+msgid "app.reauthentication.failed"
+msgstr "selah 無法驗證你的身分。請再試一次。"
+
+#. js-lingui-explicit-id
+msgid "app.reauthentication.hint"
+msgstr "你登入超過 15 分鐘了。請在瀏覽器中驗證。瀏覽器再開回 App 後，selah 會繼續這次變更。"
+
+#. js-lingui-explicit-id
+msgid "app.reauthentication.openBrowser"
+msgstr "在瀏覽器驗證"
+
+#. js-lingui-explicit-id
 msgid "app.server.connect"
 msgstr "連線"
 
@@ -316,6 +328,10 @@ msgid "error.rateLimited"
 msgstr "嘗試太多次。請 15 分鐘後再試。"
 
 #. js-lingui-explicit-id
+msgid "error.reauthenticationRequired"
+msgstr "請先驗證你的身分，再做這項變更。"
+
+#. js-lingui-explicit-id
 msgid "error.sessionRevoked"
 msgstr "這台裝置已被登出。請重新登入。"
 
@@ -358,6 +374,14 @@ msgstr "開啟 selah App"
 #. js-lingui-explicit-id
 msgid "identity.appSignIn.title"
 msgstr "登入 selah App"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.verify"
+msgstr "驗證並返回 App"
+
+#. js-lingui-explicit-id
+msgid "identity.appSignIn.verifyTitle"
+msgstr "為 selah App 驗證身分"
 
 #. js-lingui-explicit-id
 msgid "identity.email"
@@ -422,6 +446,50 @@ msgstr "接受邀請"
 #. js-lingui-explicit-id
 msgid "identity.password"
 msgstr "密碼"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.body"
+msgstr "你登入超過 15 分鐘了。驗證後，selah 會繼續這次變更。"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.checking"
+msgstr "正在驗證…"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.loading"
+msgstr "正在載入驗證方式…"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.none"
+msgstr "你沒有可用來驗證的密碼或 passkey。"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.none.hint"
+msgstr "請登出再重新登入，並在 15 分鐘內完成變更。"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.passkey"
+msgstr "以 passkey 驗證"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.passkeyRefused"
+msgstr "selah 不接受這個 passkey。請再試一次。"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.submit"
+msgstr "驗證"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.title"
+msgstr "驗證你的身分"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.wrongPassword"
+msgstr "這個密碼不正確。"
+
+#. js-lingui-explicit-id
+msgid "identity.reauthentication.wrongPasswordOrCode"
+msgstr "密碼或碼不正確，或這個碼已經使用過。請輸入 App 目前顯示的碼。"
 
 #. js-lingui-explicit-id
 msgid "identity.role.administrator"

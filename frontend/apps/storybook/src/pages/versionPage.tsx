@@ -3,7 +3,15 @@ import { useState } from "react";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { clientRouter } from "web/ui/routes";
 import { noLinks } from "web/ui/testLinks";
-import { fails, membership, noPeople, passkeys, succeeds, totp } from "./page";
+import {
+  fails,
+  membership,
+  noPeople,
+  passkeys,
+  reauthentication,
+  succeeds,
+  totp,
+} from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["version"]["get"]>>;
 type VersionOfWork = Extract<Read, { ok: true }>["value"];
@@ -92,6 +100,7 @@ export function VersionPage({ actions, isPanel, screen }: VersionPageProps) {
       membership,
       totp,
       passkeys,
+      reauthentication,
       signOut: succeeds,
       SignInScreen: () => <></>,
       guest: false,

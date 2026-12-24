@@ -20,6 +20,8 @@ use crate::json::JsonBody;
 use crate::problem::{FieldError, Problem};
 
 const PASSKEY_COOKIE: &str = "__Host-selah_passkey";
+/// Its own cookie, so a re-authentication leaves the registration that asked for it in place.
+const REAUTHENTICATION_COOKIE: &str = "__Host-selah_passkey_reauthentication";
 
 #[derive(Serialize)]
 pub struct PasskeyList {
@@ -75,14 +77,17 @@ fn offered(state: &AppState) -> Result<&Passkeys, Problem> {
 }
 
 /// The options for the browser, with the cookie that binds the attempt to it.
-fn started(StartedPasskey { browser, options }: StartedPasskey) -> Result<impl IntoResponse, Problem> {
+fn started(
+    name: &str,
+    StartedPasskey { browser, options }: StartedPasskey,
+) -> Result<impl IntoResponse + use<>, Problem> {
     let options = serde_json::from_str(&options).map_err(|error| AppError::Unexpected(error.to_string()))?;
-    let attempt = cookie(PASSKEY_COOKIE, browser.expose(), PASSKEY_CHALLENGE_LIFETIME.as_secs());
+    let attempt = cookie(name, browser.expose(), PASSKEY_CHALLENGE_LIFETIME.as_secs());
     Ok(([(SET_COOKIE, attempt)], Json(PasskeyOptions { options })))
 }
 
-fn no_attempt() -> String {
-    cookie(PASSKEY_COOKIE, "", 0)
+fn no_attempt(name: &str) -> String {
+    cookie(name, "", 0)
 }
 
 pub async fn list(
@@ -101,7 +106,7 @@ pub async fn start_registration(
 ) -> Result<impl IntoResponse, Problem> {
     let passkeys = offered(&state)?;
     let name = PasskeyName::parse(&body.name).map_err(|_| Problem::validation(vec![FieldError::invalid("/name")]))?;
-    started(passkeys.start_registration(actor.member, name).await?)
+    started(PASSKEY_COOKIE, passkeys.start_registration(actor.member, name).await?)
 }
 
 pub async fn finish_registration(
@@ -116,7 +121,7 @@ pub async fn finish_registration(
     passkeys
         .finish_registration(actor.member, &session, &browser, &body.into_json())
         .await?;
-    Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, no_attempt())]))
+    Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, no_attempt(PASSKEY_COOKIE))]))
 }
 
 pub async fn remove(
@@ -131,7 +136,7 @@ pub async fn remove(
 }
 
 pub async fn start_sign_in(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse, Problem> {
-    started(offered(&state)?.start_sign_in().await?)
+    started(PASSKEY_COOKIE, offered(&state)?.start_sign_in().await?)
 }
 
 pub async fn finish_sign_in(
@@ -142,9 +147,38 @@ pub async fn finish_sign_in(
     let passkeys = offered(&state)?;
     let browser = cookie_token(&headers, PASSKEY_COOKIE).ok_or_else(Problem::unauthenticated)?;
     let session = passkeys.finish_sign_in(&browser, &body.into_json()).await?;
-    let cookies = [session_cookie(&session), no_attempt()];
+    let cookies = [session_cookie(&session), no_attempt(PASSKEY_COOKIE)];
     Ok((
         StatusCode::NO_CONTENT,
         AppendHeaders(cookies.map(|cookie| (SET_COOKIE, cookie))),
+    ))
+}
+
+pub async fn start_reauthentication(
+    State(state): State<Arc<AppState>>,
+    Extension(actor): Extension<Actor>,
+) -> Result<impl IntoResponse, Problem> {
+    let passkeys = offered(&state)?;
+    started(
+        REAUTHENTICATION_COOKIE,
+        passkeys.start_reauthentication(actor.member).await?,
+    )
+}
+
+pub async fn finish_reauthentication(
+    State(state): State<Arc<AppState>>,
+    Extension(actor): Extension<Actor>,
+    headers: HeaderMap,
+    JsonBody(body): JsonBody<PasskeyAnswer>,
+) -> Result<impl IntoResponse, Problem> {
+    let passkeys = offered(&state)?;
+    let (session, _) = credentials(&headers).ok_or_else(Problem::unauthenticated)?;
+    let browser = cookie_token(&headers, REAUTHENTICATION_COOKIE).ok_or(AppError::PasskeyRefused)?;
+    passkeys
+        .finish_reauthentication(actor.member, &session, &browser, &body.into_json())
+        .await?;
+    Ok((
+        StatusCode::NO_CONTENT,
+        [(SET_COOKIE, no_attempt(REAUTHENTICATION_COOKIE))],
     ))
 }

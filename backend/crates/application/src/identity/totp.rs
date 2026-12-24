@@ -75,6 +75,16 @@ pub trait TotpStore: Send + Sync {
         session: TokenHash,
         event: AuditEvent,
     ) -> PortFuture<'_, Option<u32>>;
+    /// Records that the member verified their identity in the session at the time of the event. Resolves to whether the
+    /// store accepted the proof. Fails with `AppError::Unauthenticated`, and keeps the proof, when the member's
+    /// `session` has ended.
+    fn reauthenticate_with_code(
+        &self,
+        member: MemberId,
+        session: TokenHash,
+        proof: Proof,
+        event: AuditEvent,
+    ) -> PortFuture<'_, bool>;
 }
 
 pub struct NewSecret {
@@ -282,6 +292,33 @@ impl Totp {
         })
     }
 
+    /// Verifies the member, whose password was right, in the session again. `Identity::reauthenticate` calls it.
+    pub(super) async fn reauthenticate(
+        &self,
+        member: MemberId,
+        session: &Token,
+        code: &SecondFactorCode,
+    ) -> Result<(), AppError> {
+        let sealed = self.sealed_secret(member, true).await?;
+        let now = self.admit(member)?;
+        let accepted = match self.proof(member, &sealed, code, now) {
+            Ok(proof) => {
+                let event = event(Some(member), AuditAction::ReauthenticationSucceeded, now);
+                let session = self.tokens.hash(session);
+                self.store
+                    .reauthenticate_with_code(member, session, proof, event)
+                    .await?
+            }
+            Err(AppError::WrongCode) => false,
+            Err(error) => return Err(error),
+        };
+        if !accepted {
+            let event = event(Some(member), AuditAction::ReauthenticationFailed, now);
+            self.audit.record(event).await?;
+        }
+        self.accept(member, now, accepted)
+    }
+
     /// Read before `admit`, so a request without a secret does not count as a wrong code.
     async fn sealed_secret(&self, member: MemberId, enabled: bool) -> Result<Vec<u8>, AppError> {
         let sealed = self.store.sealed_secret(member, enabled).await?;
@@ -340,4 +377,4 @@ impl Totp {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::identity) mod tests;

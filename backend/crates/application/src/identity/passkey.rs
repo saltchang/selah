@@ -29,8 +29,15 @@ pub struct StoredPasskey {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PasskeyPurpose {
-    Registration { member: MemberId, name: PasskeyName },
+    Registration {
+        member: MemberId,
+        name: PasskeyName,
+    },
     SignIn,
+    /// The signed-in member verifies their identity again.
+    Reauthentication {
+        member: MemberId,
+    },
 }
 
 /// A challenge that waits for the answer of one browser.
@@ -86,6 +93,17 @@ pub trait PasskeyStore: Send + Sync {
     /// Stores the number of uses, marks the passkey used at the time of the event and starts a web session of its
     /// member, also when the member enabled TOTP. Resolves to `false`, and changes nothing, when the passkey is gone.
     fn sign_in(&self, passkey: PasskeyId, uses: u32, session: TokenHash, event: AuditEvent) -> PortFuture<'_, bool>;
+    /// As `sign_in`, but records in the member's `session` that they verified their identity at the time of the event.
+    /// Resolves to `false`, and changes nothing, when the member has no such passkey. Fails with
+    /// `AppError::Unauthenticated`, and changes nothing, when the session has ended.
+    fn reauthenticate_with_passkey(
+        &self,
+        member: MemberId,
+        passkey: PasskeyId,
+        uses: u32,
+        session: TokenHash,
+        event: AuditEvent,
+    ) -> PortFuture<'_, bool>;
     /// Removes the member's passkey unless it is the member's last way to sign in. Two removals of one member at the
     /// same time never leave the member without one.
     fn remove(
@@ -130,10 +148,12 @@ pub trait PasskeyVerifier: Send + Sync {
     ///
     /// Returns `AppError::Unexpected` when the state cannot be read.
     fn finish_registration(&self, state: &str, answer: &str) -> Result<Option<PasskeyCredential>, AppError>;
+    /// A challenge for one of the passkeys in `allowed`, or for any passkey when it is empty.
+    ///
     /// # Errors
     ///
     /// Returns `AppError::Unexpected` when the challenge cannot be created.
-    fn start_sign_in(&self) -> Result<PasskeyChallenge, AppError>;
+    fn start_sign_in(&self, allowed: &[Vec<u8>]) -> Result<PasskeyChallenge, AppError>;
     fn claim(&self, answer: &str) -> Option<PasskeyClaim>;
     /// The new number of uses, or `None` when the answer fails a check.
     ///
@@ -248,7 +268,8 @@ impl Passkeys {
     ///
     /// Returns a port's error.
     pub async fn start_sign_in(&self) -> Result<StartedPasskey, AppError> {
-        self.start(PasskeyPurpose::SignIn, self.verifier.start_sign_in()?).await
+        self.start(PasskeyPurpose::SignIn, self.verifier.start_sign_in(&[])?)
+            .await
     }
 
     /// Returns the token of a new web session of the passkey's member. Asks for no TOTP code, because the passkey
@@ -292,6 +313,74 @@ impl Passkeys {
             Removal::LastSignIn => Err(AppError::Conflict),
             Removal::LastMfa => Err(AppError::LastMfa),
         }
+    }
+
+    /// Starts a re-authentication of the member that expires in 5 minutes.
+    ///
+    /// # Errors
+    ///
+    /// Returns `AppError::NotFound` when the member has no passkey, or a port's error.
+    pub async fn start_reauthentication(&self, member: MemberId) -> Result<StartedPasskey, AppError> {
+        let (_, registered) = self.store.registered(member).await?;
+        if registered.is_empty() {
+            return Err(AppError::NotFound);
+        }
+        let challenge = self.verifier.start_sign_in(&registered)?;
+        self.start(PasskeyPurpose::Reauthentication { member }, challenge).await
+    }
+
+    /// Records that the member verified their identity in the session. Asks for no TOTP code, as `finish_sign_in`.
+    ///
+    /// # Errors
+    ///
+    /// Returns `AppError::PasskeyRefused` when the member has no unexpired re-authentication in this browser, the member
+    /// has no such passkey or the answer fails a check, `AppError::Unauthenticated` when the session has ended, or a
+    /// port's error.
+    pub async fn finish_reauthentication(
+        &self,
+        member: MemberId,
+        session: &Token,
+        browser: &Token,
+        answer: &str,
+    ) -> Result<(), AppError> {
+        let now = self.clock.now();
+        let attempt = self
+            .store
+            .take_attempt(self.tokens.hash(browser), now)
+            .await?
+            .filter(|attempt| attempt.purpose == PasskeyPurpose::Reauthentication { member })
+            .ok_or(AppError::PasskeyRefused)?;
+        let passkey = self.claimed(answer).await?.filter(|passkey| passkey.member == member);
+        let verified = match passkey {
+            Some(passkey) => {
+                self.reauthenticate(&passkey, &attempt.state, answer, session, now)
+                    .await?
+            }
+            None => false,
+        };
+        if !verified {
+            let failed = event(Some(member), AuditAction::ReauthenticationFailed, now);
+            self.audit.record(failed).await?;
+            return Err(AppError::PasskeyRefused);
+        }
+        Ok(())
+    }
+
+    async fn reauthenticate(
+        &self,
+        passkey: &StoredPasskey,
+        state: &str,
+        answer: &str,
+        session: &Token,
+        now: SystemTime,
+    ) -> Result<bool, AppError> {
+        let Some(uses) = self.verifier.finish_sign_in(state, answer, &passkey.credential)? else {
+            return Ok(false);
+        };
+        let event = event(Some(passkey.member), AuditAction::ReauthenticationSucceeded, now);
+        self.store
+            .reauthenticate_with_passkey(passkey.member, passkey.id, uses, self.tokens.hash(session), event)
+            .await
     }
 
     async fn start(&self, purpose: PasskeyPurpose, challenge: PasskeyChallenge) -> Result<StartedPasskey, AppError> {
@@ -338,4 +427,4 @@ impl Passkeys {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::identity) mod tests;

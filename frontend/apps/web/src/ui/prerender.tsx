@@ -1,3 +1,4 @@
+import { reauthenticationPrompt } from "@selah/core/application/reauthentication";
 import { activate } from "@selah/i18n";
 import { StrictMode } from "react";
 import { prerender } from "react-dom/static";
@@ -60,12 +61,22 @@ export const renderSignInPage = async (
     library,
     totp: {
       status: unused,
+      ensureRecent: unused,
       enrol: unused,
       activate: unused,
       deactivate: unused,
       regenerateRecoveryCodes: unused,
     },
     passkeys: { list: unused, register: unused, remove: unused },
+    reauthentication: {
+      prompt: reauthenticationPrompt(),
+      gateway: {
+        methods: unused,
+        withPassword: unused,
+        withPasskey: unused,
+        ensureRecent: unused,
+      },
+    },
     membership: {
       members: {
         currentMember: unused,

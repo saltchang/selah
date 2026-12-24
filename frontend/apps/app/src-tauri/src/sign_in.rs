@@ -15,21 +15,34 @@ pub struct PendingSignIn {
     verifier: String,
     state: String,
     started_at: u64,
+    /// Whether the code verifies the member of the App session again, instead of starting an App session.
+    #[serde(default)]
+    reauthenticates: bool,
 }
 
 /// The pending sign-in and the page of the web client that the system browser opens for it
 /// (docs/architecture/security.md#tauri-app rule 1).
-pub fn begin(server: &Url, verifier: [u8; 32], state: [u8; 16], now: u64) -> (PendingSignIn, Url) {
+pub fn begin(
+    server: &Url,
+    verifier: [u8; 32],
+    state: [u8; 16],
+    now: u64,
+    reauthenticates: bool,
+) -> (PendingSignIn, Url) {
     let verifier = URL_SAFE_NO_PAD.encode(verifier);
     let state = URL_SAFE_NO_PAD.encode(state);
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(&verifier));
     let mut page = server.join("/app-sign-in").unwrap_or_else(|_| server.clone());
-    page.set_fragment(Some(&format!("code_challenge={challenge}&state={state}")));
+    let reauthenticate = if reauthenticates { "&reauthenticate" } else { "" };
+    page.set_fragment(Some(&format!(
+        "code_challenge={challenge}&state={state}{reauthenticate}"
+    )));
     (
         PendingSignIn {
             verifier,
             state,
             started_at: now,
+            reauthenticates,
         },
         page,
     )
@@ -63,6 +76,10 @@ impl PendingSignIn {
 
     pub fn verifier(&self) -> &str {
         &self.verifier
+    }
+
+    pub const fn reauthenticates(&self) -> bool {
+        self.reauthenticates
     }
 }
 

@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react";
 import type { PasskeyGateway } from "@selah/core/application/passkey";
+import type { ReauthenticationPrompt } from "@selah/core/application/reauthentication";
 import type { TotpGateway } from "@selah/core/application/totp";
 import { Banner } from "@selah/ui/Banner";
 import { Button } from "@selah/ui/Button";
@@ -9,6 +10,7 @@ import { useActionState, useEffect, useState } from "react";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { textOf } from "web/ui/form";
 import { PageTitle } from "web/ui/PageTitle";
+import type { ReauthenticationStepProps } from "web/ui/Reauthentication";
 import { Routes, type Membership, type SignInScreenProps } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
 import type { SignOutAction } from "web/ui/SignOut";
@@ -21,8 +23,16 @@ export interface AppConnection {
   readonly signedIn: () => Promise<boolean>;
   /** Opens the sign-in page in the system browser; false when the browser does not open. */
   readonly signIn: () => Promise<boolean>;
+  /** Opens the page that verifies the member again in the system browser; false when the browser does not open. */
+  readonly reauthenticate: () => Promise<boolean>;
   readonly on: (
-    event: "signed-in" | "sign-in-failed" | "server-outdated" | "app-outdated",
+    event:
+      | "signed-in"
+      | "sign-in-failed"
+      | "reauthenticated"
+      | "reauthentication-failed"
+      | "server-outdated"
+      | "app-outdated",
     handler: () => void,
   ) => Promise<() => void>;
 }
@@ -57,6 +67,20 @@ const messages = {
     id: "app.signIn.browserFailed",
     message: "The App cannot open the browser.",
   },
+  reauthenticationHint: /*i18n*/ {
+    id: "app.reauthentication.hint",
+    message:
+      "You signed in more than 15 minutes ago. Verify in the browser. The browser then opens the App again, and selah continues with this change.",
+  },
+  reauthenticate: /*i18n*/ {
+    id: "app.reauthentication.openBrowser",
+    message: "Verify in the browser",
+  },
+  reauthenticationFailed: /*i18n*/ {
+    id: "app.reauthentication.failed",
+    message: "selah could not verify you. Try again.",
+  },
+  cancel: /*i18n*/ { id: "common.cancel", message: "Cancel" },
   serverOutdatedTitle: /*i18n*/ {
     id: "app.serverOutdated.title",
     message: "The selah server needs an upgrade",
@@ -167,6 +191,65 @@ function SignInInBrowser({
   );
 }
 
+function ReauthenticateInBrowser({
+  connection,
+  onVerified,
+}: {
+  readonly connection: AppConnection;
+  readonly onVerified: ReauthenticationStepProps["onVerified"];
+}) {
+  const { _ } = useLingui();
+  const [failed, setFailed] = useState(false);
+  const [browserFailed, setBrowserFailed] = useState(false);
+  const [pending, setPending] = useState(false);
+  // The form of the sensitive operation can be an action that waits for this dialog. React shows no state of a second
+  // action until the first one ends, so this form is no action.
+  const verify = async () => {
+    setFailed(false);
+    setBrowserFailed(false);
+    setPending(true);
+    setBrowserFailed(!(await connection.reauthenticate()));
+    setPending(false);
+  };
+
+  useEffect(() => {
+    const stops = [
+      connection.on("reauthenticated", onVerified),
+      connection.on("reauthentication-failed", () => setFailed(true)),
+    ];
+    return () => {
+      for (const stop of stops) void stop.then((unlisten) => unlisten());
+    };
+  }, [connection, onVerified]);
+
+  return (
+    <Form
+      onSubmit={(event: Readonly<{ preventDefault: () => void }>) => {
+        event.preventDefault();
+        void verify();
+      }}
+    >
+      {failed && (
+        <Banner tone="danger">{_(messages.reauthenticationFailed)}</Banner>
+      )}
+      {browserFailed && (
+        <Banner tone="danger">{_(messages.browserFailed)}</Banner>
+      )}
+      <p className="text-fs-sm text-ink-soft">
+        {_(messages.reauthenticationHint)}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" isDisabled={pending}>
+          {_(messages.reauthenticate)}
+        </Button>
+        <Button variant="ghost" slot="close">
+          {_(messages.cancel)}
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
 function Outdated({ side }: { readonly side: "server" | "app" }) {
   const { _ } = useLingui();
   const [title, body] =
@@ -181,23 +264,8 @@ function Outdated({ side }: { readonly side: "server" | "app" }) {
   );
 }
 
-/** The Tauri App: the App's own server screen, then the web client's routes with the App's sign-in screen. */
-export function App({
-  library,
-  totp,
-  passkeys,
-  membership,
-  connection,
-  signOut,
-}: {
-  readonly library: LibraryActions;
-  readonly totp: TotpGateway;
-  readonly passkeys: PasskeyGateway;
-  readonly membership: Membership;
-  readonly connection: AppConnection;
-  readonly signOut: SignOutAction;
-}) {
-  const [view, setView] = useState<View>("loading");
+/** The screens that send the member to the system browser. They stay the same components in every render. */
+function useBrowserScreens(connection: AppConnection) {
   const [SignInScreen] = useState(
     () =>
       function AppSignIn({ onSignedIn }: SignInScreenProps) {
@@ -206,6 +274,40 @@ export function App({
         );
       },
   );
+  const [Step] = useState(
+    () =>
+      function AppReauthentication({ onVerified }: ReauthenticationStepProps) {
+        return (
+          <ReauthenticateInBrowser
+            connection={connection}
+            onVerified={onVerified}
+          />
+        );
+      },
+  );
+  return { SignInScreen, Step };
+}
+
+/** The Tauri App: the App's own server screen, then the web client's routes with the App's sign-in screen. */
+export function App({
+  library,
+  totp,
+  passkeys,
+  membership,
+  connection,
+  prompt,
+  signOut,
+}: {
+  readonly library: LibraryActions;
+  readonly totp: TotpGateway;
+  readonly passkeys: PasskeyGateway;
+  readonly membership: Membership;
+  readonly connection: AppConnection;
+  readonly prompt: ReauthenticationPrompt;
+  readonly signOut: SignOutAction;
+}) {
+  const [view, setView] = useState<View>("loading");
+  const { SignInScreen, Step } = useBrowserScreens(connection);
 
   useEffect(() => {
     void firstView(connection).then(setView);
@@ -226,6 +328,7 @@ export function App({
           totp,
           passkeys,
           membership,
+          reauthentication: { prompt, Step },
           signOut,
           SignInScreen,
           guest: view.guest,

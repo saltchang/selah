@@ -4,10 +4,11 @@ import { activate, pickLocale } from "@selah/i18n";
 import type { ReactNode } from "react";
 import { screen } from "storybook/test";
 import type { LibraryActions } from "web/ui/MusicWorkList";
-import type { Membership } from "web/ui/routes";
+import type { Membership, Reauthentication } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
 import { MemberActions } from "web/ui/MemberActions";
 import { SignOut } from "web/ui/SignOut";
+import { noReauthentication } from "web/ui/testReauthentication";
 
 type Globals = Readonly<{ globals: Readonly<Record<string, unknown>> }>;
 
@@ -94,6 +95,7 @@ export const membership: Membership = {
 /** The TOTP actions of a page that does not use them. */
 export const totp = {
   status: fails,
+  ensureRecent: succeeds,
   enrol: fails,
   activate: fails,
   deactivate: fails,
@@ -102,6 +104,12 @@ export const totp = {
 
 /** The passkey actions of a page that does not use them. */
 export const passkeys = { list: fails, register: fails, remove: fails };
+
+/** The reauthentication of a page that never asks for it. */
+export const reauthentication: Reauthentication = {
+  prompt: noReauthentication.prompt,
+  Step: () => <></>,
+};
 
 const withShell = (Story: () => ReactNode) => (
   <Shell onUnauthenticated={nothing} onMfaRequired={nothing} actions={null}>

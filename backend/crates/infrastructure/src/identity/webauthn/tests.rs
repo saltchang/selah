@@ -119,7 +119,7 @@ fn registered(authenticator: &Authenticator, flags: u8) -> Option<PasskeyCredent
 }
 
 fn signed_in(authenticator: &Authenticator, credential: &PasskeyCredential, flags: u8, uses: u32) -> Option<u32> {
-    let challenge = verifier().start_sign_in().unwrap();
+    let challenge = verifier().start_sign_in(&[]).unwrap();
     let answer = authenticator.sign_in(&challenge.options, flags, uses);
     verifier()
         .finish_sign_in(&challenge.state, &answer, credential)
@@ -149,10 +149,25 @@ fn a_registration_asks_for_a_verified_member_and_a_passkey_that_needs_no_email()
 
 #[test]
 fn a_sign_in_asks_for_a_verified_member_and_names_no_passkey() {
-    let options = json_of(&verifier().start_sign_in().unwrap().options);
+    let options = json_of(&verifier().start_sign_in(&[]).unwrap().options);
     assert_eq!(options["userVerification"], "required");
     assert_eq!(options["allowCredentials"], json!([]));
     assert_eq!(options["rpId"], "selah.example.org");
+}
+
+#[test]
+fn a_challenge_for_given_passkeys_names_them() {
+    let authenticator = Authenticator::new();
+    let credential = registered(&authenticator, VERIFIED).unwrap();
+    let challenge = verifier().start_sign_in(std::slice::from_ref(&credential.id)).unwrap();
+    let allowed = &json_of(&challenge.options)["allowCredentials"];
+    assert_eq!(
+        *allowed,
+        json!([{ "type": "public-key", "id": encoded(CREDENTIAL_ID) }])
+    );
+    let answer = authenticator.sign_in(&challenge.options, VERIFIED, 1);
+    let uses = verifier().finish_sign_in(&challenge.state, &answer, &credential);
+    assert_eq!(uses.unwrap(), Some(1));
 }
 
 #[test]
@@ -165,7 +180,7 @@ fn a_registered_passkey_signs_in() {
     );
     assert_eq!(signed_in(&authenticator, &credential, VERIFIED, 1), Some(1));
 
-    let challenge = verifier().start_sign_in().unwrap();
+    let challenge = verifier().start_sign_in(&[]).unwrap();
     let answer = authenticator.sign_in(&challenge.options, VERIFIED, 1);
     let claim = verifier().claim(&answer).unwrap();
     assert_eq!(
@@ -203,7 +218,7 @@ fn an_answer_with_another_key_origin_challenge_or_an_old_count_is_refused() {
     };
     assert_eq!(registered(&elsewhere, VERIFIED), None);
 
-    let [first, second] = [(); 2].map(|()| verifier().start_sign_in().unwrap());
+    let [first, second] = [(); 2].map(|()| verifier().start_sign_in(&[]).unwrap());
     let answer = authenticator.sign_in(&first.options, VERIFIED, 1);
     let replayed = verifier().finish_sign_in(&second.state, &answer, &credential);
     assert_eq!(replayed.unwrap(), None);
@@ -217,7 +232,7 @@ fn an_answer_with_another_key_origin_challenge_or_an_old_count_is_refused() {
 fn an_answer_that_is_not_from_an_authenticator_is_refused() {
     let credential = registered(&Authenticator::new(), VERIFIED).unwrap();
     let registration = start_registration(Vec::new());
-    let sign_in = verifier().start_sign_in().unwrap();
+    let sign_in = verifier().start_sign_in(&[]).unwrap();
     assert!(verifier().claim("{}").is_none());
     assert_eq!(verifier().finish_registration(&registration.state, "{}").unwrap(), None);
     assert_eq!(
@@ -231,7 +246,7 @@ fn an_unreadable_state_or_public_key_is_an_unexpected_error() {
     let authenticator = Authenticator::new();
     let mut credential = registered(&authenticator, VERIFIED).unwrap();
     credential.public_key = "{}".to_owned();
-    let challenge = verifier().start_sign_in().unwrap();
+    let challenge = verifier().start_sign_in(&[]).unwrap();
     let answer = authenticator.sign_in(&challenge.options, VERIFIED, 1);
     let unreadable = |result| matches!(result, Err(AppError::Unexpected(_)));
     assert!(unreadable(verifier().finish_sign_in(
