@@ -23,7 +23,7 @@ export function SignOut({
   const [failure, setFailure] = useState<AppErrorKind | null>(null);
   const [pending, setPending] = useState(false);
   // The re-authentication dialog shows this button while a form action waits for the dialog. React shows no state of a
-  // second action until the first one ends, so this is no action.
+  // second action until the first one ends, so this form is no action.
   const leave = async () => {
     setPending(true);
     const result = await signOut();
@@ -37,11 +37,17 @@ export function SignOut({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <form
+      onSubmit={(event: Readonly<{ preventDefault: () => void }>) => {
+        event.preventDefault();
+        void leave();
+      }}
+      className="flex flex-wrap items-center justify-end gap-2"
+    >
       {failure && <Banner tone="danger">{_(errors[failure])}</Banner>}
-      <Button variant="ghost" onPress={() => void leave()} isDisabled={pending}>
+      <Button variant="ghost" type="submit" isDisabled={pending}>
         {_(label)}
       </Button>
-    </div>
+    </form>
   );
 }
