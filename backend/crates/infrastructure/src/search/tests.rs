@@ -269,6 +269,17 @@ async fn issue_119_a_repeated_search_for_lyrics_keeps_a_plan_for_its_text(
     assert_eq!(plans, (0, 6));
 }
 
+#[test]
+fn issue_119_only_a_text_that_is_one_token_skips_the_comparison_with_the_content() {
+    let one_token = |text| is_one_token(&SearchText::parse(text).unwrap());
+    for text in ["music", "MUSIC", "12", "唱", "詩歌", "㐀鿿", "豈\u{faff}"] {
+        assert!(one_token(text), "{text}");
+    }
+    for text in ["奇異恩", "詩a", "amazing grace", "a-b", "é", "%", "、", "ㄕ"] {
+        assert!(!one_token(text), "{text}");
+    }
+}
+
 #[sqlx::test]
 async fn a_phrase_of_lyrics_matches_with_the_spaces_that_the_page_shows(pool: PgPool) {
     insert(&pool, "Lyrics", None, &[1]).await;

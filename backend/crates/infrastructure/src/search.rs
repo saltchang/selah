@@ -45,7 +45,7 @@ impl PgSearchRepository {
     /// Rank 0 is the exact catalog number, rank 1 the title or the subtitle, rank 2 the start of a catalog number,
     /// rank 3 the name of a person whom the work or a version credits, rank 4 a theme or a book, which an empty line
     /// separates from the title in the document, and rank 5 the lyrics, which the document holds single-spaced.
-    /// Without a text, every work has rank 1.
+    /// Without a text, every work has rank 1. The index alone decides on a text of one token, so its content is not compared.
     async fn find(
         &self,
         query: &SearchQuery,
@@ -64,7 +64,7 @@ impl PgSearchRepository {
                         ELSE 4
                     END AS rank
                 FROM search_document
-                WHERE search_tokens(content) @@ search_query($1) AND strpos(lower(content), lower($1)) > 0
+                WHERE search_tokens(content) @@ search_query($1) AND ($15 OR strpos(lower(content), lower($1)) > 0)
                 UNION ALL
                 SELECT coalesce(c.music_work_id, v.music_work_id), c.version_id, 3
                 FROM person p
@@ -74,7 +74,8 @@ impl PgSearchRepository {
                 UNION ALL
                 SELECT music_work_id, version_id, 5
                 FROM search_document
-                WHERE search_tokens(lyrics) @@ search_query($1) AND strpos(lower(lyrics), lower(single_spaced($1))) > 0
+                WHERE search_tokens(lyrics) @@ search_query($1)
+                    AND ($15 OR strpos(lower(lyrics), lower(single_spaced($1))) > 0)
                 UNION ALL
                 SELECT id, NULL, 1 FROM music_work WHERE $1 IS NULL
             ), allowed AS MATERIALIZED (
@@ -144,6 +145,7 @@ impl PgSearchRepository {
             filters.min_bpm.map(i32::from),
             filters.max_bpm.map(i32::from),
             &filters.themes,
+            query.text().is_some_and(is_one_token),
         )
         .fetch_all(&self.pool)
         .await;
@@ -235,22 +237,27 @@ impl PgSearchRepository {
         Ok(lyrics.collect())
     }
 
-    // shortcut: reads every version each time; keep the values in a table when the load test misses its target.
+    // shortcut: reads every version once each time; keep the values in a table when the load test misses its target.
     async fn used_values(&self) -> Result<FilterOptions, AppError> {
         let row = sqlx::query!(
             r#"
+            WITH used AS MATERIALIZED (
+                SELECT musical_key, time_signature, language, min(bpm) AS slowest, max(bpm) AS fastest
+                FROM version
+                GROUP BY musical_key, time_signature, language
+            )
             SELECT
                 ARRAY(
-                    SELECT musical_key FROM version WHERE musical_key IS NOT NULL
+                    SELECT musical_key FROM used WHERE musical_key IS NOT NULL
                     GROUP BY musical_key ORDER BY musical_key COLLATE "C"
                 ) AS "keys!",
                 ARRAY(
-                    SELECT time_signature FROM version WHERE time_signature IS NOT NULL
+                    SELECT time_signature FROM used WHERE time_signature IS NOT NULL
                     GROUP BY time_signature
                     ORDER BY split_part(time_signature, '/', 2)::integer, split_part(time_signature, '/', 1)::integer
                 ) AS "time_signatures!",
                 ARRAY(
-                    SELECT language FROM version WHERE language IS NOT NULL
+                    SELECT language FROM used WHERE language IS NOT NULL
                     GROUP BY language ORDER BY language COLLATE "C"
                 ) AS "languages!",
                 ARRAY(SELECT score_type FROM score_file GROUP BY score_type ORDER BY score_type) AS "score_types!",
@@ -259,8 +266,8 @@ impl PgSearchRepository {
                     WHERE EXISTS (SELECT 1 FROM music_work_theme mt WHERE mt.theme_id = t.id)
                     ORDER BY lower(name)
                 ) AS "themes!",
-                (SELECT min(bpm)::integer FROM version) AS min_bpm,
-                (SELECT max(bpm)::integer FROM version) AS max_bpm
+                (SELECT min(slowest)::integer FROM used) AS min_bpm,
+                (SELECT max(fastest)::integer FROM used) AS max_bpm
             "#,
         )
         .fetch_one(&self.pool)
@@ -276,6 +283,14 @@ impl PgSearchRepository {
             bpm: beats(row.min_bpm).zip(beats(row.max_bpm)),
         })
     }
+}
+
+/// Whether `search_tokens` makes one token of the whole text, so each document with the token contains the text.
+fn is_one_token(text: &SearchText) -> bool {
+    let is_cjk = |character| matches!(character, '㐀'..='鿿' | '豈'..='\u{faff}');
+    let text = text.as_str();
+    text.chars().all(|character| character.is_ascii_alphanumeric())
+        || (text.chars().count() <= 2 && text.chars().all(is_cjk))
 }
 
 fn hits(rows: &[Row]) -> Result<Vec<SearchHit>, AppError> {
