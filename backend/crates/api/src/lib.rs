@@ -10,6 +10,7 @@ mod link;
 mod passkey;
 mod person;
 mod problem;
+mod reauthentication;
 mod request;
 mod score_file;
 mod search;
@@ -110,7 +111,12 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
             "/api/v1/sign-in/passkey",
             post(passkey::start_sign_in).route_layer(per_client(Duration::from_mins(1))),
         )
-        .merge(totp_settings().merge(passkey_settings()).route_layer(for_mfa_setup))
+        .merge(
+            totp_settings(&state)
+                .merge(passkey_settings(&state))
+                .merge(reauthentication(&state))
+                .route_layer(for_mfa_setup),
+        )
         .route("/api/v1/app-authorizations", post(identity::authorize_app))
         .route("/api/v1/app-sessions", post(identity::create_app_session))
         .route(
@@ -129,7 +135,7 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
             post(identity::request_sign_in_link).route_layer(per_client(Duration::from_hours(1))),
         )
         .route("/api/v1/sign-in-links/session", post(identity::sign_in_with_link))
-        .merge(member_administration().route_layer(require_session.clone()))
+        .merge(member_administration(&state).route_layer(require_session.clone()))
         .route(
             "/api/v1/held-invitation",
             post(membership::held).route_layer(per_client(Duration::from_mins(1))),
@@ -174,38 +180,66 @@ pub fn router(state: AppState, web_dir: &Path, headers: &SecurityHeaders) -> Rou
         )
 }
 
-/// The TOTP operations of a signed-in member.
-fn totp_settings() -> Router<Arc<AppState>> {
+/// Lets a request to `operations` through when the member verified their identity in the last 15 minutes.
+fn sensitive(state: &Arc<AppState>, operations: Router<Arc<AppState>>) -> Router<Arc<AppState>> {
+    operations.route_layer(axum::middleware::from_fn_with_state(
+        state.clone(),
+        reauthentication::require_recent,
+    ))
+}
+
+/// How a signed-in member verifies their identity again.
+fn reauthentication(state: &Arc<AppState>) -> Router<Arc<AppState>> {
+    let recent = Router::new().route("/api/v1/recent-authentication", get(reauthentication::recent));
     Router::new()
-        .route("/api/v1/totp", get(totp::status))
+        .route("/api/v1/reauthentication", get(reauthentication::methods))
+        .route(
+            "/api/v1/reauthentication/password",
+            post(reauthentication::with_password),
+        )
+        .route(
+            "/api/v1/reauthentication/passkey-challenge",
+            post(passkey::start_reauthentication),
+        )
+        .route(
+            "/api/v1/reauthentication/passkey",
+            post(passkey::finish_reauthentication),
+        )
+        .route("/api/v1/reauthentication/app", post(reauthentication::with_app))
+        .merge(sensitive(state, recent))
+}
+
+/// The TOTP operations of a signed-in member.
+fn totp_settings(state: &Arc<AppState>) -> Router<Arc<AppState>> {
+    let changes = Router::new()
         .route("/api/v1/totp/enrolment", post(totp::enrol))
         .route("/api/v1/totp/activation", post(totp::activate))
         .route("/api/v1/totp/deactivation", post(totp::deactivate))
-        .route("/api/v1/totp/recovery-codes", post(totp::regenerate_recovery_codes))
+        .route("/api/v1/totp/recovery-codes", post(totp::regenerate_recovery_codes));
+    sensitive(state, changes).route("/api/v1/totp", get(totp::status))
 }
 
 /// The passkeys of a signed-in member.
-fn passkey_settings() -> Router<Arc<AppState>> {
-    Router::new()
-        .route(
-            "/api/v1/passkeys",
-            get(passkey::list).post(passkey::finish_registration),
-        )
+fn passkey_settings(state: &Arc<AppState>) -> Router<Arc<AppState>> {
+    let changes = Router::new()
+        .route("/api/v1/passkeys", post(passkey::finish_registration))
         .route("/api/v1/passkeys/registration", post(passkey::start_registration))
-        .route("/api/v1/passkeys/{id}", delete(passkey::remove))
+        .route("/api/v1/passkeys/{id}", delete(passkey::remove));
+    sensitive(state, changes).route("/api/v1/passkeys", get(passkey::list))
 }
 
-fn member_administration() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/api/v1/members", get(membership::members))
+fn member_administration(state: &Arc<AppState>) -> Router<Arc<AppState>> {
+    let changes = Router::new()
         .route("/api/v1/members/{id}/mfa-reset", post(membership::reset_mfa))
+        .route("/api/v1/invitations/{id}/link", post(membership::create_link));
+    sensitive(state, changes)
+        .route("/api/v1/members", get(membership::members))
         .route(
             "/api/v1/invitations",
             get(membership::invitations).post(membership::invite),
         )
         .route("/api/v1/invitations/{id}/revocation", post(membership::revoke))
         .route("/api/v1/invitations/{id}/mail", post(membership::resend))
-        .route("/api/v1/invitations/{id}/link", post(membership::create_link))
 }
 
 fn music_library() -> Router<Arc<AppState>> {

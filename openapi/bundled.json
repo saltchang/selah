@@ -1382,6 +1382,295 @@
         }
       }
     },
+    "/api/v1/reauthentication": {
+      "get": {
+        "operationId": "getReauthenticationMethods",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Read how the member can verify their identity again",
+        "description": "Before a sensitive operation, the member must have signed in or verified their identity in the last 15 minutes. Otherwise the operation is `403` with the type `/problems/reauthentication-required`. A member with neither a password nor a passkey signs in again.",
+        "responses": {
+          "200": {
+            "description": "The methods that verify the signed-in member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthenticationMethods"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/reauthentication/password": {
+      "post": {
+        "operationId": "reauthenticateWithPassword",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Verify the member with their password",
+        "description": "Needs `code` too when the member enabled TOTP. A wrong password is `422` with the pointer `/password`, and a wrong or missing code is `422` with the pointer `/code`. A wrong password counts together with the failed sign-ins of the member's email, and a wrong code together with the other codes of the member. After 5 failures in 15 minutes, the response is `429` until the oldest one is 15 minutes old.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordAndCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The member verified their identity in this session."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/reauthentication/passkey-challenge": {
+      "post": {
+        "operationId": "startPasskeyReauthentication",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Start to verify the member with a passkey",
+        "description": "Starts a re-authentication that expires in 5 minutes, and binds it to the browser with the cookie `__Host-selah_passkey_reauthentication`. The options list only the passkeys of the member.",
+        "responses": {
+          "200": {
+            "description": "The re-authentication started.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The cookie `__Host-selah_passkey_reauthentication`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The member has no passkey, or the deployment has no domain that a passkey can belong to.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/reauthentication/passkey": {
+      "post": {
+        "operationId": "finishPasskeyReauthentication",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Verify the member with a passkey",
+        "description": "Asks for no TOTP code, because the authenticator verified the member. The server ends the re-authentication at the first answer. When this member has no re-authentication in this browser, it is older than 5 minutes, or the credential fails a check, the response is `422` with the pointer `/credential`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The member verified their identity in this session.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The removal of `__Host-selah_passkey_reauthentication`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoPasskeys"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/reauthentication/app": {
+      "post": {
+        "operationId": "reauthenticateApp",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Verify the member of an App session with an App authorization code",
+        "description": "Uses the App authorization code up. The App session takes over the time at which the member last verified their identity in the web session of `authorizeApp`. When the code is unknown, used, expired or of another member, or the code verifier does not match, the response is `422` with the pointer `/code`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The member verified their identity in this session."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/recent-authentication": {
+      "get": {
+        "operationId": "checkRecentAuthentication",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Check whether the member can do a sensitive operation now",
+        "description": "Returns `403` with the type `/problems/reauthentication-required` when the member must verify their identity again first. A client calls it before it asks for a TOTP code, which works only once.",
+        "responses": {
+          "204": {
+            "description": "The member verified their identity in the last 15 minutes."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "getCurrentMember",
@@ -4411,6 +4700,49 @@
           }
         }
       },
+      "ReauthenticationMethods": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "passkey",
+          "password",
+          "code"
+        ],
+        "properties": {
+          "passkey": {
+            "description": "Whether the member has a passkey that the deployment accepts.",
+            "type": "boolean"
+          },
+          "password": {
+            "description": "Whether the member's password verifies them. It does not when the member must have MFA and only a passkey is one.",
+            "type": "boolean"
+          },
+          "code": {
+            "description": "Whether the password needs a TOTP code or a recovery code with it.",
+            "type": "boolean"
+          }
+        }
+      },
+      "PasswordAndCode": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "$ref": "#/components/schemas/Password"
+          },
+          "code": {
+            "description": "A TOTP code of 6 digits or a recovery code. Only a member who enabled TOTP needs it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64
+          }
+        }
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -5869,7 +6201,7 @@
         }
       },
       "Forbidden": {
-        "description": "The member's role may not do this, or another site sent the request. The type is `/problems/mfa-required` when the member must have MFA and has none: they can then only set it up, read `getTotpStatus` and `listPasskeys`, and sign out.",
+        "description": "The member's role may not do this, or another site sent the request. The type is `/problems/mfa-required` when the member must have MFA and has none: they can then only set it up, read `getTotpStatus` and `listPasskeys`, verify their identity again, and sign out. The type is `/problems/reauthentication-required` when the operation is sensitive and the member last verified their identity more than 15 minutes ago: they first verify it with an operation of `/api/v1/reauthentication`. The sensitive operations are the changes of the member's TOTP and passkeys, `createInvitationLink` and `resetMemberMfa`.",
         "content": {
           "application/problem+json": {
             "schema": {

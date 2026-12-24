@@ -66,6 +66,15 @@ pub struct AppSessionRequest {
     code_verifier: String,
 }
 
+impl AppSessionRequest {
+    pub(crate) fn parse(self) -> Result<(Token, CodeVerifier), Problem> {
+        fields(
+            ("/code", Token::parse(self.code)),
+            ("/code_verifier", CodeVerifier::parse(self.code_verifier)),
+        )
+    }
+}
+
 #[derive(Serialize)]
 pub struct AppSession {
     token: String,
@@ -154,7 +163,7 @@ pub struct SignInMethods {
 }
 
 /// Both values, or a validation problem that lists each invalid field.
-fn fields<A, B>(
+pub(crate) fn fields<A, B>(
     first: (&str, Result<A, IdentityError>),
     second: (&str, Result<B, IdentityError>),
 ) -> Result<(A, B), Problem> {
@@ -310,10 +319,7 @@ pub async fn create_app_session(
     State(state): State<Arc<AppState>>,
     JsonBody(body): JsonBody<AppSessionRequest>,
 ) -> Result<impl IntoResponse, Problem> {
-    let (code, verifier) = fields(
-        ("/code", Token::parse(body.code)),
-        ("/code_verifier", CodeVerifier::parse(body.code_verifier)),
-    )?;
+    let (code, verifier) = body.parse()?;
     let session = state.identity.start_app_session(&code, &verifier).await?;
     let token = session.expose().to_owned();
     Ok((StatusCode::CREATED, Json(AppSession { token })))
