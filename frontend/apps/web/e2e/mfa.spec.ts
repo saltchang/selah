@@ -12,6 +12,7 @@ import {
   webauthn,
 } from "./passkey";
 import { createWorkWithScore } from "./fields";
+import { memberRow } from "./membership";
 import { authenticator, enableTotp } from "./totp";
 
 // These tests run against a server that requires MFA. The other tests sign in with a password only.
@@ -173,18 +174,6 @@ test("asks an editor to set up MFA in the browser before the App signs in", asyn
   const works = await api.get("/api/v1/music-works", bearer(token));
   expect(works.status()).toBe(200);
 });
-
-/** The row of a member, who can be on a later page of the list. */
-const memberRow = async (page: Page, email: string) => {
-  const list = page.getByRole("region", { name: "成員", exact: true });
-  const found = list.getByRole("row").filter({ hasText: email });
-  const more = list.getByRole("button", { name: "載入更多" });
-  await expect(async () => {
-    if (!(await found.isVisible())) await more.click({ timeout: 1000 });
-    await expect(found).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  return found;
-};
 
 test("an administrator resets the MFA of an editor, who keeps the saved works and sets up MFA again", async ({
   page,

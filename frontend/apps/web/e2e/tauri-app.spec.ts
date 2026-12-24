@@ -1,7 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { setPassword, setupLink, signIn, signOut } from "./admin";
+import {
+  endRecentAuthentication,
+  setPassword,
+  setupLink,
+  signIn,
+  signOut,
+} from "./admin";
 import {
   addDevice,
   addPasskey,
@@ -11,6 +17,7 @@ import {
 } from "./passkey";
 import { enableTotp, enterCode } from "./totp";
 import { invitationPath } from "./membership";
+import { verifyWithPassword } from "./reauthentication";
 
 // The Linux build of the Tauri App, which tauri-driver starts. Without it, as in `pnpm e2e`, this test is skipped.
 const application = process.env["SELAH_APP"];
@@ -252,22 +259,26 @@ const showsPerson = async (
     .toBe(1);
 };
 
+const appLink = async (page: Page): Promise<string> =>
+  (await page
+    .getByRole("link", { name: "開啟 selah App" })
+    .getAttribute("href")) ?? "";
+
 /** Allows the App in the system browser, and returns the link that opens the App. */
 const allowApp = async (page: Page): Promise<string> => {
   await page.getByRole("button", { name: "允許 App 登入" }).click();
-  return (
-    (await page
-      .getByRole("link", { name: "開啟 selah App" })
-      .getAttribute("href")) ?? ""
-  );
+  return appLink(page);
 };
 
 /** Opens the link as the system browser does: a second process of the App hands it to the first. */
-const handOver = async (app: App, link: string) => {
-  await atSignIn(app);
+const openLink = (link: string) =>
   expect(spawnSync(application ?? "", [link], { timeout: 30_000 }).status).toBe(
     0,
   );
+
+const handOver = async (app: App, link: string) => {
+  await atSignIn(app);
+  openLink(link);
   await expect.poll(async () => (await app.find("main li")).length).toBe(50);
 };
 
@@ -405,6 +416,50 @@ test("signs a member in to the Tauri App with a passkey in the system browser", 
   const app = await startApp();
   try {
     await handOver(app, link);
+  } catch (error) {
+    await app.attachScreen();
+    throw error;
+  } finally {
+    await app.quit();
+  }
+});
+
+test("completes a sensitive operation in the Tauri App after the member verified in the system browser", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  test.setTimeout(240_000);
+  const member = `e2e-app-reauthentication-${Date.now()}@selah.test`;
+  await setPassword(page, setupLink(member));
+  await openSignInPage();
+  await page.goto(lastOpened());
+  await signIn(page, member);
+  const link = await allowApp(page);
+
+  const app = await startApp();
+  try {
+    await handOver(app, link);
+    endRecentAuthentication(member);
+    await app.open("/settings");
+    await app.click("main form button[type=submit]");
+    await app.click("[role=dialog] form button[type=submit]");
+    await expect.poll(lastOpened).toContain("&reauthenticate");
+
+    // Without this page between them, the browser only changes the fragment of the sign-in page and does not load it.
+    await page.goto("about:blank");
+    await page.goto(lastOpened());
+    await page.getByRole("button", { name: "驗證並返回 App" }).click();
+    await verifyWithPassword(page);
+    openLink(await appLink(page));
+
+    // The key of the enrolment, which the App asked for before the member verified.
+    await expect
+      .poll(async () => (await app.find("main dl dd")).length, {
+        timeout: 30_000,
+      })
+      .toBe(1);
+    expect(await app.find("[role=dialog]")).toHaveLength(0);
   } catch (error) {
     await app.attachScreen();
     throw error;
