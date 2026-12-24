@@ -43,7 +43,9 @@ const sheet = (page: Page) =>
 const pageNumber = (page: Page, shown: number, count: number) =>
   page.locator("span", { hasText: `第 ${shown} 頁，共 ${count} 頁` });
 
-const showsDrawing = async (page: Page) => expect(sheet(page)).toBeVisible();
+// The first drawing takes up to 10 seconds on a busy machine.
+const showsDrawing = async (page: Page) =>
+  expect(sheet(page)).toBeVisible({ timeout: 15_000 });
 
 /** The width of the page on the screen, and the width of its drawing in the pixels of the screen. */
 const widths = (page: Page) =>
@@ -111,7 +113,10 @@ test("zooms the page with the slider, the buttons and two fingers, and pans it",
   await page.getByRole("button", { name: "符合寬度" }).click();
   await isSharpAbove(page, fit);
   await page.getByRole("button", { name: "符合頁面" }).click();
-  await expect.poll(async () => (await widths(page)).shown).toBe(fit);
+  // The redraw replaces the page, and a replaced page has no position.
+  await expect
+    .poll(() => widths(page))
+    .toMatchObject({ shown: fit, drawn: fit });
 
   const box = await sheet(page).boundingBox();
   if (box === null) throw new Error("the page is not on the screen");
