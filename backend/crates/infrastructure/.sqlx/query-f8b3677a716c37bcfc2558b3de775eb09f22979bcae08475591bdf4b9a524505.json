@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM app_authorization WHERE code_hash IN\n             (SELECT code_hash FROM app_authorization WHERE expires_at <= $1 FOR UPDATE SKIP LOCKED)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f8b3677a716c37bcfc2558b3de775eb09f22979bcae08475591bdf4b9a524505"
+}

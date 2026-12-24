@@ -81,14 +81,6 @@ pub trait IdentityStore: Send + Sync {
     /// the token as a pending sign-in and writes no event. Fails with `AppError::PasskeyRequired`, and writes a failed
     /// sign-in, when the member must have MFA and only a passkey is one.
     fn sign_in(&self, member: MemberId, token: TokenHash, event: AuditEvent) -> PortFuture<'_, FirstFactor>;
-    /// Stores a session of the client, created at the time of the event.
-    fn start_session(
-        &self,
-        member: MemberId,
-        session: TokenHash,
-        client: Client,
-        event: AuditEvent,
-    ) -> PortFuture<'_, ()>;
     /// The member, with its role, of a session of the client that is not revoked, was created after `created_after` and
     /// was last used after `used_after`. Marks it used at `now`.
     fn touch_session(
@@ -102,20 +94,25 @@ pub trait IdentityStore: Send + Sync {
     /// Whether the session is revoked, so the device deletes its offline storage.
     fn session_revoked(&self, session: TokenHash) -> PortFuture<'_, bool>;
     fn end_session(&self, session: TokenHash, event: AuditEvent) -> PortFuture<'_, ()>;
-    /// Stores an App authorization code of the member for the code challenge.
+    /// Stores an App authorization code of the member for the code challenge. Fails with `AppError::Unauthenticated`, and
+    /// stores nothing, when the member's `session` has ended.
     fn authorize_app(
         &self,
         code: TokenHash,
         member: MemberId,
+        session: TokenHash,
         challenge: CodeChallenge,
         expires_at: SystemTime,
     ) -> PortFuture<'_, ()>;
-    /// Removes the App authorization code. Resolves to its member and code challenge when it expires after `now`.
+    /// Removes the App authorization code. Starts an App session of its member, and writes a successful sign-in, when the
+    /// code expires after `now` and has the challenge. Resolves to whether the session started.
     fn use_app_authorization(
         &self,
         code: TokenHash,
+        challenge: CodeChallenge,
+        session: TokenHash,
         now: SystemTime,
-    ) -> PortFuture<'_, Option<(MemberId, CodeChallenge)>>;
+    ) -> PortFuture<'_, bool>;
     /// Stores the browser's attempt and deletes every attempt that expired before `now`.
     fn start_provider_attempt(&self, browser: TokenHash, attempt: SignInAttempt, now: SystemTime)
     -> PortFuture<'_, ()>;
@@ -252,7 +249,13 @@ impl Identity {
         let code = self.tokens.generate();
         let expires_at = self.clock.now() + APP_AUTHORIZATION_LIFETIME;
         self.store
-            .authorize_app(self.tokens.hash(&code), member, challenge, expires_at)
+            .authorize_app(
+                self.tokens.hash(&code),
+                member,
+                self.tokens.hash(session),
+                challenge,
+                expires_at,
+            )
             .await?;
         Ok(code)
     }
@@ -265,18 +268,17 @@ impl Identity {
     /// Returns `AppError::Unauthenticated` when the code is unknown, used or expired, or the verifier does not match,
     /// or the store's error.
     pub async fn start_app_session(&self, code: &Token, verifier: &CodeVerifier) -> Result<Token, AppError> {
-        let now = self.clock.now();
-        let authorization = self.store.use_app_authorization(self.tokens.hash(code), now).await?;
-        let expected = self.tokens.challenge(verifier);
-        let (member, _) = authorization
-            .filter(|(_, challenge)| *challenge == expected)
-            .ok_or(AppError::Unauthenticated)?;
         let session = self.tokens.generate();
-        let event = event(Some(member), AuditAction::SignInSucceeded, now);
-        self.store
-            .start_session(member, self.tokens.hash(&session), Client::App, event)
+        let started = self
+            .store
+            .use_app_authorization(
+                self.tokens.hash(code),
+                self.tokens.challenge(verifier),
+                self.tokens.hash(&session),
+                self.clock.now(),
+            )
             .await?;
-        Ok(session)
+        started.then_some(session).ok_or(AppError::Unauthenticated)
     }
 
     /// The member, with its role, of a session of the client that was used in the last 30 days and created in the last

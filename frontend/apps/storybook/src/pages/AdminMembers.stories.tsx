@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps, ReactNode } from "react";
-import { screen, spyOn, userEvent } from "storybook/test";
+import { screen, spyOn, userEvent, within } from "storybook/test";
 import AdminMembers from "web/ui/AdminMembers";
 import { adminOfflineMessage } from "web/ui/routes";
 import { Shell } from "web/ui/Shell";
@@ -62,12 +62,13 @@ const pageOf =
 
 const waits = () => new Promise<never>(() => {});
 
-const mfa = (isRequired: boolean) => () =>
-  Promise.resolve({ ok: true as const, value: isRequired });
+const administrator = (requiresMfa: boolean) => () =>
+  Promise.resolve({ ok: true as const, value: { id: "m1", requiresMfa } });
 
 const administration = {
-  requiresMfa: mfa(true),
+  currentMember: administrator(true),
   members: pageOf(members),
+  resetMfa: succeeds,
   invitations: pageOf(invitations),
   invite: fails,
   revoke: succeeds,
@@ -110,9 +111,53 @@ export const Default: Story = {};
 
 /** The operator set `auth.require_mfa` to `false`. */
 export const MfaNotRequired: Story = {
-  args: { members: { ...administration, requiresMfa: mfa(false) } },
+  args: { members: { ...administration, currentMember: administrator(false) } },
   play: async () => {
     await screen.findByText(/auth\.require_mfa/u);
+  },
+};
+
+const openResetMfa = async () => {
+  const [button] = await screen.findAllByRole("button", {
+    name: /重設 MFA|Reset MFA/u,
+  });
+  await userEvent.click(button!);
+  return within(await screen.findByRole("alertdialog"));
+};
+
+const confirmResetMfa = async () => {
+  const dialog = await openResetMfa();
+  await userEvent.click(
+    dialog.getByRole("button", { name: /重設 MFA|Reset MFA/u }),
+  );
+};
+
+export const ResetMfa: Story = {
+  play: async () => {
+    await openResetMfa();
+  },
+};
+
+export const ResettingMfa: Story = {
+  args: { members: { ...administration, resetMfa: waits } },
+  play: async () => {
+    await confirmResetMfa();
+    await screen.findByText(/正在重設|Resetting/u);
+  },
+};
+
+export const ResetMfaFailed: Story = {
+  args: { members: { ...administration, resetMfa: fails } },
+  play: async () => {
+    await confirmResetMfa();
+    await screen.findByRole("alert");
+  },
+};
+
+export const MfaWasReset: Story = {
+  play: async () => {
+    await confirmResetMfa();
+    await screen.findByText(/的 MFA 已重設|was reset/u);
   },
 };
 
@@ -135,6 +180,24 @@ export const LoadFailed: Story = {
   },
   play: async () => {
     await screen.findAllByRole("alert");
+  },
+};
+
+/** Regression test for #126. */
+export const CurrentMemberLoading: Story = {
+  args: { members: { ...administration, currentMember: waits } },
+  play: async () => {
+    await screen.findByText(/正在載入成員|Loading members/u);
+    await screen.findByText("late@example.com");
+  },
+};
+
+/** Regression test for #126. */
+export const CurrentMemberFailed: Story = {
+  args: { members: { ...administration, currentMember: fails } },
+  play: async () => {
+    await screen.findByRole("alert");
+    await screen.findByText("late@example.com");
   },
 };
 

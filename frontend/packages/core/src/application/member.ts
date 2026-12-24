@@ -13,10 +13,20 @@ export interface InvitationAnswer {
   readonly password: string;
 }
 
-export interface MemberGateway {
+export interface CurrentMember {
+  readonly id: string;
   /** Whether the server lets administrators and editors in only with MFA. */
-  readonly requiresMfa: () => Promise<Result<boolean>>;
+  readonly requiresMfa: boolean;
+}
+
+export interface MemberGateway {
+  readonly currentMember: () => Promise<Result<CurrentMember>>;
   readonly members: (cursor: string | null) => Promise<Result<Page<Member>>>;
+  /**
+   * Removes the TOTP, the recovery codes and the passkeys of another member, and ends the member's sessions. Fails with
+   * `forbidden` for the administrator's own MFA.
+   */
+  readonly resetMfa: (id: string) => Promise<Result<null>>;
   readonly invitations: (
     cursor: string | null,
   ) => Promise<Result<Page<Invitation>>>;

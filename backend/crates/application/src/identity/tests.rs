@@ -101,6 +101,32 @@ impl InMemory {
         Box::pin(async move { result })
     }
 
+    /// As `respond`, but fails when the session has ended.
+    pub(super) fn respond_as<T: Send + 'static>(
+        &self,
+        session: TokenHash,
+        change: impl FnOnce(&mut State) -> T,
+    ) -> PortFuture<'_, T> {
+        let result = self.respond(move |state| {
+            let is_signed_in = state.sessions.get(&session).is_some_and(|session| !session.revoked);
+            is_signed_in.then(|| change(state))
+        });
+        Box::pin(async move { result.await?.ok_or(AppError::Unauthenticated) })
+    }
+
+    /// The token of a web session of the member, which starts without an event.
+    pub(super) fn own_session(&self, member: MemberId) -> Token {
+        let token = Token::parse(format!("{:064x}", u64::from(u32::MAX) - 1)).unwrap();
+        let started = event(Some(member), AuditAction::SignInSucceeded, self.now());
+        let session = Session::new(member, Client::Web, started);
+        self.state
+            .lock()
+            .unwrap()
+            .sessions
+            .insert(TokenSource::hash(self, &token), session);
+        token
+    }
+
     pub(super) fn advance(&self, time: Duration) {
         *self.now.lock().unwrap() += time;
     }
@@ -189,19 +215,6 @@ impl IdentityStore for InMemory {
         })
     }
 
-    fn start_session(
-        &self,
-        member: MemberId,
-        session: TokenHash,
-        client: Client,
-        event: AuditEvent,
-    ) -> PortFuture<'_, ()> {
-        self.respond(move |state| {
-            state.sessions.insert(session, Session::new(member, client, event));
-            state.events.push((event.member, event.action));
-        })
-    }
-
     fn touch_session(
         &self,
         session: TokenHash,
@@ -244,10 +257,11 @@ impl IdentityStore for InMemory {
         &self,
         code: TokenHash,
         member: MemberId,
+        session: TokenHash,
         challenge: CodeChallenge,
         expires_at: SystemTime,
     ) -> PortFuture<'_, ()> {
-        self.respond(move |state| {
+        self.respond_as(session, move |state| {
             state.app_authorizations.insert(code, (member, challenge, expires_at));
         })
     }
@@ -255,11 +269,20 @@ impl IdentityStore for InMemory {
     fn use_app_authorization(
         &self,
         code: TokenHash,
+        challenge: CodeChallenge,
+        session: TokenHash,
         now: SystemTime,
-    ) -> PortFuture<'_, Option<(MemberId, CodeChallenge)>> {
+    ) -> PortFuture<'_, bool> {
         self.respond(move |state| {
-            let (member, challenge, expires_at) = state.app_authorizations.remove(&code)?;
-            (expires_at > now).then_some((member, challenge))
+            let stored = state.app_authorizations.remove(&code);
+            let right = stored.filter(|(_, expected, expires_at)| *expected == challenge && *expires_at > now);
+            let Some((member, _, _)) = right else { return false };
+            let signed_in = event(Some(member), AuditAction::SignInSucceeded, now);
+            state
+                .sessions
+                .insert(session, Session::new(member, Client::App, signed_in));
+            state.events.push((signed_in.member, signed_in.action));
+            true
         })
     }
 

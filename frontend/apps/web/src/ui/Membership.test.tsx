@@ -34,6 +34,13 @@ const admin: Member = {
   role: "administrator",
   status: "active",
 };
+const editor: Member = {
+  id: "m2",
+  displayName: "Editor",
+  email: "editor@example.com",
+  role: "editor",
+  status: "active",
+};
 const invitation: Invitation = {
   id: "i1",
   email: "guest@example.com",
@@ -44,14 +51,17 @@ const invitation: Invitation = {
 };
 const link = "https://selah.example.org/invitation#token=t1";
 
+const twoMembers = () => ok({ items: [admin, editor], nextCursor: null });
+
 const roleIs =
   (role: Role): CurrentRole =>
   () =>
     ok(role);
 
 const gateway: MemberGateway = {
-  requiresMfa: () => ok(true),
+  currentMember: () => ok({ id: "m1", requiresMfa: true }),
   members: () => ok({ items: [admin], nextCursor: null }),
+  resetMfa: done,
   invitations: () => ok({ items: [invitation], nextCursor: null }),
   invite: () => ok(invitation),
   revoke: done,
@@ -255,15 +265,17 @@ test("the next member to sign in gets only what their own role allows", async ()
 test("the members' page turns its actions off while the device is offline", async () => {
   const network = vi.spyOn(window.navigator, "onLine", "get");
   await open("/admin/members", {
+    members: twoMembers,
     invitations: () =>
       ok({ items: [{ ...invitation, mail: "notSent" }], nextCursor: null }),
   });
   await screen.findByText("guest@example.com");
+  await screen.findByRole("button", { name: "Reset MFA" });
   const disabled = () =>
-    ["Invite a member", "Create link", "Send again", "Revoke"].map((name) =>
-      screen.getByRole("button", { name }).hasAttribute("disabled"),
+    ["Invite a member", "Reset MFA", "Create link", "Send again", "Revoke"].map(
+      (name) => screen.getByRole("button", { name }).hasAttribute("disabled"),
     );
-  expect(disabled()).toEqual([false, false, false, false]);
+  expect(disabled()).toEqual([false, false, false, false, false]);
 
   network.mockReturnValue(false);
   fireEvent(window, new Event("offline"));
@@ -272,12 +284,12 @@ test("the members' page turns its actions off while the device is offline", asyn
       "You are offline. Connect to manage members and invitations.",
     ),
   ).toBeDefined();
-  expect(disabled()).toEqual([true, true, true, true]);
+  expect(disabled()).toEqual([true, true, true, true, true]);
 
   network.mockReturnValue(true);
   fireEvent(window, new Event("online"));
   expect(screen.queryByText(/^You are offline/)).toBeNull();
-  expect(disabled()).toEqual([false, false, false, false]);
+  expect(disabled()).toEqual([false, false, false, false, false]);
 });
 
 test("the members' page shows its loading, empty and error states", async () => {
@@ -298,14 +310,82 @@ test("the members' page shows its loading, empty and error states", async () => 
   expect(await screen.findByText("admin@example.com")).toBeDefined();
 });
 
+test("#126 the members' page loads and retries the signed-in member with the list", async () => {
+  await open("/admin/members", {
+    currentMember: () => new Promise(() => {}),
+    members: twoMembers,
+  });
+  expect(await screen.findByText("Loading members…")).toBeDefined();
+  cleanup();
+
+  const answers = [refused, gateway.currentMember];
+  await open("/admin/members", {
+    currentMember: () => answers.shift()!(),
+    members: twoMembers,
+  });
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Something went wrong on the server.",
+  );
+  await press("Try again");
+  expect(
+    await screen.findByRole("button", { name: "Reset MFA" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("the members' page says when the deployment does not require MFA", async () => {
   await open("/admin/members");
   expect(await screen.findByText(admin.email ?? "")).toBeDefined();
   expect(screen.queryByText(/does not require MFA/u)).toBeNull();
   cleanup();
 
-  await open("/admin/members", { requiresMfa: () => ok(false) });
+  await open("/admin/members", {
+    currentMember: () => ok({ id: "m1", requiresMfa: false }),
+  });
   expect(await screen.findByText(/does not require MFA/u)).toBeDefined();
+});
+
+const confirmReset = async () => {
+  await press("Reset MFA");
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Reset the MFA of “Editor”?",
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Reset MFA" }));
+};
+
+test("resets the MFA of another member after the administrator confirms", async () => {
+  const answer = Promise.withResolvers<Awaited<ReturnType<typeof done>>>();
+  const resetMfa = vi.fn(() => answer.promise);
+  await open("/admin/members", { members: twoMembers, resetMfa });
+
+  await press("Reset MFA");
+  await screen.findByRole("alertdialog");
+  expect(resetMfa).not.toHaveBeenCalled();
+  await press("Cancel");
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(resetMfa).not.toHaveBeenCalled();
+
+  await confirmReset();
+  expect(
+    await screen.findByText("Resetting the MFA of “Editor”…"),
+  ).toBeDefined();
+  expect(resetMfa).toHaveBeenCalledExactlyOnceWith("m2");
+
+  answer.resolve({ ok: true, value: null });
+  expect(
+    await screen.findByText("The MFA of “Editor” was reset."),
+  ).toBeDefined();
+  expect(screen.queryByText(/^Resetting/u)).toBeNull();
+});
+
+test("says why the MFA was not reset", async () => {
+  await open("/admin/members", { members: twoMembers, resetMfa: refused });
+
+  await confirmReset();
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Something went wrong on the server.",
+  );
 });
 
 test("loads the next page of members", async () => {

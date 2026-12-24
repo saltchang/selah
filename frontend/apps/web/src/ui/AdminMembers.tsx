@@ -11,13 +11,14 @@ import { Link } from "@selah/ui/Link";
 import { ManageLayout } from "@selah/ui/ManageLayout";
 import { ToastRegion } from "@selah/ui/Toast";
 import { Logo } from "@selah/ui-domain/Logo";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Message } from "./errors";
 import { Invitations, invitationsKey, type CopyText } from "./Invitations";
 import { InviteMember } from "./InviteMember";
 import { PagedSection } from "./PagedSection";
 import { PageTitle } from "./PageTitle";
 import { loaded } from "./queries";
+import { ResetMfa, useMfaReset } from "./ResetMfa";
 import { roleNames } from "./roles";
 
 export interface AdminActions {
@@ -43,6 +44,7 @@ const messages = {
   email: /*i18n*/ { id: "identity.email", message: "Email" },
   role: /*i18n*/ { id: "admin.members.role", message: "Role" },
   status: /*i18n*/ { id: "admin.members.status", message: "Status" },
+  actions: /*i18n*/ { id: "admin.members.actions", message: "Actions" },
   noMfa: /*i18n*/ {
     id: "admin.members.noMfa",
     message:
@@ -74,7 +76,11 @@ const statuses: Record<
   },
 };
 
-function useColumns(): readonly DataTableColumn<Member>[] {
+/** The administrator with `ownId` has no action on their own row. */
+function useColumns(
+  ownId: string | undefined,
+  onResetMfa: (member: Member) => void,
+): readonly DataTableColumn<Member>[] {
   const { _ } = useLingui();
   return [
     {
@@ -112,20 +118,44 @@ function useColumns(): readonly DataTableColumn<Member>[] {
         <Badge tone={statuses[status].tone}>{_(statuses[status].label)}</Badge>
       ),
     },
+    {
+      id: "actions",
+      name: _(messages.actions),
+      cell: (member) =>
+        ownId === undefined || member.id === ownId ? null : (
+          <ResetMfa member={member} onReset={onResetMfa} />
+        ),
+    },
   ];
+}
+
+/** The signed-in member, and a list of members that waits for them because its actions depend on them. */
+function useMembers({ currentMember, members }: MemberAdministration) {
+  const queryClient = useQueryClient();
+  const currentMemberQuery = queryOptions({
+    queryKey: ["current-member"],
+    queryFn: () => loaded(currentMember()),
+  });
+  const { data: current } = useQuery(currentMemberQuery);
+  const loadMembers: typeof members = async (cursor) => {
+    const [page] = await Promise.all([
+      members(cursor),
+      queryClient.ensureQueryData(currentMemberQuery),
+    ]);
+    return page;
+  };
+  return { current, loadMembers };
 }
 
 /** The members' page of the administration area, which only an administrator can open. */
 export default function AdminMembers({ members, copy }: AdminActions) {
   const { _ } = useLingui();
   const queryClient = useQueryClient();
-  const columns = useColumns();
-  const { data: requiresMfa } = useQuery({
-    queryKey: ["requires-mfa"],
-    queryFn: () => loaded(members.requiresMfa()),
-  });
+  const { current, loadMembers } = useMembers(members);
   const refresh = (queryKey: readonly string[]) =>
     void queryClient.invalidateQueries({ queryKey });
+  const mfaReset = useMfaReset(members.resetMfa, () => refresh(membersKey));
+  const columns = useColumns(current?.id, mfaReset.reset);
 
   return (
     <ManageLayout
@@ -161,15 +191,16 @@ export default function AdminMembers({ members, copy }: AdminActions) {
             onInvited={() => refresh(invitationsKey)}
           />
         </div>
-        {requiresMfa === false && (
+        {current?.requiresMfa === false && (
           <Banner tone="warning">{_(messages.noMfa)}</Banner>
         )}
+        {mfaReset.status}
         <PagedSection
           title={messages.list}
           loading={messages.loading}
           empty={messages.empty}
           queryKey={membersKey}
-          load={members.members}
+          load={loadMembers}
         >
           {(items) => (
             <DataTable

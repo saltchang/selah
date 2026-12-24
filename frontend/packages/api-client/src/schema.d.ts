@@ -440,7 +440,7 @@ export interface paths {
         };
         /**
          * Read the signed-in member
-         * @description Returns the role of the member and whether this deployment requires MFA. A client hides the operations that the role does not allow; the server checks the role of each request again.
+         * @description Returns the ID and the role of the member and whether this deployment requires MFA. A client hides the operations that the role does not allow; the server checks the role of each request again.
          */
         get: operations["getCurrentMember"];
         put?: never;
@@ -465,6 +465,29 @@ export interface paths {
         get: operations["listMembers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{id}/mfa-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the member. */
+                id: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset the MFA of a member
+         * @description Removes the TOTP secret, the recovery codes and the passkeys of a member who lost them, and ends all sessions of the member. The next request of an ended session gets `/problems/unauthenticated`, so a client keeps its offline data. The password and the linked sign-in identities stay. Only an administrator resets MFA. The response is also `403` for the administrator's own MFA.
+         */
+        post: operations["resetMemberMfa"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1280,6 +1303,8 @@ export interface components {
         /** @enum {string} */
         Role: "administrator" | "editor" | "contributor" | "viewer";
         CurrentMember: {
+            /** Format: uuid */
+            id: string;
             role: components["schemas"]["Role"];
             /** @description Whether administrators and editors must have MFA, as the operator set in `auth.require_mfa`. */
             mfa_required: boolean;
@@ -1763,6 +1788,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description No member has the ID. */
+        MemberNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description No invitation has the ID, the invitation is accepted, revoked or, for a new link, expired, or the member is not an administrator. */
         InvitationNotFound: {
             headers: {
@@ -1878,6 +1912,8 @@ export interface components {
         Limit: number;
         /** @description The `next_cursor` of the page before. Clients treat it as an opaque string. */
         Cursor: string;
+        /** @description The ID of the member. */
+        MemberId: string;
         /** @description The ID of the invitation. */
         InvitationId: string;
         /** @description The ID of the music work. */
@@ -2787,6 +2823,34 @@ export interface operations {
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    resetMemberMfa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the member. */
+                id: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member has no MFA and no session. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["MemberNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };

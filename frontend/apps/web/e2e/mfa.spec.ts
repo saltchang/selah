@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { expectAccessible } from "./a11y";
 import { runSql, setPassword, setupLink, signIn, signOut } from "./admin";
 import { allowAndTrade, appSignInRequest, bearer, withoutCookie } from "./app";
@@ -11,6 +11,7 @@ import {
   signInWithPasskey,
   webauthn,
 } from "./passkey";
+import { createWorkWithScore } from "./fields";
 import { authenticator, enableTotp } from "./totp";
 
 // These tests run against a server that requires MFA. The other tests sign in with a password only.
@@ -42,6 +43,18 @@ const setUpPasskey = async (page: Page): Promise<void> => {
   await dialog.getByRole("textbox", { name: "名稱" }).fill("手機");
   await dialog.getByRole("button", { name: "新增 passkey" }).click();
   await expect(title(page, "設定 MFA")).toHaveCount(0);
+};
+
+/** Enables TOTP on the screen that sets up MFA, which then closes. */
+const setUpTotp = async (page: Page): Promise<void> => {
+  await page.getByRole("button", { name: "設定 TOTP" }).click();
+  const secret = await page.getByRole("definition").textContent();
+  const app = authenticator(secret?.replaceAll(/\s/gu, "") ?? "");
+  await page
+    .getByRole("textbox", { name: "TOTP 碼" })
+    .fill(await app.nextCode());
+  await page.getByRole("button", { name: "啟用 TOTP" }).click();
+  await page.getByRole("button", { name: "我已經存好復原碼" }).click();
 };
 
 const statusOf = async (page: Page, path: string): Promise<number> =>
@@ -104,6 +117,8 @@ test("keeps the last MFA of an administrator", async ({
 }: {
   readonly page: Page;
 }) => {
+  // The third TOTP code can take 30 seconds to become valid.
+  test.setTimeout(60_000);
   await signIn(page, await newMember(page, "administrator"));
   await expect(title(page, "設定 MFA")).toBeVisible();
   const totp = await enableTotp(page);
@@ -151,17 +166,87 @@ test("asks an editor to set up MFA in the browser before the App signs in", asyn
     0,
   );
 
-  await page.getByRole("button", { name: "設定 TOTP" }).click();
-  const secret = await page.getByRole("definition").textContent();
-  const app = authenticator(secret?.replaceAll(/\s/gu, "") ?? "");
-  await page
-    .getByRole("textbox", { name: "TOTP 碼" })
-    .fill(await app.nextCode());
-  await page.getByRole("button", { name: "啟用 TOTP" }).click();
-  await page.getByRole("button", { name: "我已經存好復原碼" }).click();
+  await setUpTotp(page);
   const token = await allowAndTrade(page, baseURL, request);
 
   const api = await withoutCookie(baseURL);
   const works = await api.get("/api/v1/music-works", bearer(token));
   expect(works.status()).toBe(200);
+});
+
+/** The row of a member, who can be on a later page of the list. */
+const memberRow = async (page: Page, email: string) => {
+  const list = page.getByRole("region", { name: "成員", exact: true });
+  const found = list.getByRole("row").filter({ hasText: email });
+  const more = list.getByRole("button", { name: "載入更多" });
+  await expect(async () => {
+    if (!(await found.isVisible())) await more.click({ timeout: 1000 });
+    await expect(found).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return found;
+};
+
+test("an administrator resets the MFA of an editor, who keeps the saved works and sets up MFA again", async ({
+  page,
+  browser,
+  baseURL,
+}: {
+  readonly page: Page;
+  readonly browser: Readonly<Pick<Browser, "newContext">>;
+  readonly baseURL: string | undefined;
+}) => {
+  test.setTimeout(90_000);
+  const editor = await newMember(page, "editor");
+  await signIn(page, editor);
+  await setUpPasskey(page);
+  await enableTotp(page);
+  await page.goto("/");
+  const work = `E2E MFA reset ${Date.now()}`;
+  const created = await createWorkWithScore(page, work);
+  await created.getByRole("button", { name: `把「${work}」存到裝置` }).click();
+  await expect(created.getByText(`已把「${work}」存到裝置。`)).toBeVisible();
+
+  const context = await browser.newContext({
+    baseURL,
+    ignoreHTTPSErrors: true,
+    locale: "zh-Hant-TW",
+    reducedMotion: "reduce",
+  });
+  const admin = await context.newPage();
+  const administrator = await newMember(admin, "administrator");
+  await signIn(admin, administrator);
+  await setUpPasskey(admin);
+  await admin.goto("/admin/members");
+  const own = await memberRow(admin, administrator);
+  await expect(own.getByRole("button")).toHaveCount(0);
+  const target = await memberRow(admin, editor);
+  await target.getByRole("button", { name: "重設 MFA" }).click();
+  const dialog = admin.getByRole("alertdialog", {
+    name: `重設「${editor}」的 MFA？`,
+  });
+  await expectAccessible(admin);
+  expect(await statusOf(page, "/api/v1/music-works")).toBe(200);
+  await dialog.getByRole("button", { name: "重設 MFA" }).click();
+  await expect(
+    admin.getByText(`「${editor}」的 MFA 已重設。`).first(),
+  ).toBeVisible();
+  await context.close();
+
+  await page.reload();
+  await expect(title(page, "登入")).toBeVisible();
+  await signIn(page, editor);
+  await expect(title(page, "設定 MFA")).toBeVisible();
+  await setUpTotp(page);
+
+  await expect(
+    page
+      .getByRole("region", { name: "已存到裝置" })
+      .getByText(work, { exact: true }),
+  ).toBeVisible();
+  const forbidden = await page.request.post(
+    `/api/v1/members/${crypto.randomUUID()}/mfa-reset`,
+  );
+  expect(await forbidden.json()).toMatchObject({
+    type: "/problems/forbidden",
+  });
 });

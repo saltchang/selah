@@ -72,10 +72,12 @@ pub trait PasskeyStore: Send + Sync {
     fn start_attempt(&self, browser: TokenHash, attempt: PasskeyAttempt, now: SystemTime) -> PortFuture<'_, ()>;
     /// Deletes the browser's attempt, and returns it when it expires after `now`.
     fn take_attempt(&self, browser: TokenHash, now: SystemTime) -> PortFuture<'_, Option<PasskeyAttempt>>;
-    /// Resolves to `false`, and changes nothing, when a passkey has the credential ID.
+    /// Resolves to `false`, and changes nothing, when a passkey has the credential ID. Fails with
+    /// `AppError::Unauthenticated`, and changes nothing, when the member's `session` has ended.
     fn register(
         &self,
         member: MemberId,
+        session: TokenHash,
         name: PasskeyName,
         credential: PasskeyCredential,
         event: AuditEvent,
@@ -208,8 +210,15 @@ impl Passkeys {
     /// # Errors
     ///
     /// Returns `AppError::PasskeyRefused` when the member has no unexpired registration in this browser or the answer
-    /// fails a check, `AppError::Conflict` when the passkey is already registered, or a port's error.
-    pub async fn finish_registration(&self, member: MemberId, browser: &Token, answer: &str) -> Result<(), AppError> {
+    /// fails a check, `AppError::Conflict` when the passkey is already registered, `AppError::Unauthenticated` when the
+    /// member's `session` has ended, or a port's error.
+    pub async fn finish_registration(
+        &self,
+        member: MemberId,
+        session: &Token,
+        browser: &Token,
+        answer: &str,
+    ) -> Result<(), AppError> {
         let now = self.clock.now();
         let attempt = self.store.take_attempt(self.tokens.hash(browser), now).await?;
         let Some(PasskeyAttempt {
@@ -228,7 +237,8 @@ impl Passkeys {
             .finish_registration(&state, answer)?
             .ok_or(AppError::PasskeyRefused)?;
         let event = event(Some(member), AuditAction::PasskeyRegistered, now);
-        let registered = self.store.register(member, name, credential, event).await?;
+        let session = self.tokens.hash(session);
+        let registered = self.store.register(member, session, name, credential, event).await?;
         registered.then_some(()).ok_or(AppError::Conflict)
     }
 

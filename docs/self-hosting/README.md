@@ -90,7 +90,7 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 
 - 已啟用 TOTP 的成員不能以 TOTP 碼登入。沒有任何方法能取回他們的 TOTP secret。
 - 成員能以復原碼登入，再於個人設定以另一個復原碼停用 TOTP，並重新啟用。
-- 沒有復原碼的管理者由維運者執行 `selah create-admin`。selah 移除這位管理者的 TOTP 與復原碼。
+- 成員沒有復原碼時，依 [MFA](#mfa) 重設 MFA。
 - 沒有啟用 TOTP 的成員不受影響。
 
 ## MFA
@@ -105,7 +105,10 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 - 已啟用 TOTP 的成員登入時仍要輸入 TOTP 碼。
 - selah 每次啟動時在 log 寫一筆 `warn`，後台的成員頁也顯示這個部署沒有要求 MFA。
 
-管理者遺失唯一的 MFA 時，維運者對這位管理者執行 `selah create-admin`。
+成員遺失 MFA 時，依部署還有沒有其他管理者處理：
+
+- 還有另一位能登入的管理者時，這位管理者先確認該成員的身分，再於後台的成員頁按「重設 MFA」。selah 移除該成員的 TOTP、復原碼與 passkey，並登出該成員的所有裝置。該成員以密碼、登入連結或 Google 登入，再重新設定 MFA。
+- 唯一的管理者遺失 MFA 時，維運者對這位管理者執行 `selah create-admin`。管理者不能重設自己的 MFA。
 
 ## Passkey
 
@@ -115,7 +118,7 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
 
 1. 換網域之前，請每位成員確認能以 passkey 以外的方法登入，如密碼或登入連結。請管理者與編輯者也啟用 TOTP：只有 passkey 的管理者與編輯者換網域後不能登入。
 2. 換網域之後，請成員以這個方法登入，在個人設定移除舊的 passkey，再登錄新的 passkey。
-3. 管理者沒有其他登入方法時，維運者對這位管理者執行 `selah create-admin`。
+3. 管理者與編輯者只有舊網域的 passkey 時，依 [MFA](#mfa) 重設 MFA。
 
 ## Google 登入
 

@@ -18,6 +18,7 @@ use domain::identity::{
 };
 use domain::shared::Actor;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::AppState;
 use crate::json::JsonBody;
@@ -228,7 +229,7 @@ fn cookie_values<'a>(headers: &'a HeaderMap, cookie: &str) -> impl Iterator<Item
 
 /// The bearer token of an App session, or else the cookie of a web session (docs/architecture/security.md#tauri-app
 /// rule 5).
-fn credentials(headers: &HeaderMap) -> Option<(Token, Client)> {
+pub(crate) fn credentials(headers: &HeaderMap) -> Option<(Token, Client)> {
     let Some(authorization) = headers.get(AUTHORIZATION) else {
         return session_token(headers).map(|token| (token, Client::Web));
     };
@@ -457,6 +458,7 @@ pub async fn sign_in_with_link(
 
 #[derive(Serialize)]
 pub struct CurrentMember {
+    id: Uuid,
     role: &'static str,
     mfa_required: bool,
 }
@@ -466,6 +468,7 @@ pub async fn current_member(
     Extension(actor): Extension<Actor>,
 ) -> Json<CurrentMember> {
     Json(CurrentMember {
+        id: actor.member.as_uuid(),
         role: actor.role.as_str(),
         mfa_required: state.mfa == MfaPolicy::Required,
     })

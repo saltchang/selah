@@ -7,6 +7,7 @@ use application::identity::passkey::{
 use domain::audit::AuditEvent;
 use domain::identity::{Client, Email, Passkey, PasskeyName, TokenHash};
 use domain::shared::{MemberId, PasskeyId};
+use sqlx::PgTransaction;
 use time::OffsetDateTime;
 
 use super::{PgIdentityStore, insert_session, lock_member};
@@ -105,34 +106,6 @@ impl PgIdentityStore {
         }))
     }
 
-    async fn insert_passkey(
-        &self,
-        member: MemberId,
-        name: PasskeyName,
-        credential: PasskeyCredential,
-        event: AuditEvent,
-    ) -> Result<bool, sqlx::Error> {
-        let mut transaction = self.pool.begin().await?;
-        let inserted = sqlx::query!(
-            "INSERT INTO passkey (member_id, credential_id, public_key, uses, name, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (credential_id) DO NOTHING",
-            member.as_uuid(),
-            credential.id,
-            credential.public_key,
-            i64::from(credential.uses),
-            name.as_str(),
-            OffsetDateTime::from(event.occurred_at),
-        )
-        .execute(&mut *transaction)
-        .await?;
-        if inserted.rows_affected() == 0 {
-            return Ok(false);
-        }
-        audit::insert(&mut *transaction, event, None).await?;
-        transaction.commit().await?;
-        Ok(true)
-    }
-
     async fn find_passkey(&self, credential_id: &[u8]) -> Result<Option<StoredPasskey>, sqlx::Error> {
         let row = sqlx::query!(
             "SELECT id, member_id, credential_id, public_key, uses FROM passkey WHERE credential_id = $1",
@@ -222,6 +195,33 @@ impl PgIdentityStore {
     }
 }
 
+async fn insert_passkey(
+    mut transaction: PgTransaction<'_>,
+    member: MemberId,
+    name: PasskeyName,
+    credential: PasskeyCredential,
+    event: AuditEvent,
+) -> Result<bool, sqlx::Error> {
+    let inserted = sqlx::query!(
+        "INSERT INTO passkey (member_id, credential_id, public_key, uses, name, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (credential_id) DO NOTHING",
+        member.as_uuid(),
+        credential.id,
+        credential.public_key,
+        i64::from(credential.uses),
+        name.as_str(),
+        OffsetDateTime::from(event.occurred_at),
+    )
+    .execute(&mut *transaction)
+    .await?;
+    if inserted.rows_affected() == 0 {
+        return Ok(false);
+    }
+    audit::insert(&mut *transaction, event, None).await?;
+    transaction.commit().await?;
+    Ok(true)
+}
+
 fn name_of(raw: &str) -> Result<PasskeyName, sqlx::Error> {
     PasskeyName::parse(raw).map_err(invalid)
 }
@@ -250,11 +250,15 @@ impl PasskeyStore for PgIdentityStore {
     fn register(
         &self,
         member: MemberId,
+        session: TokenHash,
         name: PasskeyName,
         credential: PasskeyCredential,
         event: AuditEvent,
     ) -> PortFuture<'_, bool> {
-        Box::pin(async move { port(self.insert_passkey(member, name, credential, event).await) })
+        Box::pin(async move {
+            let transaction = self.begin_as(member, session).await?;
+            port(insert_passkey(transaction, member, name, credential, event).await)
+        })
     }
 
     fn find<'a>(&'a self, credential_id: &'a [u8]) -> PortFuture<'a, Option<StoredPasskey>> {

@@ -10,6 +10,7 @@ use sqlx::{PgExecutor, PgPool, PgTransaction};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use super::remove_mfa_and_sessions;
 use crate::postgres::{limit, port};
 use crate::{audit, job};
 
@@ -57,6 +58,12 @@ impl PgMemberStore {
             .await,
         )?;
         rows.iter().map(member).collect()
+    }
+
+    async fn remove_mfa(&self, member: MemberId, event: AuditEvent) -> Result<bool, sqlx::Error> {
+        let mut transaction = self.pool.begin().await?;
+        let is_found = remove_mfa_and_sessions(&mut transaction, member).await?;
+        commit_change(transaction, is_found, member.as_uuid(), event).await
     }
 
     async fn list_invitations(&self, after: Option<InvitationId>, count: usize) -> Result<Vec<Invitation>, AppError> {
@@ -107,7 +114,7 @@ impl PgMemberStore {
         )
         .execute(&mut *transaction)
         .await?;
-        commit_change(transaction, revoked.rows_affected(), id, event).await
+        commit_change(transaction, revoked.rows_affected() > 0, id.as_uuid(), event).await
     }
 
     async fn reset(
@@ -132,7 +139,7 @@ impl PgMemberStore {
                 .await?;
             queue_mail(&mut *transaction, id, mail).await?;
         }
-        commit_change(transaction, renewed.rows_affected(), id, event).await
+        commit_change(transaction, renewed.rows_affected() > 0, id.as_uuid(), event).await
     }
 
     async fn set_link(&self, id: InvitationId, link: TokenHash, event: AuditEvent) -> Result<bool, sqlx::Error> {
@@ -146,7 +153,7 @@ impl PgMemberStore {
         )
         .execute(&mut *transaction)
         .await?;
-        commit_change(transaction, replaced.rows_affected(), id, event).await
+        commit_change(transaction, replaced.rows_affected() > 0, id.as_uuid(), event).await
     }
 
     async fn set_mailed_link(
@@ -365,17 +372,17 @@ async fn queue_mail(executor: impl PgExecutor<'_>, id: InvitationId, mail: MailS
     Ok(())
 }
 
-/// Writes the event and commits when the change found its invitation, and tells whether it did.
+/// Writes the event and commits when the change found its target, and tells whether it did.
 async fn commit_change(
     mut transaction: PgTransaction<'_>,
-    changed: u64,
-    id: InvitationId,
+    is_found: bool,
+    target: Uuid,
     event: AuditEvent,
 ) -> Result<bool, sqlx::Error> {
-    if changed == 0 {
+    if !is_found {
         return Ok(false);
     }
-    audit::insert(&mut *transaction, event, Some(id.as_uuid())).await?;
+    audit::insert(&mut *transaction, event, Some(target)).await?;
     transaction.commit().await?;
     Ok(true)
 }
@@ -416,6 +423,10 @@ fn invitation(row: &InvitationRow) -> Result<Invitation, AppError> {
 impl MemberStore for PgMemberStore {
     fn members(&self, after: Option<MemberId>, count: usize) -> PortFuture<'_, Vec<Member>> {
         Box::pin(self.list_members(after, count))
+    }
+
+    fn reset_mfa(&self, member: MemberId, event: AuditEvent) -> PortFuture<'_, bool> {
+        Box::pin(async move { port(self.remove_mfa(member, event).await) })
     }
 
     fn invitations(&self, after: Option<InvitationId>, count: usize) -> PortFuture<'_, Vec<Invitation>> {

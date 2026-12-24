@@ -17,6 +17,8 @@ pub enum AuditAction {
     RecoveryCodesRegenerated,
     PasskeyRegistered,
     PasskeyRemoved,
+    /// An administrator removed the MFA of another member, who is the target of the record.
+    MfaReset,
     InvitationCreated,
     InvitationRevoked,
     InvitationResent,
@@ -65,6 +67,7 @@ impl AuditAction {
             Self::RecoveryCodesRegenerated => "recovery_codes.regenerated",
             Self::PasskeyRegistered => "passkey.registered",
             Self::PasskeyRemoved => "passkey.removed",
+            Self::MfaReset => "mfa.reset",
             Self::InvitationCreated => "invitation.created",
             Self::InvitationRevoked => "invitation.revoked",
             Self::InvitationResent => "invitation.resent",
