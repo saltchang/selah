@@ -69,6 +69,29 @@ const open = async (page: Page, path: string) => {
   expect((await recorded).status()).toBe(204);
 };
 
+/** The titles of the list that the device keeps. */
+const keptTitles = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<readonly string[]>((resolve) => {
+        const opening = indexedDB.open("selah-offline");
+        opening.onsuccess = () => {
+          const db = opening.result;
+          const kept = db
+            .transaction("recent-versions")
+            .objectStore("recent-versions")
+            .get("mine");
+          kept.onsuccess = () => {
+            db.close();
+            const list = (kept.result ?? []) as readonly {
+              readonly work: { readonly title: string };
+            }[];
+            resolve(list.map(({ work }) => work.title));
+          };
+        };
+      }),
+  );
+
 const threeTitles = () => {
   const stamp = Date.now();
   return ["A", "B", "C"].map((name) => `E2E recent ${name} ${stamp}`);
@@ -221,6 +244,8 @@ test("lists the versions offline with what needs a connection, and nothing to th
   await page.goto("/");
   await expect(titles(page)).toHaveText([unsaved, saved]);
 
+  // The page shows the list before the device has stored it, and a reload stops that write.
+  await expect.poll(() => keptTitles(page)).toEqual([unsaved, saved]);
   await page.context().setOffline(true);
   await page.reload();
   await expect(titles(page)).toHaveText([unsaved, saved]);
