@@ -21,6 +21,11 @@ export interface OfflineActions {
   readonly versions: ListVersions;
 }
 
+export const notSavedMessage = /*i18n*/ {
+  id: "offline.notSaved",
+  message: "“{title}” is not available offline.",
+};
+
 const messages = {
   save: /*i18n*/ {
     id: "offline.save",
@@ -29,10 +34,6 @@ const messages = {
   saved: /*i18n*/ {
     id: "offline.saved",
     message: "Saved “{title}” to this device.",
-  },
-  notSaved: /*i18n*/ {
-    id: "offline.notSaved",
-    message: "“{title}” is not available offline.",
   },
   title: /*i18n*/ { id: "offline.title", message: "Saved to this device" },
   scores: /*i18n*/ {
@@ -72,7 +73,7 @@ export function SaveToDevice({
         <Banner>{_({ ...messages.saved, values })}</Banner>
       )}
       {saving === "notSaved" && (
-        <Banner tone="danger">{_({ ...messages.notSaved, values })}</Banner>
+        <Banner tone="danger">{_({ ...notSavedMessage, values })}</Banner>
       )}
     </form>
   );

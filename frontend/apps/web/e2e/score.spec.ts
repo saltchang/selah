@@ -1,11 +1,5 @@
 import { readFileSync } from "node:fs";
-import {
-  expect,
-  test,
-  type CDPSession,
-  type Page,
-  type Route,
-} from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectAccessible } from "./a11y";
 import { runSql, setPassword, setupLink, signIn } from "./admin";
 import {
@@ -20,22 +14,10 @@ import {
   scorePages,
   uploadScore,
 } from "./fields";
+import { createScore, createVersion, touch, type WithPage } from "./score";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
-
-type WithPage = Readonly<{ page: Page }>;
-
-const createVersion = async (page: Page, title: string) =>
-  onlyVersion(page, await createWork(page, title));
-
-/** Creates a version with a staff PDF of three pages and a chord PDF of one. Resolves to the path of its score. */
-const createScore = async (page: Page, title: string): Promise<string> => {
-  const { id } = await createVersion(page, title);
-  await uploadScore(page, id, "staff", scorePages(3));
-  await uploadScore(page, id, "chord", scorePages(1));
-  return `/versions/${id}/score`;
-};
 
 /** The page on view, inside the panel of the score type. The reader also draws the pages beside it, which are inert. */
 const sheet = (page: Page) =>
@@ -67,16 +49,6 @@ const isSharpAbove = async (page: Page, width: number) =>
       return shown > width && Math.abs(shown - drawn) <= 1 && scale === 1;
     })
     .toBe(true);
-
-const touch = (
-  session: Readonly<Pick<CDPSession, "send">>,
-  type: "touchStart" | "touchMove" | "touchEnd",
-  touchPoints: readonly Readonly<{ x: number; y: number }>[],
-) =>
-  session.send("Input.dispatchTouchEvent", {
-    type,
-    touchPoints: [...touchPoints],
-  });
 
 test("switches the score type, and keeps it in the URL", async ({
   page,

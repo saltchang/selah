@@ -66,18 +66,55 @@ export const saveMusicWork =
     return storage.save({ work, versions: versions.value }, files.value);
   };
 
-/** Reads a score file from the server, or its copy on the device while the server cannot be reached. */
+/** Where to read a score file first. */
+export type ScoreFileSource = "server" | "device";
+
+/**
+ * Reads a score file from the server, or its copy on the device while the server cannot be reached. With `device`, it
+ * reads the server only for a file that the device has not saved.
+ */
 export const contentOrSaved =
   <Content>(
     content: ScoreFileContent<Content>,
     { scoreFile }: Pick<OfflineStorage<Content>, "scoreFile">,
-  ): ScoreFileContent<Content> =>
-  async (fileId) => {
+  ) =>
+  async (
+    fileId: string,
+    first: ScoreFileSource = "server",
+  ): Promise<Result<Content>> => {
+    if (first === "device") {
+      const saved = await scoreFile(fileId);
+      return saved.ok ? saved : content(fileId);
+    }
     const sent = await content(fileId);
     if (sent.ok || sent.error.kind !== "unavailable") return sent;
     const saved = await scoreFile(fileId);
     return saved.ok ? saved : sent;
   };
+
+/**
+ * Whether the device has the version with each of its PDF score files.
+ * shortcut: a new file keeps the ID of the one it replaces, so one of the same size counts as saved; compare a revision
+ * of the file when the server sends one.
+ */
+export const isVersionSaved = (
+  works: readonly SavedMusicWork[],
+  { id, scoreFiles }: Version,
+): boolean => {
+  const saved = works
+    .flatMap(({ versions }) => versions)
+    .find((version) => version.id === id);
+  return (
+    saved !== undefined &&
+    scoreFiles
+      .filter(isReadable)
+      .every((file) =>
+        saved.scoreFiles.some(
+          (copy) => copy.id === file.id && copy.size === file.size,
+        ),
+      )
+  );
+};
 
 const notSaved: Result<never> = { ok: false, error: { kind: "notFound" } };
 

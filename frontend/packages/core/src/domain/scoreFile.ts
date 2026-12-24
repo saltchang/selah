@@ -31,6 +31,13 @@ export const firstScoreType = (
 ): ScoreType | undefined =>
   scoreTypesOf(files.filter(isReadable))[0] ?? scoreTypesOf(files)[0];
 
+/** The score type to show: the one the member picked, or else the first one. */
+export const scoreTypeToShow = (
+  files: readonly ScoreFile[],
+  picked: ScoreType | undefined,
+): ScoreType | undefined =>
+  scoreTypesOf(files).find((type) => type === picked) ?? firstScoreType(files);
+
 const extensionOf = (format: string): string =>
   format === "midi" ? "mid" : format;
 

@@ -87,13 +87,15 @@ export const parseSearch = (
   );
 };
 
+type SearchValue = string | number | readonly string[];
+
 export const stringifySearch = (
-  search: Readonly<Record<string, string | readonly string[]>>,
+  search: Readonly<Record<string, SearchValue>>,
 ): string => {
   const params = new URLSearchParams(
     Object.entries(search).flatMap(
-      ([name, values]: readonly [string, string | readonly string[]]) =>
-        [values].flat().map((value) => [name, value]),
+      ([name, values]: readonly [string, SearchValue]) =>
+        [values].flat().map((value) => [name, String(value)]),
     ),
   ).toString();
   return params === "" ? "" : `?${params}`;

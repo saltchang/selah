@@ -77,4 +77,9 @@
   height: 100%;
   scroll-snap-align: center;
   scroll-snap-stop: always;
+
+  /* A fast swipe can pass the next page before the browser stops at it, so a page further away gives no place to stop. */
+  &[data-far] {
+    scroll-snap-align: none;
+  }
 }

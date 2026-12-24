@@ -289,6 +289,17 @@ const showsScore = async (app: App, score: string) => {
       { timeout: 30_000 },
     )
     .toBe(1);
+  // Starts service mode.
+  await app.click("[role=tabpanel] button[data-variant=secondary]");
+  await expect
+    .poll(
+      async () => [
+        (await app.find(".selah-service-chrome")).length,
+        (await app.find("[role=tabpanel]:not([inert]) canvas")).length,
+      ],
+      { timeout: 30_000 },
+    )
+    .toEqual([1, 1]);
 };
 
 const appLink = async (page: Page): Promise<string> =>
