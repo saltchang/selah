@@ -15,6 +15,7 @@
 - [totp.md](totp.md)：在個人設定啟用與停用 TOTP、登入時輸入 TOTP 碼或復原碼、重新產生復原碼、次數上限，以及 `selah generate-key`。
 - [passkey.md](passkey.md)：在個人設定登錄、命名與移除 passkey、以 passkey 登入 web client 與 Tauri App、唯一的登入方法，以及沒有網域的部署。
 - [mfa.md](mfa.md)：管理者與編輯者設定 MFA 的畫面、只有 passkey 的管理者與編輯者、最後一種 MFA、管理者重設成員的 MFA，以及以 `auth.require_mfa` 關閉要求的部署。
+- [reauthentication.md](reauthentication.md)：登入超過 15 分鐘後，做敏感操作前以 passkey、密碼與 TOTP 碼重新驗證，包括 Tauri App、次數上限與直接呼叫 API。
 - [membership.md](membership.md)：後台的成員頁、以 email 邀請、接受邀請、撤銷與重新寄出、信沒有寄出時的連結、權限角色與活動紀錄。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 - [people.md](people.md)：作品與版本的署名、加入既有或新的人物、移除署名、人物頁、修改人物的名稱、權限角色與活動紀錄。
