@@ -24,6 +24,8 @@ pub fn lazy_pool(url: &str, max_connections: u32) -> Result<PgPool, Error> {
         ));
     }
     let options: PgConnectOptions = url.parse()?;
+    // Starting parallel workers costs more CPU than the short queries of the server save.
+    let options = options.options([("max_parallel_workers_per_gather", "0")]);
     Ok(PgPoolOptions::new()
         .max_connections(max_connections)
         .acquire_timeout(PROBE_TIMEOUT)

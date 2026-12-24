@@ -33,6 +33,7 @@ import {
   type ListMusicWorks,
   type LoadSearchFilters,
   type SearchLibrary,
+  type SuggestMatches,
   type WorkLinkActions,
 } from "./queries";
 import type { ScoreFileActions } from "./ScoreFiles";
@@ -43,6 +44,7 @@ type UpdateVersion = ReturnType<typeof updateVersion>;
 export interface LibraryActions {
   readonly list: ListMusicWorks;
   readonly search: SearchLibrary;
+  readonly suggest: SuggestMatches;
   readonly searchFilters: LoadSearchFilters;
   readonly get: GetMusicWork;
   readonly create: CreateMusicWork;
@@ -168,7 +170,7 @@ export default function MusicWorkList({
 
   return (
     <>
-      <SearchForm onSearch={onSearch} />
+      <SearchForm suggest={library.suggest} onSearch={onSearch} />
       <PageTitle>{_(messages.title)}</PageTitle>
       <SavedMusicWorks offline={library.offline} />
       {canChange && (

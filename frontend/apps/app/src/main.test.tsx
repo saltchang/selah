@@ -31,6 +31,8 @@ test("shows the music works of a member who signed in before, in the system's la
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
   document.body.innerHTML = '<div id="root"></div>';
 
+  // The first import of the lazy page can take longer than the 1 second that findBy waits.
+  await import("web/ui/MusicWorkList");
   await import("./main");
 
   expect(

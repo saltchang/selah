@@ -8,7 +8,7 @@ test("limits the results to a type only with a text", async () => {
   const search = vi.fn<SearchReader["search"]>(() =>
     Promise.resolve({ ok: true, value: page }),
   );
-  const run = searchLibrary({ search, filters: vi.fn() });
+  const run = searchLibrary({ search, suggest: vi.fn(), filters: vi.fn() });
   const query = {
     text: "grace",
     type: "lyrics" as const,

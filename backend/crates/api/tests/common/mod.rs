@@ -41,7 +41,8 @@ use domain::library::{
     WorkTitle,
 };
 use domain::search::{
-    FilterOptions, PersonHit, SearchFilters, SearchHit, SearchKey, SearchQuery, SearchText, ThemeHit, VersionHit,
+    FilterOptions, LyricsHit, PersonHit, SearchFilters, SearchHit, SearchKey, SearchQuery, SearchText, ThemeHit,
+    VersionHit,
 };
 use domain::shared::{
     Actor, InvitationId, Locale, MemberId, MusicWorkId, PasskeyId, PersonId, Role, ScoreFileId, ScriptureReferenceId,
@@ -1186,6 +1187,17 @@ impl SearchRepository for Found {
             name: "John Newton".to_owned(),
         };
         Box::pin(async { Ok(vec![person]) })
+    }
+
+    fn lyrics<'a>(&'a self, _: &'a SearchText, _: usize) -> PortFuture<'a, Vec<LyricsHit>> {
+        let lyrics = LyricsHit {
+            version: VERSION,
+            title: "Work 1".to_owned(),
+            catalog_number: 7,
+            language: Some("zh-Hant".to_owned()),
+            excerpt: "…清晨的光".to_owned(),
+        };
+        Box::pin(async { Ok(vec![lyrics]) })
     }
 
     fn filter_options(&self) -> PortFuture<'_, FilterOptions> {

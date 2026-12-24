@@ -53,6 +53,7 @@ export const library: LibraryActions = {
   list: () => ok({ items: [work], nextCursor: null }),
   get: fails,
   search: fails,
+  suggest: fails,
   searchFilters: fails,
   create: fails,
   update: fails,

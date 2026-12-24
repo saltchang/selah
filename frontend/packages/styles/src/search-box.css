@@ -1,0 +1,141 @@
+.selah-search-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing);
+}
+
+.selah-search-box-form {
+  display: flex;
+  gap: calc(var(--spacing) * 3);
+  align-items: flex-start;
+
+  /* The buttons stay next to the box when a message shows below it. */
+  & > .selah-button {
+    margin-block: calc(var(--spacing) * 2);
+  }
+}
+
+.selah-search-box-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.selah-search-box-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.selah-search-box-trigger {
+  width: 100%;
+  text-align: start;
+}
+
+.selah-search-box-trigger-text {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-fs-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &[data-empty] {
+    color: var(--color-ink-mute);
+  }
+}
+
+.selah-search-box-panel {
+  overflow: auto;
+  outline: 0;
+  font-family: var(--font-sans);
+  overscroll-behavior: contain;
+
+  @media (width >= 1200px) {
+    position: absolute;
+    /* Above the sticky PageBar and EditBar. */
+    z-index: 20;
+    /* Below the 60 px box, also when a message shows under it. */
+    top: calc(var(--spacing) * 17.5);
+    max-height: min(70vh, calc(var(--spacing) * 140));
+    border: var(--border-width-thin) solid var(--color-line);
+    border-radius: var(--radius-xl);
+    background-color: var(--color-card);
+    box-shadow: var(--shadow-popover);
+    color: var(--color-ink);
+    inset-inline: 0;
+
+    @media (forced-colors: active) {
+      background-color: Canvas;
+    }
+  }
+
+  & .selah-option-list {
+    padding: calc(var(--spacing) * 2);
+  }
+
+  /* A row of one line is as high as a row of two lines, so the thumbnails and the texts line up. */
+  & .selah-option {
+    gap: calc(var(--spacing) * 3.5);
+    min-height: calc(var(--spacing) * 15);
+    border-radius: var(--radius-lg);
+  }
+}
+
+.selah-search-box-hints {
+  display: none;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 4);
+  padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5);
+  border-bottom: var(--border-width-thin) solid var(--color-line);
+  color: var(--color-ink-mute);
+  font-size: var(--text-fs-3xs);
+
+  @media (width >= 1200px) {
+    display: flex;
+  }
+}
+
+.selah-search-box-hint {
+  display: inline-flex;
+  gap: calc(var(--spacing) * 1.5);
+  align-items: center;
+}
+
+.selah-search-box-overlay {
+  position: fixed;
+  /* Above the sticky PageBar and EditBar. */
+  z-index: 20;
+  inset: 0;
+  background-color: var(--color-paper);
+}
+
+.selah-search-box-modal {
+  /* shortcut: the keyboard of iOS covers the last suggestions; use the height of the visual viewport when it matters. */
+  height: 100dvh;
+  outline: 0;
+}
+
+.selah-search-box-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  outline: 0;
+  color: var(--color-ink);
+
+  & .selah-search-box,
+  & .selah-search-box-body {
+    flex: 1;
+    min-height: 0;
+  }
+
+  & .selah-search-box-form {
+    gap: calc(var(--spacing) * 2);
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+    border-bottom: var(--border-width-thin) solid var(--color-line);
+  }
+
+  & .selah-search-box-panel {
+    flex: 1;
+    min-height: 0;
+  }
+}

@@ -4,3 +4,6 @@ export const matchMediaAt = (width: number) => (query: string) => ({
   addEventListener: () => {},
   removeEventListener: () => {},
 });
+
+// The search box and the filters read the width. The tests run as on a wide screen.
+Object.assign(globalThis, { matchMedia: matchMediaAt(1280) });

@@ -167,6 +167,13 @@ const showsMembers = async (app: App) => {
 };
 
 const showsSearch = async (app: App) => {
+  // The window is narrower than 1,200 px, so the search box opens over the full screen.
+  await app.open("/");
+  await app.click(".selah-search-box-trigger");
+  await app.type("[role=dialog] input[name=q]", "0001");
+  await expect
+    .poll(async () => (await app.find("[role=dialog] [role=option]")).length)
+    .toBeGreaterThan(0);
   await app.open("/search?q=0001");
   await expect
     .poll(async () => (await app.find("main li h2")).length)

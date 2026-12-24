@@ -35,13 +35,14 @@ const messages = {
   add: /*i18n*/ { id: "library.themes.add", message: "Add" },
 };
 
+/** The works that have the theme. */
+export const themeHref = (name: string): string =>
+  `/search?${new URLSearchParams({ theme: name }).toString()}`;
+
 /** The name of a theme, which opens the works that have it. */
 export function ThemeLink({ name }: Readonly<{ name: string }>) {
   return (
-    <Link
-      variant="chip"
-      href={`/search?${new URLSearchParams({ theme: name }).toString()}`}
-    >
+    <Link variant="chip" href={themeHref(name)}>
       {name}
     </Link>
   );

@@ -251,6 +251,7 @@ fn music_library() -> Router<Arc<AppState>> {
         .route("/api/v1/people/{id}/credits", get(person::credits))
         .route("/api/v1/score-files/{id}/content", get(score_file::download))
         .route("/api/v1/search", get(search::search))
+        .route("/api/v1/search/suggestions", get(search::suggest))
         .route("/api/v1/search/filters", get(search::filters))
 }
 

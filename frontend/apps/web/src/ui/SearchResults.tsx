@@ -384,6 +384,8 @@ export default function SearchResults({
       <SearchForm
         key={text}
         text={text}
+        suggest={library.suggest}
+        under={paramsOf(query)}
         onSearch={(typed) => onSearch({ ...query, text: typed })}
       />
       <PageTitle>

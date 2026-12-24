@@ -46,6 +46,15 @@ pub fn single<T, E>(
     }
 }
 
+/// The value of `q` in a request that takes no other query parameter.
+pub fn only_text<T, E>(parameters: Vec<(String, String)>, parse: impl Fn(&str) -> Result<T, E>) -> Result<T, Problem> {
+    let (texts, others): (Vec<_>, Vec<_>) = parameters.into_iter().partition(|(name, _)| name == "q");
+    match others.first() {
+        Some((name, _)) => Err(Problem::validation(vec![FieldError::unknown(name)])),
+        None => single(&texts, "/q", parse),
+    }
+}
+
 /// The page that the query parameters `limit` and `cursor` ask for. `key` turns the cursor's ID into the list's key.
 pub fn page_request<K>(parameters: Vec<(String, String)>, key: fn(Uuid) -> K) -> Result<PageRequest<K>, Problem> {
     keyed_page_request(parameters, |cursor| Uuid::parse_str(cursor).ok().map(key))
