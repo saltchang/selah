@@ -19,6 +19,7 @@ import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
 import { noReauthentication } from "./testReauthentication";
+import { noRecentVersions } from "./testRecentVersions";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -54,6 +55,7 @@ const library: LibraryActions = {
     update: failing("unexpected"),
     remove: failing("unexpected"),
   },
+  recentVersions: noRecentVersions,
   links: noLinks,
   people: noPeople,
   role: () => ok<Role>("editor"),
@@ -120,7 +122,8 @@ const title = (name: string) =>
 beforeAll(() =>
   Promise.all([
     import("./NewMusicWork"),
-    import("./MusicWorkList"),
+    import("./Home"),
+    import("./SearchResults"),
     import("./MusicWorkDetail"),
     import("./NotFound"),
   ]),
@@ -226,7 +229,7 @@ test("asks before the editor leaves the fields that are not saved", async () => 
   await screen.findByRole("alertdialog");
   await press("放棄");
 
-  expect(await title("作品")).toBeDefined();
+  expect(await title("首頁")).toBeDefined();
 });
 
 test.each<Role>(["contributor", "viewer"])(
@@ -236,14 +239,14 @@ test.each<Role>(["contributor", "viewer"])(
     expect(await title("找不到頁面")).toBeDefined();
     cleanup();
 
-    await show({ role: () => ok(role) }, "/");
+    await show({ role: () => ok(role) }, "/search");
     await screen.findByText("還沒有作品。");
     expect(screen.queryByRole("link", { name: "新增作品" })).toBeNull();
   },
 );
 
 test("opens the page of a new work from the list", async () => {
-  await show({}, "/");
+  await show({}, "/search");
 
   fireEvent.click(await screen.findByRole("link", { name: "新增作品" }));
 

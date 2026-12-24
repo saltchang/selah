@@ -41,7 +41,7 @@ export const noPeople: LibraryActions["people"] = {
   removeCredit: notFound,
 };
 
-const never = () => new Promise<never>(() => {});
+export const never = () => new Promise<never>(() => {});
 
 type Credits = Extract<
   Awaited<ReturnType<LibraryActions["people"]["credits"]>>,

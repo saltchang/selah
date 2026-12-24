@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM recent_version WHERE member_id = $1 AND version_id IN (\n                 SELECT version_id FROM recent_version WHERE member_id = $1\n                 ORDER BY opened_at DESC, version_id\n                 OFFSET $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b65e8555796b998b0238923a00169b30956531757c3590823f968c924e848201"
+}

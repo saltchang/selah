@@ -8,6 +8,7 @@ import type {
 import type { MusicWorkSummary } from "@selah/core/domain/library";
 import { Button } from "@selah/ui/Button";
 import { Link } from "@selah/ui/Link";
+import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -19,8 +20,7 @@ import {
   type UpdateMusicWork,
 } from "./MusicWork";
 import { newWorkTitle } from "./musicWorkLabels";
-import { SavedMusicWorks, type OfflineActions } from "./Offline";
-import { PageTitle } from "./PageTitle";
+import type { OfflineActions } from "./Offline";
 import {
   loaded,
   musicWorksKey,
@@ -36,7 +36,7 @@ import {
   type WorkLinkActions,
 } from "./queries";
 import type { ScoreFileActions } from "./ScoreFiles";
-import { SearchForm } from "./SearchForm";
+import type { RecentVersionActions } from "./RecentVersions";
 
 type CreateVersion = ReturnType<typeof createVersion>;
 type RemoveVersion = ReturnType<typeof deleteVersion>;
@@ -64,6 +64,7 @@ export interface LibraryActions {
   readonly role: CurrentRole;
   readonly scoreFiles: ScoreFileActions;
   readonly offline: OfflineActions;
+  readonly recentVersions: RecentVersionActions;
 }
 
 const messages = {
@@ -112,12 +113,11 @@ function LoadMore({
   );
 }
 
-export default function MusicWorkList({
+/** Every work of the library, a page at a time. */
+export function MusicWorkList({
   library,
-  onSearch,
 }: {
   readonly library: LibraryActions;
-  readonly onSearch: (text: string) => void;
 }) {
   const { _ } = useLingui();
   const canChange = useCanChangeMusicWorks(library.role);
@@ -143,10 +143,8 @@ export default function MusicWorkList({
   );
 
   return (
-    <>
-      <SearchForm suggest={library.suggest} onSearch={onSearch} />
-      <PageTitle>{_(messages.title)}</PageTitle>
-      <SavedMusicWorks offline={library.offline} />
+    <section aria-label={_(messages.title)} className="flex flex-col gap-6">
+      <SectionHeading title={_(messages.title)} />
       {canChange && (
         <div>
           <Link variant="plain" href="/works/new">
@@ -168,6 +166,6 @@ export default function MusicWorkList({
           onPress={() => (canRetry ? retry() : void query.fetchNextPage())}
         />
       )}
-    </>
+    </section>
   );
 }

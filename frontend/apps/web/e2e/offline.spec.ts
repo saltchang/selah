@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
+import {
+  expectHome,
+  revokeSessions,
+  setPassword,
+  setupLink,
+  signIn,
+} from "./admin";
 import {
   createWorkWithScore as createScoredWork,
   describeVersion,
@@ -13,10 +19,13 @@ import {
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-/** Opens the list of all the works, which also shows what the device keeps. */
-const openAllWorks = async (page: Page) => {
+const recentVersions = (page: Page) =>
+  page.getByRole("region", { name: "最近開過的版本" });
+
+/** Opens the home page, which also shows what the device keeps. */
+const openHome = async (page: Page) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "載入更多" })).toBeVisible();
+  await expect(recentVersions(page)).toBeVisible();
 };
 
 /** Creates a work with a PDF score file on the page, and resolves once the service worker keeps the app shell. */
@@ -28,12 +37,12 @@ const createWorkWithScore = async (page: Page, title: string) => {
   return createScoredWork(page, title);
 };
 
-/** Saves a new work on the device, and opens the list of all the works. */
+/** Saves a new work on the device, and opens the home page. */
 const saveToDevice = async (page: Page, title: string) => {
   const created = await createWorkWithScore(page, title);
   await created.getByRole("button", { name: `把「${title}」存到裝置` }).click();
   await expect(created.getByText(`已把「${title}」存到裝置。`)).toBeVisible();
-  await openAllWorks(page);
+  await openHome(page);
 };
 
 // The number of works and score files in the device's offline storage.
@@ -41,7 +50,7 @@ const storedOnDevice = (page: Page) =>
   page.evaluate(
     () =>
       new Promise<number>((resolve, reject) => {
-        const request = indexedDB.open("selah-offline", 1);
+        const request = indexedDB.open("selah-offline");
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const tx = request.result.transaction(
@@ -66,9 +75,7 @@ const signInAsNewMember = async (page: Page, name: string) => {
   const email = `e2e-offline-${name}-${test.info().project.name}@selah.test`;
   await setPassword(page, setupLink(email));
   await signIn(page, email);
-  await expect(
-    page.getByRole("heading", { level: 1, name: "作品" }),
-  ).toBeVisible();
+  await expectHome(page);
   return email;
 };
 
@@ -200,16 +207,16 @@ test("shows the lyrics of a saved version offline", async ({
   await page.context().setOffline(false);
 });
 
-test("keeps the side panel open when the connection returns after the member had scrolled the list", async ({
+test("keeps the side panel open when the connection returns after the member had scrolled the home page", async ({
   page,
 }: {
   readonly page: Page;
 }) => {
   const title = `E2E offline scroll ${Date.now()}`;
+  await page.setViewportSize({ width: 1280, height: 400 });
   await saveToDevice(page, title);
-  // Not as far as the end: the page is shorter after the reload, and the client restores only a position that it has.
-  await page.evaluate(() => scrollTo(0, 1500));
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(1500);
+  await page.evaluate(() => scrollTo(0, 100));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(100);
 
   await page.context().setOffline(true);
   await page.reload();
@@ -222,10 +229,7 @@ test("keeps the side panel open when the connection returns after the member had
   await expect(
     panel.getByRole("button", { name: "編輯", exact: true }),
   ).toBeEnabled();
-  // The list under the panel is long again. A scroll of the page now would close the panel once it has finished opening.
-  await expect(
-    page.getByRole("button", { name: "載入更多", includeHidden: true }),
-  ).toBeAttached();
+  // A scroll of the page now would close the panel once it has finished opening.
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => scrollY)).toBe(scrolled);
   await expect(panel).toBeVisible();
@@ -249,7 +253,7 @@ test("says that a work is not available offline when the device cannot store it"
   await expect(created.getByRole("alert")).toHaveText(
     `「${title}」無法離線使用。`,
   );
-  await openAllWorks(page);
+  await openHome(page);
   await expect(
     savedOnDevice(page).getByText(title, { exact: true }),
   ).toHaveCount(0);
@@ -276,9 +280,7 @@ test.describe("deleting the offline storage", () => {
     ).toBeVisible();
     expect(await storedOnDevice(page)).toBe(0);
     await signIn(page, email);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "作品" }),
-    ).toBeVisible();
+    await expectHome(page);
     await expect(savedOnDevice(page)).toHaveCount(0);
   });
 
@@ -301,9 +303,7 @@ test.describe("deleting the offline storage", () => {
     ).toBeVisible();
     await expect.poll(() => storedOnDevice(page)).toBe(0);
     await signIn(page, email);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "作品" }),
-    ).toBeVisible();
+    await expectHome(page);
     await expect(savedOnDevice(page)).toHaveCount(0);
   });
 });

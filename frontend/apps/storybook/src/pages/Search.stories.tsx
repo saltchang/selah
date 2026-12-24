@@ -17,6 +17,7 @@ import {
   succeeds,
   totp,
 } from "./page";
+import { noRecentVersions } from "web/ui/testRecentVersions";
 
 type Read = Awaited<ReturnType<LibraryActions["search"]>>;
 type SearchHit = Extract<Read, { ok: true }>["value"]["items"][number];
@@ -125,16 +126,33 @@ const options: Filters = {
 const offers = (value: Filters) => () =>
   Promise.resolve({ ok: true as const, value });
 
+/** The works that the page lists without anything to search for. */
+const allWorks = [
+  { id: "w1", title: "示範詩歌一", versionCount: 3, revision: 1 },
+  {
+    id: "w2",
+    title: "標題很長的示範詩歌，用來確認窄的畫面會換行而不會超出畫面的寬度",
+    versionCount: 1,
+    revision: 1,
+  },
+  { id: "w3", title: "A sample hymn", versionCount: 0, revision: 1 },
+];
+
 const library: Omit<
   LibraryActions,
   "search" | "suggest" | "searchFilters" | "role"
 > = {
-  list: fails,
+  list: () =>
+    Promise.resolve({
+      ok: true,
+      value: { items: allWorks, nextCursor: "w3" },
+    }),
   get: fails,
   create: fails,
   update: fails,
   remove: fails,
   version: { get: fails, create: fails, update: fails, remove: fails },
+  recentVersions: noRecentVersions,
   links: noLinks,
   people: noPeople,
   scoreFiles: { versions: fails, upload: fails, read: fails, download: fails },
@@ -210,6 +228,13 @@ const showsRetry: Story["play"] = async () => {
 };
 
 export const Default: Story = {};
+/** All the works, without anything to search for. */
+export const AllWorks: Story = {
+  args: { url: "" },
+  play: async () => {
+    await screen.findByRole("link", { name: "A sample hymn" });
+  },
+};
 export const People: Story = { args: { search: finds(hits, people) } };
 /** The top bar with the most links. Issue #123: it was wider than a page of 320 px in English. */
 export const Administrator: Story = {

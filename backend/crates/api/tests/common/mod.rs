@@ -24,6 +24,7 @@ use application::identity::{
 };
 use application::library::link::WorkLinkRepository;
 use application::library::person::PersonRepository;
+use application::library::recent::RecentVersionRepository;
 use application::library::score_file::{
     ByteStream, ScoreFileRepository, ScoreFileStore, StagedFile, StoredState, Upload,
 };
@@ -36,9 +37,9 @@ use domain::identity::{
 };
 use domain::library::{
     CatalogNumber, ContentHash, Credit, CreditRole, CreditTarget, CreditedVersion, MusicWorkSummary, Person,
-    PersonCredit, PersonCreditKey, PersonName, RelatedPair, RelatedWork, Revision, ScoreFile, ScoreFormat,
-    ScriptureBook, ScripturePassage, ScriptureReference, Theme, ThemeName, Version, VersionChange, VersionDetails,
-    VersionKind, WorkTitle,
+    PersonCredit, PersonCreditKey, PersonName, RecentVersion, RelatedPair, RelatedWork, Revision, ScoreFile,
+    ScoreFormat, ScriptureBook, ScripturePassage, ScriptureReference, Theme, ThemeName, Version, VersionChange,
+    VersionDetails, VersionKind, WorkTitle,
 };
 use domain::search::{
     FilterOptions, LyricsHit, PersonHit, SearchFilters, SearchHit, SearchKey, SearchQuery, SearchText, ThemeHit,
@@ -1314,6 +1315,39 @@ impl SearchRepository for Found {
             bpm: Some((60, 90)),
         };
         Box::pin(async { Ok(options) })
+    }
+}
+
+/// The versions that each member opened, from the last one. Only `VERSION` and `ONLY_VERSION` exist.
+#[derive(Default)]
+pub struct OpenedVersions(Mutex<Vec<(MemberId, VersionId)>>);
+
+impl RecentVersionRepository for OpenedVersions {
+    fn opened_by(&self, member: MemberId, count: usize) -> PortFuture<'_, Vec<RecentVersion>> {
+        let opened = self.0.lock().unwrap();
+        let versions = opened.iter().filter(|(by, _)| *by == member).take(count);
+        let versions = versions
+            .map(|(_, id)| RecentVersion {
+                id: *id,
+                catalog_number: CatalogNumber::new(1).unwrap(),
+                kind: VersionKind::Translation,
+                language: None,
+                key: None,
+                work: MusicWorkId::new(Uuid::from_u128(1)),
+                title: WorkTitle::parse("Work 1").unwrap(),
+            })
+            .collect();
+        Box::pin(async { Ok(versions) })
+    }
+
+    fn record(&self, member: MemberId, version: VersionId, _: SystemTime, _: usize) -> PortFuture<'_, ()> {
+        if ![VERSION, ONLY_VERSION].contains(&version) {
+            return Box::pin(async { Err(AppError::NotFound) });
+        }
+        let mut opened = self.0.lock().unwrap();
+        opened.retain(|entry| *entry != (member, version));
+        opened.insert(0, (member, version));
+        Box::pin(async { Ok(()) })
     }
 }
 

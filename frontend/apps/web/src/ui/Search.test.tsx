@@ -28,6 +28,7 @@ import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { matchMediaAt } from "./testScreen";
 import { refusedTotp } from "./testTotp";
+import { noRecentVersions } from "./testRecentVersions";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -110,6 +111,7 @@ const show = async (library: Partial<LibraryActions>, path: string) => {
           update: failing("unexpected"),
           remove: failing("unexpected"),
         },
+        recentVersions: noRecentVersions,
         links: noLinks,
         people: noPeople,
         role: () => ok("editor" as const),
@@ -192,7 +194,7 @@ const scrollToEnd = async () => {
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
 beforeAll(() =>
   Promise.all([
-    import("./MusicWorkList"),
+    import("./Home"),
     import("./SearchResults"),
     import("./MusicWorkDetail"),
   ]),

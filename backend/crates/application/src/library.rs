@@ -44,6 +44,7 @@ pub trait MusicWorkRepository: Send + Sync {
 
 pub mod link;
 pub mod person;
+pub mod recent;
 pub mod score_file;
 pub mod version;
 

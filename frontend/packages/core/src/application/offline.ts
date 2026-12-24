@@ -1,4 +1,5 @@
 import type { MusicWorkName } from "../domain/library";
+import type { RecentVersion } from "../domain/recentVersion";
 import { isReadable } from "../domain/scoreFile";
 import type { Version } from "../domain/version";
 import type { Result } from "./result";
@@ -25,6 +26,12 @@ export interface OfflineStorage<Content> {
   readonly works: () => Promise<Result<readonly SavedMusicWork[]>>;
   /** Fails with `notFound` when the device has not saved the file. */
   readonly scoreFile: ScoreFileContent<Content>;
+  /** Replaces the copy of the member's recent versions. */
+  readonly keepRecentVersions: (
+    versions: readonly RecentVersion[],
+  ) => Promise<Result<null>>;
+  /** Fails with `notFound` when the device has no copy. */
+  readonly recentVersions: () => Promise<Result<readonly RecentVersion[]>>;
   /** Deletes everything the device saved. */
   readonly clear: () => Promise<Result<null>>;
 }

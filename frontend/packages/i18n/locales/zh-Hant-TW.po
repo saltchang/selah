@@ -360,6 +360,34 @@ msgid "error.wrongAddress"
 msgstr "Passkey 只能在維運者為 selah 設定的網址使用。請以該網址開啟 selah。"
 
 #. js-lingui-explicit-id
+msgid "home.allWorks"
+msgstr "所有作品"
+
+#. js-lingui-explicit-id
+msgid "home.recent.empty"
+msgstr "還沒有開過版本"
+
+#. js-lingui-explicit-id
+msgid "home.recent.emptyHint"
+msgstr "你在任何一台裝置開過的版本都列在這裡。"
+
+#. js-lingui-explicit-id
+msgid "home.recent.loading"
+msgstr "正在載入最近開過的版本…"
+
+#. js-lingui-explicit-id
+msgid "home.recent.needsConnection"
+msgstr "需要連線"
+
+#. js-lingui-explicit-id
+msgid "home.recent.title"
+msgstr "最近開過的版本"
+
+#. js-lingui-explicit-id
+msgid "home.title"
+msgstr "首頁"
+
+#. js-lingui-explicit-id
 msgid "identity.appSignIn.allow"
 msgstr "允許 App 登入"
 

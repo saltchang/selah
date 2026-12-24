@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { setPassword, setupLink, signIn, signOut } from "./admin";
+import { expectHome, setPassword, setupLink, signIn, signOut } from "./admin";
 import { allowAndTrade, appSignInRequest } from "./app";
 import { clearMail, mailCount, signInLinkMailedTo } from "./mailpit";
 import { enableTotp, enterCode } from "./totp";
@@ -45,7 +45,7 @@ test("signs in with a mailed link once", async ({
   const link = await signInLinkMailedTo(page, member);
 
   await signInWith(page, link);
-  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  await expectHome(page);
 
   await signInWith(page, link);
   await expect(page.getByRole("alert")).toHaveText(linkUnusable);
@@ -80,7 +80,7 @@ test("asks a member who enabled TOTP for a code after the link, also for the App
   const withTotp = `e2e-link-totp-${run}@selah.test`;
   await setPassword(page, setupLink(withTotp));
   await signIn(page, withTotp);
-  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  await expectHome(page);
   const app = await enableTotp(page);
   await signOut(page);
   const request = appSignInRequest("link-totp");

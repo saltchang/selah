@@ -413,7 +413,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | --- | --- |
 | 欄位名稱 | JSON 用 `snake_case` |
 | 時間 | UTC 的 RFC 3339 字串；服事日期為 `YYYY-MM-DD` |
-| 列表 | Cursor 分頁，`limit` 最多 50；server 不回傳總筆數。全部的主題，以及一件作品的主題、經文出處與相關的作品不分頁，因為 client 一次使用全部的項目 |
+| 列表 | Cursor 分頁，`limit` 最多 50；server 不回傳總筆數。全部的主題，以及一件作品的主題、經文出處與相關的作品不分頁，因為 client 一次使用全部的項目。最近開過的版本不分頁，因為它最多 20 筆 |
 | 部分更新 | `PATCH` 用 JSON Merge Patch（RFC 7396） |
 | 同時編輯 | Optimistic concurrency：每個曲庫 entity 與每份歌單有 `revision`，修改要帶 `If-Match`。沒帶時回 `428`，revision 過期時回 `412`，client 請成員重新載入。 |
 | Idempotency | 建立內容的 `POST` 接受 `Idempotency-Key` 標頭；server 保留 key 24 小時。建立作品與版本時，成員以同一個 key 送出不同的內容，server 回 `422`。加入作品的主題、經文出處與相關的作品時不用這個標頭，因為重送相同的內容不改變資料 |
@@ -432,6 +432,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | 歌單的服事模式 | 可 | 歌單已存；開始服事模式會自動存 |
 | 樂譜頁、單一版本的服事模式、純歌詞檢視、版本資訊 | 可 | 版本在已存的歌單中 |
 | 作品的標題與版本 | 可 | 作品已存到裝置 |
+| 首頁的最近開過的版本 | 可 | Client 曾在連線時顯示首頁。沒有存到裝置的版本標示需要連線 |
 | 搜尋、作品的副標題、年份、背景說明、詮釋說明、主題、經文出處與相關的作品、資源、筆記與評論 | 不可 | — |
 | 所有修改、問題回報 | 不可 | — |
 | 登入、登出、邀請 | 不可 | — |
@@ -444,6 +445,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | --- | --- |
 | App shell | Web client：service worker 的 precache，下次啟動時更新。Tauri App：打包在 App 中，以 Tauri updater 或 app store 更新。 |
 | 歌單、版本、歌詞 | IndexedDB |
+| 上次連線時取得的最近開過的版本 | IndexedDB；登出時 client 刪除它 |
 | PDF 樂譜檔 | IndexedDB，以樂譜檔 ID 為 key，所以兩份歌單共用的檔案只存一次 |
 | 尚未送出的使用事件 | IndexedDB |
 

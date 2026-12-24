@@ -1,6 +1,13 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { expectAccessible } from "./a11y";
-import { runSql, setPassword, setupLink, signIn, signOut } from "./admin";
+import {
+  expectHome,
+  runSql,
+  setPassword,
+  setupLink,
+  signIn,
+  signOut,
+} from "./admin";
 import { allowAndTrade, appSignInRequest, bearer, withoutCookie } from "./app";
 import {
   addDevice,
@@ -110,7 +117,7 @@ for (const role of ["contributor", "viewer"] as const)
     readonly page: Page;
   }) => {
     await signIn(page, await newMember(page, role));
-    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+    await expectHome(page);
   });
 
 test("keeps the last MFA of an administrator", async ({

@@ -21,6 +21,7 @@ import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
+import { noRecentVersions } from "./testRecentVersions";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -63,6 +64,7 @@ const readable: LibraryActions = {
     update: failing("unexpected"),
     remove: failing("unexpected"),
   },
+  recentVersions: noRecentVersions,
   links: noLinks,
   people: noPeople,
   role: () => ok<Role>("editor"),
@@ -142,7 +144,11 @@ class NoIntersections {
 
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
 beforeAll(() =>
-  Promise.all([import("./MusicWorkList"), import("./MusicWorkDetail")]),
+  Promise.all([
+    import("./Home"),
+    import("./SearchResults"),
+    import("./MusicWorkDetail"),
+  ]),
 );
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", NoIntersections);
@@ -170,29 +176,29 @@ test("shows a work's details and versions as a full page at its URL", async () =
   expect(screen.queryByRole("heading", { name: "作品" })).toBeNull();
 
   await press("返回");
-  await recordTitle("作品");
+  await recordTitle("首頁");
   expect(window.location.pathname).toBe("/");
 });
 
 test("opens a work of the list in a side panel at its URL, and closes back to the list", async () => {
-  await show({}, "/");
+  await show({}, "/search");
   const panel = await openFromList("Work 1");
 
   expect(window.location.pathname).toBe("/works/w1");
   expect(await within(panel).findByText("1779")).toBeDefined();
   expect(
-    screen.getByRole("heading", { level: 1, name: "作品", hidden: true }),
+    screen.getByRole("heading", { level: 1, name: "搜尋", hidden: true }),
   ).toBeDefined();
   expect(panel.contains(document.activeElement)).toBe(true);
 
   await press("關閉");
-  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  await waitFor(() => expect(window.location.pathname).toBe("/search"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 test("keeps the list as it was while the side panel opens and closes", async () => {
-  await show({}, "/");
-  const list = await recordTitle("作品");
+  await show({}, "/search");
+  const list = await recordTitle("搜尋");
 
   await openFromList("Work 1");
   await press("關閉");
@@ -269,7 +275,7 @@ test("says why the versions could not load, and tries again", async () => {
 test.each<Role>(["contributor", "viewer"])(
   "offers a %s no way to create or change a work",
   async (role) => {
-    await show({ role: () => ok(role) }, "/");
+    await show({ role: () => ok(role) }, "/search");
     await openFromList("Work 1");
     await screen.findByText("1779");
 
@@ -406,7 +412,7 @@ const savingLater = () => {
 
 test("locks the edit while it saves", async () => {
   const { update, resolve } = savingLater();
-  await show({ update }, "/");
+  await show({ update }, "/search");
   await openFromList("Work 1");
   await press("編輯");
   await fill("標題", "Grace");
@@ -424,7 +430,7 @@ test("locks the edit while it saves", async () => {
 });
 
 test("keeps the focus in the side panel each time a save fails (#110)", async () => {
-  await show({ update: failing("unavailable") }, "/");
+  await show({ update: failing("unavailable") }, "/search");
   await openFromList("Work 1");
   await press("編輯");
   await fill("標題", "Grace");
@@ -486,7 +492,7 @@ test("leaves the page once the changes are saved", async () => {
   expect(window.location.pathname).toBe("/works/w1");
 
   resolve({ ok: true, value: { ...hymn, title: "Grace", revision: 2 } });
-  await recordTitle("作品");
+  await recordTitle("首頁");
 });
 
 test("asks before it leaves the page when the save failed", async () => {
@@ -565,7 +571,7 @@ test.each<[string, LibraryActions["update"]]>([
   ["reloaded", failing("conflict")],
 ])("reloads the list under the panel after a work is %s", async (_, update) => {
   const list = vi.fn(readable.list);
-  await show({ list, update }, "/");
+  await show({ list, update }, "/search");
   await openFromList("Work 1");
   expect(list).toHaveBeenCalledTimes(1);
 
@@ -614,12 +620,12 @@ test("asks before the member leaves the page with unsaved changes", async () => 
 
   await press("返回");
   await press("放棄");
-  await recordTitle("作品");
+  await recordTitle("首頁");
   expect(window.location.pathname).toBe("/");
 });
 
 test("asks once before closing the panel discards the changes", async () => {
-  await show({}, "/");
+  await show({}, "/search");
   await openFromList("Work 1");
   await press("編輯");
   await fill("標題", "Grace");
@@ -627,7 +633,7 @@ test("asks once before closing the panel discards the changes", async () => {
   await press("關閉");
   await press("放棄");
 
-  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  await waitFor(() => expect(window.location.pathname).toBe("/search"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
@@ -810,7 +816,7 @@ test("deletes the work after a confirmation and returns to the list", async () =
         return ok(null);
       },
     },
-    "/",
+    "/search",
   );
   await openFromList("Work 1");
 

@@ -45,7 +45,7 @@ const groupNames: Record<VersionGroup, Message> = {
   },
 };
 
-const kindMarks: Record<VersionKind, Message> = {
+export const kindMarks: Record<VersionKind, Message> = {
   translation: /*i18n*/ {
     id: "library.versionKind.translationMark",
     message: "T",

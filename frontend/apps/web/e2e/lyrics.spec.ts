@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectAccessible } from "./a11y";
-import { runSql, setPassword, setupLink, signIn } from "./admin";
+import { expectHome, runSql, setPassword, setupLink, signIn } from "./admin";
 import {
   choose,
   createWorkWithScore,
@@ -248,9 +248,7 @@ test("lets a contributor and a viewer read the lyrics but not change them", asyn
     await setPassword(member, setupLink(email));
     runSql(`UPDATE member SET role = '${role}' WHERE email = '${email}';`);
     await signIn(member, email);
-    await expect(
-      member.getByRole("heading", { level: 1, name: "作品" }),
-    ).toBeVisible();
+    await expectHome(member);
 
     await member.goto(version);
     await expect(member.getByText("紙船沿著水溝走")).toBeVisible();

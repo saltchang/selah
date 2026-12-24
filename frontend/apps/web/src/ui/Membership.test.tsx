@@ -21,6 +21,7 @@ import { noLinks } from "./testLinks";
 import { refusedPasskeys } from "./testPasskeys";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
+import { noRecentVersions } from "./testRecentVersions";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const done = () => ok(null);
@@ -113,6 +114,7 @@ const open = async (
           update: refused,
           remove: refused,
         },
+        recentVersions: noRecentVersions,
         links: noLinks,
         people: noPeople,
         role,
@@ -202,7 +204,7 @@ test.each(["editor", "contributor", "viewer"] as const)(
     const currentRole = vi.fn(roleIs(role));
     await open("/", { role: currentRole });
 
-    await screen.findByText("No music works yet.");
+    await screen.findByText("You have not opened a version yet");
     await waitFor(() => expect(currentRole).toHaveBeenCalled());
     expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
   },
@@ -214,7 +216,7 @@ test("the members' page sends a member who is not an administrator home", async 
     invitations: failing("notFound"),
   });
 
-  await screen.findByRole("heading", { level: 1, name: "Music works" });
+  await screen.findByRole("heading", { level: 1, name: "Home" });
   expect(window.location.pathname).toBe("/");
 });
 
@@ -255,7 +257,7 @@ test("the next member to sign in sees nothing that the administrator loaded", as
 test("the next member to sign in gets only what their own role allows", async () => {
   const role = vi.fn<CurrentRole>(roleIs("administrator"));
   const invitations = vi.fn(gateway.invitations);
-  await open("/", { role, invitations });
+  await open("/search", { role, invitations });
   await screen.findByRole("link", { name: "New music work" });
   fireEvent.click(await screen.findByRole("link", { name: "Administration" }));
   await screen.findByText("guest@example.com");
@@ -269,8 +271,8 @@ test("the next member to sign in gets only what their own role allows", async ()
   fill("Password", "correct horse battery");
   await press("Sign in");
 
-  await screen.findByRole("heading", { level: 1, name: "Music works" });
-  await screen.findByText("No music works yet.");
+  await screen.findByRole("heading", { level: 1, name: "Home" });
+  await screen.findByText("You have not opened a version yet");
   await waitFor(() => expect(role).toHaveBeenCalled());
   expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
   expect(screen.queryByRole("link", { name: "New music work" })).toBeNull();
@@ -629,6 +631,6 @@ test("offers Google on the invitation's page only when the deployment has it", a
 test("the invitation's page without a token goes home", async () => {
   await open("/invitation", {}, { invitationToken: null });
 
-  await screen.findByRole("heading", { level: 1, name: "Music works" });
+  await screen.findByRole("heading", { level: 1, name: "Home" });
   expect(window.location.pathname).toBe("/");
 });

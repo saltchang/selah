@@ -456,7 +456,7 @@ function Root() {
 
 // A visitor's first page is the sign-in screen, so the pages it does not show load on their own.
 const NotFound = lazy(() => import("./NotFound"));
-const MusicWorkList = lazy(() => import("./MusicWorkList"));
+const Home = lazy(() => import("./Home"));
 const SearchResults = lazy(() => import("./SearchResults"));
 const Settings = lazy(() => import("./Settings"));
 const SetUpMfa = lazy(() => import("./SetUpMfa"));
@@ -506,14 +506,22 @@ function useOpenedRecord(): "panel" | "page" | null {
   return record.context.panel > 0 ? "panel" : "page";
 }
 
-/** The search of the URL, also under the side panel. Undefined for all the works. */
+/** The search of the URL, also under the side panel. Undefined for the home page. */
 function useSearched(): SearchParams | undefined {
   const search = useMatch({ from: searchRoute.id, shouldThrow: false });
   const record = useMatch({ from: recordRoute.id, shouldThrow: false });
   return search?.search ?? record?.context.under;
 }
 
-/** The list or the results of a search. */
+/** The home page with the verse of the day on which the member opened it. */
+function TodaysHome(
+  props: Readonly<Omit<Parameters<typeof Home>[0], "today">>,
+): ReactElement {
+  const [today] = useState(() => new Date());
+  return <Home {...props} today={today} />;
+}
+
+/** The home page or the results of a search. */
 function Records(): ReactElement {
   const { library } = libraryRoute.useRouteContext();
   const navigate = useNavigate();
@@ -524,8 +532,8 @@ function Records(): ReactElement {
   // focus moves to the heading that then goes away.
   if (searched === undefined)
     return (
-      <Suspense key="list">
-        <MusicWorkList
+      <Suspense key="home">
+        <TodaysHome
           library={library}
           onSearch={(text) => open(searchFor(text))}
         />
@@ -543,7 +551,7 @@ function Records(): ReactElement {
   );
 }
 
-// The list, the search and a record share this route, so what the member opened a record from stays as it is under the
+// The home page, the search and a record share this route, so what the member opened a record from stays as it is under the
 // side panel.
 function Library(): ReactElement {
   return (

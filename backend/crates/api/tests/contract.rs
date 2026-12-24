@@ -183,6 +183,7 @@ struct Checker {
     passkeys: Option<Arc<Passkeys>>,
     members: Arc<common::Members>,
     scores: Arc<common::Scores>,
+    recent_versions: Arc<common::OpenedVersions>,
     cookie: String,
 }
 
@@ -199,6 +200,7 @@ impl Checker {
             score_store: self.scores.clone(),
             search: Arc::new(common::Found),
             links: Arc::new(common::Links),
+            recent_versions: self.recent_versions.clone(),
             identity: self.identity.clone(),
             totp: self.totp.clone(),
             membership: common::membership(&self.members),
@@ -1472,6 +1474,26 @@ async fn lists_versions(checker: &mut Checker) {
     assert_eq!(checker.get(Works::Count(0), versions, &work(2)).await.0, 404);
 }
 
+/// Calls `recordRecentVersion` and `listRecentVersions` with each status they return.
+async fn lists_the_versions_that_the_member_opened(checker: &mut Checker) {
+    let works = || Works::Count(1);
+    let list = "/api/v1/recent-versions";
+    let one = "/api/v1/recent-versions/{id}";
+    for version in [common::VERSION, common::ONLY_VERSION, common::VERSION] {
+        let path = format!("{list}/{}", version.as_uuid());
+        assert_eq!(checker.write(works(), ("PUT", one, &path), &[], "").await.0, 204);
+    }
+    for missing in [Uuid::from_u128(8).to_string(), "x".to_owned()] {
+        let path = format!("{list}/{missing}");
+        assert_eq!(checker.write(works(), ("PUT", one, &path), &[], "").await.0, 404);
+    }
+
+    let (status, listed) = checker.get(works(), list, list).await;
+    assert_eq!((status, listed["items"].as_array().map(Vec::len)), (200, Some(2)));
+    assert_eq!(listed["items"][0]["id"], json!(common::VERSION.as_uuid()));
+    assert_eq!(listed["items"][0]["music_work"]["title"], "Work 1");
+}
+
 /// Calls `getVersion` and `updateVersion` with each status they return.
 async fn reads_and_changes_a_version(checker: &mut Checker) {
     let one = "/api/v1/versions/{id}";
@@ -2174,6 +2196,7 @@ async fn signed_in() -> Checker {
         passkeys: Some(common::passkeys(&members)),
         members,
         scores: Arc::default(),
+        recent_versions: Arc::default(),
         cookie,
     }
 }
@@ -2292,6 +2315,7 @@ async fn every_operation_conforms_to_the_contract() {
         passkeys: None,
         members,
         scores: Arc::default(),
+        recent_versions: Arc::default(),
         cookie: String::new(),
     };
     signs_in_with_google(&mut checker, google).await;
@@ -2326,6 +2350,7 @@ async fn every_operation_conforms_to_the_contract() {
     resets_the_mfa_of_a_member(&mut checker).await;
     lists_versions(&mut checker).await;
     reads_and_changes_a_version(&mut checker).await;
+    lists_the_versions_that_the_member_opened(&mut checker).await;
     let content = uploads_a_score_file(&mut checker).await;
     downloads_a_score_file(&mut checker, &content).await;
     links_a_music_work(&mut checker).await;

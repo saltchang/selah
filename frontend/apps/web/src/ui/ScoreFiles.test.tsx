@@ -19,6 +19,7 @@ import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
+import { noRecentVersions } from "./testRecentVersions";
 
 const failing = (kind: AppErrorKind) => () =>
   Promise.resolve({ ok: false as const, error: { kind } });
@@ -60,7 +61,7 @@ const show = async (
         get: failing("unexpected"),
         search: failing("unexpected"),
         suggest: failing("unexpected"),
-        searchFilters: failing("unexpected"),
+        searchFilters: () => new Promise(() => {}),
         create: failing("unexpected"),
         update: failing("unexpected"),
         remove: failing("unexpected"),
@@ -70,6 +71,7 @@ const show = async (
           update: failing("unexpected"),
           remove: failing("unexpected"),
         },
+        recentVersions: noRecentVersions,
         links: noLinks,
         people: noPeople,
         role: () => Promise.resolve({ ok: true, value: role }),
@@ -134,8 +136,11 @@ const upload = async (name: string, bytes = "%PDF-1.7", type = "lead") => {
 };
 
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
-beforeAll(() => import("./MusicWorkList"));
-beforeEach(() => activate("zh-Hant-TW"));
+beforeAll(() => import("./SearchResults"));
+beforeEach(() => {
+  window.history.replaceState(null, "", "/search");
+  return activate("zh-Hant-TW");
+});
 afterEach(cleanup);
 
 test("links to the score of each score type, and offers a viewer no upload", async () => {
@@ -185,9 +190,7 @@ test("uploads a PDF file and lists it with the version", async () => {
 
   await upload("score.pdf");
 
-  expect((await screen.findByRole("status")).textContent).toBe(
-    "已上傳主領譜。",
-  );
+  expect(await screen.findByText("已上傳主領譜。")).toBeDefined();
   expect(
     await screen.findByRole("link", { name: "打開樂譜：主領譜" }),
   ).toBeDefined();

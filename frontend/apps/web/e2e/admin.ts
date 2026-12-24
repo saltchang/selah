@@ -54,6 +54,10 @@ export const setPassword = async (page: Page, link: string): Promise<void> => {
   await answered;
 };
 
+/** Waits for the home page, the first page of a signed-in member. */
+export const expectHome = (page: Page): Promise<void> =>
+  expect(page.getByRole("heading", { level: 1, name: "首頁" })).toBeVisible();
+
 /** Submits the sign-in form. Before the JavaScript runs, the page sends no request until then. */
 export const submitPassword = async (
   page: Page,

@@ -23,6 +23,7 @@ import { useState } from "react";
 import { errors } from "./errors";
 import { useVersion, VersionBreadcrumbs, versionStates } from "./FoundVersion";
 import type { LibraryActions } from "./MusicWorkList";
+import { useRecordOpened } from "./RecentVersions";
 import { readOnly, RecordDetail, type RecordPlace } from "./RecordDetail";
 import { useRecordLink } from "./recordLink";
 import {
@@ -190,6 +191,7 @@ export default function VersionScore({
 }: VersionScoreProps) {
   const { _ } = useLingui();
   const { found, known, title } = useVersion(library, id);
+  useRecordOpened(library.recentVersions, id, found.details !== null);
   const link = useRecordLink();
   const upload = useScoreUpload(library);
   const [uploads, setUploads] = useState(0);

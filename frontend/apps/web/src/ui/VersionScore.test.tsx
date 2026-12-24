@@ -22,6 +22,7 @@ import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { noReauthentication } from "./testReauthentication";
 import { refusedTotp } from "./testTotp";
+import { noRecentVersions } from "./testRecentVersions";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -87,6 +88,7 @@ const libraryOf = (changes: Changes): LibraryActions => ({
     update: failing("unexpected"),
     remove: failing("unexpected"),
   },
+  recentVersions: noRecentVersions,
   links: noLinks,
   people: noPeople,
   role: () => ok<Role>(changes.role ?? "viewer"),

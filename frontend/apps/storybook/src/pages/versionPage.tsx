@@ -13,6 +13,7 @@ import {
   succeeds,
   totp,
 } from "./page";
+import { noRecentVersions } from "web/ui/testRecentVersions";
 
 type Read = Awaited<ReturnType<LibraryActions["version"]["get"]>>;
 type VersionOfWork = Extract<Read, { ok: true }>["value"];
@@ -82,6 +83,7 @@ export const library: LibraryActions = {
     update: fails,
     remove: fails,
   },
+  recentVersions: noRecentVersions,
   links: noLinks,
   people: noPeople,
   role: () => ok("editor" as const),

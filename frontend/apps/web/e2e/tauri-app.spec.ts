@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {
   endRecentAuthentication,
+  expectHome,
   setPassword,
   setupLink,
   signIn,
@@ -164,6 +165,17 @@ const showsLyrics = async (app: App) => {
   await app.panelIsOpen();
 };
 
+/** The home page lists the version that the member just opened. */
+const showsRecentVersion = async (app: App) => {
+  await app.open("/");
+  await expect
+    .poll(
+      async () =>
+        (await app.find("main section li a[href^='/versions/']")).length,
+    )
+    .toBe(1);
+};
+
 const showsMembers = async (app: App) => {
   await app.click('header a[href="/admin/members"]');
   // The members and the invitations each have a table with at least one row.
@@ -311,7 +323,10 @@ const openLink = (link: string) =>
 const handOver = async (app: App, link: string) => {
   await atSignIn(app);
   openLink(link);
-  await expect.poll(async () => (await app.find("main li")).length).toBe(50);
+  // The home page starts with a verse.
+  await expect
+    .poll(async () => (await app.find("main blockquote")).length)
+    .toBe(1);
 };
 
 /** Asks for a sign-in in a new App, and ends its process as Android does while the member uses the browser. */
@@ -357,7 +372,7 @@ test.skip(application === undefined, "SELAH_APP names no build of the App");
 // The system browser has no session of the member yet.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("signs a member with TOTP in to the Tauri App in the system browser after the App's process ended, opens a work, its lyrics, a score and the membership pages, and signs out", async ({
+test("signs a member with TOTP in to the Tauri App in the system browser after the App's process ended, opens a work, its lyrics, the home page, a score and the membership pages, and signs out", async ({
   page,
 }: {
   readonly page: Page;
@@ -367,7 +382,7 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
   await setPassword(page, setupLink(email));
   // This session belongs to the host of baseURL, so the browser still has none for the server that the App calls.
   await signIn(page, email);
-  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  await expectHome(page);
   await addLinks(page);
   const invited = `e2e-app-invited-${Date.now()}@selah.test`;
   const invitation = await invitationPath(page, invited);
@@ -386,6 +401,8 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
   try {
     await handOver(app, link);
 
+    await app.open("/search");
+    await expect.poll(async () => (await app.find("main li")).length).toBe(50);
     await app.click("main li a");
     await expect
       .poll(async () => (await app.find("[role=dialog] article li")).length)
@@ -407,6 +424,7 @@ test("signs a member with TOTP in to the Tauri App in the system browser after t
     await expect
       .poll(async () => (await app.find("[role=dialog]")).length)
       .toBe(0);
+    await showsRecentVersion(app);
     await showsMembers(app);
     await showsSearch(app);
     await showsNewWork(app);

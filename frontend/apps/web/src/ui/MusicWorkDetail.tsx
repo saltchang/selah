@@ -20,6 +20,7 @@ import {
   versionRecordsKey,
   versionsKey,
   workLinksKey,
+  recentVersionsKey,
 } from "./queries";
 import { RelatedWorks } from "./RelatedWorks";
 import { RecordDetail, type RecordPlace } from "./RecordDetail";
@@ -121,7 +122,13 @@ const useWorkDeletion = (
       [...versionsKey, "server", id],
       versionRecordsKey,
     ],
-    refresh: [musicWorksKey, searchKey, workLinksKey, peopleCreditsKey],
+    refresh: [
+      musicWorksKey,
+      searchKey,
+      workLinksKey,
+      peopleCreditsKey,
+      recentVersionsKey,
+    ],
   });
   if (!canDelete || work === null) return null;
   const { title, versionCount } = work;

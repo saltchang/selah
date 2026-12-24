@@ -383,13 +383,13 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 
 | 網址 | 畫面 | 權限角色 | Phase |
 | --- | --- | --- | --- |
-| `/` | 沒有登入時是登入頁；登入後是首頁。#121 之前，登入後顯示 Phase 0 的作品列表 | 所有人；首頁限所有成員 | Phase 0（登入頁）、Phase 1（首頁，#121） |
+| `/` | 沒有登入時是登入頁；登入後是首頁 | 所有人；首頁限所有成員 | Phase 0（登入頁）、Phase 1（首頁，#121） |
 | `/setup-password#token=` | 設定密碼 | 持有設定連結的人 | Phase 0 |
 | `/sign-in-link#token=` | 以登入連結登入 | 持有登入連結的人 | Phase 0 |
 | `/sign-in-failed` | 第三方登入失敗 | 所有人 | Phase 0 |
 | `/app-sign-in#…` | 允許 App 登入 | 所有人；允許限所有成員 | Phase 0 |
 | `/invitation#token=` | 接受邀請 | 持有邀請連結的人 | Phase 1（#122） |
-| `/search?q=&type=&key=&bpm=&meter=&lang=&theme=&score=` | 搜尋的結果與進階篩選 | 所有成員 | Phase 1（#112、#120） |
+| `/search?q=&type=&key=&bpm=&meter=&lang=&theme=&score=` | 搜尋的結果與進階篩選；沒有條件時列出所有作品 | 所有成員 | Phase 1（#112、#120、#121） |
 | `/works/new` | 新增作品，使用 ManageLayout | `administrator`、`editor` | Phase 1（#116） |
 | `/works/:workId` | 作品詳情，使用 DetailLayout | 所有成員 | Phase 1（#110） |
 | `/versions/:versionId` | 版本詳情，使用 DetailLayout | 所有成員 | Phase 1（#111） |
