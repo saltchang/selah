@@ -104,6 +104,8 @@ test("keeps the last MFA of an administrator", async ({
 }: {
   readonly page: Page;
 }) => {
+  // The third TOTP code can take 30 seconds to become valid.
+  test.setTimeout(60_000);
   await signIn(page, await newMember(page, "administrator"));
   await expect(title(page, "設定 MFA")).toBeVisible();
   const totp = await enableTotp(page);
