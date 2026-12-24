@@ -452,13 +452,24 @@ test("shows that the settings are loading", async () => {
 type Verification = WebClient["reauthentication"]["gateway"];
 
 /** Settings of a member who verified their identity too long ago. */
-const showStale = async (verification: Partial<Verification>) => {
+const showStale = async (
+  verification: Partial<Verification>,
+  {
+    pressed = "Disable TOTP",
+    status = enabled,
+  }: Readonly<{ pressed?: string; status?: Readonly<typeof enabled> }> = {},
+) => {
   const prompt = reauthenticationPrompt();
   await show({
     path: "/settings",
     totp: {
+      status: () => ok(status),
       ensureRecent: async () =>
         (await prompt.ask()) ? ok(null) : failing("reauthenticationRequired")(),
+      enrol: async () =>
+        (await prompt.ask())
+          ? gateway.enrol()
+          : failing("reauthenticationRequired")(),
     },
     reauthentication: {
       prompt,
@@ -469,7 +480,7 @@ const showStale = async (verification: Partial<Verification>) => {
       },
     },
   });
-  await press("Disable TOTP");
+  await press(pressed);
 };
 const verifyDialog = () =>
   screen.findByRole("dialog", { name: "Verify that it is you" });
@@ -500,6 +511,31 @@ test("verifies the member with the password and a code before it asks for the co
     ["correct horse battery", "123456"],
     ["correct horse battery", "654321"],
   ]);
+});
+
+// React holds back the state of a second form action until the first one ends, and the first waits for this dialog.
+test("says that the password is wrong while a form waits for the verification", async () => {
+  const answers = [failing("invalid"), () => ok(null)];
+  await showStale(
+    {
+      methods: () => ok({ passkey: false, password: true, code: false }),
+      withPassword: () => (answers.shift() ?? unexpected)(),
+    },
+    { pressed: "Set up TOTP", status: disabled },
+  );
+  await enter(/^Password/u, "a wrong password");
+  await press("Verify");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "This password is wrong.",
+  );
+  await enter(/^Password/u, "correct horse battery");
+  await press("Verify");
+
+  expect(
+    await screen.findByRole("img", {
+      name: "QR code for the authenticator App",
+    }),
+  ).toBeDefined();
 });
 
 test("verifies the member with a passkey", async () => {

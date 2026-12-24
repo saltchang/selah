@@ -3,6 +3,7 @@ import type {
   ReauthenticationGateway,
   ReauthenticationMethods,
 } from "@selah/core/application/reauthentication";
+import type { Result } from "@selah/core/application/result";
 import { Banner } from "@selah/ui/Banner";
 import { Button } from "@selah/ui/Button";
 import { Dialog } from "@selah/ui/Dialog";
@@ -10,7 +11,7 @@ import { Form } from "@selah/ui/Form";
 import { StateView } from "@selah/ui/StateView";
 import { TextField } from "@selah/ui/TextField";
 import { useQuery } from "@tanstack/react-query";
-import { useActionState, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { CodeField, codeOf, CodeKindButton } from "./CodeForm";
 import {
   endsSession,
@@ -85,13 +86,15 @@ const messages = {
   },
 };
 
-interface Sent {
-  readonly method: "password" | "passkey";
-  readonly form: Readonly<FormData>;
-}
+type Method = "password" | "passkey";
+
+type SubmitEvent = Readonly<{
+  currentTarget: Readonly<EventTarget>;
+  preventDefault: () => void;
+}>;
 
 const refusalOf = (
-  method: Sent["method"],
+  method: Method,
   { code }: ReauthenticationMethods,
 ): Message => {
   if (method === "passkey") return messages.passkeyRefused;
@@ -129,7 +132,6 @@ function PasswordFields({
   );
 }
 
-// The password's button comes first, because Enter in a field presses the first submit button.
 function MethodButtons({
   methods,
   isDisabled,
@@ -137,7 +139,7 @@ function MethodButtons({
 }: {
   readonly methods: ReauthenticationMethods;
   readonly isDisabled: boolean;
-  readonly onPasskey: (form: Readonly<FormData>) => void;
+  readonly onPasskey: () => void;
 }) {
   const { _ } = useLingui();
   return (
@@ -150,9 +152,7 @@ function MethodButtons({
       {methods.passkey && (
         <Button
           variant={methods.password ? "secondary" : "primary"}
-          type="submit"
-          formAction={onPasskey}
-          formNoValidate
+          onPress={onPasskey}
           isDisabled={isDisabled}
         >
           {_(messages.passkey)}
@@ -161,18 +161,6 @@ function MethodButtons({
     </>
   );
 }
-
-const verify = (
-  gateway: ReauthenticationGateway,
-  { code }: ReauthenticationMethods,
-  { method, form }: Sent,
-) =>
-  method === "passkey"
-    ? gateway.withPasskey()
-    : gateway.withPassword(
-        textOf(form, "password"),
-        code ? codeOf(form) : null,
-      );
 
 function Methods({
   gateway,
@@ -185,29 +173,40 @@ function Methods({
 }) {
   const { _ } = useLingui();
   const [isRecovery, setIsRecovery] = useState(false);
-  const [sent, setSent] = useState<Sent["method"]>("password");
-  const [failure, send, pending] = useActionState(
-    async (_previous: Message | null, next: Sent): Promise<Message | null> => {
-      const result = await verify(gateway, methods, next);
-      if (result.ok) {
-        onVerified();
-        return null;
-      }
-      const { kind } = result.error;
-      if (endsSession(kind)) onSignedOut();
-      return kind === "invalid"
-        ? refusalOf(next.method, methods)
-        : errors[kind];
-    },
-    null,
-  );
-  const submit = (method: Sent["method"]) => (form: Readonly<FormData>) => {
-    setSent(method);
-    send({ method, form });
+  const [failure, setFailure] = useState<Message | null>(null);
+  const [pending, setPending] = useState<Method | null>(null);
+  const verify = async (
+    method: Method,
+    answer: Readonly<Promise<Result<null>>>,
+  ) => {
+    setPending(method);
+    const result = await answer;
+    setPending(null);
+    if (result.ok) {
+      onVerified();
+      return;
+    }
+    const { kind } = result.error;
+    setFailure(kind === "invalid" ? refusalOf(method, methods) : errors[kind]);
+    if (endsSession(kind)) onSignedOut();
   };
 
   return (
-    <Form action={submit(methods.password ? "password" : "passkey")}>
+    <Form
+      // The form of the sensitive operation can be an action that waits for this dialog. React shows no state of a
+      // second action until the first one ends, so this form is no action.
+      onSubmit={(event: SubmitEvent) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget as HTMLFormElement);
+        void verify(
+          "password",
+          gateway.withPassword(
+            textOf(form, "password"),
+            methods.code ? codeOf(form) : null,
+          ),
+        );
+      }}
+    >
       {failure && !pending && <Banner tone="danger">{_(failure)}</Banner>}
       <p className="text-fs-sm text-ink-soft">{_(messages.body)}</p>
       {methods.password && (
@@ -218,20 +217,20 @@ function Methods({
           state="loading"
           variant="row"
           title={_(
-            sent === "passkey" ? messages.passkeyWaiting : messages.checking,
+            pending === "passkey" ? messages.passkeyWaiting : messages.checking,
           )}
         />
       )}
       <div className="flex flex-wrap gap-3">
         <MethodButtons
           methods={methods}
-          isDisabled={pending}
-          onPasskey={submit("passkey")}
+          isDisabled={pending !== null}
+          onPasskey={() => void verify("passkey", gateway.withPasskey())}
         />
         {methods.password && methods.code && (
           <CodeKindButton
             isRecovery={isRecovery}
-            isDisabled={pending}
+            isDisabled={pending !== null}
             onChange={setIsRecovery}
           />
         )}
