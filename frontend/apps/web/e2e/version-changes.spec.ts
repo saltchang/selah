@@ -18,8 +18,9 @@ test("opens a version from its work, changes each field and shows it as a full p
   const panel = await openNewVersion(page, title);
   const { pathname } = new URL(page.url());
   expect(pathname).toMatch(/^\/versions\//u);
-  await panel.getByRole("button", { name: "打開樂譜：五線譜" }).click();
-  await expect(panel.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  await panel.getByRole("link", { name: "打開樂譜：五線譜" }).click();
+  await expect(page.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  await page.goBack();
 
   await panel.getByRole("button", { name: "編輯", exact: true }).click();
   await expect(panel.getByLabel("編號")).toBeFocused();

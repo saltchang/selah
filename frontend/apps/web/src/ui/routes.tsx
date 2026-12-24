@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react";
 import type { AppSignInRequest } from "@selah/core/application/identity";
 import type { MemberGateway } from "@selah/core/application/member";
 import { canChangeMusicWorks } from "@selah/core/domain/role";
+import { scoreTypes } from "@selah/core/domain/scoreFile";
 import { searchFor, type SearchQuery } from "@selah/core/domain/search";
 import type { PasskeyGateway } from "@selah/core/application/passkey";
 import type { TotpGateway } from "@selah/core/application/totp";
@@ -176,13 +177,25 @@ const isPanelMove = (from?: HistoryState, to?: HistoryState): boolean => {
   return to.panel !== undefined || closes;
 };
 
-type SearchLocation = Readonly<{ pathname: string; search: SearchParams }>;
+type SearchLocation = Readonly<{
+  pathname: string;
+  search: Readonly<{ q?: string }>;
+}>;
 
 // The focus stays on the filter that the member changes.
 const isFilterChange = (from?: SearchLocation, to?: SearchLocation): boolean =>
   from?.pathname === "/search" &&
   to?.pathname === "/search" &&
   from.search.q === to.search.q;
+
+// The focus stays on the tab of the score type.
+const isScoreTypeChange = (
+  from?: SearchLocation,
+  to?: SearchLocation,
+): boolean =>
+  from !== undefined &&
+  from.pathname === to?.pathname &&
+  from.pathname.endsWith("/score");
 
 // Moves the focus to the new screen's heading after a navigation, so a screen reader reads where the member is.
 function FocusOnNavigation() {
@@ -199,7 +212,9 @@ function FocusOnNavigation() {
       const next = router.state.resolvedLocation;
       const opened = shown === undefined || next?.href === shown.href;
       const stays =
-        isPanelMove(shown?.state, next?.state) || isFilterChange(shown, next);
+        isPanelMove(shown?.state, next?.state) ||
+        isFilterChange(shown, next) ||
+        isScoreTypeChange(shown, next);
       shown = next;
       if (opened || stays || focusHeading()) return;
       waiting.observe(document.body, { childList: true, subtree: true });
@@ -415,6 +430,7 @@ const MusicWorkDetail = lazy(() => import("./MusicWorkDetail"));
 const NewMusicWork = lazy(() => import("./NewMusicWork"));
 const VersionDetail = lazy(() => import("./VersionDetail"));
 const VersionLyrics = lazy(() => import("./VersionLyrics"));
+const VersionScore = lazy(() => import("./VersionScore"));
 const PersonDetail = lazy(() => import("./PersonDetail"));
 
 const rootRoute = createRootRouteWithContext<Client>()({
@@ -624,6 +640,41 @@ const lyricsRoute = createRoute({
         key={versionId}
         id={versionId}
         library={library}
+        presentation={presentation}
+        onClose={() => close(`/versions/${versionId}`)}
+      />
+    );
+  },
+});
+
+const scoreRoute = createRoute({
+  getParentRoute: () => recordRoute,
+  path: "/versions/$versionId/score",
+  validateSearch: ({ type }: Readonly<Record<string, unknown>>) => {
+    const known = scoreTypes.find((scoreType) => scoreType === type);
+    return known === undefined ? {} : { type: known };
+  },
+  component: function VersionScorePage(): ReactElement {
+    const { library } = scoreRoute.useRouteContext();
+    const { versionId } = scoreRoute.useParams();
+    const { type } = scoreRoute.useSearch();
+    const navigate = scoreRoute.useNavigate();
+    const { presentation, close } = useRecordPlace();
+    return (
+      <VersionScore
+        key={versionId}
+        id={versionId}
+        library={library}
+        type={type}
+        onTypeChange={(next) =>
+          void navigate({
+            search: { type: next },
+            replace: true,
+            // Keeps the side panel open.
+            state: true,
+            resetScroll: false,
+          })
+        }
         presentation={presentation}
         onClose={() => close(`/versions/${versionId}`)}
       />
@@ -926,6 +977,7 @@ const routeTree = rootRoute.addChildren([
         workRoute,
         versionRoute,
         lyricsRoute,
+        scoreRoute,
         personRoute,
       ]),
     ]),

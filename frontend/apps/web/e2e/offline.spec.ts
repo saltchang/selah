@@ -3,6 +3,7 @@ import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
 import {
   createWorkWithScore as createScoredWork,
   describeVersion,
+  workOf,
 } from "./fields";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
@@ -80,8 +81,9 @@ test("opens a saved work and its PDF score file offline", async ({
 
   const saved = savedOnDevice(page);
   await saved.getByRole("button", { name: `「${title}」已存的樂譜` }).click();
-  await saved.getByRole("button", { name: "閱讀五線譜" }).click();
-  await expect(saved.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+  await saved.getByRole("link", { name: "打開樂譜：五線譜" }).click();
+  const drawing = page.getByRole("img", { name: "第 1 頁" });
+  await expect(drawing).toBeVisible();
   // The service worker serves the fonts from the app shell, so the page keeps its look offline.
   const loaded = await page.evaluate(async () =>
     (await document.fonts.load('1em "Noto Sans TC Variable"', "作品")).map(
@@ -121,7 +123,7 @@ test("opens the detail of a saved work offline, without its background and witho
   const version = page.getByRole("dialog", { name: `${title}，編號` });
   await expect(version.getByText("翻譯版本", { exact: true })).toBeVisible();
   await expect(
-    version.getByRole("button", { name: "打開樂譜：五線譜" }),
+    version.getByRole("link", { name: "打開樂譜：五線譜" }),
   ).toBeVisible();
   await expect(
     version.getByRole("button", { name: "編輯", exact: true, disabled: false }),
@@ -148,7 +150,7 @@ test("shows the lyrics of a saved version offline", async ({
   const created = await createWorkWithScore(page, title);
   const version = await describeVersion(
     page,
-    created.getByRole("link", { name: title }),
+    await workOf(created.getByRole("link", { name: title })),
     { lyrics: [{ kind: "verse", label: "V1", text: "雨停以後，窗邊還有歌" }] },
   );
   await created.getByRole("button", { name: `把「${title}」存到裝置` }).click();

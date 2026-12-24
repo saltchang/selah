@@ -115,11 +115,16 @@ const open = async (
         links: noLinks,
         people: noPeople,
         role,
-        scoreFiles: { versions: refused, upload: refused, read: refused },
+        scoreFiles: {
+          versions: refused,
+          upload: refused,
+          read: refused,
+          download: refused,
+        },
         offline: {
           save: refused,
           works: () => ok([]),
-          scoreFiles: { versions: refused, upload: null, read: refused },
+          versions: refused,
         },
       },
       totp: refusedTotp,

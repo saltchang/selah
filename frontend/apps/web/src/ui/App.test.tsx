@@ -102,15 +102,12 @@ const writes: Omit<LibraryActions, "list"> = {
     versions: failing("unexpected"),
     upload: failing("unexpected"),
     read: failing("unexpected"),
+    download: failing("unexpected"),
   },
   offline: {
     save: failing("unexpected"),
     works: () => Promise.resolve({ ok: true, value: [] }),
-    scoreFiles: {
-      versions: failing("unexpected"),
-      upload: null,
-      read: failing("unexpected"),
-    },
+    versions: failing("unexpected"),
   },
 };
 
@@ -826,14 +823,7 @@ const savedVersion = {
   scoreFiles: [{ id: "f1", scoreType: "staff", format: "pdf", size: 3 }],
 } as const;
 
-const drawsPage: LibraryActions["scoreFiles"]["read"] = (_id, label) => {
-  const page = document.createElement("canvas");
-  page.setAttribute("role", "img");
-  page.setAttribute("aria-label", label(1));
-  return Promise.resolve({ ok: true, value: [page] });
-};
-
-test("saves a work to the device and reads its score file from the device", async () => {
+test("saves a work to the device and lists its scores from the device", async () => {
   const saved: MusicWorkName[] = [];
   const offline: LibraryActions["offline"] = {
     save: (work) => {
@@ -845,11 +835,7 @@ test("saves a work to the device and reads its score file from the device", asyn
         ok: true,
         value: saved.map((work) => ({ work, versions: [savedVersion] })),
       }),
-    scoreFiles: {
-      versions: () => Promise.resolve({ ok: true, value: [savedVersion] }),
-      upload: null,
-      read: drawsPage,
-    },
+    versions: () => Promise.resolve({ ok: true, value: [savedVersion] }),
   };
   await show(listing(pages), {}, {}, { offline });
 
@@ -864,11 +850,8 @@ test("saves a work to the device and reads its score file from the device", asyn
   fireEvent.click(
     within(device).getByRole("button", { name: "「Work 1」已存的樂譜" }),
   );
-  fireEvent.click(
-    await within(device).findByRole("button", { name: "閱讀五線譜" }),
-  );
   expect(
-    await within(device).findByRole("img", { name: "第 1 頁" }),
+    await within(device).findByRole("link", { name: "打開樂譜：五線譜" }),
   ).toBeDefined();
   expect(within(device).queryByRole("form")).toBeNull();
 });

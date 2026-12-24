@@ -6,7 +6,11 @@ import {
   listMusicWorks,
   updateMusicWork,
 } from "@selah/core/application/library";
-import { saveMusicWork, savedVersions } from "@selah/core/application/offline";
+import {
+  contentOrSaved,
+  saveMusicWork,
+  savedVersions,
+} from "@selah/core/application/offline";
 import {
   listVersions,
   uploadScoreFile,
@@ -40,7 +44,12 @@ import { totpGateway } from "web/infrastructure/totp";
 import { versionReader, versionWriter } from "web/infrastructure/version";
 import { pdfScoreReader } from "web/infrastructure/scoreReader";
 import { invitationTokenOf } from "web/infrastructure/setupLink";
-import { appConnection, appFetch, appSignOut } from "./infrastructure/tauri";
+import {
+  appConnection,
+  appDownload,
+  appFetch,
+  appSignOut,
+} from "./infrastructure/tauri";
 import { App } from "./ui/App";
 import "./styles.css";
 
@@ -91,16 +100,13 @@ if (root) {
           scoreFiles: {
             versions: listVersions(versionsReader),
             upload: uploadScoreFile(scoreFileWriter(origin, fetch)),
-            read: pdfScoreReader(content),
+            read: pdfScoreReader(contentOrSaved(content, storage)),
+            download: appDownload(),
           },
           offline: {
             save: saveMusicWork(versionsReader, content, storage),
             works: storage.works,
-            scoreFiles: {
-              versions: savedVersions(storage),
-              upload: null,
-              read: pdfScoreReader(storage.scoreFile),
-            },
+            versions: savedVersions(storage),
           },
         }}
         totp={totpGateway(origin, fetch)}

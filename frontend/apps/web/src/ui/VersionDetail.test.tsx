@@ -97,17 +97,14 @@ const readable: LibraryActions = {
   role: () => ok<Role>("editor"),
   scoreFiles: {
     versions: () => ok(versions),
-    upload: null,
+    upload: failing("unexpected"),
     read: failing("unexpected"),
+    download: failing("unexpected"),
   },
   offline: {
     save: failing("unexpected"),
     works: () => ok([]),
-    scoreFiles: {
-      versions: failing("unexpected"),
-      upload: null,
-      read: failing("unexpected"),
-    },
+    versions: failing("unexpected"),
   },
 };
 
@@ -204,9 +201,8 @@ test("shows a version's fields and score files as a full page at its URL", async
     ["編號", "版本類型", "語言", "調", "拍號", "BPM"].map(valueOf),
   ).toEqual(["101", "翻譯版本", "閩南語", "E♭", "3/4", "72"]);
   expect(screen.getByText(/© Sample/).textContent).toBe(version.copyright);
-  expect(screen.getByText("五線譜")).toBeDefined();
   expect(screen.getByText("MUSICXML")).toBeDefined();
-  expect(screen.getAllByRole("button", { name: /^打開樂譜/ })).toHaveLength(1);
+  expect(screen.getAllByRole("link", { name: /^打開樂譜/ })).toHaveLength(2);
   expect(screen.queryByRole("dialog")).toBeNull();
 
   await press("返回");
@@ -325,14 +321,14 @@ test("shows the lyrics of a saved version offline", async () => {
   expect(await screen.findByText("Sing the sample")).toBeDefined();
 });
 
-test("opens a score file in the version", async () => {
-  const read = vi.fn(() => ok([document.createElement("canvas")]));
-  await show({ scoreFiles: { ...readable.scoreFiles, read } });
+test("links to the score of each score type", async () => {
+  await show();
 
-  await press("打開樂譜：五線譜");
-
-  await screen.findByRole("region", { name: "閱讀五線譜" });
-  expect(read).toHaveBeenCalledWith("f1", expect.anything());
+  expect(
+    (
+      await screen.findByRole("link", { name: "打開樂譜：五線譜" })
+    ).getAttribute("href"),
+  ).toBe("/versions/v1/score?type=staff");
 });
 
 test("groups a work's versions by their kind", async () => {
@@ -639,13 +635,11 @@ test("asks the member to reload a version that someone else changed first", asyn
 
 test("shows a saved version offline, opens its score, and turns editing off", async () => {
   goOffline();
-  const read = vi.fn(() => ok([document.createElement("canvas")]));
   await show({
     ...reading(failing("unavailable")),
     offline: {
       ...readable.offline,
       works: () => ok([{ work, versions }]),
-      scoreFiles: { ...readable.offline.scoreFiles, read },
     },
   });
 
@@ -658,8 +652,7 @@ test("shows a saved version offline, opens its score, and turns editing off", as
   ).toBeDefined();
   expect((await button("編輯")).hasAttribute("disabled")).toBe(true);
 
-  await press("打開樂譜：五線譜");
-  await waitFor(() => expect(read).toHaveBeenCalled());
+  expect(screen.getByRole("link", { name: "打開樂譜：五線譜" })).toBeDefined();
 });
 
 test("says that selah cannot be reached when the device has no copy of the version", async () => {

@@ -91,8 +91,6 @@ export default function VersionDetail({
   const { details } = found;
   const close = () => onClose(known?.work.id ?? null);
   const deletion = useVersionDeletion(library, id, { details, title }, close);
-  const scoreFiles =
-    details === null ? library.offline.scoreFiles : library.scoreFiles;
   return (
     <RecordDetail
       presentation={presentation}
@@ -116,7 +114,7 @@ export default function VersionDetail({
                 />
               )
             }
-            read={scoreFiles.read}
+            canUpload={canChange && !found.isOffline}
             takesFocus={edit.edited}
           />
         )

@@ -37,11 +37,16 @@ const client = (offer: SignInPage) =>
       links: noLinks,
       people: noPeople,
       role: failing,
-      scoreFiles: { versions: failing, upload: failing, read: failing },
+      scoreFiles: {
+        versions: failing,
+        upload: failing,
+        read: failing,
+        download: failing,
+      },
       offline: {
         save: failing,
         works: failing,
-        scoreFiles: { versions: failing, upload: null, read: failing },
+        versions: failing,
       },
     },
     totp: refusedTotp,

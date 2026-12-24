@@ -1,4 +1,5 @@
 import type { AppErrorKind } from "@selah/core/application/result";
+import type { Role } from "@selah/core/domain/role";
 import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 import type { Version } from "@selah/core/domain/version";
 import { activate } from "@selah/i18n";
@@ -38,14 +39,10 @@ const listed =
   () =>
     Promise.resolve({ ok: true, value: versions });
 
-const drawsPages: ScoreFileActions["read"] = (_id, label) => {
-  const page = document.createElement("canvas");
-  page.setAttribute("role", "img");
-  page.setAttribute("aria-label", label(1));
-  return Promise.resolve({ ok: true, value: [page] });
-};
-
-const show = async (scoreFiles: Partial<ScoreFileActions>) =>
+const show = async (
+  scoreFiles: Partial<ScoreFileActions>,
+  role: Role = "editor",
+) =>
   render(
     await webApp({
       library: {
@@ -74,21 +71,19 @@ const show = async (scoreFiles: Partial<ScoreFileActions>) =>
         },
         links: noLinks,
         people: noPeople,
-        role: () => Promise.resolve({ ok: true, value: "viewer" }),
+        role: () => Promise.resolve({ ok: true, value: role }),
         scoreFiles: {
           versions: listed([version([pdf])]),
           upload: failing("unexpected"),
-          read: drawsPages,
+          read: failing("unexpected"),
+          ...scoreFiles,
+          download: failing("unexpected"),
           ...scoreFiles,
         },
         offline: {
           save: failing("unexpected"),
           works: () => Promise.resolve({ ok: true, value: [] }),
-          scoreFiles: {
-            versions: failing("unexpected"),
-            upload: null,
-            read: failing("unexpected"),
-          },
+          versions: failing("unexpected"),
         },
       },
       totp: refusedTotp,
@@ -123,7 +118,7 @@ const scoreTypeNames: Record<string, string> = {
 };
 
 const upload = async (name: string, bytes = "%PDF-1.7", type = "lead") => {
-  const form = screen.getByRole("form", { name: "上傳 PDF 樂譜檔" });
+  const form = screen.getByRole("form", { name: "上傳樂譜檔" });
   fireEvent.click(within(form).getByRole("button", { name: /譜種/ }));
   fireEvent.click(
     await screen.findByRole("option", { name: scoreTypeNames[type] }),
@@ -141,38 +136,32 @@ beforeAll(() => import("./MusicWorkList"));
 beforeEach(() => activate("zh-Hant-TW"));
 afterEach(cleanup);
 
-test("shows the pages of a PDF score file in the score reader", async () => {
-  await show({});
+test("links to the score of each score type, and offers a viewer no upload", async () => {
+  await show(
+    {
+      versions: listed([
+        version([
+          pdf,
+          { ...pdf, id: "f2", format: "musicxml" },
+          { ...pdf, id: "f3", scoreType: "lead", format: "midi" },
+        ]),
+      ]),
+    },
+    "viewer",
+  );
   await openScores();
 
   expect(
     await screen.findByRole("heading", { level: 2, name: "編號 7" }),
   ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "閱讀五線譜" }));
-
-  const reader = await screen.findByRole("region", { name: "閱讀五線譜" });
   expect(
-    await within(reader).findByRole("img", { name: "第 1 頁" }),
-  ).toBeDefined();
-});
-
-test("says why the score reader could not show the score file", async () => {
-  await show({ read: failing("unauthenticated") });
-  await openScores();
-
-  fireEvent.click(await screen.findByRole("button", { name: "閱讀五線譜" }));
-
-  expect((await screen.findByRole("alert")).textContent).toBe("請先登入。");
-});
-
-test("lists no read button for a format the reader does not show", async () => {
-  await show({
-    versions: listed([version([{ ...pdf, format: "musicxml" }])]),
-  });
-  await openScores();
-
-  expect(await screen.findByText("還沒有樂譜檔。")).toBeDefined();
-  expect(screen.queryByRole("button", { name: /閱讀/ })).toBeNull();
+    screen
+      .getAllByRole("link", { name: /^打開樂譜/ })
+      .map((link: Readonly<Pick<Element, "getAttribute">>) =>
+        link.getAttribute("href"),
+      ),
+  ).toEqual(["/versions/v1/score?type=staff", "/versions/v1/score?type=lead"]);
+  expect(screen.queryByRole("form", { name: "上傳樂譜檔" })).toBeNull();
 });
 
 test("uploads a PDF file and lists it with the version", async () => {
@@ -198,19 +187,19 @@ test("uploads a PDF file and lists it with the version", async () => {
     "已上傳主領譜。",
   );
   expect(
-    await screen.findByRole("button", { name: "閱讀主領譜" }),
+    await screen.findByRole("link", { name: "打開樂譜：主領譜" }),
   ).toBeDefined();
   expect(uploads).toEqual([["v1", "lead"]]);
 });
 
 test.each<[AppErrorKind, string]>([
-  ["invalid", "請選擇不超過 50 MB 的 PDF 檔。"],
+  ["invalid", "請選擇不超過 50 MB 的 PDF、MusicXML 或 MIDI 檔。"],
   ["forbidden", "你的權限角色不能做這件事。"],
   ["unavailable", "無法連上 selah。請檢查網路連線後再試一次。"],
 ])("says why an upload failed with %s", async (kind, message) => {
   await show({ upload: failing(kind) });
   await openScores();
-  await screen.findByRole("form", { name: "上傳 PDF 樂譜檔" });
+  await screen.findByRole("form", { name: "上傳樂譜檔" });
 
   await upload("score.pdf");
 
@@ -226,12 +215,12 @@ test("asks for a file before it uploads an empty one", async () => {
     },
   });
   await openScores();
-  await screen.findByRole("form", { name: "上傳 PDF 樂譜檔" });
+  await screen.findByRole("form", { name: "上傳樂譜檔" });
 
   await upload("empty.pdf", "");
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "請選擇不超過 50 MB 的 PDF 檔。",
+    "請選擇不超過 50 MB 的 PDF、MusicXML 或 MIDI 檔。",
   );
   expect(uploads).toEqual([]);
 });

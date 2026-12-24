@@ -1,11 +1,11 @@
-/** The URL of an image of a made-up score page `width` pixels wide: staves with note heads, and the page's number. */
-export const fakePageImage = (width: number, page: number): string => {
+/** A drawing of a made-up score page `width` pixels wide: staves with note heads, and the page's number. */
+export const fakePage = (width: number, page: number): HTMLCanvasElement => {
   const canvas = document.createElement("canvas");
   const unit = width / 595;
   canvas.width = width;
   canvas.height = Math.round(842 * unit);
   const context = canvas.getContext("2d");
-  if (context === null) return "";
+  if (context === null) return canvas;
   context.scale(unit, unit);
   context.fillStyle = "white";
   context.fillRect(0, 0, 595, 842);
@@ -29,5 +29,5 @@ export const fakePageImage = (width: number, page: number): string => {
     context.fill();
     context.fillRect(x + 4.6, y - 28, 1, 28);
   }
-  return canvas.toDataURL();
+  return canvas;
 };

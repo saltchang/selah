@@ -28,8 +28,6 @@ const works = [
   { id: "w3", title: "A sample hymn", versionCount: 0, revision: 1 },
 ];
 
-const deviceScoreFiles = { versions: fails, upload: null, read: fails };
-
 const meta = {
   ...page,
   title: "Pages/MusicWorkList",
@@ -54,7 +52,12 @@ const meta = {
       links: noLinks,
       people: noPeople,
       role: () => Promise.resolve({ ok: true, value: "editor" }),
-      scoreFiles: { versions: fails, upload: fails, read: fails },
+      scoreFiles: {
+        versions: fails,
+        upload: fails,
+        read: fails,
+        download: fails,
+      },
       offline: {
         save: succeeds,
         works: () =>
@@ -62,7 +65,7 @@ const meta = {
             ok: true,
             value: [{ work: savedWork, versions: [] }],
           }),
-        scoreFiles: deviceScoreFiles,
+        versions: fails,
       },
     },
   },

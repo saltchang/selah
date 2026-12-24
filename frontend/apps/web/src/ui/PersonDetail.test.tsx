@@ -71,11 +71,16 @@ const show = async (
         links: noLinks,
         people: { ...readable, ...people },
         role: () => ok<Role>("editor"),
-        scoreFiles: { versions: refused, upload: null, read: refused },
+        scoreFiles: {
+          versions: refused,
+          upload: refused,
+          read: refused,
+          download: refused,
+        },
         offline: {
           save: refused,
           works: () => ok([]),
-          scoreFiles: { versions: refused, upload: null, read: refused },
+          versions: refused,
         },
         ...library,
       },

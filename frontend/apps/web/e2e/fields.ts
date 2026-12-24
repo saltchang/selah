@@ -3,6 +3,41 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export const scorePdf = new URL("scores/jbig2-jpx.pdf", import.meta.url)
   .pathname;
 
+// The content of these files is text where each character is one byte.
+export const musicXml =
+  '<?xml version="1.0"?><score-partwise version="4.0"><part-list/></score-partwise>';
+/** The start of a ZIP file whose first entry is the media type of compressed MusicXML, which the server looks for. */
+export const mxl = `PK\x03\x04${"\0".repeat(22)}\x08\0\0\0mimetypeapplication/vnd.recordare.musicxml`;
+export const midi = "MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x04\0\xff\x2f\0";
+
+/** A PDF of `count` pages, where page n has n black bars. */
+export const scorePages = (count: number): string => {
+  const pages = Array.from({ length: count }, (_, index) => index);
+  const bars = (page: number) =>
+    pages
+      .slice(0, page + 1)
+      .map((bar) => `50 ${700 - bar * 60} 495 20 re f`)
+      .join(" ");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Count ${count} /Kids [${pages.map((page) => `${3 + page * 2} 0 R`).join(" ")}] >>`,
+    ...pages.flatMap((page) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${4 + page * 2} 0 R >>`,
+      `<< /Length ${bars(page).length} >>\nstream\n${bars(page)}\nendstream`,
+    ]),
+  ].map((body, index) => `${index + 1} 0 obj\n${body}\nendobj\n`);
+  const head = "%PDF-1.7\n";
+  const offsets = objects.map(
+    (_, index) => (head + objects.slice(0, index).join("")).length,
+  );
+  const body = head + objects.join("");
+  const rows = offsets.map(
+    (offset) => `${String(offset).padStart(10, "0")} 00000 n \n`,
+  );
+  const size = objects.length + 1;
+  return `${body}xref\n0 ${size}\n0000000000 65535 f \n${rows.join("")}trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${body.length}\n%%EOF\n`;
+};
+
 /** Picks an option of a Select of @selah/ui: it opens the list, then presses the option. */
 export const choose = async (
   page: Page,
@@ -21,13 +56,13 @@ export const attach = async (
   file: string | Readonly<{ name: string; mimeType: string; text: string }>,
 ) => {
   const chooser = page.waitForEvent("filechooser");
-  await form.getByRole("button", { name: "選擇 PDF 檔" }).click();
+  await form.getByRole("button", { name: "選擇檔案" }).click();
   await (
     await chooser
   ).setFiles(
     typeof file === "string"
       ? file
-      : { ...file, buffer: Buffer.from(file.text) },
+      : { ...file, buffer: Buffer.from(file.text, "latin1") },
   );
 };
 
@@ -63,7 +98,7 @@ export const createListedWork = async (page: Page, title: string) => {
 export const createWorkWithScore = async (page: Page, title: string) => {
   const { list } = await createListedWork(page, title);
   await list.getByRole("button", { name: `「${title}」的樂譜` }).click();
-  const form = list.getByRole("form", { name: "上傳 PDF 樂譜檔" });
+  const form = list.getByRole("form", { name: "上傳樂譜檔" });
   await choose(page, form, "譜種", "五線譜");
   await attach(page, form, scorePdf);
   await form.getByRole("button", { name: "上傳" }).click();
@@ -86,25 +121,58 @@ export const openNewVersion = async (page: Page, title: string) => {
   return panel;
 };
 
-/** Changes the only version of the work that the link opens, through the API. Resolves to the path of the version. */
+type ApiVersion = Readonly<{
+  id: string;
+  catalogNumber: number;
+  revision: number;
+}>;
+
+/** The only version of a work, from the API. */
+export const onlyVersion = async (
+  page: Page,
+  workId: string,
+): Promise<ApiVersion> => {
+  const found = await page.request.get(
+    `/api/v1/music-works/${workId}/versions`,
+  );
+  const { items } = (await found.json()) as { items: readonly ApiVersion[] };
+  const [version] = items;
+  if (version === undefined) throw new Error(`no version of ${workId}`);
+  return version;
+};
+
+/** Uploads a score file through the API. */
+export const uploadScore = async (
+  page: Page,
+  versionId: string,
+  scoreType: string,
+  content: string,
+) => {
+  const uploaded = await page.request.put(
+    `/api/v1/versions/${versionId}/score-files/${scoreType}`,
+    { data: Buffer.from(content, "latin1") },
+  );
+  expect(uploaded.status()).toBe(200);
+};
+
+/** The ID of the work that the link opens. */
+export const workOf = async (link: Readonly<Pick<Locator, "getAttribute">>) =>
+  (await link.getAttribute("href"))?.split("/").at(-1) ?? "";
+
+/** Changes the only version of the work through the API. Resolves to the path of the version. */
 export const describeVersion = async (
   page: Page,
-  work: Readonly<Pick<Locator, "getAttribute">>,
+  workId: string,
   change: Readonly<Record<string, unknown>>,
 ): Promise<string> => {
-  const id = (await work.getAttribute("href"))?.split("/").at(-1) ?? "";
-  const versions = await page.request.get(`/api/v1/music-works/${id}/versions`);
-  const { items } = (await versions.json()) as {
-    items: readonly Readonly<{ id: string; revision: number }>[];
-  };
-  const [version] = items;
-  const changed = await page.request.patch(`/api/v1/versions/${version?.id}`, {
+  const version = await onlyVersion(page, workId);
+  const changed = await page.request.patch(`/api/v1/versions/${version.id}`, {
     headers: {
       "Content-Type": "application/merge-patch+json",
-      "If-Match": `"${version?.revision}"`,
+      "If-Match": `"${version.revision}"`,
     },
     data: change,
   });
   expect(changed.status()).toBe(200);
-  return `/versions/${version?.id}`;
+  return `/versions/${version.id}`;
 };

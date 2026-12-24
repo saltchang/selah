@@ -183,7 +183,7 @@ const screens: readonly Screen[] = [
         .getByRole("button", { name: "「Music work 0001」的樂譜" })
         .click();
       await expect(
-        first.getByRole("form", { name: "上傳 PDF 樂譜檔" }).first(),
+        first.getByRole("form", { name: "上傳樂譜檔" }).first(),
       ).toBeVisible();
     },
   },
@@ -202,8 +202,8 @@ const screens: readonly Screen[] = [
       await saved
         .getByRole("button", { name: `「${title}」已存的樂譜` })
         .click();
-      await saved.getByRole("button", { name: "閱讀五線譜" }).click();
-      await expect(saved.getByRole("img", { name: "第 1 頁" })).toBeVisible();
+      await saved.getByRole("link", { name: "打開樂譜：五線譜" }).click();
+      await expect(page.getByRole("img", { name: "第 1 頁" })).toBeVisible();
     },
   },
   {

@@ -1012,16 +1012,72 @@ msgid "library.sameTitle.title"
 msgstr "標題相同的作品"
 
 #. js-lingui-explicit-id
+msgid "library.score.download"
+msgstr "下載"
+
+#. js-lingui-explicit-id
+msgid "library.score.downloadFormat"
+msgstr "下載 {format}"
+
+#. js-lingui-explicit-id
+msgid "library.score.files"
+msgstr "樂譜檔"
+
+#. js-lingui-explicit-id
+msgid "library.score.fitPage"
+msgstr "符合頁面"
+
+#. js-lingui-explicit-id
+msgid "library.score.fitWidth"
+msgstr "符合寬度"
+
+#. js-lingui-explicit-id
+msgid "library.score.needsConnection"
+msgstr "下載需要連線"
+
+#. js-lingui-explicit-id
+msgid "library.score.next"
+msgstr "下一頁"
+
+#. js-lingui-explicit-id
+msgid "library.score.notDrawn"
+msgstr "selah 無法顯示這一頁。"
+
+#. js-lingui-explicit-id
+msgid "library.score.notShown"
+msgstr "閱讀器只顯示 PDF 檔。"
+
+#. js-lingui-explicit-id
+msgid "library.score.pageOf"
+msgstr "第 {page} 頁，共 {count} 頁"
+
+#. js-lingui-explicit-id
+msgid "library.score.pages"
+msgstr "頁面"
+
+#. js-lingui-explicit-id
+msgid "library.score.previous"
+msgstr "上一頁"
+
+#. js-lingui-explicit-id
+msgid "library.score.title"
+msgstr "樂譜"
+
+#. js-lingui-explicit-id
+msgid "library.score.zoom"
+msgstr "縮放"
+
+#. js-lingui-explicit-id
 msgid "library.scoreFiles.choose"
-msgstr "選擇 PDF 檔"
+msgstr "選擇檔案"
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.file"
-msgstr "PDF 檔"
+msgstr "PDF、MusicXML 或 MIDI 檔"
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.invalidFile"
-msgstr "請選擇不超過 50 MB 的 PDF 檔。"
+msgstr "請選擇不超過 50 MB 的 PDF、MusicXML 或 MIDI 檔。"
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.loading"
@@ -1034,10 +1090,6 @@ msgstr "還沒有樂譜檔。"
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.page"
 msgstr "第 {page} 頁"
-
-#. js-lingui-explicit-id
-msgid "library.scoreFiles.read"
-msgstr "閱讀{type}"
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.reading"
@@ -1057,7 +1109,7 @@ msgstr "上傳"
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.upload"
-msgstr "上傳 PDF 樂譜檔"
+msgstr "上傳樂譜檔"
 
 #. js-lingui-explicit-id
 msgid "library.scoreFiles.uploaded"
@@ -1238,10 +1290,6 @@ msgstr "未填寫"
 #. js-lingui-explicit-id
 msgid "library.version.notFound"
 msgstr "找不到這個版本。"
-
-#. js-lingui-explicit-id
-msgid "library.version.openScore"
-msgstr "打開樂譜"
 
 #. js-lingui-explicit-id
 msgid "library.version.openScoreOfType"

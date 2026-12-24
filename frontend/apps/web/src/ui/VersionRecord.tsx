@@ -1,39 +1,30 @@
 import { useLingui } from "@lingui/react";
-import { isReadable, type ScoreFile } from "@selah/core/domain/scoreFile";
+import { scoreTypesOf } from "@selah/core/domain/scoreFile";
 import type { VersionField, VersionOfWork } from "@selah/core/domain/version";
 import { Badge } from "@selah/ui/Badge";
-import { Button } from "@selah/ui/Button";
 import { Link } from "@selah/ui/Link";
 import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { creditsTitle } from "./creditLabels";
 import { LyricsSection } from "./Lyrics";
 import { useRecordLink } from "./recordLink";
 import { noText, Prose, RecordTitle, Section } from "./RecordParts";
-import { ScoreReader, scoreTypeNames, type ReadScoreFile } from "./ScoreFiles";
+import { ScoreLink, scoreMessages } from "./ScoreFiles";
 import {
   keyName,
   kindNames,
   languageName,
+  lyricsOnly,
   notFilledIn,
   versionLabels,
 } from "./versionLabels";
 
 const messages = {
-  lyricsOnly: /*i18n*/ {
-    id: "library.version.lyricsOnly",
-    message: "Lyrics only",
-  },
   scores: /*i18n*/ { id: "library.version.scores", message: "Scores" },
-  noScores: /*i18n*/ {
-    id: "library.scoreFiles.none",
-    message: "No score files yet.",
-  },
-  open: /*i18n*/ { id: "library.version.openScore", message: "Open score" },
-  openType: /*i18n*/ {
-    id: "library.version.openScoreOfType",
-    message: "Open score: {type}",
+  upload: /*i18n*/ {
+    id: "library.scoreFiles.upload",
+    message: "Upload a score file",
   },
 };
 
@@ -62,39 +53,41 @@ function Fact({
 }
 
 function Scores({
-  files,
-  read,
-}: Readonly<{ files: readonly ScoreFile[]; read: ReadScoreFile }>) {
+  version: { id, scoreFiles },
+  canUpload,
+}: Readonly<Pick<VersionOfWork, "version"> & { canUpload: boolean }>) {
   const { _ } = useLingui();
-  const [open, setOpen] = useState<ScoreFile | null>(null);
-  if (files.length === 0)
+  const link = useRecordLink();
+  if (scoreFiles.length === 0)
     return (
-      <StateView state="empty" variant="row" title={_(messages.noScores)} />
+      <div className="flex flex-col items-start gap-2">
+        <StateView state="empty" variant="row" title={_(scoreMessages.none)} />
+        {canUpload && (
+          <Link
+            variant="plain"
+            href={`/versions/${id}/score`}
+            routerOptions={link}
+          >
+            {_(messages.upload)}
+          </Link>
+        )}
+      </div>
     );
   return (
-    <div className="flex flex-col gap-4">
-      <ul className="flex flex-col divide-y divide-line border-y border-line">
-        {files.map((file) => {
-          const type = _(scoreTypeNames[file.scoreType]);
-          return (
-            <li key={file.id} className="flex items-center gap-3 py-3">
-              <span className="flex-1 text-fs-md">{type}</span>
-              <Badge>{file.format.toUpperCase()}</Badge>
-              {isReadable(file) ? (
-                <Button
-                  variant="secondary"
-                  aria-label={_({ ...messages.openType, values: { type } })}
-                  onPress={() => setOpen(file)}
-                >
-                  {_(messages.open)}
-                </Button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      {open && <ScoreReader key={open.id} file={open} read={read} />}
-    </div>
+    <ul className="flex flex-col divide-y divide-line border-y border-line">
+      {scoreTypesOf(scoreFiles).map((type) => (
+        <li key={type} className="flex items-center gap-3 py-3">
+          <div className="flex-1">
+            <ScoreLink versionId={id} type={type} />
+          </div>
+          {scoreFiles
+            .filter(({ scoreType }) => scoreType === type)
+            .map((file) => (
+              <Badge key={file.id}>{file.format.toUpperCase()}</Badge>
+            ))}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -123,7 +116,7 @@ function Lyrics({
           href={`/versions/${id}/lyrics`}
           routerOptions={link}
         >
-          {_(messages.lyricsOnly)}
+          {_(lyricsOnly)}
         </Link>
       </div>
       <div lang={language ?? undefined} className="wrap-anywhere">
@@ -140,13 +133,14 @@ function Lyrics({
 export function VersionRecord({
   found: { work, version },
   credits,
-  read,
+  canUpload,
   takesFocus,
 }: Readonly<{
   found: VersionOfWork;
   /** Null when only the copy on the device is at hand, which has no credits. */
   credits: Readonly<ReactElement> | null;
-  read: ReadScoreFile;
+  /** Whether the member can upload a score file now. */
+  canUpload: boolean;
   /** True after an edit, whose form had the focus. */
   takesFocus: boolean;
 }>) {
@@ -179,7 +173,7 @@ export function VersionRecord({
       )}
       <Lyrics version={version} />
       <Section title={_(messages.scores)}>
-        <Scores files={version.scoreFiles} read={read} />
+        <Scores version={version} canUpload={canUpload} />
       </Section>
       <Prose
         label={versionLabels.copyright}
