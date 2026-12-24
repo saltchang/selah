@@ -223,6 +223,22 @@ test("shows the first page and loads the next page", async () => {
   expect(screen.queryByRole("button", { name: "載入更多" })).toBeNull();
 });
 
+test("keeps loading the next page when the connection drops and comes back (#121)", async () => {
+  const next = Promise.withResolvers<Awaited<ReturnType<ListMusicWorks>>>();
+  await show(
+    (cursor) => (cursor === null ? listing(pages)(null) : next.promise),
+    {},
+    { path: "/search" },
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "載入更多" }));
+
+  fireEvent(window, new Event("offline"));
+  fireEvent(window, new Event("online"));
+  next.resolve(await listing(pages)("w2"));
+
+  expect(await screen.findByText(workText("Work 3 · 3 個版本"))).toBeDefined();
+});
+
 test("switches the page to English without reloading", async () => {
   await show(listing(pages));
   expect(screen.getByRole("heading", { level: 1, name: "首頁" })).toBeDefined();

@@ -40,7 +40,8 @@ const useReconnect = (
   // TanStack Query assumes a connection at the start, so without this a client that opened offline reads nothing again
   // when the connection comes back.
   useEffect(() => onlineManager.setOnline(navigator.onLine), []);
-  // TanStack Query would wait for a request sent offline, which still fails, instead of sending it again.
+  // TanStack Query would wait for a request sent offline, which still fails, instead of sending it again. A request for
+  // the next page goes on, because TanStack Query sends only the pages on view again.
   useEffect(
     () =>
       onlineManager.subscribe((isOnline) => {
@@ -49,7 +50,14 @@ const useReconnect = (
           fetchStatus: "fetching",
           predicate: ({
             observers,
-          }: Readonly<{ observers: readonly Observer[] }>) =>
+            state,
+          }: Readonly<{
+            observers: readonly Observer[];
+            state: Readonly<{
+              fetchMeta: Readonly<{ fetchMore?: unknown }> | null;
+            }>;
+          }>) =>
+            !state.fetchMeta?.fetchMore &&
             observers.some((observer) => observer.shouldFetchOnReconnect()),
         });
       }),
