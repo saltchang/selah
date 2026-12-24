@@ -1,5 +1,6 @@
 use domain::search::SearchFilters;
 use sqlx::Executor;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 use super::*;
 
@@ -244,6 +245,28 @@ async fn finds_the_versions_whose_lyrics_match_in_the_order_of_the_results(pool:
         excerpt: format!("…{}Paper Boats{}…", "a ".repeat(15), " b".repeat(15)),
     };
     assert_eq!(four, expected);
+}
+
+#[sqlx::test]
+async fn issue_119_a_repeated_search_for_lyrics_keeps_a_plan_for_its_text(
+    options: PgPoolOptions,
+    connect: PgConnectOptions,
+) {
+    let pool = options.max_connections(1).connect_with(connect).await.unwrap();
+    let repository = PgSearchRepository::new(pool.clone());
+    let text = SearchText::parse("grace").unwrap();
+    // PostgreSQL can choose one plan for every text from the sixth run of a statement on.
+    for _ in 0..6 {
+        repository.lyrics(&text, 3).await.unwrap();
+    }
+    let plans: (i64, i64) = sqlx::query_as(
+        "SELECT generic_plans, custom_plans FROM pg_prepared_statements WHERE strpos(statement, $1) > 0",
+    )
+    .bind("FROM search_document")
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(plans, (0, 6));
 }
 
 #[sqlx::test]

@@ -123,10 +123,10 @@ fn works_are_absent_from_the_results_of_people_and_themes() {
 }
 
 #[test]
-fn a_search_for_a_text_alone_has_no_type_and_no_filters() {
+fn a_search_for_works_has_their_type_and_no_filters() {
     let text = SearchText::parse("grace").unwrap();
     assert_eq!(
-        SearchQuery::new(Some(text.clone()), None, SearchFilters::default()),
-        Ok(SearchQuery::for_text(text))
+        SearchQuery::new(Some(text.clone()), Some(ResultType::Work), SearchFilters::default()),
+        Ok(SearchQuery::for_works(text))
     );
 }

@@ -102,7 +102,7 @@ pub struct Suggestions {
 ///
 /// Returns the repository's error.
 pub async fn suggest(repository: &dyn SearchRepository, text: &SearchText) -> Result<Suggestions, AppError> {
-    let query = SearchQuery::for_text(text.clone());
+    let query = SearchQuery::for_works(text.clone());
     let hits = repository.search(&query, None, SUGGESTION_COUNT).await?;
     Ok(Suggestions {
         works: hits

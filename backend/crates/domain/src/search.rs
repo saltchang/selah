@@ -113,12 +113,12 @@ impl SearchQuery {
         Ok(Self { text, only, filters })
     }
 
-    /// The search for a text alone.
+    /// The search for the music works that match a text by anything but the lyrics.
     #[must_use]
-    pub fn for_text(text: SearchText) -> Self {
+    pub fn for_works(text: SearchText) -> Self {
         Self {
             text: Some(text),
-            only: None,
+            only: Some(ResultType::Work),
             filters: SearchFilters::default(),
         }
     }

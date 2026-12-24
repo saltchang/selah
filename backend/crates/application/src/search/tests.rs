@@ -146,8 +146,13 @@ fn a_failing_repository_fails_the_search() {
 struct Ranked(std::ops::Range<u8>);
 
 impl SearchRepository for Ranked {
-    fn search<'a>(&'a self, _: &'a SearchQuery, _: Option<SearchKey>, count: usize) -> PortFuture<'a, Vec<SearchHit>> {
-        assert_eq!(count, SUGGESTION_COUNT);
+    fn search<'a>(
+        &'a self,
+        query: &'a SearchQuery,
+        _: Option<SearchKey>,
+        count: usize,
+    ) -> PortFuture<'a, Vec<SearchHit>> {
+        assert_eq!((query.only(), count), (Some(ResultType::Work), SUGGESTION_COUNT));
         let version = |catalog_number| VersionHit {
             id: VersionId::new(Uuid::from_u128(u128::from(catalog_number))),
             catalog_number,

@@ -189,6 +189,13 @@ impl PgSearchRepository {
     }
 
     async fn matching_lyrics(&self, text: &SearchText, count: usize) -> Result<Vec<LyricsHit>, AppError> {
+        let mut transaction = port(self.pool.begin().await)?;
+        // The one plan that PostgreSQL would keep for every text reads all lyrics when few match.
+        port(
+            sqlx::query("SET LOCAL plan_cache_mode = force_custom_plan")
+                .execute(&mut *transaction)
+                .await,
+        )?;
         let rows = sqlx::query!(
             r#"
             WITH hit AS (
@@ -214,9 +221,11 @@ impl PgSearchRepository {
             limit(count)?,
             EXCERPT_MARGIN_CHARS,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&mut *transaction)
         .await;
-        let lyrics = port(rows)?.into_iter().map(|row| LyricsHit {
+        let rows = port(rows)?;
+        port(transaction.commit().await)?;
+        let lyrics = rows.into_iter().map(|row| LyricsHit {
             version: VersionId::new(row.version_id),
             title: row.title,
             catalog_number: row.catalog_number.unsigned_abs(),
