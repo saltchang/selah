@@ -60,6 +60,21 @@ test("lists the versions of the server when the device cannot keep a copy", asyn
   });
 });
 
+test("lists the versions of the server while the device does not answer", async () => {
+  const list = listRecentVersions(
+    { list: () => Promise.resolve({ ok: true, value: sent }) },
+    {
+      keepRecentVersions: () => new Promise(() => {}),
+      recentVersions: () => new Promise(() => {}),
+    },
+  );
+
+  expect(await list()).toEqual({
+    ok: true,
+    value: { versions: sent, isCopy: false },
+  });
+});
+
 test("lists the copy on the device while the server cannot be reached", async () => {
   const { kept, list } = setUp(failed("unavailable"));
 
