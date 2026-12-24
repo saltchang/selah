@@ -1,5 +1,6 @@
 use domain::search::SearchFilters;
 use sqlx::Executor;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 use super::*;
 
@@ -224,6 +225,74 @@ async fn lyrics_match_after_titles_and_numbers_with_an_excerpt(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn finds_the_versions_whose_lyrics_match_in_the_order_of_the_results(pool: PgPool) {
+    insert(&pool, "Paper Boats", None, &[1]).await;
+    insert(&pool, "Two", None, &[5, 4, 3]).await;
+    insert(&pool, "Three", None, &[2]).await;
+    sing(&pool, 1, &["No match"]).await;
+    let long = format!("{}Paper\nBoats{}", "a ".repeat(40), " b".repeat(40));
+    for number in [2, 4, 5] {
+        sing(&pool, number, &[&long]).await;
+    }
+    let repository = PgSearchRepository::new(pool.clone());
+    let text = SearchText::parse("paper  boats").unwrap();
+    let lyrics = repository.lyrics(&text, 10).await.unwrap();
+    let numbers = |hits: &[LyricsHit]| hits.iter().map(|hit| hit.catalog_number).collect::<Vec<_>>();
+    let results = hits(&pool, "paper  boats").await;
+    let of_lyrics = results.iter().filter(|hit| hit.key.rank == 6);
+    let in_results: Vec<u32> = of_lyrics
+        .flat_map(|hit| hit.versions.iter().map(|version| version.catalog_number))
+        .collect();
+    assert_eq!(numbers(&lyrics), in_results);
+    assert_eq!(numbers(&lyrics).len(), 3);
+    assert_eq!(numbers(&repository.lyrics(&text, 2).await.unwrap()), in_results[..2]);
+
+    let four = lyrics.into_iter().find(|hit| hit.catalog_number == 4).unwrap();
+    let version = results.iter().flat_map(|hit| &hit.versions);
+    let expected = LyricsHit {
+        version: version.clone().find(|version| version.catalog_number == 4).unwrap().id,
+        title: "Two".to_owned(),
+        catalog_number: 4,
+        language: Some("en".to_owned()),
+        excerpt: format!("…{}Paper Boats{}…", "a ".repeat(15), " b".repeat(15)),
+    };
+    assert_eq!(four, expected);
+}
+
+#[sqlx::test]
+async fn issue_119_a_repeated_search_for_lyrics_keeps_a_plan_for_its_text(
+    options: PgPoolOptions,
+    connect: PgConnectOptions,
+) {
+    let pool = options.max_connections(1).connect_with(connect).await.unwrap();
+    let repository = PgSearchRepository::new(pool.clone());
+    let text = SearchText::parse("grace").unwrap();
+    // PostgreSQL can choose one plan for every text from the sixth run of a statement on.
+    for _ in 0..6 {
+        repository.lyrics(&text, 3).await.unwrap();
+    }
+    let plans: (i64, i64) = sqlx::query_as(
+        "SELECT generic_plans, custom_plans FROM pg_prepared_statements WHERE strpos(statement, $1) > 0",
+    )
+    .bind("FROM search_document")
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(plans, (0, 6));
+}
+
+#[test]
+fn issue_119_only_a_text_that_is_one_token_skips_the_comparison_with_the_content() {
+    let one_token = |text| is_one_token(&SearchText::parse(text).unwrap());
+    for text in ["music", "MUSIC", "12", "唱", "詩歌", "㐀鿿", "豈\u{faff}"] {
+        assert!(one_token(text), "{text}");
+    }
+    for text in ["奇異恩", "詩a", "amazing grace", "a-b", "é", "%", "、", "ㄕ"] {
+        assert!(!one_token(text), "{text}");
+    }
+}
+
+#[sqlx::test]
 async fn a_phrase_of_lyrics_matches_with_the_spaces_that_the_page_shows(pool: PgPool) {
     insert(&pool, "Lyrics", None, &[1]).await;
     for (lyrics, whole) in [
@@ -354,6 +423,8 @@ async fn a_closed_pool_is_unavailable(pool: PgPool) {
     let error = repository.filter_options().await.unwrap_err();
     assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
     let error = repository.people(&text, 1).await.unwrap_err();
+    assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
+    let error = repository.lyrics(&text, 1).await.unwrap_err();
     assert!(matches!(error, AppError::Unavailable(_)), "{error:?}");
 }
 

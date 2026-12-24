@@ -4073,6 +4073,62 @@
         }
       }
     },
+    "/api/v1/search/suggestions": {
+      "get": {
+        "operationId": "suggest",
+        "tags": [
+          "search"
+        ],
+        "summary": "Suggest matches while a member types",
+        "description": "Returns the first matches of each kind for the text in a search box. `q` matches as it does in `search`, and each kind is in the order of the search results. It suggests a music work only when its title, its subtitle or a catalog number matches.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "The text to search for. The server ignores the spaces around it.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The suggestions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "408": {
+            "$ref": "#/components/responses/Timeout"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/search/filters": {
       "get": {
         "operationId": "getSearchFilters",
@@ -5974,6 +6030,113 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "MusicWorkSuggestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "subtitle",
+          "catalog_number"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "subtitle": {
+            "$ref": "#/components/schemas/Subtitle"
+          },
+          "catalog_number": {
+            "description": "The catalog number of the music work that matches, or `null` when the title or the subtitle matches.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogNumber"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LyricsSuggestion": {
+        "description": "A version whose lyrics match.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version_id",
+          "title",
+          "catalog_number",
+          "language",
+          "lyrics_excerpt"
+        ],
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "description": "The title of the version's music work.",
+            "$ref": "#/components/schemas/Title"
+          },
+          "catalog_number": {
+            "$ref": "#/components/schemas/CatalogNumber"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "lyrics_excerpt": {
+            "description": "The lyrics around the first match on one line, with `…` where the excerpt cuts them.",
+            "type": "string"
+          }
+        }
+      },
+      "SuggestionList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "music_works",
+          "people",
+          "themes",
+          "lyrics"
+        ],
+        "properties": {
+          "music_works": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/MusicWorkSuggestion"
+            }
+          },
+          "people": {
+            "description": "The people whose name matches.",
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/PersonItem"
+            }
+          },
+          "themes": {
+            "description": "The themes whose name matches and that a music work has.",
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/Theme"
+            }
+          },
+          "lyrics": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/LyricsSuggestion"
+            }
           }
         }
       },

@@ -25,6 +25,7 @@ import { Popover } from "@selah/ui/Popover";
 import { Sheet, SheetTrigger } from "@selah/ui/Sheet";
 import { Slider } from "@selah/ui/Slider";
 import { StateView } from "@selah/ui/StateView";
+import { useMediaQuery } from "@selah/ui/useMediaQuery";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { isKind, reasonOf, type Message } from "./errors";
@@ -32,7 +33,6 @@ import { focusHeading } from "./focusHeading";
 import { linkLabels } from "./linkLabels";
 import { searchFiltersQuery, type LoadSearchFilters } from "./queries";
 import { scoreTypeNames } from "./ScoreFiles";
-import { useMediaQuery } from "./useMediaQuery";
 import { keyName, languageName, versionLabels } from "./versionLabels";
 
 const messages = {

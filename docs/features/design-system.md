@@ -15,7 +15,7 @@
 - `ds.layout`：「版面」的元件 AppShell、PageBar 與 DetailLayout 組成每個畫面的外框。AppShell 在離線時顯示狀態列。DetailLayout 以 side panel 或全頁顯示一筆資料；成員修改欄位後按取消或關閉 side panel 時，它先請成員確認才放棄修改。
 - `ds.manage`：「管理與回饋」的元件（ManageLayout、DataTable、CommentThread、ActivityList、StatCard 與 LibraryPicker）只用鍵盤就能操作。DataTable 在 639 px 以下以列表顯示，ManageLayout 在 1,200 px 以下把導覽收進選單，LibraryPicker 在 768 px 以下以 Sheet 顯示。
 - `ds.prototype`：元件的尺寸、字級、字重、顏色、圓角與間距和原型相同。註解寫著 issue #159 的 story 讀取瀏覽器算出的數值，並和原型的數值比對。
-- `ds.hero-search`：ComboBox 的 `hero` variant 在成員輸入文字時顯示與搜尋框同寬的建議，按 Enter 選取第一個建議，並以清除按鈕清空文字。
+- `ds.search-box`：SearchBox 在成員輸入文字時依類別顯示建議。1,200 px 以上時建議在搜尋欄下方，較窄時搜尋欄與建議佔滿畫面。`⌘K` 與 `Ctrl+K` 把 focus 移到搜尋欄。
 - `ds.comment-shortcut`：成員在 CommentThread 的欄位按 Command 或 Control 加 Enter 送出留言。
 - `ds.gridlist`：GridList 只把看得見的列放進 DOM，5,000 列時 DOM 中的列不超過 100 個。
 - `ds.image`：`main` 的每個 commit 有一個只含 Storybook 靜態檔的 image `ghcr.io/saltchang/selah-storybook`，它在 port `8080` 提供與 `pnpm build` 相同的 Storybook。
@@ -55,6 +55,7 @@ Scenario：
 - **動作與表單**：在 `frontend/apps/storybook` 執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm stories:all`。下列 story 的 play 測試都通過：
   - 每個互動元件的 `Keyboard` story 只用鍵盤操作元件，並斷言 focus 外框看得見、觸控目標至少 44 × 44 CSS pixel。
   - Form 的 `SubmitWithErrors` 送出有錯誤的表單，每個欄位顯示自己的錯誤訊息，focus 移到第一個有錯誤的欄位，該欄位的說明包含錯誤訊息。
+  - SearchBox 的 `Keyboard` 與 `NarrowKeyboard` 以方向鍵、Enter 與 Esc 操作建議。`Composing` 在組字時不要求建議。`Announcement` 讓螢幕報讀讀出建議的數量。
   - TextField 與 ComboBox 的 `EnterWhileComposing` 在組字時按 Enter，表單沒有送出，ComboBox 沒有選取項目。
   - DropZone 的 `Drop` 與 `Keyboard` 各以拖放與鍵盤選一個檔案，列表顯示該檔案，按移除後列表清空。
   - 每個表單欄位的 `Invalid` story 顯示錯誤訊息，螢幕報讀把錯誤訊息當作欄位的說明讀出。

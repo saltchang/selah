@@ -24,6 +24,7 @@ function NewWorkPage({
         ...library,
         role: () => ok("administrator" as const),
         search: found,
+        suggest: fails,
         ...actions,
       },
       membership,

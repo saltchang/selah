@@ -57,6 +57,17 @@ fn rejects_a_url_of_another_database() {
 }
 
 #[sqlx::test(migrations = false)]
+async fn issue_119_a_query_of_the_server_starts_no_parallel_workers(_: PgPoolOptions, connect: PgConnectOptions) {
+    let url = sqlx::ConnectOptions::to_url_lossy(&connect);
+    let pool = lazy_pool(url.as_str(), 1).unwrap();
+    let workers: String = sqlx::query_scalar("SHOW max_parallel_workers_per_gather")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(workers, "0");
+}
+
+#[sqlx::test(migrations = false)]
 async fn lists_every_migration_before_the_first_run(pool: PgPool) {
     assert_eq!(
         pending_migrations(&pool).await.unwrap(),

@@ -42,6 +42,7 @@ const library: LibraryActions = {
   list: () => ok({ items: [], nextCursor: null }),
   get: () => ok(hymn),
   search: () => found([]),
+  suggest: failing("unexpected"),
   searchFilters: failing("unexpected"),
   create: () => ok(hymn),
   update: failing("unexpected"),
