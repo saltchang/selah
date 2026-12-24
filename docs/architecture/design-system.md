@@ -83,6 +83,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | SearchBox | 搜尋曲庫的大型輸入框，輸入時依類別列出建議。成員可以選一個建議，或送出搜尋字串。1,200 px 以上在輸入框下方顯示建議，較窄時輸入框與建議佔滿畫面 | `selah-search-pill*`、`selah-pill-wrap`、`selah-pill-kbd`、`selah-search-dropdown*`、`selah-suggest-list`、`selah-suggest-row*`、`selah-search-overlay`、`selah-search-overlay__body` | 組合（SearchField、Option、Button） | #119 |
 | ComboBox | 輸入時列出建議並選取一項 | 原型沒有 | starter | #103 |
 | Select | 從固定的選項選一項 | `selah-vd__edit-select`、`selah-ans__select`、`selah-am__role-select` | starter | #103 |
+| DeferredSelect | 關閉的 Select。成員開啟它時，client 才載入 Select 與選項的程式碼。用在每個畫面都有、但成員很少開啟的選單，如頁尾的語言 | 原型沒有 | 組合（Select） | #121 |
 | RadioGroup | 從少數選項選一項。Variant：`list`、`segmented` | `selah-ans__seg*`、`selah-vd__report-kind*`、`selah-svc__settings-grp`、`selah-pls__tab*` 以外的分段按鈕 | starter | #103 |
 | CheckboxGroup | 從一組選項選多項 | `selah-fbar__opt*`、`selah-am-invite` 的服事角色 | starter（Checkbox 與 CheckboxGroup） | #103 |
 | NumberField | 輸入一個數字，如編號與 BPM | `selah-ans__input` 的數字欄位、`selah-vd__edit-input` 的 BPM 欄位 | starter | #103 |
