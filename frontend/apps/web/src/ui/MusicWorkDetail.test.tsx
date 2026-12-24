@@ -725,6 +725,23 @@ test("reads the work and the role when a client that opened offline is online ag
   expect((await button("編輯")).hasAttribute("disabled")).toBe(false);
 });
 
+test("reads the work again when a request sent offline fails after the device is online again (#121)", async () => {
+  const network = goOffline();
+  const sentOffline =
+    Promise.withResolvers<Awaited<ReturnType<ReturnType<typeof failing>>>>();
+  const answers = [() => sentOffline.promise];
+  await show({
+    get: () => (answers.shift() ?? (() => ok(hymn)))(),
+  });
+  await screen.findByText("正在載入作品…");
+
+  network.mockReturnValue(true);
+  fireEvent(window, new Event("online"));
+  sentOffline.resolve(await failing("unavailable")());
+
+  expect(await screen.findByText("What it says.")).toBeDefined();
+});
+
 test("says that selah cannot be reached when the device has no copy of the work", async () => {
   await show({ get: failing("unavailable") });
 
