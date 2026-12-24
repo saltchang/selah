@@ -17,7 +17,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://localhost:18080/` 並登入，按一件作品的標題，再按一個編號，再按「打開樂譜：<譜種>」。或開啟 `http://localhost:18080/versions/<id>/score?type=<譜種>`，譜種是 `staff`、`numbered`、`chord` 或 `lead`。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，按「所有作品」，再按一件作品的標題，再按一個編號，再按「打開樂譜：<譜種>」。或開啟 `http://localhost:18080/versions/<id>/score?type=<譜種>`，譜種是 `staff`、`numbered`、`chord` 或 `lead`。
 
 ## Driving it with verify-selah
 

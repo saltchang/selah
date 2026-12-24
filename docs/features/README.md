@@ -17,6 +17,7 @@
 - [mfa.md](mfa.md)：管理者與編輯者設定 MFA 的畫面、只有 passkey 的管理者與編輯者、最後一種 MFA、管理者重設成員的 MFA，以及以 `auth.require_mfa` 關閉要求的部署。
 - [reauthentication.md](reauthentication.md)：登入超過 15 分鐘後，做敏感操作前以 passkey、密碼與 TOTP 碼重新驗證，包括 Tauri App、次數上限與直接呼叫 API。
 - [membership.md](membership.md)：後台的成員頁、以 email 邀請、接受邀請、撤銷與重新寄出、信沒有寄出時的連結、權限角色與活動紀錄。
+- [home.md](home.md)：首頁的經文、搜尋的欄位、最近開過的版本、離線的列表，以及 `GET /api/v1/recent-versions` 與 `PUT /api/v1/recent-versions/{id}`。
 - [music-works.md](music-works.md)：作品列表頁、cursor 分頁、介面語系，以及 `GET /api/v1/music-works`。
 - [people.md](people.md)：作品與版本的署名、加入既有或新的人物、移除署名、人物頁、修改人物的名稱、權限角色與活動紀錄。
 - [search.md](search.md)：以標題、副標題、編號、人物的名稱、主題、書卷或歌詞搜尋作品與版本、以調、BPM、拍號、語言、主題與譜種篩選、搜尋人物、結果的分頁、網址中的搜尋字串與篩選條件、輸入時的建議、斷網時的停用，以及 `GET /api/v1/search` 與 `GET /api/v1/search/suggestions`。
@@ -28,7 +29,7 @@
 - [create-and-delete.md](create-and-delete.md)：新增作品的畫面、標題相同的作品、新增版本、版本的編號、刪除作品與版本、權限角色、活動紀錄，以及重複使用的 `Idempotency-Key`。
 - [score-page.md](score-page.md)：樂譜頁的譜種、翻頁、縮放、平移、下載、上傳的表單、離線的畫面，以及權限角色看得到的操作。
 - [score-files.md](score-files.md)：上傳 PDF、MusicXML 與 MIDI 的樂譜檔、樂譜格式的判斷、慢速上傳的逾時、下載與 `Range`、取代與清理，以及 `selah check-storage`。
-- [tauri-app.md](tauri-app.md)：Linux 桌面與 Android 的 Tauri App 以系統瀏覽器登入（包括 App 的程序結束後）、看作品列表、開啟成員頁與接受邀請頁、登出、bearer token，以及 server 或 App 需要更新的訊息，包括實機檢查表。
+- [tauri-app.md](tauri-app.md)：Linux 桌面與 Android 的 Tauri App 以系統瀏覽器登入（包括 App 的程序結束後）、看首頁與作品列表、開啟成員頁與接受邀請頁、登出、bearer token，以及 server 或 App 需要更新的訊息，包括實機檢查表。
 - [offline.md](offline.md)：把作品與 PDF 樂譜檔存到裝置、斷網時開啟、儲存失敗的訊息、登出與撤銷時刪除離線儲存，包括 Android 的實機檢查表。
 - [releases.md](releases.md)：發行版的 image tag、平台、簽章與 attestation 的驗證、附上的 Compose 檔、release notes 的升級限制，以及 beta 與 stable 兩個 channel。它的 scenario 需要一個公開的發行版，不用 verify-selah 的 Launch。
 - [reference-deployment.md](reference-deployment.md)：以 `deploy/` 的 Docker Compose 檔啟動 selah 與 Caddy、migration 失敗時不啟動 selah，以及升級、備份與還原。它的 scenario 需要 Docker，不用 verify-selah 的 Launch。

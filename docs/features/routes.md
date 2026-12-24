@@ -30,9 +30,9 @@ Preconditions:
 Scenario：
 
 - **Route 的 E2E**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member routes.spec.ts`。每個測試通過：
-  - 開啟 `/no-such-page` 時，畫面的 h1 是 `找不到頁面`。按「回首頁」後，網址是 `/`，h1 `作品` 有 focus，`document.getAnimations()` 是空的。
-  - 在 `/` 捲動 600 px，開啟 `/no-such-page`，再按上一頁。畫面是作品列表，`scrollY` 是 600。
-  - 開啟 `/?page=-1&sort=%ZZ` 時，作品列表顯示第一頁的 50 件作品。
+  - 開啟 `/no-such-page` 時，畫面的 h1 是 `找不到頁面`。按「回首頁」後，網址是 `/`，h1 `首頁` 有 focus，`document.getAnimations()` 是空的。
+  - 在 `/search` 捲動 600 px，開啟 `/no-such-page`，再按上一頁。畫面是作品列表，`scrollY` 是 600。
+  - 開啟 `/search?page=-1&sort=%ZZ` 時，作品列表顯示第一頁的 50 件作品。
 - **登入後回到原來的網址**：以沒有登入工作階段的瀏覽器開啟 `http://localhost:18080/app-sign-in#code_challenge=c&state=s`。畫面是登入頁，網址不變。以測試成員登入後，畫面是「允許 App 登入」，網址仍是 `/app-sign-in`。
 - **第三方登入失敗**：以沒有登入工作階段的瀏覽器開啟 `http://localhost:18080/sign-in-failed`。畫面是登入頁與 Google 登入失敗的訊息，網址是 `/`。
 - **沒有 token 的邀請網址**：以沒有登入工作階段的瀏覽器開啟 `http://localhost:18080/invitation`。畫面是登入頁，網址是 `/`。
@@ -43,5 +43,5 @@ Scenario：
 
 - 同一個 server 上重跑全部的 E2E 時，`sign-in-link.spec.ts` 的 rate limit 測試回 `429`。它與 route 無關；重新 Launch 後再跑。
 - 捲動的 scenario 需要作品列表比視窗高。資料庫沒有載入 `deploy/seed.sql` 時，頁面無法捲動到 600 px，scenario 失敗。
-- `routes.search-defaults` 在 `/` 驗證不認得的參數。`/search` 沒有 `q` 時的預設值由 `frontend/apps/web/src/ui/Search.test.tsx` 檢查：畫面只顯示[搜尋](search.md)的欄位與篩選列。
+- `routes.search-defaults` 在 `/search` 驗證不認得的參數。`/search` 沒有 `q` 時的預設值由 `frontend/apps/web/src/ui/Search.test.tsx` 檢查：畫面顯示[搜尋](search.md)的欄位、篩選列與作品列表。
 - `routes.reduced-motion` 在任何設定下都成立，因為 client 還沒有轉場動畫。加入 view transition 後，這個 scenario 才區分減少動態效果的設定。

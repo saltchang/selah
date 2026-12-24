@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `version-detail.panel`：在 side panel 中按作品詳情的一個編號後，side panel 顯示版本詳情，網址變成 `/versions/<id>`。瀏覽器的「上一頁」與麵包屑中作品的標題都回到作品詳情。關閉 side panel 後，client 回到作品列表，列表保持原樣，focus 回到開啟 side panel 的作品連結。
+- `version-detail.panel`：在 side panel 中按作品詳情的一個編號後，side panel 顯示版本詳情，網址變成 `/versions/<id>`。瀏覽器的「上一頁」與麵包屑中作品的標題都回到作品詳情。關閉 side panel 後，client 回到開啟 side panel 的畫面，畫面保持原樣，focus 回到成員按下的連結。
 - `version-detail.page`：在新的分頁開啟 `/versions/<id>` 時，client 以全頁顯示同一個版本。「返回」開啟它的作品。
 - `version-detail.record`：調以音樂符號顯示，例如 API 的 `Eb` 顯示為 `E♭`。沒有值的欄位寫出「未填寫」。版權聲明的換行保留。
 - `version-detail.scores`：版本詳情列出每種有樂譜檔的譜種與它的樂譜格式。「打開樂譜：<譜種>」連結開啟[樂譜頁](score-page.md)。沒有樂譜檔時，管理者與編輯者看得到開啟樂譜頁的「上傳樂譜檔」連結。
@@ -20,7 +20,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://localhost:18080/` 並登入，按一件作品的標題，再按一個編號。或開啟 `http://localhost:18080/versions/<id>`。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，按「所有作品」，再按一件作品的標題，再按一個編號。或開啟 `http://localhost:18080/versions/<id>`。
 
 ## Driving it with verify-selah
 

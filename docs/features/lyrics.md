@@ -18,7 +18,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://localhost:18080/` 並登入，按一件作品的標題，再按一個編號。歌詞在樂譜檔的上方。按「只看歌詞」開啟純歌詞檢視，或直接開啟 `http://localhost:18080/versions/<id>/lyrics`。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，按「所有作品」，再按一件作品的標題，再按一個編號。歌詞在樂譜檔的上方。按「只看歌詞」開啟純歌詞檢視，或直接開啟 `http://localhost:18080/versions/<id>/lyrics`。
 
 ## Driving it with verify-selah
 

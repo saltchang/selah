@@ -8,6 +8,7 @@ import {
   lighthouseSummary,
   run,
   scriptUrls,
+  type Report,
 } from "./first-page";
 
 const report = {
@@ -31,6 +32,10 @@ const report = {
           {
             url: "http://127.0.0.1:8080/assets/index-c3.css",
             resourceType: "Stylesheet",
+          },
+          {
+            url: "http://127.0.0.1:8080/api/v1/recent-versions",
+            resourceType: "Fetch",
           },
         ],
       },
@@ -75,11 +80,14 @@ test("fails when the compressed scripts total more than 200 KB", () => {
 
 const created: string[] = [];
 
-const reportsWith = (isRepresentativeRun: boolean): string => {
+const reportsWith = (
+  isRepresentativeRun: boolean,
+  opened: Report = report,
+): string => {
   const reports = mkdtempSync(join(tmpdir(), "first-page-"));
   created.push(reports);
   const jsonPath = join(reports, "report.json");
-  writeFileSync(jsonPath, JSON.stringify(report));
+  writeFileSync(jsonPath, JSON.stringify(opened));
   writeFileSync(
     join(reports, "manifest.json"),
     JSON.stringify([
@@ -135,4 +143,27 @@ test("stops when a script of the first page cannot be downloaded", async () => {
   serveScripts(404, 0);
 
   await expect(run(reportsWith(true), undefined)).rejects.toThrow("HTTP 404");
+});
+
+test("stops when Lighthouse measured the sign-in page instead of the home page", async () => {
+  serveScripts(200, 1_000);
+  const { items } = report.audits["network-requests"].details;
+  const signInPage = {
+    ...report,
+    audits: {
+      ...report.audits,
+      "network-requests": {
+        details: {
+          items: items.filter(
+            ({ url }: Readonly<{ url: string }>) =>
+              !url.endsWith("/recent-versions"),
+          ),
+        },
+      },
+    },
+  };
+
+  await expect(run(reportsWith(true, signInPage), undefined)).rejects.toThrow(
+    "did not open the home page",
+  );
 });

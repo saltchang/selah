@@ -1,13 +1,13 @@
 # Tauri App
 
-成員在 Linux 桌面、Android 手機或 Android 平板的 selah App 輸入教會的 server 網址，在系統瀏覽器登入，再回到 App 看作品列表、[作品詳情](music-work-detail.md)與[版本詳情](version-detail.md)。App 以 bearer token 呼叫 API，token 存在作業系統的安全儲存。成員能在 App 登出。Server 的發行版太舊時，App 請成員聯絡維運者升級；server 的主版本比 App 支援的新時，App 請成員更新 App。
+成員在 Linux 桌面、Android 手機或 Android 平板的 selah App 輸入教會的 server 網址，在系統瀏覽器登入，再回到 App 看[首頁](home.md)、作品列表、[作品詳情](music-work-detail.md)與[版本詳情](version-detail.md)。App 以 bearer token 呼叫 API，token 存在作業系統的安全儲存。成員能在 App 登出。Server 的發行版太舊時，App 請成員聯絡維運者升級；server 的主版本比 App 支援的新時，App 請成員更新 App。
 
 ## Sub-features
 
 - `tauri-app.server`：App 第一次啟動時顯示「連線到教會的 selah」表單，只接受 `https` 網址，以及這台裝置上的 server（`localhost`、`127.0.0.1` 或 `::1`）的 `http` 網址，並記住網址的 origin。
 - `tauri-app.sign-in`：成員按下「在瀏覽器登入」後，系統瀏覽器開啟 `<server>/app-sign-in#code_challenge=<challenge>&state=<state>`。沒有登入的成員先看到登入方式，登入工作階段已結束的成員也一樣。已經登入的成員直接看到「允許 App 登入」。成員登入並按下「允許 App 登入」後，瀏覽器以 `selah://app-sign-in?code=<code>&state=<state>` 開回 App，App 以 code 與 PKCE verifier 呼叫 `POST /api/v1/app-sessions` 換得 token。以 Google 或登入連結登入時，見 [`google.app`](google-sign-in.md) 與 [`sign-in-link.app`](sign-in-link.md)。
-- `tauri-app.process-ended`：App 把等待 deep link 的登入存在安全儲存。成員使用瀏覽器時，Android 可能銷毀 App 的 Activity，或結束 App 的程序。之後 deep link 重建 Activity 或啟動新的程序，App 完成登入並顯示作品列表。一次登入只回應一個 deep link；登入開始 15 分鐘後，App 不再接受它的 deep link。
-- `tauri-app.music-works`：登入後 App 以設計系統的元件、design token 與自架字型顯示作品列表，外觀與 web client 的列表相同。App 以 bearer token 讀樂譜檔，所以樂譜閱讀器與[存到裝置](offline.md)都能使用。App 讀得到 server 接受的最大樂譜檔，50 MiB。
+- `tauri-app.process-ended`：App 把等待 deep link 的登入存在安全儲存。成員使用瀏覽器時，Android 可能銷毀 App 的 Activity，或結束 App 的程序。之後 deep link 重建 Activity 或啟動新的程序，App 完成登入並顯示首頁。一次登入只回應一個 deep link；登入開始 15 分鐘後，App 不再接受它的 deep link。
+- `tauri-app.music-works`：App 以設計系統的元件、design token 與自架字型顯示作品列表，外觀與 web client 的列表相同。App 以 bearer token 讀樂譜檔，所以樂譜閱讀器與[存到裝置](offline.md)都能使用。App 讀得到 server 接受的最大樂譜檔，50 MiB。
 - `tauri-app.search`：成員在 App [搜尋](search.md)作品與版本，並在輸入時看到建議，畫面與 web client 相同。
 - `tauri-app.new-work`：管理者與編輯者在 App [新增作品](create-and-delete.md)，畫面與 web client 相同。
 - `tauri-app.people`：成員在 App 開啟[人物頁與署名編輯](people.md)，畫面與 web client 相同。
@@ -59,8 +59,8 @@ Scenario：
   2. 輸入 server 網址，按下「連線」。畫面顯示「登入」與「在瀏覽器登入」。
   3. 按下「在瀏覽器登入」。系統瀏覽器開啟登入頁。
   4. 在瀏覽器登入，按下一次「允許 App 登入」，再按下「開啟 selah App」。系統回到 selah App。
-  5. App 顯示作品列表。關閉 App 再開啟，App 不必再登入就顯示作品列表。
-  6. 在 Android 的「開發人員選項」開啟「不保留活動」，讓 Android 在 App 離開畫面時銷毀 App 的 Activity。按下「登出」，再按下「在瀏覽器登入」。在瀏覽器以 Google 或登入連結登入，按下「允許 App 登入」與「開啟 selah App」。App 顯示作品列表。完成後關閉「不保留活動」。
+  5. App 顯示首頁。關閉 App 再開啟，App 不必再登入就顯示首頁。
+  6. 在 Android 的「開發人員選項」開啟「不保留活動」，讓 Android 在 App 離開畫面時銷毀 App 的 Activity。按下「登出」，再按下「在瀏覽器登入」。在瀏覽器以 Google 或登入連結登入，按下「允許 App 登入」與「開啟 selah App」。App 顯示首頁。完成後關閉「不保留活動」。
   7. 開啟一件作品中大於 10 MB 的 PDF 樂譜檔。樂譜閱讀器顯示第一頁。
   8. 按下「登出」。App 顯示登入畫面。關閉 App 再開啟，App 仍顯示登入畫面。
 

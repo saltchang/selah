@@ -16,7 +16,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://localhost:18080/` 並以管理者登入，按一件作品的「「<標題>」的樂譜」按鈕。API 的使用者對 `/api/v1/music-works/<id>/versions`、`/api/v1/versions/<id>/score-files/<譜種>` 與 `/api/v1/score-files/<id>/content` 發請求。維運者執行 `selah check-storage`。樂譜檔存在設定 `storage.dir` 的目錄，verify-selah 的 Launch 把它設為 `$STATE/score-files`。
+在瀏覽器開啟 `http://localhost:18080/` 並以管理者登入，按「所有作品」，再按一件作品的「「<標題>」的樂譜」按鈕。API 的使用者對 `/api/v1/music-works/<id>/versions`、`/api/v1/versions/<id>/score-files/<譜種>` 與 `/api/v1/score-files/<id>/content` 發請求。維運者執行 `selah check-storage`。樂譜檔存在設定 `storage.dir` 的目錄，verify-selah 的 Launch 把它設為 `$STATE/score-files`。
 
 ## Driving it with verify-selah
 

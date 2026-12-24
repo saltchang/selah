@@ -20,7 +20,7 @@ interface Audit {
   readonly details?: { readonly items?: readonly NetworkRequest[] };
 }
 
-interface Report {
+export interface Report {
   readonly categories: { readonly performance: { readonly score: number } };
   readonly audits: Readonly<Record<string, Audit | undefined>>;
 }
@@ -47,6 +47,12 @@ export const scriptUrls = (report: Report): readonly string[] =>
   (report.audits["network-requests"]?.details?.items ?? [])
     .filter(({ resourceType }) => resourceType === "Script")
     .map(({ url }) => url);
+
+/** The sign-in page never reads the recent versions, so a report without them did not measure the home page. */
+export const isHomePage = (report: Report): boolean =>
+  (report.audits["network-requests"]?.details?.items ?? []).some(
+    ({ url }) => new URL(url).pathname === "/api/v1/recent-versions",
+  );
 
 export const lighthouseSummary = (url: string, report: Report): string =>
   [
@@ -101,6 +107,8 @@ export const run = async (
       .filter(({ isRepresentativeRun }) => isRepresentativeRun)
       .map(async ({ url, jsonPath }): Promise<Summary> => {
         const report = JSON.parse(readFileSync(jsonPath, "utf8")) as Report;
+        if (!isHomePage(report))
+          throw new Error(`${url}: Lighthouse did not open the home page`);
         const bundle = bundleSummary(
           await Promise.all(scriptUrls(report).map(gzipSize)),
         );
