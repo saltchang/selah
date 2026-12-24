@@ -76,6 +76,16 @@ impl MemberStore for InMemory {
         })
     }
 
+    fn reset_mfa(&self, member: MemberId, event: AuditEvent) -> PortFuture<'_, bool> {
+        self.respond(move |state| {
+            let is_found = (0..state.members.len()).any(|index| member_id(index) == member);
+            if is_found {
+                state.events.push((event.member, event.action));
+            }
+            is_found
+        })
+    }
+
     fn invitations(&self, after: Option<InvitationId>, count: usize) -> PortFuture<'_, Vec<Invitation>> {
         self.respond(move |state| {
             let newest_first = state.invitations.iter().rev().map(|stored| stored.invitation.clone());
@@ -592,6 +602,7 @@ fn each_use_case_passes_on_the_store_error() {
 
     let errors = [
         block_on(membership.members(&ADMIN, first_page())).err(),
+        block_on(membership.reset_mfa(&ADMIN, member_id(1))).err(),
         block_on(membership.invitations(&ADMIN, first_page())).err(),
         block_on(membership.invite(&ADMIN, &guest(), Role::Viewer, None)).err(),
         block_on(membership.revoke(&ADMIN, id)).err(),
@@ -604,4 +615,25 @@ fn each_use_case_passes_on_the_store_error() {
 
     let down = || Some(AppError::Unavailable("database".to_owned()));
     assert_eq!(errors, std::array::from_fn(|_| down()));
+}
+
+#[test]
+fn only_an_administrator_resets_the_mfa_of_another_member() {
+    let (membership, ports, _) = membership();
+    let other = block_on(ports.administrator(&guest())).unwrap();
+    let events = ports.events().len();
+    for role in [Role::Editor, Role::Contributor, Role::Viewer] {
+        let refused = block_on(membership.reset_mfa(&actor(role), other));
+        assert_eq!(refused, Err(AppError::Forbidden), "{role:?}");
+    }
+    assert_eq!(
+        block_on(membership.reset_mfa(&ADMIN, ADMIN.member)),
+        Err(AppError::Forbidden)
+    );
+    let unknown = MemberId::new(Uuid::from_u128(9));
+    assert_eq!(block_on(membership.reset_mfa(&ADMIN, unknown)), Err(AppError::NotFound));
+    assert_eq!(ports.events().len(), events);
+
+    assert_eq!(block_on(membership.reset_mfa(&ADMIN, other)), Ok(()));
+    assert_eq!(ports.events()[events..], [(Some(ADMIN.member), AuditAction::MfaReset)]);
 }

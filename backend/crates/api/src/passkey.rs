@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::identity::{cookie, cookie_token, session_cookie};
+use crate::identity::{cookie, cookie_token, credentials, session_cookie};
 use crate::json::JsonBody;
 use crate::problem::{FieldError, Problem};
 
@@ -111,9 +111,10 @@ pub async fn finish_registration(
     JsonBody(body): JsonBody<PasskeyAnswer>,
 ) -> Result<impl IntoResponse, Problem> {
     let passkeys = offered(&state)?;
+    let (session, _) = credentials(&headers).ok_or_else(Problem::unauthenticated)?;
     let browser = cookie_token(&headers, PASSKEY_COOKIE).ok_or(AppError::PasskeyRefused)?;
     passkeys
-        .finish_registration(actor.member, &browser, &body.into_json())
+        .finish_registration(actor.member, &session, &browser, &body.into_json())
         .await?;
     Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, no_attempt())]))
 }

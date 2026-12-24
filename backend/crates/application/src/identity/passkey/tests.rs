@@ -44,11 +44,12 @@ impl PasskeyStore for InMemory {
     fn register(
         &self,
         member: MemberId,
+        session: TokenHash,
         name: PasskeyName,
         credential: PasskeyCredential,
         event: AuditEvent,
     ) -> PortFuture<'_, bool> {
-        self.respond(move |state| {
+        self.respond_as(session, move |state| {
             if state
                 .passkeys
                 .iter()
@@ -206,10 +207,11 @@ fn with_member() -> (Passkeys, Identity, Arc<InMemory>) {
     (passkeys_of(&ports, NO_OTHERS), identity, ports)
 }
 
-fn register(passkeys: &Passkeys, credential: u8) -> Result<(), AppError> {
+fn register(passkeys: &Passkeys, ports: &InMemory, credential: u8) -> Result<(), AppError> {
     let started = block_on(passkeys.start_registration(member_id(0), name("Tablet"))).unwrap();
     let answer = format!("0 {credential} registration 0");
-    block_on(passkeys.finish_registration(member_id(0), &started.browser, &answer))
+    let session = ports.own_session(member_id(0));
+    block_on(passkeys.finish_registration(member_id(0), &session, &started.browser, &answer))
 }
 
 fn sign_in(passkeys: &Passkeys, answer: &str) -> Result<Token, AppError> {
@@ -226,7 +228,7 @@ fn last_event(ports: &InMemory) -> (Option<MemberId>, AuditAction) {
 fn a_member_registers_a_named_passkey_and_signs_in_with_it() {
     let (passkeys, identity, ports) = with_member();
     let registered_at = ports.now();
-    register(&passkeys, 7).unwrap();
+    register(&passkeys, &ports, 7).unwrap();
     assert_eq!(last_event(&ports), (Some(member_id(0)), AuditAction::PasskeyRegistered));
     let mut expected = Passkey {
         id: passkey_id(7),
@@ -249,7 +251,7 @@ fn a_member_registers_a_named_passkey_and_signs_in_with_it() {
 #[test]
 fn a_passkey_signs_in_a_member_who_enabled_totp_without_a_code() {
     let (passkeys, identity, ports) = with_member();
-    register(&passkeys, 7).unwrap();
+    register(&passkeys, &ports, 7).unwrap();
     let totp = StoredTotp {
         sealed: Vec::new(),
         enabled: true,
@@ -265,17 +267,29 @@ fn a_passkey_signs_in_a_member_who_enabled_totp_without_a_code() {
 
 #[test]
 fn a_registration_names_the_member_and_the_passkeys_that_the_member_has() {
-    let (passkeys, _, _) = with_member();
-    register(&passkeys, 7).unwrap();
+    let (passkeys, _, ports) = with_member();
+    register(&passkeys, &ports, 7).unwrap();
     let started = block_on(passkeys.start_registration(member_id(0), name("Phone"))).unwrap();
     assert_eq!(started.options, format!("0 {} [[7]]", email().as_str()));
 }
 
+/// Issue #126: an administrator resets the member's MFA while the request runs.
+#[test]
+fn a_session_that_ended_registers_no_passkey() {
+    let (passkeys, _, ports) = with_member();
+    let session = ports.own_session(member_id(0));
+    let started = block_on(passkeys.start_registration(member_id(0), name("Tablet"))).unwrap();
+    ports.state.lock().unwrap().sessions.clear();
+    let finished = passkeys.finish_registration(member_id(0), &session, &started.browser, "0 7 registration 0");
+    assert_eq!(block_on(finished), Err(AppError::Unauthenticated));
+    assert_eq!(block_on(passkeys.list(member_id(0))), Ok(Vec::new()));
+}
+
 #[test]
 fn a_registered_passkey_is_not_registered_again() {
-    let (passkeys, _, _) = with_member();
-    register(&passkeys, 7).unwrap();
-    assert_eq!(register(&passkeys, 7), Err(AppError::Conflict));
+    let (passkeys, _, ports) = with_member();
+    register(&passkeys, &ports, 7).unwrap();
+    assert_eq!(register(&passkeys, &ports, 7), Err(AppError::Conflict));
 }
 
 #[test]
@@ -286,8 +300,9 @@ fn a_registration_answers_its_own_challenge_once_and_in_5_minutes() {
             .unwrap()
             .browser
     };
-    let finish =
-        |member, browser: &Token, answer: &str| block_on(passkeys.finish_registration(member, browser, answer));
+    let finish = |member, browser: &Token, answer: &str| {
+        block_on(passkeys.finish_registration(member, &ports.own_session(member), browser, answer))
+    };
     let refused = Err(AppError::PasskeyRefused);
 
     assert_eq!(finish(member_id(0), &start(), "0 7 other 0"), refused);
@@ -306,8 +321,8 @@ fn a_registration_answers_its_own_challenge_once_and_in_5_minutes() {
 
 #[test]
 fn the_same_answer_does_not_sign_in_twice() {
-    let (passkeys, _, _) = with_member();
-    register(&passkeys, 7).unwrap();
+    let (passkeys, _, ports) = with_member();
+    register(&passkeys, &ports, 7).unwrap();
     let browser = block_on(passkeys.start_sign_in()).unwrap().browser;
     assert!(block_on(passkeys.finish_sign_in(&browser, "0 7 sign-in 1")).is_ok());
     assert_eq!(
@@ -320,7 +335,7 @@ fn the_same_answer_does_not_sign_in_twice() {
 #[test]
 fn a_refused_answer_is_a_failed_sign_in_of_the_passkeys_member() {
     let (passkeys, _, ports) = with_member();
-    register(&passkeys, 7).unwrap();
+    register(&passkeys, &ports, 7).unwrap();
     let known = Some(member_id(0));
     for (answer, member) in [
         ("not an answer", None),
@@ -339,7 +354,7 @@ fn a_refused_answer_is_a_failed_sign_in_of_the_passkeys_member() {
 #[test]
 fn a_registration_or_an_expired_challenge_does_not_sign_in() {
     let (passkeys, _, ports) = with_member();
-    register(&passkeys, 7).unwrap();
+    register(&passkeys, &ports, 7).unwrap();
     let registration = block_on(passkeys.start_registration(member_id(0), name("Phone"))).unwrap();
     let expired = block_on(passkeys.start_sign_in()).unwrap();
     ports.advance(5 * MINUTE);
@@ -354,8 +369,8 @@ fn a_registration_or_an_expired_challenge_does_not_sign_in() {
 #[test]
 fn only_the_passkeys_that_are_left_sign_in() {
     let (passkeys, _, ports) = with_member();
-    register(&passkeys, 7).unwrap();
-    register(&passkeys, 8).unwrap();
+    register(&passkeys, &ports, 7).unwrap();
+    register(&passkeys, &ports, 8).unwrap();
     assert_eq!(block_on(passkeys.remove(member_id(0), passkey_id(7))), Ok(()));
     assert_eq!(last_event(&ports), (Some(member_id(0)), AuditAction::PasskeyRemoved));
     assert_eq!(sign_in(&passkeys, "0 7 sign-in 1"), Err(AppError::Unauthenticated));
@@ -371,7 +386,7 @@ fn only_the_passkeys_that_are_left_sign_in() {
 #[test]
 fn the_last_way_to_sign_in_stays() {
     let (passkeys, _, ports) = with_member();
-    register(&passkeys, 7).unwrap();
+    register(&passkeys, &ports, 7).unwrap();
     ports.state.lock().unwrap().members[0].1 = None;
     assert_eq!(
         block_on(passkeys.remove(member_id(0), passkey_id(7))),
@@ -388,7 +403,7 @@ fn the_last_way_to_sign_in_stays() {
 #[test]
 fn the_last_mfa_stays() {
     let (passkeys, _, ports) = with_member();
-    register(&passkeys, 7).unwrap();
+    register(&passkeys, &ports, 7).unwrap();
     ports.state.lock().unwrap().mfa = Some(MfaPolicy::Required);
     assert_eq!(
         block_on(passkeys.remove(member_id(0), passkey_id(7))),
@@ -398,8 +413,8 @@ fn the_last_mfa_stays() {
 
 #[test]
 fn create_admin_removes_the_passkeys_of_the_administrator() {
-    let (passkeys, identity, _) = with_member();
-    register(&passkeys, 7).unwrap();
+    let (passkeys, identity, ports) = with_member();
+    register(&passkeys, &ports, 7).unwrap();
     block_on(identity.create_admin(&email())).unwrap();
     assert_eq!(block_on(passkeys.list(member_id(0))), Ok(Vec::new()));
 }
@@ -418,7 +433,7 @@ fn a_store_that_is_down_is_reported() {
     );
     assert_eq!(block_on(passkeys.start_sign_in()).err(), Some(down.clone()));
     assert_eq!(
-        block_on(passkeys.finish_registration(member, &browser, "")),
+        block_on(passkeys.finish_registration(member, &ports.own_session(member), &browser, "")),
         Err(down.clone())
     );
     assert_eq!(block_on(passkeys.finish_sign_in(&browser, "")), Err(down.clone()));

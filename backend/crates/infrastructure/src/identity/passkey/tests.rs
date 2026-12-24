@@ -3,7 +3,7 @@ use domain::audit::AuditAction;
 use domain::identity::Provider;
 use sqlx::PgPool;
 
-use super::super::tests::{MINUTE, NOW, actions, email, event, link, with_link};
+use super::super::tests::{MINUTE, NOW, actions, email, event, link, own_session, with_link};
 use super::*;
 
 const NO_OTHERS: OtherSignIns = OtherSignIns {
@@ -26,7 +26,8 @@ fn credential(byte: u8) -> PasskeyCredential {
 /// Registers the passkey with the credential ID `[byte; 16]`.
 async fn register(store: &PgIdentityStore, member: MemberId, byte: u8) -> PasskeyId {
     let registered = event(member, AuditAction::PasskeyRegistered, NOW);
-    let stored = store.register(member, name("Tablet"), credential(byte), registered);
+    let session = own_session(store, member).await;
+    let stored = store.register(member, session, name("Tablet"), credential(byte), registered);
     assert!(stored.await.unwrap());
     store.find(&[byte; 16]).await.unwrap().unwrap().id
 }
@@ -44,7 +45,13 @@ async fn a_passkey_is_registered_once_and_listed(pool: PgPool) {
     let again = event(member, AuditAction::PasskeyRegistered, NOW);
     assert!(
         !store
-            .register(member, name("Phone"), credential(7), again)
+            .register(
+                member,
+                own_session(&store, member).await,
+                name("Phone"),
+                credential(7),
+                again
+            )
             .await
             .unwrap()
     );

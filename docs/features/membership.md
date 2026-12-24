@@ -5,6 +5,8 @@
 ## Sub-features
 
 - `membership.members`：`/admin/members` 列出每位成員的姓名、email、權限角色與狀態。`GET /api/v1/members` 以加入的順序分頁列出成員，只有管理者的回應有 email，其他權限角色的 `email` 是 `null`。
+- `membership.members-states`：讀取成員列表或目前成員（`GET /api/v1/me`）時，成員頁在「成員」區塊顯示「正在載入成員…」。任何一個失敗時，「成員」區塊顯示原因與「再試一次」。
+- `membership.reset-mfa`：成員頁每位其他成員的列有「重設 MFA」。見 [`mfa.reset`](mfa.md)。
 - `membership.no-mfa`：`auth.require_mfa` 是 `false` 時，成員頁顯示這個部署沒有要求 MFA。見 [`mfa.not-required`](mfa.md)。
 - `membership.invitations`：成員頁列出每筆邀請的 email、權限角色、狀態與連結的期限，新的在前。狀態是 `pending`、`accepted`、`expired` 或 `revoked`。期限已過 30 天的邀請，在下一次有人建立邀請時刪除。
 - `membership.invite`：`POST /api/v1/invitations` 建立 7 天後過期的邀請，並以教會的預設語系寄出邀請信。資料庫只存 token 的 hash。同一個 email 原本 `pending` 的邀請變成 `revoked`。Email 已是成員時，server 回 `409`，不建立邀請。
@@ -16,7 +18,7 @@
 - `membership.permissions`：編輯者、`contributor` 與 `viewer` 看不到後台的入口。他們讀取邀請時得到 `404`，建立邀請時得到 `403`。
 - `membership.client-limit`：同一個 client IP 在 1 分鐘內第 21 次讀取邀請的連結，或第 21 次接受邀請時，server 回 `429` 與 `Retry-After`。兩者的次數分開計算。
 - `membership.audit`：建立、撤銷、重新寄出、產生連結與接受邀請，各在活動紀錄寫一筆，對象是這筆邀請。
-- `membership.offline`：裝置斷網時，成員頁顯示「目前離線。連線後才能管理成員與邀請。」，並停用「邀請成員」、「產生連結」、「重新寄出」與「撤銷」。恢復連線後，這些按鈕恢復可用。
+- `membership.offline`：裝置斷網時，成員頁顯示「目前離線。連線後才能管理成員與邀請。」，並停用「邀請成員」、「重設 MFA」、「產生連結」、「重新寄出」與「撤銷」。恢復連線後，這些按鈕恢復可用。
 
 ## How to get to it (user POV)
 

@@ -67,8 +67,9 @@ export const renderSignInPage = async (
     passkeys: { list: unused, register: unused, remove: unused },
     membership: {
       members: {
-        requiresMfa: unused,
+        currentMember: unused,
         members: unused,
+        resetMfa: unused,
         invitations: unused,
         invite: unused,
         revoke: unused,

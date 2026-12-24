@@ -64,6 +64,8 @@ paths:
     $ref: identity.yaml#/paths/me
   /api/v1/members:
     $ref: member.yaml#/paths/members
+  /api/v1/members/{id}/mfa-reset:
+    $ref: member.yaml#/paths/member-mfa-reset
   /api/v1/invitations:
     $ref: member.yaml#/paths/invitations
   /api/v1/invitations/{id}/revocation:
