@@ -13,6 +13,7 @@ import { SwipePager } from "@selah/ui/SwipePager";
 import { ZoomToolbar } from "@selah/ui/ZoomToolbar";
 import { ChevronLeft, ChevronRight, Maximize } from "@selah/ui/icons";
 import {
+  memo,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -112,7 +113,7 @@ export const useScore = (read: ReadScoreFile, scoreFile?: ScoreFile) => {
 type Size = Readonly<{ width: number; height: number }>;
 
 /** Draws the page at `index` as wide as `width`, and stretches the last drawing until the next one is ready. */
-function ScorePage({
+const ScorePage = memo(function ScorePage({
   score,
   index,
   width,
@@ -169,7 +170,7 @@ function ScorePage({
       </div>
     </div>
   );
-}
+});
 
 /** The previous and next Buttons, with the place in the score between them. */
 export function PageButtons({

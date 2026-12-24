@@ -75,6 +75,19 @@ test.each([
   },
 );
 
+test("puts only the page that the member stops on in the URL", async () => {
+  await show(saved);
+  await showsPage(1);
+  const replace = vi.spyOn(window.history, "replaceState");
+
+  fireEvent.keyDown(document.body, { key: "PageDown" });
+  fireEvent.keyDown(document.body, { key: "PageDown" });
+
+  await showsPage(3);
+  await waitFor(() => expect(place()).toContain("page=3"));
+  expect(JSON.stringify(replace.mock.calls)).not.toContain("page=2");
+});
+
 test("keeps the last page on view when the member turns on", async () => {
   await show(saved, "?page=3");
   await showsPage(3);

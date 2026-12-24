@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `service-mode.start`：成員在[樂譜頁](score-page.md)按「服事模式」後，client 以全螢幕顯示目前譜種與目前頁的樂譜。網址變成 `/versions/<id>/service?type=<譜種>&page=<頁數>`。
+- `service-mode.start`：成員在[樂譜頁](score-page.md)按「服事模式」後，client 以全螢幕顯示目前譜種與目前頁的樂譜。網址變成 `/versions/<id>/service?type=<譜種>&page=<頁數>`。成員停止翻頁 300 ms 後，client 更新網址的頁數。
 - `service-mode.turn`：右方向鍵、Page Down 與空白鍵翻到下一頁，左方向鍵與 Page Up 翻到上一頁。點畫面的右側三分之一或向左滑動翻到下一頁，點左側三分之一或向右滑動翻到上一頁。每次翻頁最多 100 ms。
 - `service-mode.controls`：控制列有「離開服事模式」、譜種、「深色主題」、頁數、「上一頁」與「下一頁」。成員 4 秒沒有操作時，控制列隱藏；成員按鍵、點畫面或移動滑鼠時，它再顯示。
 - `service-mode.type`：成員切換譜種後，服事模式顯示該譜種的第 1 頁，並留在全螢幕。版本只有一種譜種時，控制列沒有譜種的選單。

@@ -32,17 +32,16 @@ const sheet = (page: Page, shown: number) =>
     .locator("[role=tabpanel]:not([inert])")
     .getByRole("img", { name: `第 ${shown} 頁` });
 
-// The first drawing takes up to 10 seconds on a busy machine.
 /** Checks that service mode shows the page. */
 export const showsPage = async (page: Page, shown: number, count = 3) => {
+  // The score opens and draws its first page in up to 10 seconds on a busy machine.
+  const timeout = 15_000;
   await expect(page.getByRole("progressbar", { name: "頁面" })).toHaveAttribute(
     "aria-valuetext",
     `第 ${shown} 頁，共 ${count} 頁`,
+    { timeout },
   );
-  await expect(sheet(page, shown)).toBeInViewport({
-    ratio: 0.9,
-    timeout: 15_000,
-  });
+  await expect(sheet(page, shown)).toBeInViewport({ ratio: 0.9, timeout });
 };
 
 export const startButton = (page: Page) =>

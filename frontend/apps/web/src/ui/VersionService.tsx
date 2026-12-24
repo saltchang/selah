@@ -19,7 +19,14 @@ import {
   ServiceProgress,
 } from "@selah/ui-domain/ServiceProgress";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactElement, useCallback, useRef, useState } from "react";
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { useVersion, versionIn, versionStates } from "./FoundVersion";
 import type { LibraryActions } from "./MusicWorkList";
 import { notSavedMessage } from "./Offline";
@@ -240,6 +247,23 @@ type VersionServiceProps = Readonly<{
   onLeave: (place: ScorePlace) => void;
 }>;
 
+// The router renders the client again for a new URL, which takes half the time of a turn.
+const URL_DELAY_MS = 300;
+
+/** Puts the page on view in the URL once the member stops turning. */
+const useLateMove = (
+  { type, page }: ScorePlace & Readonly<{ page: number }>,
+  { page: urlPage = 1 }: ScorePlace,
+  onMove: (place: ScorePlace) => void,
+) => {
+  const move = useEffectEvent(onMove);
+  useEffect(() => {
+    if (page === urlPage) return undefined;
+    const timer = setTimeout(() => move({ type, page }), URL_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [type, page, urlPage]);
+};
+
 /** The score on view, and the page of it. */
 const useServiceScore = ({
   id,
@@ -260,18 +284,14 @@ const useServiceScore = ({
     (fileId) => library.scoreFiles.read(fileId, isSaved ? "device" : "server"),
     isRead ? readable.find(({ scoreType }) => scoreType === type) : undefined,
   );
-  // The page turns before the URL, which the router changes later.
   const [page, setPage] = useState(place.page ?? 1);
   const index = Math.min(page, score?.pages.length ?? page) - 1;
-  const moveTo = (next: ScorePlace & Readonly<{ page: number }>) => {
-    setPage(next.page);
-    onMove(next);
-  };
+  useLateMove({ type, page }, place, onMove);
   const pages = score && {
     score,
     index,
     onIndexChange: (next: number) => {
-      if (next !== index) moveTo({ type, page: next + 1 });
+      if (next !== index) setPage(next + 1);
     },
   };
   return {
@@ -279,7 +299,10 @@ const useServiceScore = ({
     isNotSaved,
     type,
     types: scoreTypesOf(readable),
-    onTypeChange: (next: ScoreType) => moveTo({ type: next, page: 1 }),
+    onTypeChange: (next: ScoreType) => {
+      setPage(1);
+      onMove({ type: next, page: 1 });
+    },
     place: { type, page: index + 1 },
     pages,
     failure,
