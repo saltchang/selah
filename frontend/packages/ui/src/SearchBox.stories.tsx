@@ -14,13 +14,12 @@ import {
 import { Highlight } from "./Highlight";
 import { Option } from "./Option";
 import { dark, expectFocusedTarget, viewport } from "./play";
+import { SearchBox, type SearchBoxProps } from "./SearchBox";
 import {
-  SearchBox,
-  type SearchBoxProps,
   SuggestionList,
   Suggestions,
   SuggestionSection,
-} from "./SearchBox";
+} from "./SearchBoxSuggestions";
 import { StateView } from "./StateView";
 import {
   closest,

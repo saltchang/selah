@@ -9,7 +9,7 @@ import {
   SuggestionList,
   Suggestions,
   SuggestionSection,
-} from "@selah/ui/SearchBox";
+} from "@selah/ui/SearchBoxSuggestions";
 import { StateView } from "@selah/ui/StateView";
 import { Thumbnail } from "@selah/ui/Thumbnail";
 import { skipToken, useQuery } from "@tanstack/react-query";
