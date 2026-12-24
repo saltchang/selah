@@ -73,6 +73,7 @@ Scenario：
 - **歌單與服事模式**：在 `frontend/apps/storybook` 執行 `pnpm components`。它列出 SortableList、SwipePager、ZoomToolbar、ServiceChrome、ServiceProgress 與 LyricSection，與[設計系統](../architecture/design-system.md)元件清單的「歌單與服事模式」一組相同。再執行 `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 -p AllowedCPUs=0-1 -- pnpm exec vitest run --project storybook ../../packages/ui/src/SortableList.stories.tsx ../../packages/ui/src/SwipePager.stories.tsx ../../packages/ui/src/ZoomToolbar.stories.tsx ../../packages/ui-domain/src`。下列 play 測試都通過：
   - SortableList 的 `Drag` 與 `Keyboard` 各把一列移到新位置，status 區域寫出 `Amazing Grace，第 3 首，共 4 首` 與 `Amazing Grace，第 2 首，共 4 首`。
   - SwipePager 的 `Swipe` 與 `Keyboard` 各切換到第 2 頁，兩者選取同一個頁面標記 `第 2 首，共 3 首`。
+  - SwipePager 的 `FastSwipe` 一次捲動 1.6 頁的距離後，停在第 2 頁。
   - SwipePager 的 `PageKeys` 在 focus 所在的頁面捲到下一頁，focus 移到新的頁面。`Disabled` 捲動後回到第 1 頁。
   - ServiceChrome 的 `Keyboard` 以 Tab 依序移到頂列的按鈕、歌詞的頁面與底列的按鈕。
   - ServiceChrome 的 `ShowOnKey` 與 `ShowOnTap` 在控制列隱藏後按一個鍵或觸碰畫面，控制列的透明度回到 1。

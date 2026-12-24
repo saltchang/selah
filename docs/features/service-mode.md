@@ -5,7 +5,7 @@
 ## Sub-features
 
 - `service-mode.start`：成員在[樂譜頁](score-page.md)按「服事模式」後，client 以全螢幕顯示目前譜種與目前頁的樂譜。網址變成 `/versions/<id>/service?type=<譜種>&page=<頁數>`。成員停止翻頁 300 ms 後，client 更新網址的頁數。
-- `service-mode.turn`：右方向鍵、Page Down 與空白鍵翻到下一頁，左方向鍵與 Page Up 翻到上一頁。點畫面的右側三分之一或向左滑動翻到下一頁，點左側三分之一或向右滑動翻到上一頁。每次翻頁最多 100 ms。
+- `service-mode.turn`：右方向鍵、Page Down 與空白鍵翻到下一頁，左方向鍵與 Page Up 翻到上一頁。點畫面的右側三分之一或向左滑動翻到下一頁，點左側三分之一或向右滑動翻到上一頁。控制列隱藏時，點控制列的位置也翻頁；控制列顯示時，點控制列不翻頁。每次翻頁最多 100 ms。
 - `service-mode.controls`：控制列有「離開服事模式」、譜種、「深色主題」、頁數、「上一頁」與「下一頁」。成員 4 秒沒有操作時，控制列隱藏；成員按鍵、點畫面或移動滑鼠時，它再顯示。
 - `service-mode.type`：成員切換譜種後，服事模式顯示該譜種的第 1 頁，並留在全螢幕。版本只有一種譜種時，控制列沒有譜種的選單。
 - `service-mode.dark`：「深色主題」切換背景與控制列的顏色，樂譜保持白底。離開服事模式後，client 恢復作業系統的主題。
@@ -31,7 +31,7 @@ Preconditions:
 `<e2e>` 是 `SELAH_URL=http://localhost:18080 SELAH_CREATE_ADMIN="$STATE/create-admin" pnpm --filter web exec playwright test --project=member`。`<speed>` 是同一個指令，但以 `--project=speed --no-deps` 取代 `--project=member`。它使用 `<e2e>` 保存的登入工作階段，所以先執行一次 `<e2e>`。測試自己建立作品與樂譜檔。Scenario：
 
 - **只用鍵盤**：執行 `<e2e> service-mode.spec.ts -g "with the keyboard only"`。測試通過：以 Tab 與 Enter 開始服事模式後，頁面在全螢幕。五個翻頁的按鍵各翻一頁。切換深色與譜種後，頁面仍在全螢幕。按 Esc 後，樂譜頁顯示離開時的頁數。
-- **點畫面與滑動**：執行 `<e2e> service-mode.spec.ts -g "with a tap"`。測試通過：點右側、點左側、向左滑動與向右滑動各翻一頁。
+- **點畫面與滑動**：執行 `<e2e> service-mode.spec.ts -g "with a tap"`。測試通過：點右側、點左側、向左滑動與向右滑動各翻一頁。控制列隱藏後，以觸控點畫面下緣的右側與左側，各翻一頁。
 - **翻頁的時間**：執行 `<speed> -g "within 100 ms"`。測試連續翻 5 頁，每次都不超過 100 ms。
 - **沒有 Fullscreen API 的瀏覽器**：執行 `<e2e> service-mode.spec.ts -g "without the Fullscreen API"`。測試通過：服事模式佔滿視窗，頁面不能捲動。
 - **存到裝置與儲存失敗**：執行 `<e2e> service-mode.spec.ts -g "saves the work|cannot store"`。兩個測試都通過。

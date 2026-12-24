@@ -95,6 +95,11 @@ const useTrack = ({
     onIndexChange(current);
   };
 
+  // A swipe that starts before the last one ends counts from the page it starts on.
+  const settleEarly = () => {
+    if (track.current !== null && indexOf(track.current) !== index) settle();
+  };
+
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const settleLater = () => {
     clearTimeout(timer.current);
@@ -105,6 +110,7 @@ const useTrack = ({
   return {
     track,
     message,
+    onTouchStart: settleEarly,
     onScrollEnd: HAS_SCROLLEND ? settle : undefined,
     onScroll: HAS_SCROLLEND ? undefined : settleLater,
   };
@@ -128,7 +134,7 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
   ...props
 }: SwipePagerProps<Item>) {
   const count = items.length;
-  const { track, message, onScrollEnd, onScroll } = useTrack({
+  const { track, message, ...listeners } = useTrack({
     index,
     count,
     isDisabled,
@@ -165,16 +171,16 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
       </div>
       <div
         ref={track}
-        onScrollEnd={onScrollEnd}
-        onScroll={onScroll}
+        {...listeners}
         className="selah-swipe-pager-track"
         data-disabled={isDisabled || undefined}
       >
-        {items.map((item) => (
+        {items.map((item, position) => (
           <TabPanel
             key={item.id}
             id={item.id}
             shouldForceMount
+            data-far={Math.abs(position - index) > 1 || undefined}
             className="selah-swipe-pager-page"
           >
             {children(item)}

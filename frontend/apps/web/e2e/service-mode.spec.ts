@@ -121,6 +121,21 @@ test("turns the pages with a tap on each side and a swipe each way", async ({
   await showsPage(page, 2);
   await swipe(left.toReversed());
   await showsPage(page, 1);
+
+  // A touch that shows the hidden controls must not land on them.
+  const tapLowerEdge = async (share: number) => {
+    await expect(page.locator(".selah-service-chrome")).toHaveAttribute(
+      "data-idle",
+      "true",
+      { timeout: 15_000 },
+    );
+    await touch(session, "touchStart", [{ x: width * share, y: height - 30 }]);
+    await touch(session, "touchEnd", []);
+  };
+  await tapLowerEdge(0.9);
+  await showsPage(page, 2);
+  await tapLowerEdge(0.1);
+  await showsPage(page, 1);
 });
 
 test("keeps the screen on until the member leaves", async ({
