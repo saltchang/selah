@@ -247,40 +247,111 @@ impl ScoreType {
 
 /// The file format of a score file. The server decides it from the file's first bytes, never from its name or
 /// `Content-Type` (docs/architecture/architecture.md#樂譜檔儲存, rule 4).
-// shortcut: PDF only; add MusicXML and MIDI with the issue that lets members upload them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScoreFormat {
     Pdf,
+    /// `MusicXML` as text (`.musicxml`).
+    MusicXml,
+    /// `MusicXML` in a ZIP container (`.mxl`).
+    CompressedMusicXml,
+    Midi,
 }
 
 impl ScoreFormat {
-    /// How many first bytes `detect` needs.
-    pub const SIGNATURE_BYTES: usize = 5;
+    const ALL: [Self; 4] = [Self::Pdf, Self::MusicXml, Self::CompressedMusicXml, Self::Midi];
 
-    /// The format whose signature the bytes start with.
+    /// How many first bytes `detect` needs. The root element of a `MusicXML` file comes after its XML declaration,
+    /// comments and document type.
+    pub const SIGNATURE_BYTES: usize = 4096;
+
+    /// The format that the first bytes of the file show.
     #[must_use]
     pub fn detect(first_bytes: &[u8]) -> Option<Self> {
-        first_bytes.starts_with(b"%PDF-").then_some(Self::Pdf)
+        if first_bytes.starts_with(b"%PDF-") {
+            return Some(Self::Pdf);
+        }
+        if first_bytes.starts_with(b"MThd\0\0\0\x06") {
+            return Some(Self::Midi);
+        }
+        if starts_with_a_musicxml_entry(first_bytes) {
+            return Some(Self::CompressedMusicXml);
+        }
+        has_a_musicxml_root(first_bytes).then_some(Self::MusicXml)
     }
 
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Pdf => "pdf",
+            Self::MusicXml => "musicxml",
+            Self::CompressedMusicXml => "mxl",
+            Self::Midi => "midi",
         }
     }
 
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
-        (name == "pdf").then_some(Self::Pdf)
+        Self::ALL.into_iter().find(|format| format.as_str() == name)
     }
 
     #[must_use]
     pub const fn media_type(self) -> &'static str {
         match self {
             Self::Pdf => "application/pdf",
+            Self::MusicXml => "application/vnd.recordare.musicxml+xml",
+            Self::CompressedMusicXml => "application/vnd.recordare.musicxml",
+            Self::Midi => "audio/midi",
         }
     }
+}
+
+/// Whether the bytes start a ZIP file whose first entry belongs to compressed `MusicXML`: its media type, its
+/// `META-INF` folder or its score. The first entry tells it apart from the other ZIP formats without decompressing it.
+fn starts_with_a_musicxml_entry(bytes: &[u8]) -> bool {
+    let length = |at: usize| {
+        let field = bytes.get(at..at + 2)?;
+        Some(usize::from(field[0]) | usize::from(field[1]) << 8)
+    };
+    let entry = || {
+        let name_end = 30 + length(26)?;
+        let content = bytes.get(name_end + length(28)?..)?;
+        Some((bytes.get(30..name_end)?, content))
+    };
+    bytes.starts_with(b"PK\x03\x04")
+        && entry().is_some_and(|(name, content)| {
+            let is_score = name.ends_with(b".musicxml") || name.ends_with(b".xml");
+            match name {
+                b"mimetype" => content.starts_with(ScoreFormat::CompressedMusicXml.media_type().as_bytes()),
+                b"META-INF/" | b"META-INF/container.xml" => true,
+                _ => is_score && !name.contains(&b'/') && name != b"[Content_Types].xml",
+            }
+        })
+}
+
+/// Whether the bytes start an XML document whose document type or root element is a `MusicXML` score.
+fn has_a_musicxml_root(bytes: &[u8]) -> bool {
+    // UTF-16 text with only ASCII markup becomes that markup once its zero bytes are gone.
+    let bytes: Vec<u8> = bytes.iter().copied().filter(|byte| *byte != 0).collect();
+    let marks: [&[u8]; 3] = [b"\xEF\xBB\xBF", b"\xFF\xFE", b"\xFE\xFF"];
+    let marked = marks.iter().find_map(|mark| bytes.strip_prefix(*mark));
+    let text = String::from_utf8_lossy(marked.unwrap_or(&bytes));
+    let mut rest = text.trim_start();
+    while let Some((_, after)) = rest
+        .strip_prefix("<?")
+        .and_then(|markup| markup.split_once("?>"))
+        .or_else(|| rest.strip_prefix("<!--")?.split_once("-->"))
+    {
+        rest = after.trim_start();
+    }
+    let root = rest
+        .strip_prefix("<!DOCTYPE")
+        .map(str::trim_start)
+        .or_else(|| rest.strip_prefix('<'));
+    root.and_then(|root| {
+        root.split(|next: char| next.is_whitespace() || matches!(next, '>' | '/'))
+            .next()
+    })
+    .is_some_and(|name| matches!(name, "score-partwise" | "score-timewise"))
 }
 
 /// The SHA-256 of a file's content, which is the file's key in the score file store.

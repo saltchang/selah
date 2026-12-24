@@ -242,7 +242,7 @@ fn a_viewer_uploads_nothing_and_no_byte_is_read() {
 }
 
 #[test]
-fn a_file_that_is_not_a_pdf_is_discarded() {
+fn a_file_of_another_format_is_discarded() {
     let recorder = Recorder::default();
     let uploaded = upload(&recorder, Role::Administrator, b"PK\x03\x04 a zip file");
     assert_eq!(uploaded, Err(AppError::UnsupportedFormat));

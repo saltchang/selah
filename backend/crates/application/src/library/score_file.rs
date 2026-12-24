@@ -98,7 +98,7 @@ pub trait ScoreFileRepository: Send + Sync {
 ///
 /// Returns `AppError::Forbidden` when the actor may not edit the library, before it reads any byte;
 /// `AppError::TooLarge` when the bytes pass `SCORE_FILE_MAX_BYTES`; `AppError::UnsupportedFormat` when the bytes are
-/// not a PDF; `AppError::NotFound` when no version has the ID; or a port's error.
+/// no PDF, `MusicXML` or MIDI file; `AppError::NotFound` when no version has the ID; or a port's error.
 pub async fn upload_score_file(
     repository: &dyn ScoreFileRepository,
     store: &dyn ScoreFileStore,

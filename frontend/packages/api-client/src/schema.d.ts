@@ -1034,7 +1034,7 @@ export interface paths {
         get?: never;
         /**
          * Upload a score file
-         * @description Stores the request body as the version's score file of the score type. The new file replaces the version's file of the same score type and format. Only an administrator or an editor uploads a score file. The server decides the format from the file's content and ignores `Content-Type`. The server accepts only PDF files of at most 52428800 bytes (50 MB).
+         * @description Stores the request body as the version's score file of the score type. The new file replaces the version's file of the same score type and format. Only an administrator or an editor uploads a score file. The server decides the format from the file's content and ignores `Content-Type`. The server accepts PDF, MusicXML (`.musicxml` and `.mxl`) and MIDI files of at most 52428800 bytes (50 MB).
          */
         put: operations["uploadScoreFile"];
         post?: never;
@@ -1501,10 +1501,10 @@ export interface components {
             id: string;
             score_type: components["schemas"]["ScoreType"];
             /**
-             * @description The file format. Clients treat a value they do not know as a file to download.
+             * @description The file format: `pdf`, `musicxml` (MusicXML as text), `mxl` (compressed MusicXML) or `midi`. Clients treat a value they do not know as a file to download.
              * @enum {string}
              */
-            format: "pdf";
+            format: "pdf" | "musicxml" | "mxl" | "midi";
             /** @description The file's size in bytes. */
             size: number;
         };
@@ -2019,6 +2019,8 @@ export interface components {
         AcceptRanges: string;
         /** @description Always `private, no-cache`. */
         ScoreFileCacheControl: string;
+        /** @description Always `attachment`, so the browser saves the file and does not open it. The client names the file. */
+        ScoreFileDisposition: string;
         /** @description The revision of the person, such as `"3"`. Each change adds 1. */
         PersonETag: string;
     };
@@ -4018,6 +4020,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/pdf": string;
+                "application/vnd.recordare.musicxml+xml": string;
+                "application/vnd.recordare.musicxml": string;
+                "audio/midi": string;
             };
         };
         responses: {
@@ -4035,7 +4040,7 @@ export interface operations {
             404: components["responses"]["VersionNotFound"];
             408: components["responses"]["Timeout"];
             413: components["responses"]["TooLarge"];
-            /** @description The file is not a PDF, with the code `unsupported_format`, or the score type is not valid, with the code `invalid`. */
+            /** @description The file is not a PDF, MusicXML or MIDI file, with the code `unsupported_format`, or the score type is not valid, with the code `invalid`. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -4071,10 +4076,14 @@ export interface operations {
                     ETag: components["headers"]["ScoreFileETag"];
                     "Accept-Ranges": components["headers"]["AcceptRanges"];
                     "Cache-Control": components["headers"]["ScoreFileCacheControl"];
+                    "Content-Disposition": components["headers"]["ScoreFileDisposition"];
                     [name: string]: unknown;
                 };
                 content: {
                     "application/pdf": string;
+                    "application/vnd.recordare.musicxml+xml": string;
+                    "application/vnd.recordare.musicxml": string;
+                    "audio/midi": string;
                 };
             };
             /** @description The bytes of the score file in `Range`. */
@@ -4084,10 +4093,14 @@ export interface operations {
                     /** @description The returned bytes and the file's size, such as `bytes 0-1023/52428`. */
                     "Content-Range"?: string;
                     "Cache-Control": components["headers"]["ScoreFileCacheControl"];
+                    "Content-Disposition": components["headers"]["ScoreFileDisposition"];
                     [name: string]: unknown;
                 };
                 content: {
                     "application/pdf": string;
+                    "application/vnd.recordare.musicxml+xml": string;
+                    "application/vnd.recordare.musicxml": string;
+                    "audio/midi": string;
                 };
             };
             /** @description The cached file in `If-None-Match` is the current one. */

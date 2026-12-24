@@ -112,16 +112,95 @@ fn each_score_type_parses_from_its_name() {
 }
 
 #[test]
-fn a_file_that_starts_with_the_pdf_signature_is_a_pdf() {
-    assert_eq!(ScoreFormat::detect(b"%PDF-1.7\n"), Some(ScoreFormat::Pdf));
-    assert_eq!(ScoreFormat::parse(ScoreFormat::Pdf.as_str()), Some(ScoreFormat::Pdf));
+fn each_score_format_parses_from_its_name() {
+    for format in ScoreFormat::ALL {
+        assert_eq!(ScoreFormat::parse(format.as_str()), Some(format));
+    }
+    assert_eq!(ScoreFormat::parse("docx"), None);
 }
 
 #[test]
-fn a_file_with_another_start_has_no_format() {
-    assert_eq!(ScoreFormat::detect(b"PK\x03\x04"), None);
-    assert_eq!(ScoreFormat::detect(b" %PDF-"), None);
-    assert_eq!(ScoreFormat::parse("midi"), None);
+fn a_pdf_and_a_midi_file_are_known_by_their_signatures() {
+    assert_eq!(ScoreFormat::detect(b"%PDF-1.7\n"), Some(ScoreFormat::Pdf));
+    assert_eq!(
+        ScoreFormat::detect(b"MThd\0\0\0\x06\0\x01\0\x02"),
+        Some(ScoreFormat::Midi)
+    );
+}
+
+#[test]
+fn an_xml_file_with_a_score_as_its_document_type_or_root_is_musicxml() {
+    let doctype = "<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"partwise.dtd\">";
+    for text in [
+        format!("<?xml version=\"1.0\"?>\n{doctype}\n<score-partwise>"),
+        "\u{feff}<?xml version=\"1.0\"?><!-- made by hand --><score-timewise version=\"4.0\">".to_owned(),
+        "<score-partwise>".to_owned(),
+    ] {
+        assert_eq!(
+            ScoreFormat::detect(text.as_bytes()),
+            Some(ScoreFormat::MusicXml),
+            "{text}"
+        );
+        let utf16: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(
+            ScoreFormat::detect(&utf16),
+            Some(ScoreFormat::MusicXml),
+            "UTF-16 {text}"
+        );
+    }
+}
+
+/// The start of a ZIP file whose first entry is stored with this name and content.
+fn zip(name: &str, content: &str) -> Vec<u8> {
+    let mut bytes = b"PK\x03\x04".to_vec();
+    bytes.extend([0; 22]);
+    bytes.extend(u16::try_from(name.len()).unwrap().to_le_bytes());
+    bytes.extend([2, 0]);
+    bytes.extend(name.as_bytes());
+    bytes.extend([0, 0]);
+    bytes.extend(content.as_bytes());
+    bytes
+}
+
+#[test]
+fn a_zip_file_whose_first_entry_belongs_to_musicxml_is_compressed_musicxml() {
+    for (name, content) in [
+        ("mimetype", "application/vnd.recordare.musicxml"),
+        ("META-INF/container.xml", ""),
+        ("META-INF/", ""),
+        ("score.xml", ""),
+        ("奇異恩典.musicxml", ""),
+    ] {
+        assert_eq!(
+            ScoreFormat::detect(&zip(name, content)),
+            Some(ScoreFormat::CompressedMusicXml),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_file_with_another_content_has_no_format() {
+    for bytes in [
+        b"".as_slice(),
+        b" %PDF-",
+        b"MThd",
+        b"PK\x03\x04",
+        b"just text",
+        b"<!DOCTYPE html><html><score-partwise>",
+        b"<?xml version=\"1.0\"?><svg>",
+        b"<?xml version=\"1.0\"",
+    ] {
+        assert_eq!(ScoreFormat::detect(bytes), None, "{bytes:?}");
+    }
+    for (name, content) in [
+        ("mimetype", "application/epub+zip"),
+        ("[Content_Types].xml", ""),
+        ("word/document.xml", ""),
+        ("virus.exe", ""),
+    ] {
+        assert_eq!(ScoreFormat::detect(&zip(name, content)), None, "{name}");
+    }
 }
 
 #[test]

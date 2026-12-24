@@ -1485,11 +1485,12 @@ async fn uploads_a_score_file(checker: &mut Checker) -> String {
         (status, &uploaded["score_type"], &uploaded["format"]),
         (200, &json!("staff"), &json!("pdf"))
     );
-    let (status, not_pdf) = checker.upload(&staff, &[], b"plain text").await;
+    let (status, refused) = checker.upload(&staff, &[], b"plain text").await;
     assert_eq!(
-        (status, &not_pdf["errors"][0]["code"]),
+        (status, &refused["errors"][0]["code"]),
         (422, &json!("unsupported_format"))
     );
+    uploads_the_other_formats(checker, &staff).await;
     let unknown_type = staff.replace("staff", "tab");
     assert_eq!(checker.upload(&unknown_type, &[], common::PDF).await.0, 422);
     let other_version = format!("/api/v1/versions/{}/score-files/staff", Uuid::from_u128(8));
@@ -1504,6 +1505,31 @@ async fn uploads_a_score_file(checker: &mut Checker) -> String {
     assert_eq!(checker.upload(&staff, &[], common::PDF).await.0, 503);
     checker.scores.store_down.store(false, Ordering::Relaxed);
     format!("/api/v1/score-files/{}/content", uploaded["id"].as_str().unwrap())
+}
+
+/// Uploads a file of each format but PDF beside the PDF, and downloads it as an attachment with its media type.
+async fn uploads_the_other_formats(checker: &mut Checker, staff: &str) {
+    let mxl = b"PK\x03\x04\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x09\0\0\0score.xml";
+    let files: [(&str, &str, &[u8]); 3] = [
+        (
+            "musicxml",
+            "application/vnd.recordare.musicxml+xml",
+            b"<score-partwise/>",
+        ),
+        ("mxl", "application/vnd.recordare.musicxml", mxl),
+        ("midi", "audio/midi", b"MThd\0\0\0\x06"),
+    ];
+    for (format, media_type, content) in files {
+        let (status, uploaded) = checker.upload(staff, &[], content).await;
+        assert_eq!((status, &uploaded["format"]), (200, &json!(format)));
+        let path = format!("/api/v1/score-files/{}/content", uploaded["id"].as_str().unwrap());
+        for (range, expected) in [(None, 200), (Some(("range", "bytes=0-3")), 206)] {
+            let (status, _, headers) = checker.download(&path, range.as_slice()).await;
+            assert_eq!(status, expected);
+            assert_eq!(headers[header::CONTENT_TYPE], media_type);
+            assert_eq!(headers[header::CONTENT_DISPOSITION], "attachment");
+        }
+    }
 }
 
 /// Calls `downloadScoreFile` with each status that only it returns.
