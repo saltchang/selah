@@ -15,13 +15,11 @@ import { Thumbnail } from "@selah/ui/Thumbnail";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { reasonOf } from "./errors";
-import { linkLabels } from "./linkLabels";
+import { linkLabels, themeHref } from "./linkLabels";
 import { loaded, searchKey, type SuggestMatches } from "./queries";
 import { inPanel, type RecordLink } from "./recordLink";
-import { versionName } from "./ScoreFiles";
 import type { SearchParams } from "./searchParams";
-import { themeHref } from "./Themes";
-import { versionLabels } from "./versionLabels";
+import { versionLabels, versionName } from "./versionLabels";
 
 const messages = {
   works: /*i18n*/ { id: "library.musicWorks.title", message: "Music works" },

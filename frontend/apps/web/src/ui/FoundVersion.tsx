@@ -7,7 +7,7 @@ import type { Message } from "./errors";
 import type { LibraryActions } from "./MusicWorkList";
 import { versionQuery } from "./queries";
 import { useRecordLink } from "./recordLink";
-import { versionName } from "./ScoreFiles";
+import { versionName } from "./versionLabels";
 import { useRecord } from "./useRecord";
 
 const messages = {

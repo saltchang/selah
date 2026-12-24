@@ -32,6 +32,7 @@ import {
 } from "./queries";
 import { useRecordLink } from "./recordLink";
 import type { ReadScoreFile } from "./ScoreReader";
+import { versionName } from "./versionLabels";
 
 export type UploadScoreFile = (
   versionId: string,
@@ -56,11 +57,6 @@ export const useScoreUpload = ({
   scoreFiles: ScoreFileActions;
 }>): UploadScoreFile | null =>
   useCanChangeMusicWorks(role) ? scoreFiles.upload : null;
-
-export const versionName: Message = /*i18n*/ {
-  id: "library.scoreFiles.version",
-  message: "Catalog number {number}",
-};
 
 export const scoreMessages = {
   none: /*i18n*/ {

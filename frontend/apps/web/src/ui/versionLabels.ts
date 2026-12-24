@@ -7,6 +7,11 @@ import type {
 import type { i18n as clientI18n } from "@selah/i18n";
 import type { Message } from "./errors";
 
+export const versionName: Message = /*i18n*/ {
+  id: "library.scoreFiles.version",
+  message: "Catalog number {number}",
+};
+
 /** The names of a version's fields. */
 export const versionLabels: Record<VersionField, Message> = {
   catalogNumber: /*i18n*/ {
@@ -40,6 +45,22 @@ export const kindNames: Record<VersionKind, Message> = {
   recording: /*i18n*/ {
     id: "library.versionKind.recording",
     message: "Recording",
+  },
+};
+
+/** The mark of a version's type in a list. */
+export const kindMarks: Record<VersionKind, Message> = {
+  translation: /*i18n*/ {
+    id: "library.versionKind.translationMark",
+    message: "T",
+  },
+  arrangement: /*i18n*/ {
+    id: "library.versionKind.arrangementMark",
+    message: "A",
+  },
+  recording: /*i18n*/ {
+    id: "library.versionKind.recordingMark",
+    message: "R",
   },
 };
 

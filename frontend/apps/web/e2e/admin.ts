@@ -16,6 +16,9 @@ const psql =
 export const password = "correct horse battery staple";
 export const memberSession = "test-results/member-session.json";
 
+/** The same session as request headers. lighthouserc.json reads it, so Lighthouse opens the home page and not the sign-in page. */
+export const sessionHeaders = "test-results/session-headers.json";
+
 /** A new setup link for the administrator with this email, who then has no password and no session. */
 export const setupLink = (email: string): string =>
   execSync(`${createAdmin} --email ${email}`, {

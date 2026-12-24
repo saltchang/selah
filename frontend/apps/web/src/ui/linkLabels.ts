@@ -6,3 +6,7 @@ export const linkLabels = {
   },
   related: /*i18n*/ { id: "library.links.related", message: "Related works" },
 } as const;
+
+/** The works that have the theme. */
+export const themeHref = (name: string): string =>
+  `/search?${new URLSearchParams({ theme: name }).toString()}`;

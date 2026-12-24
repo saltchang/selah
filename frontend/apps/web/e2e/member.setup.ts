@@ -1,7 +1,9 @@
+import { writeFileSync } from "node:fs";
 import { test as setup, type Page } from "@playwright/test";
 import {
   expectHome,
   memberSession,
+  sessionHeaders,
   setPassword,
   setupLink,
   signIn,
@@ -16,6 +18,19 @@ setup(
     await signIn(page, email);
 
     await expectHome(page);
-    await page.context().storageState({ path: memberSession });
+    const { cookies } = await page
+      .context()
+      .storageState({ path: memberSession });
+    writeFileSync(
+      sessionHeaders,
+      JSON.stringify({
+        Cookie: cookies
+          .map(
+            ({ name, value }: Readonly<Record<"name" | "value", string>>) =>
+              `${name}=${value}`,
+          )
+          .join("; "),
+      }),
+    );
   },
 );

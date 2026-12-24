@@ -8,11 +8,15 @@ import { Card } from "@selah/ui/Card";
 import { SectionHeading } from "@selah/ui/SectionHeading";
 import { StateView } from "@selah/ui/StateView";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useActionState, useState } from "react";
+import { lazy, Suspense, useActionState, useState } from "react";
 import { errors, LoadError } from "./errors";
 import { MusicWorkLink } from "./MusicWorkLink";
 import { savedMusicWorksQuery, type ListVersions } from "./queries";
-import { ScoreFiles } from "./ScoreFiles";
+
+// It is large, and the home page needs it only once the member opens the saved scores.
+const ScoreFiles = lazy(async () => ({
+  default: (await import("./ScoreFiles")).ScoreFiles,
+}));
 
 export interface OfflineActions {
   readonly save: (work: MusicWorkName) => Promise<Result<null>>;
@@ -105,12 +109,14 @@ function SavedWork({
             </Button>
           </div>
           {showingScores && (
-            <ScoreFiles
-              musicWorkId={work.id}
-              versions={versions}
-              upload={null}
-              source="device"
-            />
+            <Suspense>
+              <ScoreFiles
+                musicWorkId={work.id}
+                versions={versions}
+                upload={null}
+                source="device"
+              />
+            </Suspense>
           )}
         </div>
       </Card>

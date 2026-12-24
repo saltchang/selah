@@ -21,10 +21,8 @@ import {
   useRetry,
 } from "./queries";
 import { inPanel } from "./recordLink";
-import { versionName } from "./ScoreFiles";
 import { useOnline } from "./useOnline";
-import { kindMarks } from "./VersionList";
-import { aboutVersion, keyName } from "./versionLabels";
+import { aboutVersion, keyName, kindMarks, versionName } from "./versionLabels";
 
 export interface RecentVersionActions {
   readonly list: ReturnType<typeof listRecentVersions>;
