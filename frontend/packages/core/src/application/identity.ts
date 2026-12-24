@@ -9,6 +9,8 @@ export type SignInProvider = "google";
 export interface AppSignInRequest {
   readonly codeChallenge: string;
   readonly state: string;
+  /** True when `reauthenticate` is in the fragment: the member of the App must verify their identity again. */
+  readonly reauthenticate?: boolean;
 }
 
 /** The sign-in methods besides the password that the deployment offers. */

@@ -647,6 +647,7 @@ const adminMembersRoute = createRoute({
 const appSignInFragment = v.object({
   code_challenge: v.pipe(v.string(), v.nonEmpty()),
   state: v.pipe(v.string(), v.nonEmpty()),
+  reauthenticate: v.optional(v.string()),
 });
 
 /** The request in the fragment of `/app-sign-in`, which the Tauri App or the server's redirect after a sign-in writes. */
@@ -659,6 +660,9 @@ const appSignInRequestOf = (hash: string): AppSignInRequest | null => {
     ? {
         codeChallenge: fragment.output.code_challenge,
         state: fragment.output.state,
+        ...(fragment.output.reauthenticate !== undefined && {
+          reauthenticate: true,
+        }),
       }
     : null;
 };

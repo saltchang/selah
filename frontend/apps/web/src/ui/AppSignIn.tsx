@@ -29,6 +29,14 @@ const messages = {
     id: "identity.appSignIn.allow",
     message: "Allow the App to sign in",
   },
+  verifyTitle: /*i18n*/ {
+    id: "identity.appSignIn.verifyTitle",
+    message: "Verify for the selah App",
+  },
+  verify: /*i18n*/ {
+    id: "identity.appSignIn.verify",
+    message: "Verify and return to the App",
+  },
   open: /*i18n*/ {
     id: "identity.appSignIn.open",
     message: "Open the selah App",
@@ -60,14 +68,16 @@ function AllowApp({ authorizeApp, request, onUnauthenticated }: AllowAppProps) {
 
   return (
     <section className="flex flex-col gap-6">
-      <PageTitle>{_(messages.title)}</PageTitle>
+      <PageTitle>
+        {_(request.reauthenticate ? messages.verifyTitle : messages.title)}
+      </PageTitle>
       {attempt.failure && (
         <Banner tone="danger">{_(errors[attempt.failure])}</Banner>
       )}
       {attempt.link === null ? (
         <form action={submit}>
           <Button type="submit" isDisabled={pending}>
-            {_(messages.allow)}
+            {_(request.reauthenticate ? messages.verify : messages.allow)}
           </Button>
         </form>
       ) : (

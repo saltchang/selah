@@ -63,6 +63,10 @@ export const errors: Record<AppErrorKind, Message> = {
     id: "error.rateLimited",
     message: "Too many tries. Try again in 15 minutes.",
   },
+  reauthenticationRequired: /*i18n*/ {
+    id: "error.reauthenticationRequired",
+    message: "Verify that it is you to make this change.",
+  },
   sessionRevoked: /*i18n*/ {
     id: "error.sessionRevoked",
     message: "This device was signed out. Sign in again.",
