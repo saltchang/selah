@@ -297,7 +297,10 @@ function Facets({
   }
   if (error === null)
     return (
-      <StateView state="loading" variant="row" title={_(messages.loading)} />
+      // As high as a row of chips, so the browser returns to the scroll position of the list below.
+      <output className="flex h-9 items-center text-fs-sm text-ink-soft">
+        {_(messages.loading)}
+      </output>
     );
   // A server that is older than the App has no filters.
   if (isKind(error, "notFound")) return null;

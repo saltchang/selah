@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { password, runSql, signIn } from "./admin";
+import { expectHome, password, runSql, signIn } from "./admin";
 import { choose } from "./fields";
 import { clearMail, invitationLinkMailedTo, latestMailTo } from "./mailpit";
 import { invitationPath } from "./membership";
@@ -100,9 +100,7 @@ test("invites a person by mail, who joins with a password and sees no administra
     expect(await violations(invited)).toEqual([]);
     await createAccount(invited, "王小明");
     await signIn(invited, email);
-    await expect(invited.getByRole("main").getByRole("listitem")).toHaveCount(
-      50,
-    );
+    await expectHome(invited);
 
     for (const role of ["editor", "contributor", "viewer"]) {
       runSql(`UPDATE member SET role = '${role}' WHERE email = '${email}';`);
@@ -124,9 +122,7 @@ test("invites a person by mail, who joins with a password and sees no administra
       expect(members.items.every((member) => member.email === null)).toBe(true);
     }
     await invited.goto("/admin/members");
-    await expect(
-      invited.getByRole("heading", { level: 1, name: "作品" }),
-    ).toBeVisible();
+    await expectHome(invited);
   });
 
   await openMembers(page);

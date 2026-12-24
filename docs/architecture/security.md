@@ -39,7 +39,7 @@
 | 18 | API server | 邀請的連結或共用邀請連結被轉寄 | Spoofing | 邀請的 token 單次使用、有期限，並綁定受邀的 email；共用邀請連結的限制見[帳號](#帳號) |
 | 19 | API server | 用 email 未驗證、或 provider 對 email 沒有權威的登入身分接管成員；攔截或偽造 OAuth callback | Spoofing | 見[第三方登入](#第三方登入) |
 | 20 | 網路 | 現在錄下 TLS 流量，日後用量子電腦解密 | Information disclosure | 見[後量子密碼](#後量子密碼) |
-| 21 | Client 裝置 | 裝置遺失或被別人使用，讀到離線儲存的歌詞與樂譜檔 | Information disclosure | 瀏覽器的 IndexedDB 不能加密，所以依靠裝置的螢幕鎖定；離線儲存的歌單會到期；成員撤銷該裝置的登入工作階段，或管理者停權該成員後，裝置下次連線時刪除離線儲存。改密碼與重設 MFA 不刪除離線儲存（[同步](architecture.md#同步)規則 4 與 5） |
+| 21 | Client 裝置 | 裝置遺失或被別人使用，讀到離線儲存的歌詞、樂譜檔與最近開過的版本 | Information disclosure | 瀏覽器的 IndexedDB 不能加密，所以依靠裝置的螢幕鎖定；離線儲存的歌單會到期；成員撤銷該裝置的登入工作階段，或管理者停權該成員後，裝置下次連線時刪除離線儲存。改密碼與重設 MFA 時，裝置只刪除最近開過的版本（[同步](architecture.md#同步)規則 4 與 5） |
 | 22 | PostgreSQL | 使用事件洩漏成員的行為 | Information disclosure | 見[使用分析](architecture.md#使用分析)規則 4 到 7 |
 | 23 | Web client | 釣魚網站騙取密碼或 TOTP 碼 | Spoofing | Passkey 綁定 server 的 origin，在假網站上不能用；能改曲庫與成員資料的權限角色必須用 MFA（[帳號](#帳號)） |
 | 24 | API server | 教會 provider 已停用的人仍有 selah 的登入工作階段 | Elevation of privilege | 見[教會 provider](#教會-provider)規則 5 |
@@ -194,8 +194,8 @@ Tauri App 的 webview 與 server 不同站，所以不能用 cookie；App 用 be
 
 | 平台 | 驗證狀態 |
 | --- | --- |
-| Linux 桌面 | CI 的 `image-check` 以 tauri-driver 執行 App：App 開啟登入頁後結束程序；成員在系統瀏覽器登入，deep link 把結果交給新的 App 程序，App 顯示作品列表。成員登出後，App 重新啟動時停在登入畫面。 |
-| Android 手機與平板 | CI 的 `android-check` 在模擬器安裝 debug APK，App 顯示第一個畫面。Agent 以 [verify-selah-android](../../.claude/skills/verify-selah-android/SKILL.md) 在 Android 手機與平板執行 [Tauri App](../features/tauri-app.md) 的 Android scenario：Android 銷毀 App 的 Activity 或結束 App 的程序之後，四個登入流程都顯示作品列表。需求方照 [Tauri App](../features/tauri-app.md) 的實機檢查表在手機與平板確認其餘步驟。 |
+| Linux 桌面 | CI 的 `image-check` 以 tauri-driver 執行 App：App 開啟登入頁後結束程序；成員在系統瀏覽器登入，deep link 把結果交給新的 App 程序，App 顯示首頁。成員登出後，App 重新啟動時停在登入畫面。 |
+| Android 手機與平板 | CI 的 `android-check` 在模擬器安裝 debug APK，App 顯示第一個畫面。Agent 以 [verify-selah-android](../../.claude/skills/verify-selah-android/SKILL.md) 在 Android 手機與平板執行 [Tauri App](../features/tauri-app.md) 的 Android scenario：Android 銷毀 App 的 Activity 或結束 App 的程序之後，四個登入流程都顯示首頁。需求方照 [Tauri App](../features/tauri-app.md) 的實機檢查表在手機與平板確認其餘步驟。 |
 | Windows、macOS、iOS 與 iPadOS | 尚未驗證：目前沒有這些平台的裝置與付費的 runner。 |
 
 Deep link 只用自訂 scheme `selah://`。自架時每間教會的網域不同；universal link 與 app link 要把網域寫進 App，並在每個網域放驗證檔，一個 App 無法事先列出所有教會的網域。
@@ -282,6 +282,7 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 | 等待驗證的登入 | 成員 ID、瀏覽器 cookie 的 token hash、時間 | 到期後，下一次有啟用 TOTP 的成員登入時刪除 |
 | 等待裝置回應的 passkey 操作 | 瀏覽器 cookie 的 token hash、challenge、到期時間；登錄時另有成員 ID 與 passkey 的名稱 | 收到回應時刪除；沒有收到回應時，到期後下一次有人開始 passkey 操作時刪除 |
 | 活動紀錄 | 成員 ID、動作、對象、動作的細節、時間 | 5 年 |
+| 最近開過的版本 | 成員 ID、版本 ID、開啟的時間 | 每位成員最新的 20 筆：成員開啟第 21 個版本時，server 刪除最舊的一筆。刪除版本時，server 刪除每位成員的這一筆。管理者移除成員時，server 刪除該成員的全部 |
 | 使用事件 | 成員 ID、事件種類、client 類型、client 的發行版、時間 | 25 個月；server 清除超過 13 個月的使用事件中的成員 ID |
 | 登入次數 | 密碼登入、Google 登入、開始 passkey 登入、要求登入連結、讀取邀請的連結與接受邀請的 client IP 與時間，存在 server 的記憶體 | 最多 1 小時；server 重新啟動時清除 |
 | Log | 成員 ID、route、status、時間 | 由維運者的 log 系統決定 |
@@ -289,7 +290,7 @@ selah 只存執行功能需要的個人資料，並且都留在教會的部署�
 規則：
 
 1. selah 不儲存成員的 IP。Log 不含 email、密碼、token、request body 與歌詞。
-2. 管理者移除成員時，server 刪除該成員的帳號、登入工作階段、筆記，以及 `private` 與 `shared` 歌單，並清除使用事件中的成員 ID。
+2. 管理者移除成員時，server 刪除該成員的帳號、登入工作階段、最近開過的版本、筆記，以及 `private` 與 `shared` 歌單，並清除使用事件中的成員 ID。
 3. 該成員建立的 `church` 歌單、評論與問題回報保留，作者顯示為「已移除的成員」。活動紀錄保留成員 ID，不保留名稱與 email。
 4. 保留期限的理由：活動紀錄用來追查幾年後才發現的資料外洩或竄改，5 年是台灣各行業的個人資料檔案安全維護辦法對軌跡資料常用的最低保存期限。使用事件的理由見[決定總表](decisions.md#後端)的「使用分析」列；分析成員個人的使用情形只需要最近一年，所以更舊的使用事件不保留成員 ID。
 

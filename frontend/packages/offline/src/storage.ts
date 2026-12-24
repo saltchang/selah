@@ -3,10 +3,16 @@ import type {
   SavedMusicWork,
 } from "@selah/core/application/offline";
 import type { Result } from "@selah/core/application/result";
+import type { RecentVersion } from "@selah/core/domain/recentVersion";
 import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 
 const works = "works";
 const scoreFiles = "score-files";
+const recentVersions = "recent-versions";
+/** The key of the only list in its store. */
+const mine = "mine";
+/** The key of how often the device deleted that list. Every tab reads it, because each can receive a late list. */
+const deletions = "deletions";
 
 const storageFailed: Result<never> = {
   ok: false,
@@ -14,20 +20,23 @@ const storageFailed: Result<never> = {
 };
 const notFound: Result<never> = { ok: false, error: { kind: "notFound" } };
 
-type Store = typeof works | typeof scoreFiles;
+type Store = typeof works | typeof scoreFiles | typeof recentVersions;
 
 const opened = (factory: () => IDBFactory): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
-    const request = factory().open("selah-offline", 1);
+    const request = factory().open("selah-offline", 2);
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(works, { keyPath: "work.id" });
-      request.result.createObjectStore(scoreFiles);
+      if (!request.result.objectStoreNames.contains(works)) {
+        request.result.createObjectStore(works, { keyPath: "work.id" });
+        request.result.createObjectStore(scoreFiles);
+      }
+      request.result.createObjectStore(recentVersions);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 
-/** Runs `use` in one transaction over both stores and resolves to its value once the transaction commits. */
+/** Runs `use` in one transaction over all the stores and resolves to its value once the transaction commits. */
 const transaction = async <T>(
   factory: () => IDBFactory,
   mode: IDBTransactionMode,
@@ -36,7 +45,7 @@ const transaction = async <T>(
   try {
     const db = await opened(factory);
     try {
-      const tx = db.transaction([works, scoreFiles], mode);
+      const tx = db.transaction([works, scoreFiles, recentVersions], mode);
       const value = use((name) => tx.objectStore(name));
       await new Promise<void>((resolve, reject) => {
         tx.oncomplete = () => resolve();
@@ -61,6 +70,17 @@ const fileIdsOf = (saved: SavedMusicWork | undefined): readonly string[] =>
   saved?.versions.flatMap((version) =>
     version.scoreFiles.map(({ id }) => id),
   ) ?? [];
+
+const deletionsIn = (read: Readonly<Pick<IDBRequest, "result">>): number =>
+  (read.result as number | undefined) ?? 0;
+
+const deleteList = (
+  lists: Readonly<Pick<IDBObjectStore, "delete" | "get" | "put">>,
+): void => {
+  lists.delete(mine);
+  const count = lists.get(deletions);
+  count.onsuccess = () => lists.put(deletionsIn(count) + 1, deletions);
+};
 
 /**
  * The offline storage in the browser's IndexedDB, which the web client and the Tauri App share.
@@ -98,10 +118,44 @@ export const indexedDbStorage = (
       ? notFound
       : { ok: true, value: read.value };
   },
+  keepRecentVersions: () => {
+    const asked = transaction(factory, "readonly", (store) => {
+      const count = store(recentVersions).get(deletions);
+      return () => deletionsIn(count);
+    });
+    return async (versions) => {
+      const before = await asked;
+      if (!before.ok) return before;
+      return transaction(factory, "readwrite", (store) => {
+        const lists = store(recentVersions);
+        const count = lists.get(deletions);
+        count.onsuccess = () => {
+          if (deletionsIn(count) === before.value) lists.put(versions, mine);
+        };
+        return () => null;
+      });
+    };
+  },
+  recentVersions: async () => {
+    const read = await transaction(factory, "readonly", (store) => {
+      const kept = store(recentVersions).get(mine);
+      return () => kept.result as readonly RecentVersion[] | undefined;
+    });
+    if (!read.ok) return read;
+    return read.value === undefined
+      ? notFound
+      : { ok: true, value: read.value };
+  },
+  forgetRecentVersions: () =>
+    transaction(factory, "readwrite", (store) => {
+      deleteList(store(recentVersions));
+      return () => null;
+    }),
   clear: () =>
     transaction(factory, "readwrite", (store) => {
       store(works).clear();
       store(scoreFiles).clear();
+      deleteList(store(recentVersions));
       return () => null;
     }),
 });

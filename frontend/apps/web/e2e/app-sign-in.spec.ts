@@ -1,6 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { revokeSessions, setPassword, setupLink, signIn } from "./admin";
+import {
+  expectHome,
+  revokeSessions,
+  setPassword,
+  setupLink,
+  signIn,
+} from "./admin";
 import { allowAndTrade, appSignInRequest, bearer, withoutCookie } from "./app";
 
 const cookieName = "__Host-selah_session";
@@ -98,9 +104,7 @@ test.describe("in a browser without a session", () => {
     await setPassword(page, setupLink(email));
     await page.goto("/");
     await signIn(page, email);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "作品" }),
-    ).toBeVisible();
+    await expectHome(page);
     revokeSessions(email);
     const request = appSignInRequest("ended");
 

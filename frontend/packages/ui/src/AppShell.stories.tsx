@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen } from "storybook/test";
+import { expect, screen, within } from "storybook/test";
 import { AppShell } from "./AppShell";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
-import { dark } from "./play";
+import { Link } from "./Link";
+import { dark, viewport } from "./play";
 import { text } from "./storyText";
 
 const meta = {
@@ -48,6 +49,29 @@ export const Offline: Story = {
   },
 };
 export const OfflineDark: Story = { ...Offline, ...dark };
+
+export const ActionsInOneRow: Story = {
+  ...viewport(360),
+  args: {
+    actions: (
+      <>
+        <Link variant="plain" href="#administration">
+          {text("管理教會的成員", "Administration")}
+        </Link>
+        <Link variant="plain" href="#settings">
+          {text("個人設定", "Personal settings")}
+        </Link>
+        <Button variant="ghost">{text("登出", "Sign out")}</Button>
+      </>
+    ),
+  },
+  play: async () => {
+    const bar = screen.getByRole("banner");
+    await expect(bar.getBoundingClientRect().height).toBe(60);
+    for (const link of within(bar).getAllByRole("link"))
+      await expect(link.getBoundingClientRect().top).toBeLessThan(60);
+  },
+};
 
 export const WithoutTopBar: Story = {
   args: { logo: undefined, actions: undefined },

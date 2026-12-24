@@ -26,6 +26,7 @@ import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
+import { noRecentVersions } from "./testRecentVersions";
 
 const work = (n: number): MusicWorkSummary => ({
   id: `w${n}`,
@@ -82,11 +83,11 @@ const withGoogle: Partial<IdentityActions> = {
 };
 const unauthenticated: ListMusicWorks = failing("unauthenticated");
 
-const writes: Omit<LibraryActions, "list"> = {
+const writes: Omit<LibraryActions, "list" | "recentVersions"> = {
   get: failing("unexpected"),
   search: failing("unexpected"),
   suggest: failing("unexpected"),
-  searchFilters: failing("unexpected"),
+  searchFilters: () => new Promise(() => {}),
   create: failing("unexpected"),
   update: failing("unexpected"),
   remove: failing("unexpected"),
@@ -143,6 +144,20 @@ const pathOf = (arrival: Arrival): string => {
   return app === null ? "/" : appSignInPath(app);
 };
 
+/** The recent versions of a server that answers as `list` does: the only version of each listed work. */
+const recentOf = (list: ListMusicWorks): LibraryActions["recentVersions"] => ({
+  ...noRecentVersions,
+  list: async () => {
+    const listed = await list(null);
+    if (!listed.ok) return listed;
+    const versions = listed.value.items.map(({ id, title }) => ({
+      work: { id, title },
+      version: { ...savedVersion, id: `v-${id}` },
+    }));
+    return { ok: true, value: { versions, isCopy: false } };
+  },
+});
+
 const show = async (
   list: ListMusicWorks,
   identity: Partial<IdentityActions> = {},
@@ -152,7 +167,7 @@ const show = async (
   window.history.replaceState(null, "", pathOf(arrival));
   const view = render(
     await webApp({
-      library: { list, ...writes, ...library },
+      library: { list, ...writes, recentVersions: recentOf(list), ...library },
       totp: refusedTotp,
       passkeys: refusedPasskeys,
       reauthentication: noReauthentication,
@@ -192,12 +207,12 @@ const signInWithPassword = () => {
 };
 
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
-beforeAll(() => import("./MusicWorkList"));
+beforeAll(() => import("./Home"));
 beforeEach(() => activate("zh-Hant-TW"));
 afterEach(cleanup);
 
 test("shows the first page and loads the next page", async () => {
-  await show(listing(pages));
+  await show(listing(pages), {}, { path: "/search" });
 
   expect(await screen.findByText(workText("Work 2 · 2 個版本"))).toBeDefined();
   expect(screen.queryByText(/Work 3/)).toBeNull();
@@ -208,24 +223,42 @@ test("shows the first page and loads the next page", async () => {
   expect(screen.queryByRole("button", { name: "載入更多" })).toBeNull();
 });
 
+test("keeps loading the next page when the connection drops and comes back (#121)", async () => {
+  const next = Promise.withResolvers<Awaited<ReturnType<ListMusicWorks>>>();
+  await show(
+    (cursor) => (cursor === null ? listing(pages)(null) : next.promise),
+    {},
+    { path: "/search" },
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "載入更多" }));
+
+  fireEvent(window, new Event("offline"));
+  fireEvent(window, new Event("online"));
+  next.resolve(await listing(pages)("w2"));
+
+  expect(await screen.findByText(workText("Work 3 · 3 個版本"))).toBeDefined();
+});
+
 test("switches the page to English without reloading", async () => {
   await show(listing(pages));
-  expect(screen.getByRole("heading", { level: 1, name: "作品" })).toBeDefined();
+  expect(screen.getByRole("heading", { level: 1, name: "首頁" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: /語言/ }));
   fireEvent.click(await screen.findByRole("option", { name: "English" }));
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Music works" }),
+    await screen.findByRole("heading", { level: 1, name: "Home" }),
   ).toBeDefined();
-  expect(await screen.findByText(workText("Work 1 · 1 version"))).toBeDefined();
+  expect(await screen.findByText("Recently opened")).toBeDefined();
   expect(document.documentElement.lang).toBe("en");
 });
 
 test("shows the title and the loading state while the first page loads", async () => {
-  await show(() => new Promise(() => {}));
+  await show(() => new Promise(() => {}), {}, { path: "/search" });
 
-  expect(screen.getByRole("heading", { level: 1, name: "作品" })).toBeDefined();
+  expect(
+    await screen.findByRole("heading", { level: 2, name: "作品" }),
+  ).toBeDefined();
   expect(await screen.findByText("正在載入作品…")).toBeDefined();
 });
 
@@ -234,6 +267,8 @@ test("says when there are no music works", async () => {
     listing({
       first: { ok: true, value: { items: [], nextCursor: null } },
     }),
+    {},
+    { path: "/search" },
   );
 
   expect(await screen.findByText("還沒有作品。")).toBeDefined();
@@ -244,7 +279,7 @@ test("shows a translated error and retries the first page", async () => {
     { ok: false, error: { kind: "unavailable", requestId: "r1" } },
     pages["first"]!,
   ];
-  await show(() => Promise.resolve(results.shift()!));
+  await show(() => Promise.resolve(results.shift()!), {}, { path: "/search" });
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "無法連上 selah。請檢查網路連線後再試一次。",
@@ -255,7 +290,7 @@ test("shows a translated error and retries the first page", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-test("shows the sign-in page to a visitor, and the list after sign-in", async () => {
+test("shows the sign-in page to a visitor, and the home page after sign-in", async () => {
   const lists = [unauthenticated, listing(pages)];
   const signIns: (readonly string[])[] = [];
   await show((cursor) => lists.shift()!(cursor), {
@@ -273,7 +308,7 @@ test("shows the sign-in page to a visitor, and the list after sign-in", async ()
   fill("密碼", "correct horse battery");
   fireEvent.click(screen.getByRole("button", { name: "登入" }));
 
-  expect(await screen.findByText(workText("Work 1 · 1 個版本"))).toBeDefined();
+  expect(await screen.findByRole("link", { name: "Work 1" })).toBeDefined();
   expect(signIns).toEqual([["admin@selah.test", "correct horse battery"]]);
 });
 
@@ -357,7 +392,7 @@ test.each<[string, IdentityActions["signOut"]]>([
   ["treats a revoked session as signed out", failing("sessionRevoked")],
 ])("%s and shows the sign-in page", async (_name, signOut) => {
   await show(listing(pages), { signOut });
-  await screen.findByText(workText("Work 1 · 1 個版本"));
+  await screen.findByRole("link", { name: "Work 1" });
 
   fireEvent.click(screen.getByRole("button", { name: "登出" }));
 
@@ -369,14 +404,14 @@ test.each<[string, IdentityActions["signOut"]]>([
 
 test("stays signed in and says why when sign-out fails", async () => {
   await show(listing(pages), { signOut: failing("unavailable") });
-  await screen.findByText(workText("Work 1 · 1 個版本"));
+  await screen.findByRole("link", { name: "Work 1" });
 
   fireEvent.click(screen.getByRole("button", { name: "登出" }));
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "無法連上 selah。請檢查網路連線後再試一次。",
   );
-  expect(screen.getByText(workText("Work 1 · 1 個版本"))).toBeDefined();
+  expect(screen.getByRole("link", { name: "Work 1" })).toBeDefined();
 });
 
 const appLink = "selah://app-sign-in?code=c1&state=s1";
@@ -439,7 +474,11 @@ test("shows only a loading state until it knows whether the member is signed in 
   window.history.replaceState(null, "", appSignInPath(appRequest));
   render(
     await webApp({
-      library: { list: () => new Promise(() => {}), ...writes },
+      library: {
+        list: () => new Promise(() => {}),
+        recentVersions: noRecentVersions,
+        ...writes,
+      },
       totp: refusedTotp,
       passkeys: refusedPasskeys,
       reauthentication: noReauthentication,
@@ -643,7 +682,7 @@ test("shows only the screen to set up MFA until the member has it", async () => 
   fireEvent.click(
     screen.getByRole("button", { name: "我已在另一個視窗設定 MFA" }),
   );
-  expect(await screen.findByText(workText("Work 1 · 1 個版本"))).toBeDefined();
+  expect(await screen.findByRole("link", { name: "Work 1" })).toBeDefined();
 });
 
 test("asks for MFA before the member can allow the App", async () => {
@@ -740,7 +779,7 @@ const signInWithPasskey = async () => {
   );
 };
 
-test("signs in with a passkey and shows the music works", async () => {
+test("signs in with a passkey and shows the home page", async () => {
   const lists = [unauthenticated, listing(pages)];
   await show((cursor) => lists.shift()!(cursor), {
     signInMethods: offersPasskey,
@@ -748,7 +787,7 @@ test("signs in with a passkey and shows the music works", async () => {
   });
   await signInWithPasskey();
 
-  expect(await screen.findByText(workText("Work 1 · 1 個版本"))).toBeDefined();
+  expect(await screen.findByRole("link", { name: "Work 1" })).toBeDefined();
 });
 
 test.each<[AppErrorKind, string]>([
@@ -783,7 +822,7 @@ test("signs in with a sign-in link when the member presses the button", async ()
   expect(tokens).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: "登入" }));
 
-  expect(await screen.findByText(workText("Work 1 · 1 個版本"))).toBeDefined();
+  expect(await screen.findByRole("link", { name: "Work 1" })).toBeDefined();
   expect(tokens).toEqual(["t1"]);
 });
 
@@ -840,15 +879,15 @@ test("saves a work to the device and lists its scores from the device", async ()
       }),
     versions: () => Promise.resolve({ ok: true, value: [savedVersion] }),
   };
-  await show(listing(pages), {}, {}, { offline });
+  await show(listing(pages), {}, { path: "/search" }, { offline });
 
   fireEvent.click(
     await screen.findByRole("button", { name: "把「Work 1」存到裝置" }),
   );
 
-  expect((await screen.findByRole("status")).textContent).toBe(
-    "已把「Work 1」存到裝置。",
-  );
+  expect(await screen.findByText("已把「Work 1」存到裝置。")).toBeDefined();
+  cleanup();
+  await show(listing(pages), {}, {}, { offline });
   const device = await screen.findByRole("region", { name: "已存到裝置" });
   fireEvent.click(
     within(device).getByRole("button", { name: "「Work 1」已存的樂譜" }),
@@ -863,7 +902,7 @@ test("says that a work is not available offline when saving fails", async () => 
   await show(
     listing(pages),
     {},
-    {},
+    { path: "/search" },
     { offline: { ...writes.offline, save: failing("storageFailed") } },
   );
 
@@ -908,7 +947,7 @@ test("shows a page with a link home at a URL that has no screen", async () => {
 
   const heading = await screen.findByRole("heading", {
     level: 1,
-    name: "作品",
+    name: "首頁",
   });
   expect(window.location.pathname).toBe("/");
   expect(document.activeElement).toBe(heading);
@@ -917,7 +956,7 @@ test("shows a page with a link home at a URL that has no screen", async () => {
 test("keeps the focus where it is when the client opens", async () => {
   await show(listing(pages));
 
-  await screen.findByText(workText("Work 1 · 1 個版本"));
+  await screen.findByRole("link", { name: "Work 1" });
   expect(document.activeElement).toBe(document.body);
 });
 
@@ -925,11 +964,11 @@ test.each([
   ["/app-sign-in#state=s1", "an App sign-in link without a code challenge"],
   ["/setup-password", "a setup page without a token"],
   ["/sign-in-link", "a sign-in link page without a token"],
-])("shows the list at %s, %s", async (path) => {
+])("shows the home page at %s, %s", async (path) => {
   await show(listing(pages), {}, { path });
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "作品" }),
+    await screen.findByRole("heading", { level: 1, name: "首頁" }),
   ).toBeDefined();
   expect(window.location.pathname).toBe("/");
 });

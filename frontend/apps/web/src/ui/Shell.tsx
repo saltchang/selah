@@ -5,6 +5,7 @@ import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
+  type QueryObserver,
 } from "@tanstack/react-query";
 import { AppShell } from "@selah/ui/AppShell";
 import { Logo } from "@selah/ui-domain/Logo";
@@ -29,6 +30,40 @@ export function PageMain({
     </main>
   );
 }
+
+type Observer = Readonly<Pick<QueryObserver, "shouldFetchOnReconnect">>;
+
+/** Reads the data on view again when the connection comes back. */
+const useReconnect = (
+  queryClient: Readonly<Pick<QueryClient, "cancelQueries">>,
+) => {
+  // TanStack Query assumes a connection at the start, so without this a client that opened offline reads nothing again
+  // when the connection comes back.
+  useEffect(() => onlineManager.setOnline(navigator.onLine), []);
+  // TanStack Query would wait for a request sent offline, which still fails, instead of sending it again. A request for
+  // the next page goes on, because TanStack Query sends only the pages on view again.
+  useEffect(
+    () =>
+      onlineManager.subscribe((isOnline) => {
+        if (!isOnline) return;
+        void queryClient.cancelQueries({
+          fetchStatus: "fetching",
+          predicate: ({
+            observers,
+            state,
+          }: Readonly<{
+            observers: readonly Observer[];
+            state: Readonly<{
+              fetchMeta: Readonly<{ fetchMore?: unknown }> | null;
+            }>;
+          }>) =>
+            !state.fetchMeta?.fetchMore &&
+            observers.some((observer) => observer.shouldFetchOnReconnect()),
+        });
+      }),
+    [queryClient],
+  );
+};
 
 /**
  * The page frame of a client. It calls `onUnauthenticated` when a query finds no signed-in member, and `onMfaRequired`
@@ -75,9 +110,7 @@ export function Shell({
         }),
       }),
   );
-  // TanStack Query assumes a connection at the start, so without this a client that opened offline reads nothing again
-  // when the connection comes back.
-  useEffect(() => onlineManager.setOnline(navigator.onLine), []);
+  useReconnect(queryClient);
 
   return (
     <I18nProvider i18n={i18n}>

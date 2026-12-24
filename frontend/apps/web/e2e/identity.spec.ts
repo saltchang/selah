@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { setPassword, setupLink, signIn } from "./admin";
+import { expectHome, setPassword, setupLink, signIn } from "./admin";
 
 // `selah create-admin` ends every session of its email, so these tests use another email than member.setup.ts.
 const email = "e2e-identity@selah.test";
@@ -49,7 +49,7 @@ test("sets a password with a setup link once, signs in and signs out", async ({
     "密碼已設定。請用這組密碼登入。",
   );
   await signIn(page, email);
-  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  await expectHome(page);
 
   const session = (await page.context().cookies()).find(
     ({ name }: Readonly<{ name: string }>) => name === cookieName,

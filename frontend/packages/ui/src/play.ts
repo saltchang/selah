@@ -31,5 +31,5 @@ export const expectHidden = async (role: string, name: string): Promise<void> =>
   ).not.toBeNull();
 
 // Opens the story at a width from .storybook/preview.tsx, in Vitest and in the screenshots of scripts/story.ts.
-export const viewport = (width: 639 | 640 | 767 | 1199 | 1200) =>
+export const viewport = (width: 360 | 639 | 640 | 767 | 1199 | 1200) =>
   ({ globals: { viewport: { value: `w${width}` } } }) as const;

@@ -34,7 +34,7 @@ const appScreen = async () => {
       serverForm: document.querySelectorAll("input[name=url]").length,
       signInButtons: document.querySelectorAll("main form button").length,
       signOut: document.querySelectorAll("header form").length,
-      works: document.querySelectorAll("main li").length,
+      verses: document.querySelectorAll("main blockquote").length,
     }));
   return { page, read };
 };
@@ -138,7 +138,7 @@ const allowInBrowser = async (tab: Page) => {
 
 /**
  * Runs the sign-in flow in the App and the member's browser. Before the browser opens the link, `disrupt` does to the
- * App what Android or the member does while the browser is in front. The App then shows the music works.
+ * App what Android or the member does while the browser is in front. The App then shows the home page.
  */
 const signIn = async (disrupt: () => Promise<void>) => {
   const { port, close } = await bridge("chrome_devtools_remote");
@@ -190,8 +190,8 @@ const signIn = async (disrupt: () => Promise<void>) => {
   }
   const { read } = await appScreen();
   await expect
-    .poll(async () => (await read()).works, { timeout: 60_000 })
-    .toBe(50);
+    .poll(async () => (await read()).verses, { timeout: 60_000 })
+    .toBe(1);
 };
 
 test.skip(

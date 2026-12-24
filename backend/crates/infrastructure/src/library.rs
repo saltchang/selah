@@ -16,6 +16,7 @@ use crate::postgres::{limit, port, to_app_error};
 pub mod file_store;
 pub mod link;
 pub mod person;
+pub mod recent;
 pub mod score_file;
 pub mod version;
 

@@ -7,7 +7,7 @@ test("lists the first page of music works and loads the next page", async ({
 }: {
   readonly page: Page;
 }) => {
-  await page.goto("/");
+  await page.goto("/search");
   const works = page.getByRole("main").getByRole("listitem");
 
   await expect(works).toHaveCount(50);
@@ -19,7 +19,7 @@ test("lists the first page of music works and loads the next page", async ({
   await expect(works.last()).toContainText("Music work 0100 · 4 個版本");
 });
 
-test("shows the list page in English after the member picks English", async ({
+test("shows the home page in English after the member picks English", async ({
   page,
 }: {
   readonly page: Page;
@@ -29,7 +29,7 @@ test("shows the list page in English after the member picks English", async ({
   await choose(page, page, "語言", "English");
 
   await expect(
-    page.getByRole("heading", { level: 1, name: "Music works" }),
+    page.getByRole("heading", { level: 1, name: "Home" }),
   ).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });

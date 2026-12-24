@@ -7,6 +7,7 @@ import {
   musicWorkKey,
   musicWorksKey,
   peopleCreditsKey,
+  recentVersionsKey,
   searchKey,
   useCanChangeMusicWorks,
   useCanDeleteMusicWorks,
@@ -14,6 +15,7 @@ import {
   versionRecordsKey,
   versionsKey,
 } from "./queries";
+import { useRecordOpened } from "./RecentVersions";
 import { RecordDetail, type RecordPlace } from "./RecordDetail";
 import { deletionQuestion, useDeletion, type Deletion } from "./useDeletion";
 import { useRecordEdit } from "./useRecordEdit";
@@ -64,6 +66,7 @@ const useVersionDeletion = (
       musicWorksKey,
       searchKey,
       peopleCreditsKey,
+      recentVersionsKey,
     ],
     failures: { alreadyExists: messages.onlyVersion },
   });
@@ -89,6 +92,7 @@ export default function VersionDetail({
     library.version.update(version, change),
   );
   const { details } = found;
+  useRecordOpened(library.recentVersions, id, details !== null);
   const close = () => onClose(known?.work.id ?? null);
   const deletion = useVersionDeletion(library, id, { details, title }, close);
   return (

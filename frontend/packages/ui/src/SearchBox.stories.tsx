@@ -14,13 +14,12 @@ import {
 import { Highlight } from "./Highlight";
 import { Option } from "./Option";
 import { dark, expectFocusedTarget, viewport } from "./play";
+import { SearchBox, type SearchBoxProps } from "./SearchBox";
 import {
-  SearchBox,
-  type SearchBoxProps,
   SuggestionList,
   Suggestions,
   SuggestionSection,
-} from "./SearchBox";
+} from "./SearchBoxSuggestions";
 import { StateView } from "./StateView";
 import {
   closest,
@@ -117,6 +116,8 @@ type Played = Readonly<{ args: SearchBoxProps }>;
 const callsOf = (action: SearchBoxProps["onSubmit"]): readonly unknown[] =>
   mocked(action).mock.calls;
 const box = () => screen.getByRole<HTMLInputElement>("searchbox");
+/** The box, whose code loads after the page. */
+const loadedBox = () => screen.findByRole<HTMLInputElement>("searchbox");
 const fieldOf = (find: Find): Find => closest(find, '[role="group"]');
 const trigger = () => screen.getByRole("button", { name: new RegExp(label) });
 const firstOption = (): Element =>
@@ -126,7 +127,7 @@ const focusedOption = (): string | null | undefined =>
     ?.textContent;
 
 const typeInBox = async () => {
-  await userEvent.type(box(), typed);
+  await userEvent.type(await loadedBox(), typed);
   await screen.findByRole("listbox");
 };
 const openAndType = async () => {
@@ -144,7 +145,12 @@ const roomy: Pick<Story, "decorators"> = {
   decorators: [(Box) => <div className="min-h-120">{Box()}</div>],
 };
 
-export const Wide: Story = { ...wide };
+export const Wide: Story = {
+  ...wide,
+  play: async () => {
+    await loadedBox();
+  },
+};
 export const WideDark: Story = { ...Wide, ...wideDark };
 
 export const WideSuggestions: Story = {
@@ -188,7 +194,7 @@ export const Loading: Story = {
     }),
   },
   play: async () => {
-    await userEvent.type(box(), typed);
+    await userEvent.type(await loadedBox(), typed);
     await screen.findByText(text("搜尋中…", "Searching…"));
   },
 };
@@ -203,7 +209,7 @@ export const Empty: Story = {
     }),
   },
   play: async () => {
-    await userEvent.type(box(), typed);
+    await userEvent.type(await loadedBox(), typed);
     await screen.findByText(text("沒有建議", "No suggestions"));
   },
 };
@@ -214,13 +220,17 @@ export const Disabled: Story = {
     isDisabled: true,
     description: text("搜尋需要連線。", "Searching needs a connection."),
   },
+  play: async () => {
+    await loadedBox();
+  },
 };
-export const NarrowDisabled: Story = { ...Disabled, ...narrow };
+export const NarrowDisabled: Story = { ...narrow, args: Disabled.args };
 
 export const Keyboard: Story = {
   tags: ["!dev"],
   ...wide,
   play: async ({ args }: Played) => {
+    await loadedBox();
     await tabTo(box);
     await expectFocusRing(fieldOf(box));
     await expectTarget(fieldOf(box));
@@ -300,6 +310,7 @@ export const Shortcut: Story = {
   ...wide,
   args: { defaultValue: typed },
   play: async () => {
+    await loadedBox();
     await userEvent.keyboard("{Meta>}k{/Meta}");
     await expect(box()).toHaveFocus();
     await expect(screen.queryByRole("listbox")).toBeNull();
@@ -327,7 +338,7 @@ export const Composing: Story = {
   tags: ["!dev"],
   ...wide,
   play: async ({ args }: Played) => {
-    await userEvent.click(box());
+    await userEvent.click(await loadedBox());
     await fireEvent.compositionStart(box());
     await fireEvent.input(box(), {
       target: { value: "ㄣ" },

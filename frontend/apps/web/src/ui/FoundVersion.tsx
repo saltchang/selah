@@ -7,7 +7,7 @@ import type { Message } from "./errors";
 import type { LibraryActions } from "./MusicWorkList";
 import { versionQuery } from "./queries";
 import { useRecordLink } from "./recordLink";
-import { versionName } from "./ScoreFiles";
+import { versionName } from "./versionLabels";
 import { useRecord } from "./useRecord";
 
 const messages = {
@@ -53,7 +53,7 @@ export function VersionBreadcrumbs({
   const link = useRecordLink();
   return (
     <Breadcrumbs>
-      <Breadcrumb id="library" href="/">
+      <Breadcrumb id="library" href="/search">
         {_(messages.library)}
       </Breadcrumb>
       {known ? (

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { setPassword, setupLink, signIn, signOut } from "./admin";
+import { expectHome, setPassword, setupLink, signIn, signOut } from "./admin";
 import {
   authenticator,
   enableTotp,
@@ -32,9 +32,6 @@ const expectNoViolations = async (page: Page) => {
   expect(a11y.violations).toEqual([]);
 };
 
-const expectSignedIn = (page: Page) =>
-  expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
-
 const openSettings = async (page: Page) => {
   await page.getByRole("link", { name: "個人設定" }).click();
   await expect(
@@ -64,7 +61,7 @@ test("enables TOTP only after a right code, and shows the recovery codes once", 
 }) => {
   await setPassword(page, setupLink(email));
   await signIn(page, email);
-  await expectSignedIn(page);
+  await expectHome(page);
   await openSettings(page);
   await page.getByRole("button", { name: "設定 TOTP" }).click();
   await expect(
@@ -106,7 +103,7 @@ test("asks for a TOTP code after the password, and refuses a code that was alrea
   await expectNoViolations(page);
   await enterCode(page, await app.nextCode());
 
-  await expectSignedIn(page);
+  await expectHome(page);
 });
 
 test("signs in with a recovery code once and shows how many are left", async ({
@@ -126,7 +123,7 @@ test("signs in with a recovery code once and shows how many are left", async ({
   await enter();
   await expect(page.getByRole("status")).toHaveText("剩下的復原碼：9 個");
   await page.getByRole("button", { name: "繼續使用 selah" }).click();
-  await expectSignedIn(page);
+  await expectHome(page);
   await signOut(page);
 
   await enter();
@@ -145,7 +142,7 @@ test("replaces the recovery codes and disables TOTP, each after a code", async (
   await page.goto("/");
   await signIn(page, email);
   await enterCode(page, await app.nextCode());
-  await expectSignedIn(page);
+  await expectHome(page);
   await openSettings(page);
 
   const oldCode = recoveryCodes[1] ?? "";
@@ -178,7 +175,7 @@ test("refuses every code after 5 wrong ones, until selah create-admin removes th
   const limited = `e2e-totp-limit-${Date.now()}@selah.test`;
   await setPassword(page, setupLink(limited));
   await signIn(page, limited);
-  await expectSignedIn(page);
+  await expectHome(page);
   const limitedApp = await enableTotp(page);
   await page.getByRole("button", { name: "登出" }).click();
   await signIn(page, limited);
@@ -201,5 +198,5 @@ test("refuses every code after 5 wrong ones, until selah create-admin removes th
 
   await setPassword(page, setupLink(limited));
   await signIn(page, limited);
-  await expectSignedIn(page);
+  await expectHome(page);
 });

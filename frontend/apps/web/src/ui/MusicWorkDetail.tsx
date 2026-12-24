@@ -14,6 +14,7 @@ import {
   musicWorkQuery,
   musicWorksKey,
   peopleCreditsKey,
+  recentVersionsKey,
   searchKey,
   useCanChangeMusicWorks,
   useCanDeleteMusicWorks,
@@ -121,7 +122,13 @@ const useWorkDeletion = (
       [...versionsKey, "server", id],
       versionRecordsKey,
     ],
-    refresh: [musicWorksKey, searchKey, workLinksKey, peopleCreditsKey],
+    refresh: [
+      musicWorksKey,
+      searchKey,
+      workLinksKey,
+      peopleCreditsKey,
+      recentVersionsKey,
+    ],
   });
   if (!canDelete || work === null) return null;
   const { title, versionCount } = work;
@@ -170,7 +177,7 @@ function WorkBreadcrumbs({ title }: Readonly<{ title: string }>) {
   const { _ } = useLingui();
   return (
     <Breadcrumbs>
-      <Breadcrumb id="library" href="/">
+      <Breadcrumb id="library" href="/search">
         {_(messages.library)}
       </Breadcrumb>
       <Breadcrumb id="work">{title}</Breadcrumb>

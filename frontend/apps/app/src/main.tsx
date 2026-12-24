@@ -11,6 +11,7 @@ import {
   saveMusicWork,
   savedVersions,
 } from "@selah/core/application/offline";
+import { listRecentVersions } from "@selah/core/application/recentVersion";
 import { reauthenticationPrompt } from "@selah/core/application/reauthentication";
 import {
   listVersions,
@@ -44,6 +45,7 @@ import {
 import { reauthenticationGateway } from "web/infrastructure/reauthentication";
 import { passkeyGateway } from "web/infrastructure/passkey";
 import { personGateway } from "web/infrastructure/person";
+import { recentVersionGateway } from "web/infrastructure/recentVersion";
 import { searchReader } from "web/infrastructure/search";
 import { totpGateway } from "web/infrastructure/totp";
 import { versionReader, versionWriter } from "web/infrastructure/version";
@@ -71,6 +73,7 @@ const gateway = identityGateway(origin, fetch);
 const reader = musicWorkReader(origin, fetch);
 const writer = musicWorkWriter(origin, fetch);
 const versions = versionWriter(origin, fetch);
+const recentVersions = recentVersionGateway(origin, fetch);
 const search = searchReader(origin, fetch);
 const versionsReader = scoreFileReader(origin, fetch);
 const content = scoreFileContent(origin, fetch);
@@ -110,6 +113,11 @@ if (root) {
             upload: uploadScoreFile(scoreFileWriter(origin, fetch)),
             read: pdfScoreReader(contentOrSaved(content, storage)),
             download: appDownload(),
+          },
+          recentVersions: {
+            list: listRecentVersions(recentVersions, storage),
+            record: recentVersions.record,
+            forget: storage.forgetRecentVersions,
           },
           offline: {
             save: saveMusicWork(versionsReader, content, storage),

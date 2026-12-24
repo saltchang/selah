@@ -343,6 +343,66 @@ paths:
           $ref: problem.yaml#/components/responses/Internal
         "503":
           $ref: problem.yaml#/components/responses/Unavailable
+  recent-versions:
+    get:
+      operationId: listRecentVersions
+      tags: [library]
+      summary: List the versions that the member opened
+      description: >-
+        Lists the versions that the signed-in member opened on any device, from the last one. The server keeps the last
+        20 versions of each member. No member reads the list of another member.
+      responses:
+        "200":
+          description: The versions that the member opened, each once.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecentVersionList"
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
+  recent-version:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The ID of the version.
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: recordRecentVersion
+      tags: [library]
+      summary: Record that the member opened a version
+      description: >-
+        Puts the version at the start of the list of the signed-in member. A version that is already in the list moves.
+        The server drops the oldest version of a list that has more than 20.
+      responses:
+        "204":
+          description: The version is the first of the list.
+        "401":
+          $ref: problem.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: problem.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/VersionNotFound"
+        "408":
+          $ref: problem.yaml#/components/responses/Timeout
+        "413":
+          $ref: problem.yaml#/components/responses/TooLarge
+        "500":
+          $ref: problem.yaml#/components/responses/Internal
+        "503":
+          $ref: problem.yaml#/components/responses/Unavailable
   versions:
     parameters:
       - name: id
@@ -1406,6 +1466,42 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScoreFileItem"
+    RecentVersionList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/RecentVersion"
+    RecentVersion:
+      type: object
+      additionalProperties: false
+      required: [id, catalog_number, kind, language, key, music_work]
+      properties:
+        id:
+          type: string
+          format: uuid
+        catalog_number:
+          $ref: "#/components/schemas/CatalogNumber"
+        kind:
+          $ref: "#/components/schemas/VersionKind"
+        language:
+          $ref: "#/components/schemas/Language"
+        key:
+          $ref: "#/components/schemas/Key"
+        music_work:
+          type: object
+          additionalProperties: false
+          required: [id, title]
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
     VersionRecord:
       type: object
       additionalProperties: false

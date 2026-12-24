@@ -360,6 +360,34 @@ msgid "error.wrongAddress"
 msgstr "Passkeys work only at the address that the operator set for selah. Open selah there."
 
 #. js-lingui-explicit-id
+msgid "home.allWorks"
+msgstr "All music works"
+
+#. js-lingui-explicit-id
+msgid "home.recent.empty"
+msgstr "You have not opened a version yet"
+
+#. js-lingui-explicit-id
+msgid "home.recent.emptyHint"
+msgstr "The versions that you open on any device show here."
+
+#. js-lingui-explicit-id
+msgid "home.recent.loading"
+msgstr "Loading the versions you opened…"
+
+#. js-lingui-explicit-id
+msgid "home.recent.needsConnection"
+msgstr "Needs a connection"
+
+#. js-lingui-explicit-id
+msgid "home.recent.title"
+msgstr "Recently opened"
+
+#. js-lingui-explicit-id
+msgid "home.title"
+msgstr "Home"
+
+#. js-lingui-explicit-id
 msgid "identity.appSignIn.allow"
 msgstr "Allow the App to sign in"
 

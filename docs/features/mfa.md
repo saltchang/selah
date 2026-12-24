@@ -39,7 +39,7 @@ Scenario：
   - 管理者重設一位編輯者的 MFA。這位編輯者重新載入後看到登入頁，以密碼登入後看到「設定 MFA」。啟用 TOTP 後，「已存到裝置」區塊仍有重設前存的作品，重設 MFA 的 API 回 `403` 與 `/problems/forbidden`。
 - **重設 MFA 的活動紀錄**：在前一個 scenario 之後執行 `$PG_BIN/psql --host 127.0.0.1 --port 15432 --username postgres --dbname selah --command "SELECT actor.email, target.email FROM audit_event JOIN member actor ON actor.id = member_id JOIN member target ON target.id = target_id WHERE action = 'mfa.reset'"`。輸出有一筆，第一欄是管理者，第二欄是編輯者。
 - **既有的部署**：以 `SELAH_REQUIRE_MFA=false` 執行 Launch，再建立 [README](README.md#所有-scenario-需要的狀態) 的測試成員。以同一個資料庫在 port `18081` 啟動另一個 `selah serve`，不設定 `SELAH_AUTH__REQUIRE_MFA`。執行 `curl -sS -w '\n%{http_code}\n' -H "Cookie: $(cat "$STATE/cookie")" http://localhost:18081/api/v1/music-works`。輸出有 `/problems/mfa-required` 與 `403`。
-- **關閉要求的部署**：以 `SELAH_REQUIRE_MFA=false` 執行 Launch。`jq -c 'select(.level == "WARN")' "$STATE/selah.jsonl"` 輸出一筆 `auth.require_mfa is false` 開頭的 log。沒有 MFA 的管理者與編輯者以密碼登入後看到作品列表。管理者開啟 `/admin/members`，頁面寫 `這個部署沒有要求 MFA`。以同一個 server 執行 [totp.md](totp.md) 的第一個 scenario，啟用 TOTP 的成員登入時仍要輸入 TOTP 碼。
+- **關閉要求的部署**：以 `SELAH_REQUIRE_MFA=false` 執行 Launch。`jq -c 'select(.level == "WARN")' "$STATE/selah.jsonl"` 輸出一筆 `auth.require_mfa is false` 開頭的 log。沒有 MFA 的管理者與編輯者以密碼登入後看到首頁。管理者開啟 `/admin/members`，頁面寫 `這個部署沒有要求 MFA`。以同一個 server 執行 [totp.md](totp.md) 的第一個 scenario，啟用 TOTP 的成員登入時仍要輸入 TOTP 碼。
 
 ## Gotchas
 

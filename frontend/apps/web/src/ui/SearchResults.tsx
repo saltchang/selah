@@ -31,7 +31,7 @@ import { reasonOf } from "./errors";
 import { focusHeading } from "./focusHeading";
 import { linkLabels } from "./linkLabels";
 import { MusicWorkActions } from "./MusicWork";
-import type { LibraryActions } from "./MusicWorkList";
+import { MusicWorkList, type LibraryActions } from "./MusicWorkList";
 import { PageTitle } from "./PageTitle";
 import { loaded, searchKey } from "./queries";
 import { inPanel } from "./recordLink";
@@ -369,7 +369,7 @@ function Hits({ query: sought, library, onFilter }: Searched & ChangeFilters) {
   );
 }
 
-/** The results of a search, or only the search box and the filters without anything to search for. */
+/** The results of a search, or all the works without anything to search for. */
 export default function SearchResults({
   query,
   library,
@@ -405,8 +405,10 @@ export default function SearchResults({
         filters={filters}
         onChange={(changed) => onFilter({ ...query, filters: changed })}
       />
-      {canSearch(query) && (
+      {canSearch(query) ? (
         <Hits query={query} library={library} onFilter={onFilter} />
+      ) : (
+        <MusicWorkList library={library} />
       )}
     </>
   );

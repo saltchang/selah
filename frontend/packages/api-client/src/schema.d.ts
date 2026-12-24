@@ -1087,6 +1087,49 @@ export interface paths {
         patch: operations["updateVersion"];
         trace?: never;
     };
+    "/api/v1/recent-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the versions that the member opened
+         * @description Lists the versions that the signed-in member opened on any device, from the last one. The server keeps the last 20 versions of each member. No member reads the list of another member.
+         */
+        get: operations["listRecentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recent-versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record that the member opened a version
+         * @description Puts the version at the start of the list of the signed-in member. A version that is already in the list moves. The server drops the oldest version of a list that has more than 20.
+         */
+        put: operations["recordRecentVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/versions/{id}/credits": {
         parameters: {
             query?: never;
@@ -1759,6 +1802,22 @@ export interface components {
             bpm?: components["schemas"]["Bpm"];
             copyright?: components["schemas"]["Copyright"];
             lyrics?: components["schemas"]["Lyrics"];
+        };
+        RecentVersion: {
+            /** Format: uuid */
+            id: string;
+            catalog_number: components["schemas"]["CatalogNumber"];
+            kind: components["schemas"]["VersionKind"];
+            language: components["schemas"]["Language"];
+            key: components["schemas"]["Key"];
+            music_work: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+            };
+        };
+        RecentVersionList: {
+            items: components["schemas"]["RecentVersion"][];
         };
         /**
          * @description What a person did for a version.
@@ -4221,6 +4280,60 @@ export interface operations {
             413: components["responses"]["TooLarge"];
             422: components["responses"]["Validation"];
             428: components["responses"]["PreconditionRequired"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listRecentVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions that the member opened, each once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentVersionList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    recordRecentVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the version. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version is the first of the list. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["VersionNotFound"];
+            408: components["responses"]["Timeout"];
+            413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };

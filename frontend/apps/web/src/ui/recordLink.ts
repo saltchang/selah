@@ -7,7 +7,7 @@ export type PanelState = Readonly<{
    * them all. Absent on a page.
    */
   panel?: number;
-  /** The search under the side panel. Absent over the list of all the works. */
+  /** The search under the side panel. Absent over the home page. */
   under?: SearchParams;
 }>;
 
@@ -18,7 +18,7 @@ export type RecordLink = Readonly<{
 
 /**
  * The options of a link that opens the `depth`-th record in the side panel, over the page as it is: the results of
- * the search `under`, or all the works without it.
+ * the search `under`, or the home page without it.
  */
 export const inPanel = (depth: number, under?: SearchParams): RecordLink => ({
   state: { panel: depth, ...(under === undefined ? {} : { under }) },

@@ -11,7 +11,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { webApp, type WebClient } from "./App";
 import type { IdentityActions } from "./routes";
 import { noLinks } from "./testLinks";
@@ -19,6 +19,7 @@ import { refusedPasskeys } from "./testPasskeys";
 import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
+import { noRecentVersions } from "./testRecentVersions";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -78,6 +79,7 @@ const show = async ({
           read: unexpected,
           download: unexpected,
         },
+        recentVersions: noRecentVersions,
         links: noLinks,
         offline: {
           save: unexpected,
@@ -121,6 +123,8 @@ const enter = async (label: Readonly<RegExp>, code: string) =>
   });
 const location = () => `${window.location.pathname}${window.location.hash}`;
 
+// The first import of a lazy page can take longer than the 1 second that findBy waits.
+beforeAll(() => Promise.all([import("./Home"), import("./TotpStep")]));
 beforeEach(() => activate("en"));
 afterEach(cleanup);
 
@@ -150,13 +154,13 @@ test("asks for a TOTP code after the password, then shows the page of the URL", 
   await enter(/^TOTP code/u, "123 456");
   await press("Finish signing in");
 
-  await title("Music works");
+  await title("Home");
   expect(sent).toEqual(["123456"]);
   expect(location()).toBe("/");
 });
 
 test.each<[string, AppSignInRequest | null, string, string]>([
-  ["the music works", null, "Music works", "/"],
+  ["the home page", null, "Home", "/"],
   [
     "the App authorization",
     { codeChallenge: "c1", state: "s1" },
@@ -271,7 +275,7 @@ test("signs in with a recovery code and shows how many are left", async () => {
   expect(screen.getByRole("status").textContent).toBe("Recovery codes left: 8");
   await press("Continue to selah");
 
-  await title("Music works");
+  await title("Home");
 });
 
 test("shows how many recovery codes are left after one in the TOTP code field (#123)", async () => {
@@ -289,7 +293,7 @@ test("does not say that a recovery code was used after a TOTP code in its field 
   await enter(/^Recovery code/u, "123-456");
   await press("Finish signing in");
 
-  await title("Music works");
+  await title("Home");
 });
 
 test("says that a recovery code is wrong, and goes back to the TOTP code", async () => {
@@ -318,7 +322,7 @@ test("goes from the home page to the personal settings and back", async () => {
   expect(location()).toBe("/settings");
 
   fireEvent.click(screen.getByRole("link", { name: "Go to the home page" }));
-  await title("Music works");
+  await title("Home");
 });
 
 test("enables TOTP with a code of the new secret, and shows the recovery codes once", async () => {

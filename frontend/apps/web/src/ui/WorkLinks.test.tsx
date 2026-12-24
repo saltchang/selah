@@ -27,6 +27,7 @@ import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
 import { refusedPasskeys } from "./testPasskeys";
 import { refusedTotp } from "./testTotp";
+import { noRecentVersions } from "./testRecentVersions";
 
 type Links = LibraryActions["links"];
 
@@ -99,6 +100,7 @@ const show = async (
           update: failing("unexpected"),
           remove: failing("unexpected"),
         },
+        recentVersions: noRecentVersions,
         links: { ...linked, ...links },
         people: noPeople,
         role: () => ok<Role>("editor"),
@@ -168,11 +170,7 @@ class NoIntersections {
 
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
 beforeAll(() =>
-  Promise.all([
-    import("./MusicWorkList"),
-    import("./MusicWorkDetail"),
-    import("./SearchResults"),
-  ]),
+  Promise.all([import("./MusicWorkDetail"), import("./SearchResults")]),
 );
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", NoIntersections);
@@ -499,7 +497,7 @@ const foundWork2 = () =>
 
 test("filters the search by a theme that the member presses, and focuses the heading", async () => {
   const search = vi.fn<LibraryActions["search"]>(foundWork2);
-  await show({}, { search }, "/");
+  await show({}, { search }, "/search");
   fireEvent.click(await screen.findByRole("link", { name: "Work 1" }));
   const panel = within(await screen.findByRole("dialog", { name: "Work 1" }));
 

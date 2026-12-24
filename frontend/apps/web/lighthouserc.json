@@ -3,7 +3,10 @@
     "collect": {
       "url": ["http://127.0.0.1:8080/"],
       "numberOfRuns": 3,
-      "settings": { "chromeFlags": "--headless=new --no-sandbox" }
+      "settings": {
+        "chromeFlags": "--headless=new --no-sandbox",
+        "extraHeaders": "test-results/session-headers.json"
+      }
     },
     "assert": {
       "assertions": {

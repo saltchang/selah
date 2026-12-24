@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { memberSession, setupLink, signOut } from "./admin";
+import { expectHome, memberSession, setupLink, signOut } from "./admin";
 import { allowAndTrade, appSignInRequest, bearer, withoutCookie } from "./app";
 import { clearMail, signInLinkMailedTo } from "./mailpit";
 import { enableTotp, enterCode } from "./totp";
@@ -36,7 +36,7 @@ const continueAtGoogle = (page: Page) =>
 
 const expectSignedIn = async (page: Page) => {
   await expect(page.getByRole("button", { name: "登出" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
+  await expectHome(page);
 };
 
 const expectFailed = async (page: Page) => {

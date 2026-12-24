@@ -2,10 +2,16 @@ import { useLingui } from "@lingui/react";
 import { cleaned } from "@selah/core/domain/fields";
 import { isSearchable } from "@selah/core/domain/search";
 import { SearchBox } from "@selah/ui/SearchBox";
+import { StateView } from "@selah/ui/StateView";
+import { lazy, Suspense } from "react";
 import type { SuggestMatches } from "./queries";
 import type { SearchParams } from "./searchParams";
-import { SearchSuggestions } from "./SearchSuggestions";
 import { useOnline } from "./useOnline";
+
+// A page needs it only once the member types in the search box.
+const SearchSuggestions = lazy(async () => ({
+  default: (await import("./SearchSuggestions")).SearchSuggestions,
+}));
 
 const messages = {
   label: /*i18n*/ { id: "search.label", message: "Search the library" },
@@ -19,6 +25,7 @@ const messages = {
     id: "search.offline",
     message: "Searching needs a connection.",
   },
+  loading: /*i18n*/ { id: "search.loading", message: "Searching…" },
   tooLong: /*i18n*/ {
     id: "search.tooLong",
     message: "Search for at most 200 characters.",
@@ -55,7 +62,11 @@ export function SearchForm({
       description={online ? undefined : _(messages.offline)}
       onSubmit={(typed) => onSearch(cleaned(typed))}
       suggestions={(typed) => (
-        <SearchSuggestions typed={typed} suggest={suggest} under={under} />
+        <Suspense
+          fallback={<StateView state="loading" title={_(messages.loading)} />}
+        >
+          <SearchSuggestions typed={typed} suggest={suggest} under={under} />
+        </Suspense>
       )}
     />
   );

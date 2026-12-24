@@ -37,6 +37,9 @@ const recordingStorage = (saved: Result<null> = { ok: true, value: null }) => {
     },
     works: () => Promise.resolve({ ok: true, value: [{ work, versions }] }),
     scoreFile: () => Promise.resolve(unavailable),
+    keepRecentVersions: () => () => Promise.resolve({ ok: true, value: null }),
+    recentVersions: () => Promise.resolve(unavailable),
+    forgetRecentVersions: () => Promise.resolve({ ok: true, value: null }),
     clear: () => Promise.resolve({ ok: true, value: null }),
   };
   return { calls, storage };

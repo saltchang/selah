@@ -83,6 +83,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | SearchBox | 搜尋曲庫的大型輸入框，輸入時依類別列出建議。成員可以選一個建議，或送出搜尋字串。1,200 px 以上在輸入框下方顯示建議，較窄時輸入框與建議佔滿畫面 | `selah-search-pill*`、`selah-pill-wrap`、`selah-pill-kbd`、`selah-search-dropdown*`、`selah-suggest-list`、`selah-suggest-row*`、`selah-search-overlay`、`selah-search-overlay__body` | 組合（SearchField、Option、Button） | #119 |
 | ComboBox | 輸入時列出建議並選取一項 | 原型沒有 | starter | #103 |
 | Select | 從固定的選項選一項 | `selah-vd__edit-select`、`selah-ans__select`、`selah-am__role-select` | starter | #103 |
+| DeferredSelect | 關閉的 Select。成員開啟它時，client 才載入 Select 與選項的程式碼。用在每個畫面都有、但成員很少開啟的選單，如頁尾的語言 | 原型沒有 | 組合（Select） | #121 |
 | RadioGroup | 從少數選項選一項。Variant：`list`、`segmented` | `selah-ans__seg*`、`selah-vd__report-kind*`、`selah-svc__settings-grp`、`selah-pls__tab*` 以外的分段按鈕 | starter | #103 |
 | CheckboxGroup | 從一組選項選多項 | `selah-fbar__opt*`、`selah-am-invite` 的服事角色 | starter（Checkbox 與 CheckboxGroup） | #103 |
 | NumberField | 輸入一個數字，如編號與 BPM | `selah-ans__input` 的數字欄位、`selah-vd__edit-input` 的 BPM 欄位 | starter | #103 |
@@ -383,13 +384,13 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 
 | 網址 | 畫面 | 權限角色 | Phase |
 | --- | --- | --- | --- |
-| `/` | 沒有登入時是登入頁；登入後是首頁。#121 之前，登入後顯示 Phase 0 的作品列表 | 所有人；首頁限所有成員 | Phase 0（登入頁）、Phase 1（首頁，#121） |
+| `/` | 沒有登入時是登入頁；登入後是首頁 | 所有人；首頁限所有成員 | Phase 0（登入頁）、Phase 1（首頁，#121） |
 | `/setup-password#token=` | 設定密碼 | 持有設定連結的人 | Phase 0 |
 | `/sign-in-link#token=` | 以登入連結登入 | 持有登入連結的人 | Phase 0 |
 | `/sign-in-failed` | 第三方登入失敗 | 所有人 | Phase 0 |
 | `/app-sign-in#…` | 允許 App 登入 | 所有人；允許限所有成員 | Phase 0 |
 | `/invitation#token=` | 接受邀請 | 持有邀請連結的人 | Phase 1（#122） |
-| `/search?q=&type=&key=&bpm=&meter=&lang=&theme=&score=` | 搜尋的結果與進階篩選 | 所有成員 | Phase 1（#112、#120） |
+| `/search?q=&type=&key=&bpm=&meter=&lang=&theme=&score=` | 搜尋的結果與進階篩選；沒有條件時列出所有作品 | 所有成員 | Phase 1（#112、#120、#121） |
 | `/works/new` | 新增作品，使用 ManageLayout | `administrator`、`editor` | Phase 1（#116） |
 | `/works/:workId` | 作品詳情，使用 DetailLayout | 所有成員 | Phase 1（#110） |
 | `/versions/:versionId` | 版本詳情，使用 DetailLayout | 所有成員 | Phase 1（#111） |

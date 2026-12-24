@@ -48,6 +48,7 @@ const library: LibraryActions = {
     read: unused,
     download: unused,
   },
+  recentVersions: { list: unused, record: unused, forget: unused },
   offline: {
     save: unused,
     works: unused,

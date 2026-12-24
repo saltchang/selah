@@ -11,6 +11,7 @@ mod passkey;
 mod person;
 mod problem;
 mod reauthentication;
+mod recent;
 mod request;
 mod score_file;
 mod search;
@@ -32,6 +33,7 @@ use application::identity::{Identity, SignInLinks, Totp};
 use application::library::MusicWorkRepository;
 use application::library::link::WorkLinkRepository;
 use application::library::person::PersonRepository;
+use application::library::recent::RecentVersionRepository;
 use application::library::score_file::{ScoreFileRepository, ScoreFileStore};
 use application::library::version::VersionRepository;
 use application::readiness::DependencyProbe;
@@ -67,6 +69,7 @@ pub struct AppState {
     pub score_files: Arc<dyn ScoreFileRepository>,
     pub search: Arc<dyn SearchRepository>,
     pub links: Arc<dyn WorkLinkRepository>,
+    pub recent_versions: Arc<dyn RecentVersionRepository>,
     pub score_store: Arc<dyn ScoreFileStore>,
     pub identity: Arc<Identity>,
     pub totp: Arc<Totp>,
@@ -284,6 +287,8 @@ fn music_library() -> Router<Arc<AppState>> {
             "/api/v1/versions/{id}",
             get(version::get).patch(version::update).delete(version::remove),
         )
+        .route("/api/v1/recent-versions", get(recent::list))
+        .route("/api/v1/recent-versions/{id}", put(recent::record))
         .route("/api/v1/versions/{id}/credits", get(person::version_credits))
         .route(
             "/api/v1/versions/{id}/credits/{role}/{person_id}",

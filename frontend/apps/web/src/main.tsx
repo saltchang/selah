@@ -23,6 +23,7 @@ import {
   saveMusicWork,
   savedVersions,
 } from "@selah/core/application/offline";
+import { listRecentVersions } from "@selah/core/application/recentVersion";
 import { reauthenticationPrompt } from "@selah/core/application/reauthentication";
 import {
   listVersions,
@@ -59,6 +60,7 @@ import {
 import { reauthenticationGateway } from "./infrastructure/reauthentication";
 import { passkeyGateway } from "./infrastructure/passkey";
 import { personGateway } from "./infrastructure/person";
+import { recentVersionGateway } from "./infrastructure/recentVersion";
 import { searchReader } from "./infrastructure/search";
 import { versionReader, versionWriter } from "./infrastructure/version";
 import { pdfScoreReader } from "./infrastructure/scoreReader";
@@ -93,12 +95,15 @@ const gateway = identityGateway(origin, apiFetch);
 const reader = musicWorkReader(origin, apiFetch);
 const writer = musicWorkWriter(origin, apiFetch);
 const versions = versionWriter(origin, apiFetch);
+const recentVersions = recentVersionGateway(origin, apiFetch);
 const search = searchReader(origin, apiFetch);
 const versionsReader = scoreFileReader(origin, apiFetch);
 const content = scoreFileContent(origin, apiFetch);
 // The service worker keeps the app shell, so the web client opens without a connection (docs/architecture/architecture.md#離線).
 if (import.meta.env.PROD) void navigator.serviceWorker?.register("/sw.js");
-const app = await webApp({
+const root = document.getElementById("root");
+// Not a top-level `await`: the chunk of the home page, which `webApp` waits for, imports this one and would never run.
+const opening = webApp({
   library: {
     list: listMusicWorks(reader),
     search: searchLibrary(search),
@@ -125,6 +130,11 @@ const app = await webApp({
       upload: uploadScoreFile(scoreFileWriter(origin, apiFetch)),
       read: pdfScoreReader(contentOrSaved(content, storage)),
       download: browserDownload(origin),
+    },
+    recentVersions: {
+      list: listRecentVersions(recentVersions, storage),
+      record: recentVersions.record,
+      forget: storage.forgetRecentVersions,
     },
     offline: {
       save: saveMusicWork(versionsReader, content, storage),
@@ -166,6 +176,9 @@ const app = await webApp({
   signInLinkToken,
   offer,
 });
-const root = document.getElementById("root");
-if (offer !== null) hydrate(<StrictMode>{app}</StrictMode>);
-else if (root !== null) createRoot(root).render(<StrictMode>{app}</StrictMode>);
+const show = async () => {
+  const app = <StrictMode>{await opening}</StrictMode>;
+  if (offer !== null) hydrate(app);
+  else if (root !== null) createRoot(root).render(app);
+};
+void show();

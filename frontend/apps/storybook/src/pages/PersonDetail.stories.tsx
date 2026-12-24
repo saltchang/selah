@@ -15,6 +15,7 @@ import {
   reauthentication,
   totp,
 } from "./page";
+import { noRecentVersions } from "web/ui/testRecentVersions";
 
 type People = LibraryActions["people"];
 type Credit = Extract<
@@ -67,6 +68,7 @@ const library: Omit<LibraryActions, "people" | "role"> = {
   remove: fails,
   version: { get: fails, create: fails, update: fails, remove: fails },
   scoreFiles: { versions: fails, upload: fails, read: fails, download: fails },
+  recentVersions: noRecentVersions,
   links: noLinks,
   offline: {
     save: succeeds,

@@ -35,9 +35,16 @@
 
 .selah-app-shell-actions {
   display: flex;
+  /* The bar takes a second row only when the shortest lines do not fit, so a link that shows later moves no screen. */
+  flex: 1;
   gap: var(--spacing);
   align-items: center;
-  margin-inline-start: auto;
+  justify-content: flex-end;
+
+  /* An error message needs the width of the bar. */
+  &:has(.selah-banner) {
+    flex-basis: auto;
+  }
 
   /* A link takes two lines before a button does. */
   .selah-button {

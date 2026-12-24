@@ -75,6 +75,7 @@ export function MusicWorkActions({
   );
 }
 
+/** A work in the list of all the works, which the search page shows without anything to search for. */
 export function MusicWorkItem({
   work,
   ...actions
@@ -86,7 +87,7 @@ export function MusicWorkItem({
       <Card>
         <div className="flex flex-col gap-3">
           <p className="font-sans text-fs-lg font-semibold wrap-anywhere text-ink">
-            <MusicWorkLink work={work} />{" "}
+            <MusicWorkLink work={work} under={{}} />{" "}
             <span className="text-fs-xs font-normal text-ink-mute">
               ·{" "}
               {_({

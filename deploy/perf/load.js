@@ -26,6 +26,12 @@ const reads = [
   { name: "list-passkeys", path: "/api/v1/passkeys", p95: 150, p99: 300 },
   { name: "get-music-work", p95: 100, p99: 250 },
   { name: "get-version", p95: 100, p99: 250 },
+  {
+    name: "list-recent-versions",
+    path: "/api/v1/recent-versions",
+    p95: 150,
+    p99: 300,
+  },
   { name: "list-themes", path: "/api/v1/themes", p95: 150, p99: 300 },
   { name: "list-works-with-theme", p95: 150, p99: 300 },
   { name: "list-themes-of-work", p95: 150, p99: 300 },
@@ -129,6 +135,7 @@ const updateVersion = { name: "update-version", p95: 200, p99: 400 };
 const changeLinks = { name: "change-work-links", p95: 200, p99: 400 };
 const updatePerson = { name: "update-person", p95: 200, p99: 400 };
 const addCredit = { name: "add-credit", p95: 200, p99: 400 };
+const recordRecent = { name: "record-recent-version", p95: 200, p99: 400 };
 const resend = { name: "resend-invitation", p95: 200, p99: 400 };
 const createWork = { name: "create-music-work", p95: 200, p99: 400 };
 const createVersion = { name: "create-version", p95: 200, p99: 400 };
@@ -150,7 +157,7 @@ const atRate = (rate, run, timeUnit = "1s") => ({
 
 export const options = {
   scenarios: {
-    reads: atRate(26, "read"),
+    reads: atRate(24, "read"),
     updates: atRate(4, "updateOwnWork"),
     versionUpdates: atRate(4, "updateOwnVersion"),
     linkChanges: atRate(4, "changeOwnLinks"),
@@ -159,6 +166,7 @@ export const options = {
     libraryChanges: atRate(1, "createAndDelete"),
     credits: atRate(2, "creditOwnPerson"),
     resends: atRate(4, "resendOwnInvitation"),
+    recentVersions: atRate(2, "recordRecentVersion"),
     signIns: atRate(15, "signInOnce", "1m"),
   },
   thresholds: Object.fromEntries([
@@ -171,6 +179,7 @@ export const options = {
       changeLinks,
       updatePerson,
       addCredit,
+      recordRecent,
       createWork,
       createVersion,
       deleteVersion,
@@ -199,7 +208,8 @@ export function setup() {
   if (!session) fail("sign-in set no session cookie");
   // k6 does not send a Secure cookie over http, so each request carries the header.
   const cookie = `__Host-selah_session=${session[0].value}`;
-  return { cookie, paths: setupPaths(cookie) };
+  const recent = recentVersions(cookie);
+  return { cookie, paths: setupPaths(cookie), recent };
 }
 
 const perfTheme = "perf theme";
@@ -230,6 +240,28 @@ const credit = (cookie, work, person, operation) =>
     null,
     { headers: { Cookie: cookie }, tags: { operation } },
   );
+
+const recordVersion = (cookie, id, operation) =>
+  http.put(`${baseUrl}/api/v1/recent-versions/${id}`, null, {
+    headers: { Cookie: cookie },
+    tags: { operation },
+  });
+
+// Records one version more than the server keeps, so every later record deletes a row. Returns their IDs.
+const recentVersions = (cookie) => {
+  const headers = { Cookie: cookie };
+  const works = http
+    .get(`${baseUrl}/api/v1/music-works?limit=21`, { headers })
+    .json("items");
+  return works.map((work) => {
+    const [{ id }] = http
+      .get(`${baseUrl}/api/v1/music-works/${work.id}/versions`, { headers })
+      .json("items");
+    const recorded = recordVersion(cookie, id, "setup-recent-version");
+    if (recorded.status !== 204) fail(`recent answered ${recorded.status}`);
+    return id;
+  });
+};
 
 // Uploads the test score to the first version of the first work, and gives the work a theme, a scripture reference, a
 // related work and a credit. Returns the paths that read them.
@@ -284,6 +316,11 @@ export function read({ cookie, paths }) {
     headers: { Cookie: cookie },
     tags: { operation: name },
   });
+}
+
+export function recordRecentVersion({ cookie, recent }) {
+  const id = recent[exec.scenario.iterationInTest % recent.length];
+  recordVersion(cookie, id, recordRecent.name);
 }
 
 export function signInOnce() {

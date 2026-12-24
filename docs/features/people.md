@@ -19,7 +19,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://localhost:18080/` 並登入，按一件作品的標題，再看「署名」區塊。按人物的名稱開啟人物頁，或直接開啟 `http://localhost:18080/people/<id>`。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，按「所有作品」，再按一件作品的標題，再看「署名」區塊。按人物的名稱開啟人物頁，或直接開啟 `http://localhost:18080/people/<id>`。
 
 ## Driving it with verify-selah
 

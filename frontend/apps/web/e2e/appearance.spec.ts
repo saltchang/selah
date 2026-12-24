@@ -20,7 +20,7 @@ const heading = (page: Page, name: string) =>
   expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 
 const firstWorkLink = async (page: Page) => {
-  await page.goto("/");
+  await page.goto("/search");
   return page.getByRole("link", { name: "Music work 0001" });
 };
 
@@ -89,11 +89,32 @@ const screens: readonly Screen[] = [
     },
   },
   {
+    name: "home",
+    visitor: false,
+    open: async (page) => {
+      const work = await firstWorkLink(page);
+      const [{ id }] = (
+        await (
+          await page.request.get(
+            `/api/v1/music-works/${(await work.getAttribute("href"))?.split("/").at(-1)}/versions`,
+          )
+        ).json()
+      ).items as [{ readonly id: string }];
+      await page.request.put(`/api/v1/recent-versions/${id}`);
+      await page.goto("/");
+      await expect(
+        page
+          .getByRole("region", { name: "最近開過的版本" })
+          .getByRole("link", { name: "Music work 0001" })
+          .first(),
+      ).toBeVisible();
+    },
+  },
+  {
     name: "music-works",
     visitor: false,
     open: async (page) => {
-      await page.goto("/");
-      await heading(page, "作品");
+      await page.goto("/search");
       await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(
         50,
       );
@@ -177,7 +198,7 @@ const screens: readonly Screen[] = [
     name: "scores",
     visitor: false,
     open: async (page) => {
-      await page.goto("/");
+      await page.goto("/search");
       const first = page.getByRole("main").getByRole("listitem").first();
       await first
         .getByRole("button", { name: "「Music work 0001」的樂譜" })
@@ -211,7 +232,7 @@ const screens: readonly Screen[] = [
     visitor: false,
     open: async (page) => {
       await page.goto("/");
-      await heading(page, "作品");
+      await heading(page, "首頁");
       await page.getByRole("button", { name: "語言" }).click();
       await expect(
         page.getByRole("option", { name: "English", exact: true }),

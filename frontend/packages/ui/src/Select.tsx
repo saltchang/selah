@@ -1,6 +1,7 @@
 // Based on starters/tailwind/src/Select.tsx of adobe/react-spectrum, Apache-2.0 (see NOTICE.md).
 // Changed: design tokens only, a 44 px trigger, and single selection only; no className or style.
 import { ChevronDown } from "lucide-react";
+import { useCallback, useState } from "react";
 import {
   Button,
   Select as AriaSelect,
@@ -25,7 +26,10 @@ export type SelectProps<T extends object> = Pick<
   | "placeholder"
 > &
   FieldText &
-  Options<T>;
+  Options<T> & {
+    /** Takes the focus and opens the list, for the Select that replaces a DeferredSelect. */
+    opensOnMount?: boolean;
+  };
 
 export function Select<T extends object>({
   label,
@@ -34,14 +38,32 @@ export function Select<T extends object>({
   errorMessage,
   items,
   children,
+  opensOnMount = false,
   ...props
 }: Readonly<SelectProps<T>>) {
+  const [isOpen, setOpen] = useState(false);
+  // React Aria returns the focus to the element that had it when the list opened, so the button takes the focus first.
+  const focusAndOpen = useCallback(
+    (button: Readonly<Pick<HTMLElement, "focus">> | null) => {
+      button?.focus();
+      setOpen(button !== null);
+    },
+    [],
+  );
   return (
-    <AriaSelect {...props} className="selah-field">
+    <AriaSelect
+      {...props}
+      isOpen={isOpen}
+      onOpenChange={setOpen}
+      className="selah-field"
+    >
       <Label isRequired={props.isRequired} isHidden={isLabelHidden}>
         {label}
       </Label>
-      <Button className="selah-select-trigger">
+      <Button
+        ref={opensOnMount ? focusAndOpen : undefined}
+        className="selah-select-trigger"
+      >
         <SelectValue className="selah-select-value" />
         <Icon icon={ChevronDown} />
       </Button>

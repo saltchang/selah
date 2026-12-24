@@ -1,4 +1,4 @@
-use super::{FieldChange, LibraryError, Lyrics, Prose, Revision, ScoreFile};
+use super::{FieldChange, LibraryError, Lyrics, Prose, Revision, ScoreFile, WorkTitle};
 use crate::shared::{MusicWorkId, VersionId};
 
 const BPMS: std::ops::RangeInclusive<u16> = 20..=400;
@@ -217,6 +217,18 @@ pub struct Version {
     pub revision: Revision,
     pub details: VersionDetails,
     pub score_files: Vec<ScoreFile>,
+}
+
+/// A version in the list of those that a member opened last.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecentVersion {
+    pub id: VersionId,
+    pub catalog_number: CatalogNumber,
+    pub kind: VersionKind,
+    pub language: Option<Language>,
+    pub key: Option<MusicalKey>,
+    pub work: MusicWorkId,
+    pub title: WorkTitle,
 }
 
 /// A change of a version. A catalog number, a kind or lyrics of `None` keeps the current one. For a new version it is

@@ -16,6 +16,9 @@ const psql =
 export const password = "correct horse battery staple";
 export const memberSession = "test-results/member-session.json";
 
+/** The same session as request headers. lighthouserc.json reads it, so Lighthouse opens the home page and not the sign-in page. */
+export const sessionHeaders = "test-results/session-headers.json";
+
 /** A new setup link for the administrator with this email, who then has no password and no session. */
 export const setupLink = (email: string): string =>
   execSync(`${createAdmin} --email ${email}`, {
@@ -53,6 +56,10 @@ export const setPassword = async (page: Page, link: string): Promise<void> => {
   await page.getByRole("button", { name: "設定密碼" }).click();
   await answered;
 };
+
+/** Waits for the home page, the first page of a signed-in member. */
+export const expectHome = (page: Page): Promise<void> =>
+  expect(page.getByRole("heading", { level: 1, name: "首頁" })).toBeVisible();
 
 /** Submits the sign-in form. Before the JavaScript runs, the page sends no request until then. */
 export const submitPassword = async (

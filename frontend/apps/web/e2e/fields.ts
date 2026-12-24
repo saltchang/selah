@@ -84,6 +84,14 @@ const post = async (
 export const createWork = (page: Page, title: string): Promise<string> =>
   post(page, "/api/v1/music-works", { title });
 
+/** Adds a version to the work through the API. Resolves to its ID. */
+export const createVersion = (
+  page: Page,
+  workId: string,
+  data: object = {},
+): Promise<string> =>
+  post(page, `/api/v1/music-works/${workId}/versions`, data);
+
 /**
  * Creates a work and opens a list that has only this work: the search results with its theme. In the list of all the
  * works, a new work is on the last page. Resolves to the main part of the page and the ID of the work.

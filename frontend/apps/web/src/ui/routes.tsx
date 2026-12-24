@@ -12,6 +12,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   RouterProvider,
   useMatch,
@@ -169,12 +170,15 @@ const useSession = (): Session => {
 
 /** Starts the session of the member who signed in or set up MFA, without what the client loaded for the member before. */
 const useStartSession = () => {
+  const { library } = rootRoute.useRouteContext();
+  const { forget } = library.recentVersions;
   const { signedIn } = useSession();
   const queryClient = useQueryClient();
   return useCallback(() => {
     queryClient.clear();
+    void forget();
     signedIn();
-  }, [queryClient, signedIn]);
+  }, [forget, queryClient, signedIn]);
 };
 
 type HistoryState = Readonly<{ panel?: number; __TSR_index: number }>;
@@ -413,7 +417,7 @@ function Reauthenticate() {
 }
 
 function Root() {
-  const { guest, reauthentication } = rootRoute.useRouteContext();
+  const { guest, reauthentication, library } = rootRoute.useRouteContext();
   const router = useRouter();
   const [gate, setGate] = useState<Session["gate"]>(
     guest ? { screen: "signIn", notice: null } : null,
@@ -427,6 +431,12 @@ function Root() {
     signedIn: () => setGate(null),
   }));
   const session: Session = { gate, ...change };
+  const { forget } = library.recentVersions;
+  const isSignIn = gate?.screen === "signIn";
+  // A sign-in with Google leaves the client, so the copy goes before the next member signs in.
+  useEffect(() => {
+    if (isSignIn) void forget();
+  }, [isSignIn, forget]);
   const { isMember, isRecordPage, isAdmin, isNewWork } = useShownPage(
     gate === null,
   );
@@ -467,7 +477,8 @@ function Root() {
 
 // A visitor's first page is the sign-in screen, so the pages it does not show load on their own.
 const NotFound = lazy(() => import("./NotFound"));
-const MusicWorkList = lazy(() => import("./MusicWorkList"));
+// Unlike `lazy`, it renders at once after `preload`. React would show the fallback for 300 ms.
+const Home = lazyRouteComponent(() => import("./Home"));
 const SearchResults = lazy(() => import("./SearchResults"));
 const Settings = lazy(() => import("./Settings"));
 const SetUpMfa = lazy(() => import("./SetUpMfa"));
@@ -518,14 +529,22 @@ function useOpenedRecord(): "panel" | "page" | null {
   return record.context.panel > 0 ? "panel" : "page";
 }
 
-/** The search of the URL, also under the side panel. Undefined for all the works. */
+/** The search of the URL, also under the side panel. Undefined for the home page. */
 function useSearched(): SearchParams | undefined {
   const search = useMatch({ from: searchRoute.id, shouldThrow: false });
   const record = useMatch({ from: recordRoute.id, shouldThrow: false });
   return search?.search ?? record?.context.under;
 }
 
-/** The list or the results of a search. */
+/** The home page with the verse of the day on which the member opened it. */
+function TodaysHome(
+  props: Readonly<Omit<Parameters<typeof Home>[0], "today">>,
+): ReactElement {
+  const [today] = useState(() => new Date());
+  return <Home {...props} today={today} />;
+}
+
+/** The home page or the results of a search. */
 function Records(): ReactElement {
   const { library } = libraryRoute.useRouteContext();
   const navigate = useNavigate();
@@ -536,12 +555,15 @@ function Records(): ReactElement {
   // focus moves to the heading that then goes away.
   if (searched === undefined)
     return (
-      <Suspense key="list">
-        <MusicWorkList
-          library={library}
-          onSearch={(text) => open(searchFor(text))}
-        />
-      </Suspense>
+      // The height keeps the footer out of view, so the recent versions move nothing in view when they load.
+      <div key="home" className="flex min-h-dvh flex-col gap-6">
+        <Suspense>
+          <TodaysHome
+            library={library}
+            onSearch={(text) => open(searchFor(text))}
+          />
+        </Suspense>
+      </div>
     );
   return (
     <Suspense key="search">
@@ -555,8 +577,8 @@ function Records(): ReactElement {
   );
 }
 
-// The list, the search and a record share this route, so what the member opened a record from stays as it is under the
-// side panel.
+// The home page, the search and a record share this route, so what the member opened a record from stays as it is under
+// the side panel.
 function Library(): ReactElement {
   return (
     <>
@@ -575,6 +597,12 @@ const libraryRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => libraryRoute,
   path: "/",
+  // A visitor sees the sign-in screen at this URL, which does not need the home page.
+  loader: ({
+    context,
+  }: {
+    readonly context: Readonly<Pick<Client, "guest">>;
+  }) => (context.guest ? undefined : Home.preload?.()),
 });
 
 const searchRoute = createRoute({

@@ -16,7 +16,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://localhost:18080/` 並登入，按一件作品的標題。三個區塊在版本之後。
+在瀏覽器開啟 `http://localhost:18080/` 並登入，按「所有作品」，再按一件作品的標題。三個區塊在版本之後。
 
 ## Driving it with verify-selah
 

@@ -143,6 +143,8 @@ export const savedMusicWorksQuery = (
     queryFn: () => loaded(works()),
   });
 
+export const recentVersionsKey = ["recent-versions"];
+
 /** The role of the signed-in member. */
 export const useRole = (role: CurrentRole) =>
   useQuery({ queryKey: ["role"], queryFn: () => loaded(role()) });

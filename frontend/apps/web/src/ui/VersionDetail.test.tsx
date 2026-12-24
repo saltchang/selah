@@ -21,6 +21,7 @@ import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
+import { noRecentVersions } from "./testRecentVersions";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -93,6 +94,7 @@ const readable: LibraryActions = {
     update: failing("unexpected"),
     remove: failing("unexpected"),
   },
+  recentVersions: noRecentVersions,
   links: noLinks,
   people: noPeople,
   role: () => ok<Role>("editor"),
@@ -179,7 +181,7 @@ class NoIntersections {
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
 beforeAll(() =>
   Promise.all([
-    import("./MusicWorkList"),
+    import("./SearchResults"),
     import("./MusicWorkDetail"),
     import("./VersionDetail"),
     import("./VersionLyrics"),
@@ -286,7 +288,7 @@ test("opens the lyrics from the side panel in the side panel, with a way back to
   await screen.findByText("閩南語");
   expect(window.location.pathname).toBe("/versions/v1");
   await press("關閉");
-  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  await waitFor(() => expect(window.location.pathname).toBe("/search"));
 });
 
 test("shows on the lyrics' page that it loads, why it failed, and that there are none", async () => {
@@ -368,7 +370,7 @@ test("opens a version from a full page as a full page", async () => {
 });
 
 const openFromPanel = async () => {
-  await show({}, "/");
+  await show({}, "/search");
   const work = await screen.findByRole("link", { name: "Work 1" });
   work.focus();
   fireEvent.click(work);
@@ -386,7 +388,7 @@ test("opens a version from the side panel in the side panel, and closes to the l
 
   await press("關閉");
 
-  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  await waitFor(() => expect(window.location.pathname).toBe("/search"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
@@ -418,7 +420,7 @@ test("goes back to the work in the side panel, which also closes to the list", a
   expect(window.location.pathname).toBe("/works/w1");
 
   await press("關閉");
-  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  await waitFor(() => expect(window.location.pathname).toBe("/search"));
 });
 
 test("shows the loading state, and that the version does not exist", async () => {

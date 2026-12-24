@@ -210,7 +210,8 @@ pub use link::{
 };
 pub use lyrics::{LyricSection, Lyrics, SectionKind, SectionLabel};
 pub use version::{
-    Bpm, CatalogNumber, Language, MusicalKey, TimeSignature, Version, VersionChange, VersionDetails, VersionKind,
+    Bpm, CatalogNumber, Language, MusicalKey, RecentVersion, TimeSignature, Version, VersionChange, VersionDetails,
+    VersionKind,
 };
 
 /// The largest score file that a member may upload: 50 MB (docs/architecture/README.md#規模上限).

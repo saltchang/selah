@@ -17,10 +17,9 @@ import {
 import { RecordDetail, type RecordPlace } from "./RecordDetail";
 import { useRecordLink } from "./recordLink";
 import { RecordTitle } from "./RecordParts";
-import { versionName } from "./ScoreFiles";
 import { useRecord } from "./useRecord";
 import { useRecordEdit } from "./useRecordEdit";
-import { aboutVersion } from "./versionLabels";
+import { aboutVersion, versionName } from "./versionLabels";
 
 const messages = {
   library: /*i18n*/ { id: "library.title", message: "Library" },
@@ -136,7 +135,7 @@ export default function PersonDetail({
       title={title}
       breadcrumbs={
         <Breadcrumbs>
-          <Breadcrumb id="library" href="/">
+          <Breadcrumb id="library" href="/search">
             {_(messages.library)}
           </Breadcrumb>
           <Breadcrumb id="person">{title}</Breadcrumb>

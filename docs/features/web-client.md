@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `web-client.page`：`/` 回傳 web client。訪客看到[登入頁](identity.md)，登入的成員看到[作品列表](music-works.md)。
+- `web-client.page`：`/` 回傳 web client。訪客看到[登入頁](identity.md)，登入的成員看到[首頁](home.md)。
 - `web-client.prerendered-sign-in`：沒有 session cookie 的瀏覽器開啟 `/` 或 `/app-sign-in` 時，selah 回傳預先渲染的登入頁。頁面的語系依 `Accept-Language`，登入方式依部署的設定。JavaScript 執行前，訪客就看到登入表單並可輸入；client 接手後，輸入的內容不消失。訪客在 client 接手之前送出表單時，client 接手後送出它。在 `/app-sign-in`，「以 Google 登入」在 client 接手之前停用，接手之後帶 App 的 `code_challenge` 與 `state`。
 - `web-client.spa-fallback`：不存在的路徑也回傳 web client 的 `index.html`，讓前端處理路由。
 - `web-client.layout`：每個畫面在 360、768 與 1,200 px 寬的視窗以 AppShell 顯示：頂端列有 Logo，登入的成員另有「登出」；頁尾有「語言」選單。畫面沒有水平捲動。
@@ -28,8 +28,8 @@ Preconditions:
 
 Scenario：
 
-- **開啟頁面且沒有 CSP 違規**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e`，再以 `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --load-storage frontend/apps/web/test-results/member-session.json --wait-for-selector "main li" --full-page http://localhost:18080/ "$EVIDENCE/web-client.png"` 截圖。E2E 通過，console 沒有 error 或 warning；截圖的 h1 是 `作品`。
-- **三種寬度與兩種主題的外觀**：執行 `pnpm e2e` 的 `e2e/appearance.spec.ts`。登入、以連結登入、第三方登入失敗、設定密碼、允許 App 登入、作品列表、作品詳情、side panel 中的作品編輯表單、新增作品、版本詳情、side panel 中的版本編輯表單、展開樂譜的作品、閱讀樂譜並存到裝置，以及打開的「語言」選單，各在 360、768 與 1,200 px 寬與淺色、深色主題下：沒有水平捲動，字型的請求都送到 selah 的 origin，axe 沒有回報違規。每個組合的截圖在 `frontend/apps/web/test-results/` 中測試的資料夾，例如 `sign-in-360-dark.png`。讀截圖：360 px 的頂端列不換行，按鈕與欄位不超出畫面。
+- **開啟頁面且沒有 CSP 違規**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e`，再以 `pnpm --filter web exec playwright screenshot --browser chromium --lang zh-Hant-TW --load-storage frontend/apps/web/test-results/member-session.json --wait-for-selector "main blockquote" --full-page http://localhost:18080/ "$EVIDENCE/web-client.png"` 截圖。E2E 通過，console 沒有 error 或 warning；截圖有經文、搜尋的欄位與「最近開過的版本」。
+- **三種寬度與兩種主題的外觀**：執行 `pnpm e2e` 的 `e2e/appearance.spec.ts`。登入、以連結登入、第三方登入失敗、設定密碼、允許 App 登入、首頁、作品列表、作品詳情、side panel 中的作品編輯表單、新增作品、版本詳情、side panel 中的版本編輯表單、展開樂譜的作品、閱讀樂譜並存到裝置，以及打開的「語言」選單，各在 360、768 與 1,200 px 寬與淺色、深色主題下：沒有水平捲動，字型的請求都送到 selah 的 origin，axe 沒有回報違規。每個組合的截圖在 `frontend/apps/web/test-results/` 中測試的資料夾，例如 `sign-in-360-dark.png`。讀截圖：360 px 的頂端列不換行，按鈕與欄位不超出畫面。
 - **離線時字型仍然顯示**：執行 `pnpm e2e` 的 `e2e/offline.spec.ts`。「opens a saved work and its PDF score file offline」通過：斷網後 `Noto Sans TC Variable` 的狀態是 `loaded`。
 - **任何路徑都帶安全標頭**：對 `/`、`/health/live`、`/assets/` 下的一個檔案與 `/no-such-page` 各執行 `curl -sS -D - -o /dev/null <網址>`。每個回應都有 `content-security-policy`、`content-security-policy-report-only`、`strict-transport-security`、`x-content-type-options`、`referrer-policy`、`permissions-policy`、`cross-origin-opener-policy`、`cross-origin-resource-policy` 與 `x-frame-options`，值與「HTTP 安全標頭」表相同。
 - **登入頁在 JavaScript 執行前顯示**：執行 `pnpm e2e` 的 `e2e/first-page.spec.ts`。五個 test 通過：

@@ -35,7 +35,7 @@ flowchart TB
   subgraph clients [Client 裝置]
     web["Web client<br/>[Container: React, Vite PWA]<br/>在瀏覽器執行；service worker 快取 app shell"]
     tauri["Tauri App<br/>[Container: Tauri 2，同一份 React 程式碼]<br/>Windows、macOS、Linux、iPadOS、iOS、Android"]
-    idb[("離線儲存<br/>[IndexedDB]<br/>已存的歌單、版本與樂譜檔")]
+    idb[("離線儲存<br/>[IndexedDB]<br/>已存的歌單、版本、樂譜檔與最近開過的版本")]
   end
 
   subgraph server [selah 部署]
@@ -413,7 +413,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | --- | --- |
 | 欄位名稱 | JSON 用 `snake_case` |
 | 時間 | UTC 的 RFC 3339 字串；服事日期為 `YYYY-MM-DD` |
-| 列表 | Cursor 分頁，`limit` 最多 50；server 不回傳總筆數。全部的主題，以及一件作品的主題、經文出處與相關的作品不分頁，因為 client 一次使用全部的項目 |
+| 列表 | Cursor 分頁，`limit` 最多 50；server 不回傳總筆數。全部的主題，以及一件作品的主題、經文出處與相關的作品不分頁，因為 client 一次使用全部的項目。最近開過的版本不分頁，因為它最多 20 筆 |
 | 部分更新 | `PATCH` 用 JSON Merge Patch（RFC 7396） |
 | 同時編輯 | Optimistic concurrency：每個曲庫 entity 與每份歌單有 `revision`，修改要帶 `If-Match`。沒帶時回 `428`，revision 過期時回 `412`，client 請成員重新載入。 |
 | Idempotency | 建立內容的 `POST` 接受 `Idempotency-Key` 標頭；server 保留 key 24 小時。建立作品與版本時，成員以同一個 key 送出不同的內容，server 回 `422`。加入作品的主題、經文出處與相關的作品時不用這個標頭，因為重送相同的內容不改變資料 |
@@ -433,6 +433,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | 單一版本的服事模式 | 可 | 作品已存到裝置；開始服事模式會自動存 |
 | 樂譜頁、純歌詞檢視、版本資訊 | 可 | 版本在已存的歌單中 |
 | 作品的標題與版本 | 可 | 作品已存到裝置 |
+| 首頁的最近開過的版本 | 可 | Client 曾在連線時顯示首頁。沒有存到裝置的版本標示需要連線 |
 | 搜尋、作品的副標題、年份、背景說明、詮釋說明、主題、經文出處與相關的作品、資源、筆記與評論 | 不可 | — |
 | 所有修改、問題回報 | 不可 | — |
 | 登入、登出、邀請 | 不可 | — |
@@ -445,6 +446,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | --- | --- |
 | App shell | Web client：service worker 的 precache，下次啟動時更新。Tauri App：打包在 App 中，以 Tauri updater 或 app store 更新。 |
 | 歌單、版本、歌詞 | IndexedDB |
+| 上次連線時取得的最近開過的版本 | IndexedDB；client 顯示登入頁時，或成員登入時，client 刪除它。刪除之前送出的請求，client 不儲存它的回應 |
 | PDF 樂譜檔 | IndexedDB，以樂譜檔 ID 為 key，所以兩份歌單共用的檔案只存一次 |
 | 尚未送出的使用事件 | IndexedDB |
 
@@ -464,7 +466,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 1. 連線時，client 在啟動時與每 15 分鐘更新每份已存歌單。Client 以條件式請求（`ETag`）詢問；沒有變化時 server 回 `304`。
 2. 有變化時，client 下載新的歌單、版本與缺少的樂譜檔，在一個 IndexedDB transaction 中換掉舊資料。
 3. 成員不再能讀一份歌單（已刪除或不再共享）時，client 移除它並告知成員。
-4. 登入工作階段過期，或成員改了密碼、重設了密碼或被重設 MFA 時，client 保留離線儲存，請成員重新登入。
+4. 登入工作階段過期，或成員改了密碼、重設了密碼或被重設 MFA 時，client 請成員重新登入。Client 刪除最近開過的版本，保留其他的離線儲存，因為下一位登入的可能是另一位成員。
 5. 成員被停權或移除、該裝置的登入工作階段被撤銷、成員登出，或另一位成員在同一裝置登入時，client 刪除整個離線儲存。
 
 [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) 與 [offline-pwa-webkit](https://github.com/saltchang/selah/tree/spike-offline-pwa-webkit/spikes/offline-pwa) 在 Linux 的 headless Chromium 與 WebKit 中確認了 app shell 與已存的樂譜檔離線可用。iPadOS 與 iOS 的離線儲存尚未在實機驗證：Linux 的 WebKit 不是 iPadOS 與 iOS 的 Safari，看不出 Safari 7 天後刪除網站資料的行為與實機的儲存空間上限。#20 在 Android 的 Tauri App 與 Chrome 確認離線儲存。

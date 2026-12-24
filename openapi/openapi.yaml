@@ -116,6 +116,10 @@ paths:
     $ref: person.yaml#/paths/music-work-credit
   /api/v1/versions/{id}:
     $ref: library.yaml#/paths/version
+  /api/v1/recent-versions:
+    $ref: library.yaml#/paths/recent-versions
+  /api/v1/recent-versions/{id}:
+    $ref: library.yaml#/paths/recent-version
   /api/v1/versions/{id}/credits:
     $ref: person.yaml#/paths/version-credits
   /api/v1/versions/{id}/credits/{role}/{person_id}:

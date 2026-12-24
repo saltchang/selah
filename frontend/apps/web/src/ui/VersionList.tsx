@@ -3,7 +3,6 @@ import {
   groupedVersions,
   type Version,
   type VersionGroup,
-  type VersionKind,
 } from "@selah/core/domain/version";
 import { Button } from "@selah/ui/Button";
 import { Link } from "@selah/ui/Link";
@@ -15,8 +14,7 @@ import type { ReactElement } from "react";
 import { reasonOf, type Message } from "./errors";
 import { versionsQuery, type ListVersions } from "./queries";
 import { useRecordLink, type RecordLink } from "./recordLink";
-import { versionName } from "./ScoreFiles";
-import { aboutVersion, keyName } from "./versionLabels";
+import { aboutVersion, keyName, kindMarks, versionName } from "./versionLabels";
 
 const messages = {
   loading: /*i18n*/ {
@@ -42,21 +40,6 @@ const groupNames: Record<VersionGroup, Message> = {
   arrangement: /*i18n*/ {
     id: "library.versionGroup.arrangement",
     message: "Arrangements",
-  },
-};
-
-const kindMarks: Record<VersionKind, Message> = {
-  translation: /*i18n*/ {
-    id: "library.versionKind.translationMark",
-    message: "T",
-  },
-  arrangement: /*i18n*/ {
-    id: "library.versionKind.arrangementMark",
-    message: "A",
-  },
-  recording: /*i18n*/ {
-    id: "library.versionKind.recordingMark",
-    message: "R",
   },
 };
 

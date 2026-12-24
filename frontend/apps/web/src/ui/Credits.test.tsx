@@ -21,6 +21,7 @@ import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
+import { noRecentVersions } from "./testRecentVersions";
 
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 const failing = (kind: AppErrorKind) => () =>
@@ -98,6 +99,7 @@ const show = async (
           update: refused,
           remove: refused,
         },
+        recentVersions: noRecentVersions,
         links: noLinks,
         people,
         role: () => ok<Role>("editor"),

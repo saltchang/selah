@@ -6,7 +6,7 @@ import {
   type Page,
   type Route,
 } from "@playwright/test";
-import { runSql, setPassword, setupLink, signIn } from "./admin";
+import { expectHome, runSql, setPassword, setupLink, signIn } from "./admin";
 import { choose } from "./fields";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
@@ -223,9 +223,7 @@ test("shows a contributor and a viewer the links without the operations that cha
   const member = await context.newPage();
   await setPassword(member, setupLink(email));
   await signIn(member, email);
-  await expect(
-    member.getByRole("heading", { level: 1, name: "作品" }),
-  ).toBeVisible();
+  await expectHome(member);
   for (const role of ["contributor", "viewer"]) {
     runSql(`UPDATE member SET role = '${role}' WHERE email = '${email}';`);
     await member.goto(`/works/${id}`);

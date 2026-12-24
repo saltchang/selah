@@ -11,6 +11,7 @@ import { refusedMembership } from "./testMembership";
 import { noLinks } from "./testLinks";
 import { noPeople } from "./testPeople";
 import { refusedTotp } from "./testTotp";
+import { noRecentVersions } from "./testRecentVersions";
 
 const failing = () =>
   Promise.resolve({
@@ -35,6 +36,7 @@ const client = (offer: SignInPage) =>
         update: failing,
         remove: failing,
       },
+      recentVersions: noRecentVersions,
       links: noLinks,
       people: noPeople,
       role: failing,

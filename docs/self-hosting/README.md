@@ -143,7 +143,7 @@ PostgreSQL 只在第一次建立資料目錄時設定密碼。之後修改 `.env
    docker compose up --detach --wait
    ```
 
-7. 開啟登入頁，確認頁面有「以 Google 登入」。以一位成員的 Google 帳號登入，selah 顯示作品列表。
+7. 開啟登入頁，確認頁面有「以 Google 登入」。以一位成員的 Google 帳號登入，selah 顯示首頁。
 
 要關閉 Google 登入，刪除 `google.env` 並重新建立 selah 的 container；登入頁就不再顯示「以 Google 登入」。selah 連不上 Google 時，只有 Google 登入失敗，密碼登入照常運作。
 
@@ -324,4 +324,4 @@ sudo ./restore.sh /var/backups/selah <dump>
 
    輸出 `readiness: 200`，最後一行是 `restored` 開頭時，資料庫與樂譜檔已還原。輸出有 `missing` 開頭的行時，備份缺少這一行的樂譜檔，還原失敗；這時以另一份備份複本從第 2 步再做一次。
 
-4. 管理者開啟 `https://<SELAH_DOMAIN>`，以 email 與密碼登入，確認作品列表與樂譜檔都在。
+4. 管理者開啟 `https://<SELAH_DOMAIN>`，以 email 與密碼登入，確認「所有作品」的作品列表與樂譜檔都在。

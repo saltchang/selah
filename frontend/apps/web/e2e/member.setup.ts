@@ -1,5 +1,13 @@
-import { expect, test as setup, type Page } from "@playwright/test";
-import { memberSession, setPassword, setupLink, signIn } from "./admin";
+import { writeFileSync } from "node:fs";
+import { test as setup, type Page } from "@playwright/test";
+import {
+  expectHome,
+  memberSession,
+  sessionHeaders,
+  setPassword,
+  setupLink,
+  signIn,
+} from "./admin";
 
 const email = "e2e@selah.test";
 
@@ -9,7 +17,20 @@ setup(
     await setPassword(page, setupLink(email));
     await signIn(page, email);
 
-    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(50);
-    await page.context().storageState({ path: memberSession });
+    await expectHome(page);
+    const { cookies } = await page
+      .context()
+      .storageState({ path: memberSession });
+    writeFileSync(
+      sessionHeaders,
+      JSON.stringify({
+        Cookie: cookies
+          .map(
+            ({ name, value }: Readonly<Record<"name" | "value", string>>) =>
+              `${name}=${value}`,
+          )
+          .join("; "),
+      }),
+    );
   },
 );

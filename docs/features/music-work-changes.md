@@ -15,7 +15,7 @@
 
 ## How to get to it (user POV)
 
-在瀏覽器開啟 `http://localhost:18080/` 並以管理者登入，按一件作品的標題，再按「編輯」。API 的使用者對 `/api/v1/music-works` 發 `POST`，對 `/api/v1/music-works/<id>` 發 `GET` 或 `PATCH`。
+在瀏覽器開啟 `http://localhost:18080/` 並以管理者登入，按「所有作品」，再按一件作品的標題，再按「編輯」。API 的使用者對 `/api/v1/music-works` 發 `POST`，對 `/api/v1/music-works/<id>` 發 `GET` 或 `PATCH`。
 
 ## Driving it with verify-selah
 

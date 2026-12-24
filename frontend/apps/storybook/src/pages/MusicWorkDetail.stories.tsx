@@ -18,6 +18,7 @@ import {
   reauthentication,
   totp,
 } from "./page";
+import { noRecentVersions } from "web/ui/testRecentVersions";
 
 type Read = Awaited<ReturnType<LibraryActions["get"]>>;
 type MusicWork = Extract<Read, { ok: true }>["value"];
@@ -67,6 +68,7 @@ const library: LibraryActions = {
   update: fails,
   remove: fails,
   version: { get: fails, create: fails, update: fails, remove: fails },
+  recentVersions: noRecentVersions,
   links: {
     ...noLinks,
     themesOf: () =>

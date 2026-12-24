@@ -8,7 +8,7 @@ import {
 import { readFileSync } from "node:fs";
 import { expectAccessible } from "./a11y";
 import { runSql, setPassword, setupLink, signIn } from "./admin";
-import { choose, createWork, scorePdf } from "./fields";
+import { choose, createVersion, createWork, scorePdf } from "./fields";
 
 // Playwright scrolls to an element before it clicks, and a scroll while the side panel slides in closes the panel.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -41,15 +41,6 @@ const deleteRecord = async (page: Page) => {
   await expect(question).toHaveCount(0);
 };
 
-const createVersion = async (page: Page, work: string, data: object = {}) => {
-  const created = await page.request.post(
-    `${api}/music-works/${work}/versions`,
-    { data },
-  );
-  expect(created.status()).toBe(201);
-  return ((await created.json()) as { readonly id: string }).id;
-};
-
 /** Uploads a PDF score file to the version. Resolves to the path that downloads it. */
 const uploadScore = async (page: Page, version: string) => {
   const uploaded = await page.request.put(
@@ -78,7 +69,7 @@ test("creates a work with its first version, after it lists the work with the sa
   const title = `E2E new work ${Date.now()}`;
   const number = unusedNumber();
   const existing = await createWork(page, title);
-  await page.goto("/");
+  await page.goto("/search");
   await page.getByRole("main").getByRole("link", { name: "新增作品" }).click();
   await heading(page, "新增作品");
 
@@ -186,7 +177,7 @@ test("deletes a work with what belongs to it, and keeps the person, the theme an
   await page.goto(`/works/${work}`);
   await deleteRecord(page);
 
-  await heading(page, "作品");
+  await heading(page, "首頁");
   for (const path of [
     `${api}/music-works/${work}`,
     `${api}/versions/${version}`,
@@ -250,7 +241,7 @@ const signInAs = async (browser: Contexts, baseURL: string, role: string) => {
   await setPassword(member, setupLink(email));
   runSql(`UPDATE member SET role = '${role}' WHERE email = '${email}';`);
   await signIn(member, email);
-  await heading(member, "作品");
+  await heading(member, "首頁");
   return member;
 };
 
@@ -270,6 +261,7 @@ for (const { role, creates } of [
     const member = await signInAs(browser, baseURL ?? "", role);
     const offered = creates ? 1 : 0;
 
+    await member.goto("/search");
     await expect(member.getByText("Music work 0001").first()).toBeVisible();
     await expect(
       member.getByRole("main").getByRole("link", { name: "新增作品" }),

@@ -1,4 +1,5 @@
 import type { SavedMusicWork } from "@selah/core/application/offline";
+import type { RecentVersion } from "@selah/core/domain/recentVersion";
 import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
 import type { Version } from "@selah/core/domain/version";
 import { IDBFactory } from "fake-indexeddb";
@@ -25,6 +26,37 @@ const saved = (fileIds: readonly string[]): SavedMusicWork => ({
 });
 
 const bytes = (...values: readonly number[]) => new Uint8Array(values).buffer;
+
+const recent: RecentVersion = {
+  work: { id: "w1", title: "Amazing Grace" },
+  version: {
+    id: "v1",
+    catalogNumber: 1,
+    kind: "recording",
+    language: null,
+    key: "Bb",
+  },
+};
+
+/** The database as a client from before the recent versions left it. */
+const firstDatabase = (
+  factory: Readonly<Pick<IDBFactory, "open">>,
+  work: SavedMusicWork,
+) =>
+  new Promise<void>((resolve, reject) => {
+    const request = factory.open("selah-offline", 1);
+    request.onupgradeneeded = () => {
+      request.result
+        .createObjectStore("works", { keyPath: "work.id" })
+        .put(work);
+      request.result.createObjectStore("score-files");
+    };
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+    request.onerror = () => reject(request.error);
+  });
 
 const freshStorage = () => {
   const factory = new IDBFactory();
@@ -88,19 +120,104 @@ describe("indexedDbStorage", () => {
       value: [{ work, versions: [{ ...undescribedVersion, ...old }] }],
     });
   });
+});
+
+describe("indexedDbStorage with recent versions", () => {
+  it("returns the last recent versions that it kept", async () => {
+    const storage = freshStorage();
+    const missing = await storage.recentVersions();
+
+    await storage.keepRecentVersions()([recent, recent]);
+    await storage.keepRecentVersions()([recent]);
+
+    expect(missing).toEqual({ ok: false, error: { kind: "notFound" } });
+    expect(await storage.recentVersions()).toEqual({
+      ok: true,
+      value: [recent],
+    });
+  });
+
+  it("keeps the saved works of a client from before the recent versions", async () => {
+    const factory = new IDBFactory();
+    await firstDatabase(factory, saved(["f1"]));
+    const storage = indexedDbStorage(() => factory);
+
+    await storage.keepRecentVersions()([recent]);
+
+    expect(await storage.works()).toEqual({
+      ok: true,
+      value: [saved(["f1"])],
+    });
+  });
+
+  it("forgets the recent versions and keeps the saved works", async () => {
+    const storage = freshStorage();
+    await storage.save(saved(["f1"]), [["f1", bytes(1)]]);
+    await storage.keepRecentVersions()([recent]);
+
+    expect(await storage.forgetRecentVersions()).toEqual({
+      ok: true,
+      value: null,
+    });
+
+    expect(await storage.recentVersions()).toEqual({
+      ok: false,
+      error: { kind: "notFound" },
+    });
+    expect(await storage.works()).toEqual({ ok: true, value: [saved(["f1"])] });
+    expect((await storage.scoreFile("f1")).ok).toBe(true);
+  });
 
   it("deletes everything on clear", async () => {
     const storage = freshStorage();
     await storage.save(saved(["f1"]), [["f1", bytes(1)]]);
+    await storage.keepRecentVersions()([recent]);
 
     expect(await storage.clear()).toEqual({ ok: true, value: null });
 
     expect(await storage.works()).toEqual({ ok: true, value: [] });
-    expect(await storage.scoreFile("f1")).toEqual({
-      ok: false,
-      error: { kind: "notFound" },
-    });
+    const notFound = { ok: false, error: { kind: "notFound" } };
+    expect(await storage.scoreFile("f1")).toEqual(notFound);
+    expect(await storage.recentVersions()).toEqual(notFound);
   });
+});
+
+describe("indexedDbStorage with a late list", () => {
+  it.each(["clear", "forgetRecentVersions"] as const)(
+    "does not keep a list that the client asked for before %s",
+    async (forget) => {
+      const storage = freshStorage();
+      const keep = storage.keepRecentVersions();
+      await storage[forget]();
+
+      await keep([recent]);
+      expect((await storage.recentVersions()).ok).toBe(false);
+
+      await storage.keepRecentVersions()([recent]);
+      expect((await storage.recentVersions()).ok).toBe(true);
+    },
+  );
+
+  it.each(["clear", "forgetRecentVersions"] as const)(
+    "does not keep a list that one tab asked for before %s in another tab",
+    async (forget) => {
+      const factory = new IDBFactory();
+      const [tab, otherTab] = [
+        indexedDbStorage(() => factory),
+        indexedDbStorage(() => factory),
+      ];
+      const keepLate = tab.keepRecentVersions();
+      await otherTab[forget]();
+      await otherTab.keepRecentVersions()([recent]);
+
+      await keepLate([recent, recent]);
+
+      expect(await tab.recentVersions()).toEqual({
+        ok: true,
+        value: [recent],
+      });
+    },
+  );
 });
 
 describe("indexedDbStorage failures", () => {
@@ -111,6 +228,9 @@ describe("indexedDbStorage failures", () => {
     expect(await storage.save(saved([]), [])).toEqual(failed);
     expect(await storage.works()).toEqual(failed);
     expect(await storage.scoreFile("f1")).toEqual(failed);
+    expect(await storage.keepRecentVersions()([])).toEqual(failed);
+    expect(await storage.recentVersions()).toEqual(failed);
+    expect(await storage.forgetRecentVersions()).toEqual(failed);
     expect(await storage.clear()).toEqual(failed);
   });
 

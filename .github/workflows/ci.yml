@@ -534,7 +534,11 @@ jobs:
           path: frontend/apps/web/test-results
       - name: Run Lighthouse CI
         id: lighthouse
+        env:
+          SELAH_URL: https://localhost
         run: |
+          # Lighthouse opens the home page with the session that this signs in and saves.
+          pnpm --filter web exec playwright test --project setup
           export CHROME_PATH="$(pnpm --filter web exec node --print "require('@playwright/test').chromium.executablePath()")"
           pnpm --filter web lighthouse
       - name: Show the Lighthouse results and check the size of the first page's JavaScript
