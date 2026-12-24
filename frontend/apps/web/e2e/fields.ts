@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { expect, type Locator, type Page } from "@playwright/test";
 
 export const scorePdf = new URL("scores/jbig2-jpx.pdf", import.meta.url)
@@ -6,8 +8,10 @@ export const scorePdf = new URL("scores/jbig2-jpx.pdf", import.meta.url)
 // The content of these files is text where each character is one byte.
 export const musicXml =
   '<?xml version="1.0"?><score-partwise version="4.0"><part-list/></score-partwise>';
-/** The start of a ZIP file whose first entry is the media type of compressed MusicXML, which the server looks for. */
-export const mxl = `PK\x03\x04${"\0".repeat(22)}\x08\0\0\0mimetypeapplication/vnd.recordare.musicxml`;
+export const mxl = readFileSync(
+  new URL("scores/score.mxl", import.meta.url),
+  "latin1",
+);
 export const midi = "MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x04\0\xff\x2f\0";
 
 /** A PDF of `count` pages, where page n has n black bars. */

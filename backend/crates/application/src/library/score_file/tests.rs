@@ -94,6 +94,7 @@ impl ScoreFileStore for Recorder {
                 name: "staged-1".to_owned(),
                 hash: hash(1),
                 size: 10,
+                last_bytes: first.clone(),
                 first_bytes: first.into_iter().take(ScoreFormat::SIGNATURE_BYTES).collect(),
             })
         })

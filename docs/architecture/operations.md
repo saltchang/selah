@@ -131,7 +131,7 @@ Beta 環境不在本 repo。兩邊的約定與 [dev 環境](#main-的自動部�
 1. Migration 是嵌入 binary 的 SQL 檔，只往前，沒有 down script。
 2. 只有 `selah migrate` 執行 migration，並以[資料庫的 migration role](security.md#資料庫-role) 連線。它用資料庫的 lock 保證同時只有一個在執行；每個 migration 一個 transaction。
 3. `selah serve` 不改 schema。它啟動時確認自己發行版的 migration 都已套用；缺少時結束並寫出缺少的 migration。
-4. Migration 用 expand and contract：一個發行版只新增資料表、欄位與 index；下一個發行版才刪除上一個發行版已不使用的部分。所以上一個發行版的 server 能在新的 schema 上執行。
+4. Migration 用 expand and contract：一個發行版只新增資料表、欄位與 index；下一個發行版才刪除上一個發行版已不使用的部分。所以上一個發行版的 server 能在新的 schema 上執行。它不認得新發行版才有的 enum 值，例如新的樂譜格式，所以讀取含這種值的資料時回 `500`。[自架指南的「回退」](../self-hosting/README.md#回退)列出受影響的資料。
 5. 要改寫大量資料列的修改由背景工作分批執行，不放在 migration 中。刪除舊欄位的 migration 先確認這些背景工作已完成；未完成時 `selah migrate` 結束並寫出原因。
 
 ### 升級路徑

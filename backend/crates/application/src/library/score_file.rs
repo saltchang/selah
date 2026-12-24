@@ -30,6 +30,8 @@ pub struct StagedFile {
     pub size: u64,
     /// Up to `ScoreFormat::SIGNATURE_BYTES` first bytes of the file.
     pub first_bytes: Vec<u8>,
+    /// Up to `ScoreFormat::DIRECTORY_BYTES` last bytes of the file.
+    pub last_bytes: Vec<u8>,
 }
 
 /// What `ScoreFileStore::check` finds for a hash.
@@ -110,7 +112,7 @@ pub async fn upload_score_file(
 ) -> Result<ScoreFile, AppError> {
     may_edit_library(actor).then_some(()).ok_or(AppError::Forbidden)?;
     let staged = store.stage(bytes, SCORE_FILE_MAX_BYTES).await?;
-    let Some(format) = ScoreFormat::detect(&staged.first_bytes) else {
+    let Some(format) = ScoreFormat::detect(&staged.first_bytes, &staged.last_bytes) else {
         store.discard(staged).await?;
         return Err(AppError::UnsupportedFormat);
     };

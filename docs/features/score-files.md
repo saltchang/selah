@@ -6,7 +6,7 @@
 
 - `score-files.upload`：作品列表的每件作品有「「<標題>」的樂譜」按鈕。按下後，每個版本有「上傳樂譜檔」表單；成員選擇譜種與檔案並按「上傳」後，頁面寫出「已上傳<譜種>。」。
 - `score-files.reader`：版本的每種譜種有「打開樂譜：<譜種>」連結。連結開啟樂譜頁，樂譜閱讀器以 PDF.js 顯示 PDF 樂譜檔，含 JBIG2 與 JPEG 2000 影像，瀏覽器沒有 CSP 違規的訊息。
-- `score-files.validation`：`PUT /api/v1/versions/<id>/score-files/<譜種>` 依 body 的內容判斷樂譜格式，不看副檔名與 `Content-Type`。內容不是 PDF、MusicXML（`.musicxml` 或 `.mxl`）或 MIDI 時回 `422`，code 是 `unsupported_format`；超過 50 MB 時回 `413`。Web client 對兩者寫出「請選擇不超過 50 MB 的 PDF、MusicXML 或 MIDI 檔。」。
+- `score-files.validation`：`PUT /api/v1/versions/<id>/score-files/<譜種>` 依 body 的內容判斷樂譜格式，不看副檔名與 `Content-Type`。內容不是 PDF、MusicXML（`.musicxml` 或 `.mxl`）或 MIDI 時，包括 JAR、EPUB 與其他 ZIP 檔，回 `422`，code 是 `unsupported_format`；超過 50 MB 時回 `413`。Web client 對兩者寫出「請選擇不超過 50 MB 的 PDF、MusicXML 或 MIDI 檔。」。
 - `score-files.download`：`GET /api/v1/score-files/<id>/content` 回 `200`、`Cache-Control: private, no-cache`、以 SHA-256 為值的 `ETag` 與 `Content-Disposition: attachment`，所以瀏覽器不在頁面中開啟檔案。帶一個 `Range` 時回 `206` 與要求的 bytes。沒有登入工作階段時回 `401`。
 - `score-files.access`：`viewer` 能下載與閱讀樂譜檔；`viewer` 上傳時回 `403`。
 - `score-files.slow-upload`：上傳速度每秒 200 KB 的成員約 4 分鐘上傳完 50 MB 的 PDF 樂譜檔。Client 在上傳途中 30 秒沒有送出資料，或整個上傳超過 10 分鐘時，server 回 `408`，`type` 是 `/problems/timeout`。上傳以外的請求仍在 30 秒逾時。

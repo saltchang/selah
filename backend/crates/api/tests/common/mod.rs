@@ -1054,6 +1054,7 @@ impl ScoreFileStore for Scores {
                 hash: hash_of(&content),
                 size: content.len() as u64,
                 first_bytes: content.iter().copied().take(ScoreFormat::SIGNATURE_BYTES).collect(),
+                last_bytes: content.clone(),
             };
             self.staged.lock().unwrap().push((name, content));
             Ok(file)

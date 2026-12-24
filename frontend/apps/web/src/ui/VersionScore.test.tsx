@@ -138,7 +138,12 @@ const button = (name: string) =>
 const press = async (name: string) => fireEvent.click(await button(name));
 /** The page on view: the reader also draws the pages beside it, which are inert. */
 const page = async () => {
-  const sheets = await screen.findAllByRole("img", { name: /^第 \d 頁$/ });
+  // On a busy machine the first page takes longer than the 1 second that findBy waits.
+  const sheets = await screen.findAllByRole(
+    "img",
+    { name: /^第 \d 頁$/ },
+    { timeout: 4000 },
+  );
   const shown = sheets.find(
     (sheet: Readonly<Pick<Element, "closest">>) => !sheet.closest("[inert]"),
   );
@@ -150,10 +155,15 @@ const zoom = () =>
 
 // jsdom has no layout: the reader is 400 by 600 pixels.
 class FixedSize {
+  static width = 400;
   constructor(private readonly onResize: ResizeObserverCallback) {}
   readonly observe = () =>
     this.onResize(
-      [{ contentRect: { width: 400, height: 600 } } as ResizeObserverEntry],
+      [
+        {
+          contentRect: { width: FixedSize.width, height: 600 },
+        } as ResizeObserverEntry,
+      ],
       this,
     );
   readonly unobserve = () => undefined;
@@ -167,6 +177,7 @@ beforeEach(() => {
   // jsdom has neither.
   HTMLElement.prototype.scrollTo = () => undefined;
   HTMLElement.prototype.getAnimations = () => [];
+  FixedSize.width = 400;
   closed.length = 0;
   drawn.length = 0;
   return activate("zh-Hant-TW");
@@ -243,6 +254,18 @@ test("draws the page again at its new width when the member zooms", async () => 
   fireEvent.change(zoom(), { target: { value: "2" } });
 
   await waitFor(() => expect(drawn.at(-1)).toEqual(["f1", 0, 600]));
+});
+
+test("still turns the pages after the member fits the page to a width that is no whole number", async () => {
+  FixedSize.width = 200.6;
+  await show();
+  await page();
+
+  fireEvent.click(await button("符合寬度"));
+
+  expect(zoom().value).toBe("1");
+  fireEvent.keyDown(await page(), { key: "ArrowRight" });
+  await screen.findByText("第 2 頁，共 3 頁", { selector: "span" });
 });
 
 test("zooms only the page with two fingers", async () => {

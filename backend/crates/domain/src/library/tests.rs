@@ -119,13 +119,15 @@ fn each_score_format_parses_from_its_name() {
     assert_eq!(ScoreFormat::parse("docx"), None);
 }
 
+/// The format of a file short enough that its first and its last bytes are the whole file.
+fn detect(file: &[u8]) -> Option<ScoreFormat> {
+    ScoreFormat::detect(file, file)
+}
+
 #[test]
 fn a_pdf_and_a_midi_file_are_known_by_their_signatures() {
-    assert_eq!(ScoreFormat::detect(b"%PDF-1.7\n"), Some(ScoreFormat::Pdf));
-    assert_eq!(
-        ScoreFormat::detect(b"MThd\0\0\0\x06\0\x01\0\x02"),
-        Some(ScoreFormat::Midi)
-    );
+    assert_eq!(detect(b"%PDF-1.7\n"), Some(ScoreFormat::Pdf));
+    assert_eq!(detect(b"MThd\0\0\0\x06\0\x01\0\x02"), Some(ScoreFormat::Midi));
 }
 
 #[test]
@@ -136,45 +138,54 @@ fn an_xml_file_with_a_score_as_its_document_type_or_root_is_musicxml() {
         "\u{feff}<?xml version=\"1.0\"?><!-- made by hand --><score-timewise version=\"4.0\">".to_owned(),
         "<score-partwise>".to_owned(),
     ] {
-        assert_eq!(
-            ScoreFormat::detect(text.as_bytes()),
-            Some(ScoreFormat::MusicXml),
-            "{text}"
-        );
+        assert_eq!(detect(text.as_bytes()), Some(ScoreFormat::MusicXml), "{text}");
         let utf16: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        assert_eq!(
-            ScoreFormat::detect(&utf16),
-            Some(ScoreFormat::MusicXml),
-            "UTF-16 {text}"
-        );
+        assert_eq!(detect(&utf16), Some(ScoreFormat::MusicXml), "UTF-16 {text}");
     }
 }
 
-/// The start of a ZIP file whose first entry is stored with this name and content.
-fn zip(name: &str, content: &str) -> Vec<u8> {
-    let mut bytes = b"PK\x03\x04".to_vec();
-    bytes.extend([0; 22]);
-    bytes.extend(u16::try_from(name.len()).unwrap().to_le_bytes());
-    bytes.extend([2, 0]);
-    bytes.extend(name.as_bytes());
-    bytes.extend([0, 0]);
-    bytes.extend(content.as_bytes());
-    bytes
+/// The parts of a ZIP file that `detect` reads: its first entry, stored with this content, and its list of entries.
+fn zip(names: &[&str], content: &str) -> Vec<u8> {
+    let length = |name: &str| u16::try_from(name.len()).unwrap().to_le_bytes();
+    let first = names[0];
+    let entry = [b"PK\x03\x04".as_slice(), &[0; 22], &length(first), &[0; 2]].concat();
+    let directory: Vec<u8> = names
+        .iter()
+        .flat_map(|name| {
+            [
+                b"PK\x01\x02".as_slice(),
+                &[0; 24],
+                &length(name),
+                &[0; 16],
+                name.as_bytes(),
+            ]
+            .concat()
+        })
+        .collect();
+    let size = u32::try_from(directory.len()).unwrap().to_le_bytes();
+    let end = [b"PK\x05\x06".as_slice(), &[0; 8], &size, &[0; 6]].concat();
+    [&entry, first.as_bytes(), content.as_bytes(), &directory, &end].concat()
 }
 
+const CONTAINER: &str = "META-INF/container.xml";
+
 #[test]
-fn a_zip_file_whose_first_entry_belongs_to_musicxml_is_compressed_musicxml() {
-    for (name, content) in [
-        ("mimetype", "application/vnd.recordare.musicxml"),
-        ("META-INF/container.xml", ""),
-        ("META-INF/", ""),
-        ("score.xml", ""),
-        ("奇異恩典.musicxml", ""),
+fn a_zip_file_with_the_container_file_and_a_score_is_compressed_musicxml() {
+    let real = include_bytes!("score.mxl");
+    assert_eq!(detect(real), Some(ScoreFormat::CompressedMusicXml));
+    for (names, content) in [
+        (
+            ["mimetype", CONTAINER, "score.xml"].as_slice(),
+            "application/vnd.recordare.musicxml",
+        ),
+        (&["META-INF/", CONTAINER, "score.xml"], ""),
+        (&["奇異恩典.musicxml", CONTAINER], ""),
+        (&["scores/score.xml", CONTAINER, "cover.png"], ""),
     ] {
         assert_eq!(
-            ScoreFormat::detect(&zip(name, content)),
+            detect(&zip(names, content)),
             Some(ScoreFormat::CompressedMusicXml),
-            "{name}"
+            "{names:?}"
         );
     }
 }
@@ -191,16 +202,39 @@ fn a_file_with_another_content_has_no_format() {
         b"<?xml version=\"1.0\"?><svg>",
         b"<?xml version=\"1.0\"",
     ] {
-        assert_eq!(ScoreFormat::detect(bytes), None, "{bytes:?}");
+        assert_eq!(detect(bytes), None, "{bytes:?}");
     }
-    for (name, content) in [
-        ("mimetype", "application/epub+zip"),
-        ("[Content_Types].xml", ""),
-        ("word/document.xml", ""),
-        ("virus.exe", ""),
+}
+
+#[test]
+fn a_zip_file_of_another_kind_has_no_format() {
+    for (names, content) in [
+        (["mimetype", CONTAINER, "page.xml"].as_slice(), "application/epub+zip"),
+        (&[CONTAINER, "mimetype", "page.xml"], ""),
+        (&["[Content_Types].xml", "word/document.xml"], ""),
+        (&["META-INF/", "META-INF/MANIFEST.MF", "Main.class"], ""),
+        (&["pom.xml", "notes.txt"], ""),
+        (&[CONTAINER, "META-INF/signatures.xml"], ""),
     ] {
-        assert_eq!(ScoreFormat::detect(&zip(name, content)), None, "{name}");
+        assert_eq!(detect(&zip(names, content)), None, "{names:?}");
     }
+}
+
+#[test]
+fn a_zip_file_with_a_broken_list_of_entries_has_no_format() {
+    let whole = zip(&[CONTAINER, "score.xml"], "");
+    // The 6 bytes after the length of the list do not matter.
+    for end in 0..whole.len() - 6 {
+        assert_eq!(detect(&whole[..end]), None, "the first {end} bytes");
+    }
+    let directory = whole.windows(4).position(|bytes| bytes == b"PK\x01\x02").unwrap();
+    let mut long_name = whole.clone();
+    long_name[directory + 28..directory + 30].fill(0xff);
+    assert_eq!(detect(&long_name), None);
+    let mut long_directory = whole;
+    let size = long_directory.len() - 10;
+    long_directory[size..size + 4].fill(0xff);
+    assert_eq!(detect(&long_directory), None);
 }
 
 #[test]

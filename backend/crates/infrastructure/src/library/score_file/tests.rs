@@ -84,7 +84,7 @@ async fn upload(
     content: &[u8],
 ) -> Result<ScoreFile, AppError> {
     let file = staged(store, content).await;
-    let format = ScoreFormat::detect(&file.first_bytes).unwrap();
+    let format = ScoreFormat::detect(&file.first_bytes, &file.last_bytes).unwrap();
     let event = AuditEvent {
         member: Some(library.member),
         action: AuditAction::ScoreFileUploaded,
@@ -126,7 +126,7 @@ async fn a_version_keeps_one_file_of_each_format_for_a_score_type(pool: PgPool) 
     let library = library(&pool).await;
     let repository = PgScoreFileRepository::new(pool);
     let mut ids = std::collections::BTreeSet::new();
-    let mxl = b"PK\x03\x04\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x09\0\0\0score.xml";
+    let mxl = include_bytes!("../../../../domain/src/library/score.mxl");
     let contents: [&[u8]; 4] = [b"%PDF-one", b"<score-partwise/>", mxl, b"MThd\0\0\0\x06"];
     for content in contents {
         let file = upload(&repository, &test.store, &library, library.version, content)

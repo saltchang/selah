@@ -1630,16 +1630,27 @@ async fn uploads_a_score_file(checker: &mut Checker) -> String {
     format!("/api/v1/score-files/{}/content", uploaded["id"].as_str().unwrap())
 }
 
+/// A ZIP file with only the list of entries by which the server knows compressed `MusicXML`. It is text, as `upload`
+/// sends text.
+fn mxl() -> String {
+    let nul = |count| "\0".repeat(count);
+    let length = |text: &str| char::from(u8::try_from(text.len()).unwrap());
+    let entry = |name: &str| format!("PK\x01\x02{}{}{}{name}", nul(24), length(name), nul(17));
+    let entries = entry("META-INF/container.xml") + &entry("score.xml");
+    let size = length(&entries);
+    format!("PK\x03\x04{entries}PK\x05\x06{}{size}{}", nul(8), nul(9))
+}
+
 /// Uploads a file of each format but PDF beside the PDF, and downloads it as an attachment with its media type.
 async fn uploads_the_other_formats(checker: &mut Checker, staff: &str) {
-    let mxl = b"PK\x03\x04\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x09\0\0\0score.xml";
+    let mxl = mxl();
     let files: [(&str, &str, &[u8]); 3] = [
         (
             "musicxml",
             "application/vnd.recordare.musicxml+xml",
             b"<score-partwise/>",
         ),
-        ("mxl", "application/vnd.recordare.musicxml", mxl),
+        ("mxl", "application/vnd.recordare.musicxml", mxl.as_bytes()),
         ("midi", "audio/midi", b"MThd\0\0\0\x06"),
     ];
     for (format, media_type, content) in files {

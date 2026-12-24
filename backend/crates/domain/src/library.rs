@@ -245,7 +245,7 @@ impl ScoreType {
     }
 }
 
-/// The file format of a score file. The server decides it from the file's first bytes, never from its name or
+/// The file format of a score file. The server decides it from the file's first and last bytes, never from its name or
 /// `Content-Type` (docs/architecture/architecture.md#樂譜檔儲存, rule 4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScoreFormat {
@@ -264,16 +264,20 @@ impl ScoreFormat {
     /// comments and document type.
     pub const SIGNATURE_BYTES: usize = 4096;
 
-    /// The format that the first bytes of the file show.
+    /// How many last bytes `detect` needs. A ZIP file ends with the list of its entries.
+    // shortcut: a compressed `MusicXML` file with a longer list, about 800 entries, is refused; read more when one is.
+    pub const DIRECTORY_BYTES: usize = 64 * 1024;
+
+    /// The format that the first and the last bytes of the file show.
     #[must_use]
-    pub fn detect(first_bytes: &[u8]) -> Option<Self> {
+    pub fn detect(first_bytes: &[u8], last_bytes: &[u8]) -> Option<Self> {
         if first_bytes.starts_with(b"%PDF-") {
             return Some(Self::Pdf);
         }
         if first_bytes.starts_with(b"MThd\0\0\0\x06") {
             return Some(Self::Midi);
         }
-        if starts_with_a_musicxml_entry(first_bytes) {
+        if first_bytes.starts_with(b"PK\x03\x04") && holds_a_musicxml_score(first_bytes, last_bytes) {
             return Some(Self::CompressedMusicXml);
         }
         has_a_musicxml_root(first_bytes).then_some(Self::MusicXml)
@@ -305,27 +309,35 @@ impl ScoreFormat {
     }
 }
 
-/// Whether the bytes start a ZIP file whose first entry belongs to compressed `MusicXML`: its media type, its
-/// `META-INF` folder or its score. The first entry tells it apart from the other ZIP formats without decompressing it.
-fn starts_with_a_musicxml_entry(bytes: &[u8]) -> bool {
-    let length = |at: usize| {
-        let field = bytes.get(at..at + 2)?;
-        Some(usize::from(field[0]) | usize::from(field[1]) << 8)
-    };
-    let entry = || {
-        let name_end = 30 + length(26)?;
-        let content = bytes.get(name_end + length(28)?..)?;
-        Some((bytes.get(30..name_end)?, content))
-    };
-    bytes.starts_with(b"PK\x03\x04")
-        && entry().is_some_and(|(name, content)| {
-            let is_score = name.ends_with(b".musicxml") || name.ends_with(b".xml");
-            match name {
-                b"mimetype" => content.starts_with(ScoreFormat::CompressedMusicXml.media_type().as_bytes()),
-                b"META-INF/" | b"META-INF/container.xml" => true,
-                _ => is_score && !name.contains(&b'/') && name != b"[Content_Types].xml",
-            }
-        })
+/// Whether a ZIP file is compressed `MusicXML`: it has the container file that `MusicXML` requires and a score. An EPUB
+/// file has the container file too, so a `mimetype` entry must come first and name `MusicXML`. The names of the entries
+/// tell this without decompressing the file.
+fn holds_a_musicxml_score(first_bytes: &[u8], last_bytes: &[u8]) -> bool {
+    let names = zip_entry_names(last_bytes).unwrap_or_default();
+    let has_score = names
+        .iter()
+        .any(|name| !name.starts_with(b"META-INF/") && (name.ends_with(b".musicxml") || name.ends_with(b".xml")));
+    let media_type = [b"mimetype", ScoreFormat::CompressedMusicXml.media_type().as_bytes()].concat();
+    let is_another_type = names.contains(&b"mimetype".as_slice())
+        && !first_bytes
+            .get(30..)
+            .is_some_and(|entry| entry.starts_with(&media_type));
+    names.contains(&b"META-INF/container.xml".as_slice()) && has_score && !is_another_type
+}
+
+/// The names in the central directory of a ZIP file, which ends the file. `None` when the bytes do not hold all of it.
+fn zip_entry_names(last_bytes: &[u8]) -> Option<Vec<&[u8]>> {
+    let number = |bytes: &[u8], at: usize| Some(usize::from(u16::from_le_bytes(*bytes.get(at..)?.first_chunk()?)));
+    let end = last_bytes.windows(4).rposition(|bytes| bytes == b"PK\x05\x06")?;
+    let size = usize::try_from(u32::from_le_bytes(*last_bytes.get(end + 12..)?.first_chunk()?)).ok()?;
+    let mut entries = last_bytes.get(end.checked_sub(size)?..end)?;
+    let mut names = Vec::new();
+    while !entries.is_empty() {
+        let name_end = 46 + number(entries, 28)?;
+        names.push(entries.get(46..name_end)?);
+        entries = entries.get(name_end + number(entries, 30)? + number(entries, 32)?..)?;
+    }
+    Some(names)
 }
 
 /// Whether the bytes start an XML document whose document type or root element is a `MusicXML` score.

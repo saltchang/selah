@@ -234,7 +234,9 @@ function Pages({ score }: Readonly<{ score: Score }>) {
           minZoom={1}
           maxZoom={maxZoom}
           fitWidthLabel={_(messages.fitWidth)}
-          onFitWidth={() => zoomTo(fit === 0 ? 1 : size.width / fit)}
+          onFitWidth={() =>
+            zoomTo(fit === 0 ? 1 : Math.floor(size.width) / fit)
+          }
           fitPageLabel={_(messages.fitPage)}
           onFitPage={() => zoomTo(1)}
         />
