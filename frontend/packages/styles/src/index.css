@@ -31,6 +31,7 @@
 @import "./page-bar.css" layer(components);
 @import "./qr-code.css" layer(components);
 @import "./radio.css" layer(components);
+@import "./search-box.css" layer(components);
 @import "./search-field.css" layer(components);
 @import "./section-heading.css" layer(components);
 @import "./select.css" layer(components);

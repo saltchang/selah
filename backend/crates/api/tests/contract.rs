@@ -1681,6 +1681,47 @@ async fn searches(checker: &mut Checker) {
     }
 }
 
+/// Calls `suggest` with each status it returns.
+async fn suggests(checker: &mut Checker) {
+    let suggestions = "/api/v1/search/suggestions";
+    let path = |query: &str| format!("{suggestions}{query}");
+    let (status, found) = checker.get(Works::Count(0), suggestions, &path("?q=7")).await;
+    let works = found["music_works"].as_array().unwrap();
+    assert_eq!((status, works.len()), (200, 3));
+    assert_eq!(
+        (&works[0]["catalog_number"], &works[1]["catalog_number"]),
+        (&json!(7), &Value::Null)
+    );
+    assert_eq!(found["people"][0]["name"], "John Newton");
+    assert_eq!(found["themes"][0]["name"], "Grace");
+    assert_eq!(found["lyrics"][0]["lyrics_excerpt"], "…清晨的光");
+
+    for (query, pointer, code) in [
+        ("", "/q", "invalid"),
+        ("?q=%20", "/q", "invalid"),
+        ("?q=a%00b", "/q", "invalid"),
+        (&format!("?q={}", "a".repeat(201)), "/q", "invalid"),
+        ("?q=a&q=b", "/q", "duplicate"),
+        ("?q=a&limit=3", "/limit", "unknown"),
+    ] {
+        let (status, refused) = checker.get(Works::Count(0), suggestions, &path(query)).await;
+        assert_eq!(status, 422, "{query}");
+        assert_eq!(
+            refused["errors"],
+            json!([{ "pointer": pointer, "code": code }]),
+            "{query}"
+        );
+    }
+    for (text, status) in [("%25_%22%5C", 200), ("down", 503), ("broken", 500)] {
+        let path = path(&format!("?q={text}"));
+        assert_eq!(
+            checker.get(Works::Count(0), suggestions, &path).await.0,
+            status,
+            "{text}"
+        );
+    }
+}
+
 /// Calls `search` with filters, and `getSearchFilters`.
 async fn filters_a_search(checker: &mut Checker) {
     let search = "/api/v1/search";
@@ -2126,6 +2167,7 @@ async fn every_operation_conforms_to_the_contract() {
     links_a_music_work(&mut checker).await;
     lists_the_works_with_a_theme(&mut checker).await;
     searches(&mut checker).await;
+    suggests(&mut checker).await;
     filters_a_search(&mut checker).await;
     manages_people(&mut checker).await;
     lists_music_works(&mut checker).await;

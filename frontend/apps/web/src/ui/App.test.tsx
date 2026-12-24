@@ -86,6 +86,7 @@ const unauthenticated: ListMusicWorks = failing("unauthenticated");
 const writes: Omit<LibraryActions, "list"> = {
   get: failing("unexpected"),
   search: failing("unexpected"),
+  suggest: failing("unexpected"),
   searchFilters: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),

@@ -172,3 +172,46 @@ test("reads the values to filter by", async () => {
   });
   expect(sentUrl().pathname).toBe("/api/v1/search/filters");
 });
+
+test("reads the suggestions of each kind for the text as it is", async () => {
+  respond(200, {
+    music_works: [
+      { id: "w1", title: "Grace", subtitle: null, catalog_number: 7 },
+    ],
+    people: [{ id: "p1", name: "John Newton" }],
+    themes: [{ id: "t1", name: "Grace" }],
+    lyrics: [
+      {
+        version_id: "v1",
+        title: "Dawn",
+        catalog_number: 8,
+        language: "en",
+        lyrics_excerpt: "…a line of the lyrics",
+      },
+    ],
+  });
+
+  expect(
+    await searchReader("http://selah.test").suggest(`100% "a_b" \\ &`),
+  ).toEqual({
+    ok: true,
+    value: {
+      works: [{ id: "w1", title: "Grace", subtitle: null, catalogNumber: 7 }],
+      people: [{ id: "p1", name: "John Newton" }],
+      themes: [{ id: "t1", name: "Grace" }],
+      lyrics: [
+        {
+          versionId: "v1",
+          title: "Dawn",
+          catalogNumber: 8,
+          language: "en",
+          excerpt: "…a line of the lyrics",
+        },
+      ],
+    },
+  });
+  expect(sentUrl().pathname).toBe("/api/v1/search/suggestions");
+  expect(Object.fromEntries(sentUrl().searchParams)).toEqual({
+    q: `100% "a_b" \\ &`,
+  });
+});

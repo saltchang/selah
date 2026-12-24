@@ -87,6 +87,7 @@ const show = async (
             interpretation: null,
           }),
         search: refused,
+        suggest: refused,
         searchFilters: refused,
         create: refused,
         update: refused,

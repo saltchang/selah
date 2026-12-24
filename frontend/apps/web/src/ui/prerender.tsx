@@ -13,6 +13,7 @@ const library: LibraryActions = {
   list: unused,
   get: unused,
   search: unused,
+  suggest: unused,
   searchFilters: unused,
   create: unused,
   update: unused,

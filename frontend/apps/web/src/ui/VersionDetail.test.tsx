@@ -82,6 +82,7 @@ const readable: LibraryActions = {
   list: () => ok({ items: [work], nextCursor: null }),
   get: () => ok(details),
   search: failing("unexpected"),
+  suggest: failing("unexpected"),
   searchFilters: failing("unexpected"),
   create: failing("unexpected"),
   update: failing("unexpected"),

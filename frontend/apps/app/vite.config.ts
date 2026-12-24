@@ -33,6 +33,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    setupFiles: ["../web/src/ui/testScreen.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     retry: 0,
     coverage: {

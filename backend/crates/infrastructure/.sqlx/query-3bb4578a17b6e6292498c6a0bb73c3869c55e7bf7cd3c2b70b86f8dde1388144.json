@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH hit AS (\n                SELECT d.version_id, d.music_work_id, d.lyrics, v.catalog_number, v.language\n                FROM search_document d\n                JOIN version v ON v.id = d.version_id\n                WHERE search_tokens(d.lyrics) @@ search_query($1)\n                    AND strpos(lower(d.lyrics), lower(single_spaced($1))) > 0\n                ORDER BY d.music_work_id, v.catalog_number\n                LIMIT $2\n            )\n            SELECT hit.version_id AS \"version_id!\", w.title, hit.catalog_number, hit.language,\n                CASE WHEN first > 1 THEN '…' ELSE '' END || substr(lyrics, first, past - first)\n                    || CASE WHEN past <= length(lyrics) THEN '…' ELSE '' END AS \"excerpt!\"\n            FROM hit\n            JOIN music_work w ON w.id = hit.music_work_id,\n                LATERAL (SELECT single_spaced($1) AS phrase) AS spaced,\n                LATERAL (SELECT strpos(lower(lyrics), lower(phrase)) AS place) AS found,\n                LATERAL (SELECT greatest(place - $3::integer, 1) AS first, place + length(phrase) + $3 AS past) AS part\n            ORDER BY hit.music_work_id, hit.catalog_number\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "search_document",
+            "name": "version_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "music_work",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "catalog_number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "version",
+            "name": "catalog_number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "language",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "version",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "excerpt!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "3bb4578a17b6e6292498c6a0bb73c3869c55e7bf7cd3c2b70b86f8dde1388144"
+}

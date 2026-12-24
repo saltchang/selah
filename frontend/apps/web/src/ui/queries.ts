@@ -14,6 +14,7 @@ import type { listVersions } from "@selah/core/application/scoreFile";
 import type {
   searchLibrary,
   SearchReader,
+  suggestMatches,
 } from "@selah/core/application/search";
 import type { getVersion } from "@selah/core/application/version";
 import type { CreditTarget } from "@selah/core/domain/person";
@@ -31,6 +32,7 @@ export type GetMusicWork = ReturnType<typeof getMusicWork>;
 export type GetVersion = ReturnType<typeof getVersion>;
 export type CurrentRole = ReturnType<typeof currentRole>;
 export type SearchLibrary = ReturnType<typeof searchLibrary>;
+export type SuggestMatches = ReturnType<typeof suggestMatches>;
 export type LoadSearchFilters = SearchReader["filters"];
 export type ListVersions = ReturnType<typeof listVersions>;
 export type WorkLinkActions = WorkLinkReader & WorkLinkWriter;

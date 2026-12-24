@@ -25,7 +25,6 @@ import { noLinks } from "./testLinks";
 import { noReauthentication } from "./testReauthentication";
 import { refusedMembership } from "./testMembership";
 import { noPeople } from "./testPeople";
-import { matchMediaAt } from "./testScreen";
 import { refusedPasskeys } from "./testPasskeys";
 import { refusedTotp } from "./testTotp";
 
@@ -79,6 +78,7 @@ const show = async (
       library: {
         list: () => ok({ items: [hymn], nextCursor: null }),
         get: () => ok(hymn),
+        suggest: failing("unexpected"),
         search: () =>
           ok({
             themes: [],
@@ -156,12 +156,13 @@ const chooseBook = async (name: string) => {
   fireEvent.click(await screen.findByRole("option", { name }));
 };
 
-// jsdom has neither of these. The library picker reads the width, and the side panel and the results watch an edge.
+// jsdom has no IntersectionObserver, with which the side panel and the results watch an edge.
 class NoIntersections {
   readonly observe = () => undefined;
   readonly unobserve = () => undefined;
   readonly disconnect = () => undefined;
 }
+
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
 beforeAll(() =>
   Promise.all([
@@ -172,7 +173,6 @@ beforeAll(() =>
 );
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", NoIntersections);
-  vi.stubGlobal("matchMedia", matchMediaAt(1280));
   return activate("zh-Hant-TW");
 });
 afterEach(() => {

@@ -113,6 +113,16 @@ impl SearchQuery {
         Ok(Self { text, only, filters })
     }
 
+    /// The search for the music works that match a text by anything but the lyrics.
+    #[must_use]
+    pub fn for_works(text: SearchText) -> Self {
+        Self {
+            text: Some(text),
+            only: Some(ResultType::Work),
+            filters: SearchFilters::default(),
+        }
+    }
+
     #[must_use]
     pub const fn text(&self) -> Option<&SearchText> {
         self.text.as_ref()
@@ -179,6 +189,18 @@ pub struct VersionHit {
     pub key: Option<String>,
     /// The words around the text in the lyrics, when the lyrics match.
     pub lyrics_excerpt: Option<String>,
+}
+
+/// A version whose lyrics the text matches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LyricsHit {
+    pub version: VersionId,
+    /// The title of the version's music work.
+    pub title: String,
+    pub catalog_number: u32,
+    pub language: Option<String>,
+    /// The words around the text in the lyrics.
+    pub excerpt: String,
 }
 
 /// A theme whose name the text matches.

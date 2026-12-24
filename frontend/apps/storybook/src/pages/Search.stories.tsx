@@ -1,3 +1,4 @@
+import { text as inLocale } from "@selah/ui/storyText";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
@@ -11,14 +12,18 @@ import {
   membership,
   noPeople,
   page,
-  succeeds,
   passkeys,
   reauthentication,
+  succeeds,
   totp,
 } from "./page";
 
 type Read = Awaited<ReturnType<LibraryActions["search"]>>;
 type SearchHit = Extract<Read, { ok: true }>["value"]["items"][number];
+type Suggested = Extract<
+  Awaited<ReturnType<LibraryActions["suggest"]>>,
+  { ok: true }
+>["value"];
 
 const text = "示範";
 const versions = [
@@ -120,7 +125,10 @@ const options: Filters = {
 const offers = (value: Filters) => () =>
   Promise.resolve({ ok: true as const, value });
 
-const library: Omit<LibraryActions, "search" | "searchFilters" | "role"> = {
+const library: Omit<
+  LibraryActions,
+  "search" | "suggest" | "searchFilters" | "role"
+> = {
   list: fails,
   get: fails,
   create: fails,
@@ -138,6 +146,7 @@ const library: Omit<LibraryActions, "search" | "searchFilters" | "role"> = {
 
 type SearchPageProps = Readonly<{
   search: LibraryActions["search"];
+  suggest?: LibraryActions["suggest"];
   searchFilters?: LibraryActions["searchFilters"];
   /** The parameters of the URL. */
   url?: string;
@@ -148,6 +157,7 @@ type SearchPageProps = Readonly<{
 /** The client at the URL of a search, with its own frame and routes. */
 function SearchPage({
   search,
+  suggest = fails,
   searchFilters = offers(options),
   url = `q=${encodeURIComponent(text)}`,
   role = "editor",
@@ -158,6 +168,7 @@ function SearchPage({
       library: {
         ...library,
         search,
+        suggest,
         searchFilters,
         role: () => Promise.resolve({ ok: true, value: role }),
       },
@@ -242,6 +253,85 @@ export const Offline: Story = {
     spyOn(navigator, "onLine", "get").mockReturnValue(false);
   },
   play: showsRetry,
+};
+
+const suggested: Suggested = {
+  works: [
+    {
+      id: "w1",
+      title: "示範詩歌一",
+      subtitle: "A Sample Hymn",
+      catalogNumber: 101,
+    },
+    {
+      id: "w2",
+      title: hits[1]?.work.title ?? "",
+      subtitle: null,
+      catalogNumber: null,
+    },
+  ],
+  people: people.slice(0, 2),
+  themes: [{ id: "t1", name: "示範主題" }],
+  lyrics: [
+    {
+      versionId: "v101",
+      title: "示範詩歌一",
+      catalogNumber: 101,
+      language: "zh-Hant",
+      excerpt: "清晨的光照進小窗 示範的歌，一起唱…",
+    },
+  ],
+};
+const suggests =
+  (value: Suggested): LibraryActions["suggest"] =>
+  () =>
+    Promise.resolve({ ok: true, value });
+
+const searchLabel = inLocale("搜尋曲庫", "Search the library");
+
+/** The client after a member typed in the search box of a page without results. */
+const suggesting = (
+  suggest: LibraryActions["suggest"],
+  shown: Readonly<RegExp>,
+): Story => ({
+  args: { suggest, url: "" },
+  play: async () => {
+    await screen.findByRole("heading", { level: 1 });
+    const trigger = screen.queryByRole("button", {
+      name: new RegExp(searchLabel, "u"),
+    });
+    if (trigger) await userEvent.click(trigger);
+    await userEvent.type(await screen.findByRole("searchbox"), text);
+    await screen.findByText(shown);
+  },
+});
+
+export const Suggestions: Story = suggesting(
+  suggests(suggested),
+  /^(歌詞|Lyrics)$/u,
+);
+export const SuggestionsLoading: Story = suggesting(
+  () => new Promise(() => {}),
+  /^(搜尋中…|Searching…)$/u,
+);
+export const SuggestionsEmpty: Story = suggesting(
+  suggests({ works: [], people: [], themes: [], lyrics: [] }),
+  /的建議$|^No suggestions for/u,
+);
+export const SuggestionsError: Story = suggesting(
+  unreachable,
+  /^(再試一次|Try again)$/u,
+);
+export const SuggestionsOffline: Story = {
+  args: { url: "" },
+  beforeEach: () => {
+    spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  },
+  play: async () => {
+    await screen.findByText(
+      inLocale("搜尋需要連線。", "Searching needs a connection."),
+    );
+  },
 };
 
 const picked = `q=${encodeURIComponent(text)}&type=work&key=Eb&key=D&bpm=60-90&lang=zh-Hant`;

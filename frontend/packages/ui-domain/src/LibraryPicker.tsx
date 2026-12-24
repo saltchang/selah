@@ -10,7 +10,7 @@ import {
 import { GridList, GridListItem } from "@selah/ui/GridList";
 import { SearchField } from "@selah/ui/SearchField";
 import { Sheet } from "@selah/ui/Sheet";
-import { useSyncExternalStore } from "react";
+import { useMediaQuery } from "@selah/ui/useMediaQuery";
 import type { Key } from "react-aria-components";
 
 export type PickerVersion = Readonly<{
@@ -57,14 +57,6 @@ export type LibraryPickerProps = Readonly<{
 
 // The md breakpoint of the design tokens: the picker is a Dialog at this width and wider, and a Sheet below it.
 const WIDE = "(width >= 768px)";
-
-const subscribe = (onChange: () => void) => {
-  const query = matchMedia(WIDE);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-};
-
-const isWide = (): boolean => matchMedia(WIDE).matches;
 
 // GridList gives a Set of keys, or "all" only for select all, which no list here offers. The parameter is unknown
 // because a Set is not a read-only type.
@@ -201,7 +193,7 @@ export function LibraryPicker({
   empty,
   doneLabel,
 }: LibraryPickerProps) {
-  const wide = useSyncExternalStore(subscribe, isWide);
+  const wide = useMediaQuery(WIDE);
   const list = { works, selectedKeys, onSelectionChange, disabledKeys };
   const content = (
     <>

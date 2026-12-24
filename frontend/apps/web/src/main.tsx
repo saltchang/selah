@@ -23,7 +23,7 @@ import {
   listVersions,
   uploadScoreFile,
 } from "@selah/core/application/scoreFile";
-import { searchLibrary } from "@selah/core/application/search";
+import { searchLibrary, suggestMatches } from "@selah/core/application/search";
 import { getVersion, updateVersion } from "@selah/core/application/version";
 import { indexedDbStorage } from "@selah/offline";
 import { activate, pickLocale } from "@selah/i18n";
@@ -92,6 +92,7 @@ const app = await webApp({
   library: {
     list: listMusicWorks(reader),
     search: searchLibrary(search),
+    suggest: suggestMatches(search),
     searchFilters: search.filters,
     get: getMusicWork(reader),
     create: createMusicWork(writer),

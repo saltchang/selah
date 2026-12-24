@@ -80,7 +80,8 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | Form | 表單與欄位的標籤、說明、必填標示與錯誤訊息 | `selah-ans__form`、`selah-ans__field`、`selah-ans__label`、`selah-ans__hint`、`selah-ans__req`、`selah-ans__optional`、`selah-ans__row`、`selah-ans__grid`、`selah-ans__quad`、`selah-am-invite__field`、`selah-am-invite__hint`、`selah-ar-confirm__label` | starter（Form 與 Field） | #103 |
 | TextField | 單行與多行的文字欄位。年份也用它，因為不合法的輸入要留在欄位中並顯示錯誤 | `selah-sd__edit-input`、`selah-sd__hero-title-input`、`selah-sd__hero-sub-input`、`selah-vd__edit-input`、`selah-vd__lyric-edit-body`、`selah-vd__res-edit-url`、`selah-alb__edit-input`、`selah-ans__input`、`selah-plc__input`、`selah-am-invite__field input`、`selah-ar-confirm__input`、`selah-ar-d__compose-input`、`selah-sd__comment-compose-input` | starter | #103 |
 | SearchField | 篩選目前列表的搜尋欄位 | `selah-am__search-input`、`selah-ar__search*`、`selah-libp__search`、`selah-libp__input`、`selah-libp__clear` | starter | #103 |
-| ComboBox | 輸入時列出建議並選取一項。Variant：`default`、`hero`（搜尋的大型輸入框） | `selah-search-pill*`、`selah-pill-wrap`、`selah-pill-kbd`、`selah-search-dropdown*`、`selah-suggest-list`、`selah-suggest-row*` | starter | #103 |
+| SearchBox | 搜尋曲庫的大型輸入框，輸入時依類別列出建議。成員可以選一個建議，或送出搜尋字串。1,200 px 以上在輸入框下方顯示建議，較窄時輸入框與建議佔滿畫面 | `selah-search-pill*`、`selah-pill-wrap`、`selah-pill-kbd`、`selah-search-dropdown*`、`selah-suggest-list`、`selah-suggest-row*`、`selah-search-overlay`、`selah-search-overlay__body` | 組合（SearchField、Option、Button） | #119 |
+| ComboBox | 輸入時列出建議並選取一項 | 原型沒有 | starter | #103 |
 | Select | 從固定的選項選一項 | `selah-vd__edit-select`、`selah-ans__select`、`selah-am__role-select` | starter | #103 |
 | RadioGroup | 從少數選項選一項。Variant：`list`、`segmented` | `selah-ans__seg*`、`selah-vd__report-kind*`、`selah-svc__settings-grp`、`selah-pls__tab*` 以外的分段按鈕 | starter | #103 |
 | CheckboxGroup | 從一組選項選多項 | `selah-fbar__opt*`、`selah-am-invite` 的服事角色 | starter（Checkbox 與 CheckboxGroup） | #103 |
@@ -162,7 +163,7 @@ Logo、ServiceChrome、ServiceProgress、LyricSection 與 LibraryPicker 放在 `
 | 原型樣式 | 畫面 |
 | --- | --- |
 | `selah-home`、`selah-home__hero`、`selah-home__verse*`、`selah-quote`、`selah-home__search*`、`selah-home__featured*`、`selah-home__playlist*`、`selah-home__recent-list`、`selah-home__recent-tile`、`selah-home__recent-title`、`selah-home__recent-sub`、`selah-home__recent-when`、`selah-home__sections`、`selah-home__footer-quote`、`selah-home__user-drawer-head`、`selah-home__user-drawer-rule`、`selah-home__avatars` 的排列 | 首頁 |
-| `selah-search-overlay`、`selah-search-overlay__body`、`selah-search-empty__theme-grid` | 搜尋（640 px 以下的全螢幕輸入） |
+| `selah-search-empty__theme-grid` | 搜尋 |
 | `selah-results`、`selah-results__body`、`selah-results__count`、`selah-results__pill-slot`、`selah-results__header-inner`、`selah-results__header-spacer`、`selah-results__section`、`selah-results__songs`、`selah-results__album*`、`selah-results__people-grid`、`selah-results__person*`、`selah-results__theme*`、`selah-results__lyric*`、`selah-results__scripture*`、`selah-results__playlist*`、`selah-result`、`selah-result__head`、`selah-result__title*`、`selah-result__titles`、`selah-result__subtitle`、`selah-result__meta`、`selah-result__themes`、`selah-result__actions`、`selah-result__cta-row`、`selah-result__versions`、`selah-fav*` | 搜尋的結果 |
 | `selah-fbar`、`selah-fbar__rail`、`selah-fbar__chips`、`selah-fbar__eyebrow`、`selah-fbar__reset`、`selah-fbar__active*` | 搜尋的進階篩選 |
 | `selah-sd`、`selah-sd__hero*`、`selah-sd__bg-*`、`selah-sd__verse*`、`selah-sd__interpret`、`selah-sd__interpret-row`、`selah-sd__interpret-label`、`selah-sd__interpret-chips`、`selah-sd__interpret-mood`、`selah-sd__interpret-tips`、`selah-sd__note-*`、`selah-sd__lang-name`、`selah-sd__lang-count`、`selah-sd__edit-entry`、`selah-sd__edit-add`、`selah-sd__edit-x`、`selah-sd__section` | 作品詳情 |
@@ -341,7 +342,7 @@ Design token 的唯一來源是 `@selah/tokens` 的 DTCG JSON（W3C Design Token
 | `container-md` | 28 rem | Dialog 的最大寬度 |
 | `breakpoint-sm` | 640 px | 手機與平板的分界；DetailLayout 從這個寬度起使用 side panel |
 | `breakpoint-md` | 768 px | 平板，主要的使用情境 |
-| `breakpoint-xl` | 1,200 px | 桌面；ManageLayout 從這個寬度起顯示側邊的導覽 |
+| `breakpoint-xl` | 1,200 px | 桌面；ManageLayout 從這個寬度起顯示側邊的導覽，SearchBox 從這個寬度起在輸入框下方顯示建議 |
 
 Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 
@@ -414,7 +415,7 @@ Tailwind 預設的 `lg`（1,024 px）與 `2xl`（1,536 px）斷點不使用。
 1. 成員開啟沒有權限的畫面時，client 顯示找不到頁面，與 API 對不能讀的資源回 `404` 一致。
 2. 沒有登入的人開啟需要登入的網址時，client 顯示登入頁，登入後回到原來的網址。
 3. 640 px 以上的寬度從列表開啟作品、版本或人物時，DetailLayout 在 side panel 顯示它，網址改成它的網址。直接開啟同一個網址時，DetailLayout 以全頁顯示它。從 side panel 中的作品開啟版本時，版本在同一個 side panel 顯示；關閉 side panel 時，client 回到列表。
-4. 搜尋的輸入框（640 px 以下的全螢幕輸入）、sheet、dialog 與編輯態沒有自己的網址。
+4. 搜尋的輸入框（窄於 1,200 px 的全螢幕輸入）、sheet、dialog 與編輯態沒有自己的網址。
 5. 服事模式的位置與樂譜的譜種寫在 search 參數，所以重新開啟連結時回到同一個位置。
 6. MFA 的驗證與重新驗證是登入頁與 dialog 的步驟，沒有自己的網址。
 
