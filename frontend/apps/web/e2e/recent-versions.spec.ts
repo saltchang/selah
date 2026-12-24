@@ -242,6 +242,76 @@ test("lists the versions offline with what needs a connection, and nothing to th
   await page.context().setOffline(false);
 });
 
+test("lists nothing of a member whose session expired to the next member of the device", async ({
+  page,
+}: WithPage) => {
+  test.setTimeout(90_000);
+  await newMember(page, "expired");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  const title = `E2E recent expired ${Date.now()}`;
+  const [{ id }] = (await createVersions(page, [title])) as [Created];
+  await open(page, `/versions/${id}`);
+  await page.goto("/");
+  await expect(titles(page)).toHaveText([title]);
+
+  await page.context().clearCookies();
+  const email = `e2e-recent-after-${Date.now()}@selah.test`;
+  await setPassword(page, setupLink(email));
+  await page.goto("/settings");
+  await signIn(page, email);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "個人設定" }),
+  ).toBeVisible();
+  await page.context().setOffline(true);
+  await page.goto("/");
+  await expect(recent(page).getByRole("alert")).toBeVisible();
+  await expect(page.getByText(title)).toHaveCount(0);
+  await page.context().setOffline(false);
+});
+
+test("moves nothing in view when 20 recent versions load", async ({
+  page,
+}: WithPage) => {
+  test.setTimeout(60_000);
+  await newMember(page, "shift");
+  const versions = await createVersions(
+    page,
+    Array.from({ length: 20 }, (_, index) => `E2E shift ${index}`),
+  );
+  for (const { id } of versions)
+    expect((await page.request.put(`${api}/${id}`)).status()).toBe(204);
+  await page.setViewportSize({ width: 412, height: 823 });
+  await page.addInitScript(() => {
+    const shifts: number[] = [];
+    Object.assign(window, { shifts });
+    new PerformanceObserver(
+      (list: Readonly<Pick<PerformanceObserverEntryList, "getEntries">>) => {
+        for (const entry of list.getEntries())
+          shifts.push((entry as PerformanceEntry & { value: number }).value);
+      },
+    ).observe({ type: "layout-shift", buffered: true });
+  });
+  // The list arrives after the page has painted, as it does on a slow connection.
+  await page.route(`**${api}`, async (route: Readonly<Route>) => {
+    await page.getByText("正在載入最近開過的版本…").waitFor();
+    await route.continue();
+  });
+
+  await page.goto("/");
+  await expect(titles(page)).toHaveCount(20);
+  const total = await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    return (window as unknown as { shifts: number[] }).shifts.reduce(
+      (sum, shift) => sum + shift,
+      0,
+    );
+  });
+  expect(total).toBeLessThanOrEqual(0.1);
+});
+
 for (const width of [640, 768, 1200])
   test(`fits the home page in ${width} px`, async ({ page }: WithPage) => {
     await newMember(page, `width-${width}`);

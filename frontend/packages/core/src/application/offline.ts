@@ -32,6 +32,8 @@ export interface OfflineStorage<Content> {
   ) => Promise<Result<null>>;
   /** Fails with `notFound` when the device has no copy. */
   readonly recentVersions: () => Promise<Result<readonly RecentVersion[]>>;
+  /** Deletes the copy of the recent versions and keeps the saved works. */
+  readonly forgetRecentVersions: () => Promise<Result<null>>;
   /** Deletes everything the device saved. */
   readonly clear: () => Promise<Result<null>>;
 }

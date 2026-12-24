@@ -117,6 +117,7 @@ if (root) {
           recentVersions: {
             list: listRecentVersions(recentVersions, storage),
             record: recentVersions.record,
+            forget: storage.forgetRecentVersions,
           },
           offline: {
             save: saveMusicWork(versionsReader, content, storage),

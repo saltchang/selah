@@ -53,7 +53,7 @@ export function VersionBreadcrumbs({
   const link = useRecordLink();
   return (
     <Breadcrumbs>
-      <Breadcrumb id="library" href="/">
+      <Breadcrumb id="library" href="/search">
         {_(messages.library)}
       </Breadcrumb>
       {known ? (

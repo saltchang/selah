@@ -12,6 +12,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { webApp } from "./App";
 import type { LibraryActions } from "./MusicWorkList";
@@ -81,34 +83,39 @@ const readable: LibraryActions = {
   },
 };
 
-const show = async (library: Partial<LibraryActions> = {}, path = "/") => {
+const opening = (
+  library: Partial<LibraryActions> = {},
+  path = "/",
+  signInLinkToken: string | null = null,
+) => {
   window.history.replaceState(null, "", path);
   const done = () => ok(null);
-  render(
-    await webApp({
-      library: { ...readable, ...library },
-      totp: refusedTotp,
-      passkeys: refusedPasskeys,
-      reauthentication: noReauthentication,
-      membership: refusedMembership,
-      identity: {
-        setPassword: done,
-        signIn: () => ok("signedIn" as const),
-        finishSignIn: () => ok(0),
-        signOut: done,
-        listSignInProviders: () => ok([]),
-        signInMethods: () => ok({ signInLink: false, passkey: false }),
-        requestSignInLink: done,
-        signInWithLink: () => ok({ next: "signedIn" as const, app: null }),
-        signInWithPasskey: failing("unexpected"),
-      },
-      setupToken: null,
-      signInLinkToken: null,
-      authorizeApp: failing("unexpected"),
-      offer: null,
-    }),
-  );
+  return webApp({
+    library: { ...readable, ...library },
+    totp: refusedTotp,
+    passkeys: refusedPasskeys,
+    reauthentication: noReauthentication,
+    membership: refusedMembership,
+    identity: {
+      setPassword: done,
+      signIn: () => ok("signedIn" as const),
+      finishSignIn: () => ok(0),
+      signOut: done,
+      listSignInProviders: () => ok([]),
+      signInMethods: () => ok({ signInLink: false, passkey: false }),
+      requestSignInLink: done,
+      signInWithLink: () => ok({ next: "signedIn" as const, app: null }),
+      signInWithPasskey: failing("unexpected"),
+    },
+    setupToken: null,
+    signInLinkToken,
+    authorizeApp: failing("unexpected"),
+    offer: null,
+  });
 };
+
+const show = async (...client: Readonly<Parameters<typeof opening>>) =>
+  render(await opening(...client));
 
 const listing = (
   list: LibraryActions["recentVersions"]["list"],
@@ -300,3 +307,68 @@ test("shows the next member nothing of the member who signed out", async () => {
   await screen.findByText("正在載入最近開過的版本…");
   expect(screen.queryByRole("link", { name: "Work 1" })).toBeNull();
 });
+
+test("forgets the recent versions on the device when the session of the member ended", async () => {
+  const forget = vi.fn(() => ok(null));
+  await show({
+    recentVersions: {
+      ...noRecentVersions,
+      list: failing("unauthenticated"),
+      forget,
+    },
+  });
+
+  await screen.findByRole("heading", { level: 1, name: "登入" });
+  expect(forget).toHaveBeenCalled();
+});
+
+test("forgets the recent versions on the device when a member signs in with a link", async () => {
+  const forget = vi.fn(() => ok(null));
+  await show(
+    { recentVersions: { ...noRecentVersions, forget } },
+    "/sign-in-link",
+    "token",
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "登入" }));
+
+  await screen.findByRole("heading", { level: 1, name: "首頁" });
+  expect(forget).toHaveBeenCalled();
+});
+
+test("keeps the recent versions on the device while the member is signed in", async () => {
+  const forget = vi.fn(() => ok(null));
+  await show({ recentVersions: { ...noRecentVersions, forget } });
+
+  await screen.findByText("還沒有開過版本");
+  expect(forget).not.toHaveBeenCalled();
+});
+
+test("shows the home page in the first render", async () => {
+  const app = await opening();
+  const page = document.createElement("div");
+  const root = createRoot(page);
+
+  // `render` of Testing Library also waits for what the first render suspends on.
+  flushSync(() => root.render(app));
+
+  expect(page.querySelector("h1")?.textContent).toBe("首頁");
+  root.unmount();
+});
+
+test.each(["/works/w1", "/versions/v1", "/people/p1"])(
+  "leads from %s to the list of works",
+  async (path) => {
+    await show(
+      {
+        people: {
+          ...noPeople,
+          get: () => ok({ id: "p1", name: "Person 1", revision: 1 }) as never,
+        },
+      },
+      path,
+    );
+
+    const library = await screen.findByRole("link", { name: "曲庫" });
+    expect(library.getAttribute("href")).toBe("/search");
+  },
+);

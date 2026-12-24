@@ -39,7 +39,7 @@
 | 18 | API server | 邀請的連結或共用邀請連結被轉寄 | Spoofing | 邀請的 token 單次使用、有期限，並綁定受邀的 email；共用邀請連結的限制見[帳號](#帳號) |
 | 19 | API server | 用 email 未驗證、或 provider 對 email 沒有權威的登入身分接管成員；攔截或偽造 OAuth callback | Spoofing | 見[第三方登入](#第三方登入) |
 | 20 | 網路 | 現在錄下 TLS 流量，日後用量子電腦解密 | Information disclosure | 見[後量子密碼](#後量子密碼) |
-| 21 | Client 裝置 | 裝置遺失或被別人使用，讀到離線儲存的歌詞與樂譜檔 | Information disclosure | 瀏覽器的 IndexedDB 不能加密，所以依靠裝置的螢幕鎖定；離線儲存的歌單會到期；成員撤銷該裝置的登入工作階段，或管理者停權該成員後，裝置下次連線時刪除離線儲存。改密碼與重設 MFA 不刪除離線儲存（[同步](architecture.md#同步)規則 4 與 5） |
+| 21 | Client 裝置 | 裝置遺失或被別人使用，讀到離線儲存的歌詞、樂譜檔與最近開過的版本 | Information disclosure | 瀏覽器的 IndexedDB 不能加密，所以依靠裝置的螢幕鎖定；離線儲存的歌單會到期；成員撤銷該裝置的登入工作階段，或管理者停權該成員後，裝置下次連線時刪除離線儲存。改密碼與重設 MFA 時，裝置只刪除最近開過的版本（[同步](architecture.md#同步)規則 4 與 5） |
 | 22 | PostgreSQL | 使用事件洩漏成員的行為 | Information disclosure | 見[使用分析](architecture.md#使用分析)規則 4 到 7 |
 | 23 | Web client | 釣魚網站騙取密碼或 TOTP 碼 | Spoofing | Passkey 綁定 server 的 origin，在假網站上不能用；能改曲庫與成員資料的權限角色必須用 MFA（[帳號](#帳號)） |
 | 24 | API server | 教會 provider 已停用的人仍有 selah 的登入工作階段 | Elevation of privilege | 見[教會 provider](#教會-provider)規則 5 |

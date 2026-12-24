@@ -150,6 +150,24 @@ describe("indexedDbStorage with recent versions", () => {
     });
   });
 
+  it("forgets the recent versions and keeps the saved works", async () => {
+    const storage = freshStorage();
+    await storage.save(saved(["f1"]), [["f1", bytes(1)]]);
+    await storage.keepRecentVersions([recent]);
+
+    expect(await storage.forgetRecentVersions()).toEqual({
+      ok: true,
+      value: null,
+    });
+
+    expect(await storage.recentVersions()).toEqual({
+      ok: false,
+      error: { kind: "notFound" },
+    });
+    expect(await storage.works()).toEqual({ ok: true, value: [saved(["f1"])] });
+    expect((await storage.scoreFile("f1")).ok).toBe(true);
+  });
+
   it("deletes everything on clear", async () => {
     const storage = freshStorage();
     await storage.save(saved(["f1"]), [["f1", bytes(1)]]);
@@ -174,6 +192,7 @@ describe("indexedDbStorage failures", () => {
     expect(await storage.scoreFile("f1")).toEqual(failed);
     expect(await storage.keepRecentVersions([])).toEqual(failed);
     expect(await storage.recentVersions()).toEqual(failed);
+    expect(await storage.forgetRecentVersions()).toEqual(failed);
     expect(await storage.clear()).toEqual(failed);
   });
 

@@ -3,6 +3,7 @@ import { screen, spyOn } from "storybook/test";
 import Home from "web/ui/Home";
 import type { LibraryActions } from "web/ui/MusicWorkList";
 import { noLinks } from "web/ui/testLinks";
+import { noRecentVersions } from "web/ui/testRecentVersions";
 import {
   fails,
   never,
@@ -69,7 +70,7 @@ const library: LibraryActions = {
   update: fails,
   remove: fails,
   version: { get: fails, create: fails, update: fails, remove: fails },
-  recentVersions: { list: opened(versions), record: fails },
+  recentVersions: { ...noRecentVersions, list: opened(versions) },
   links: noLinks,
   people: noPeople,
   role: () => Promise.resolve({ ok: true, value: "editor" }),
@@ -82,7 +83,7 @@ const library: LibraryActions = {
 };
 
 const listing = (list: LibraryActions["recentVersions"]["list"]) => ({
-  library: { ...library, recentVersions: { list, record: fails } },
+  library: { ...library, recentVersions: { ...noRecentVersions, list } },
 });
 
 const meta = {
@@ -124,7 +125,7 @@ export const Offline: Story = {
   args: {
     library: {
       ...library,
-      recentVersions: { list: opened(versions, true), record: fails },
+      recentVersions: { ...noRecentVersions, list: opened(versions, true) },
       offline: {
         ...library.offline,
         works: () =>

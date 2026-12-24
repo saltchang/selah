@@ -135,7 +135,7 @@ export default function PersonDetail({
       title={title}
       breadcrumbs={
         <Breadcrumbs>
-          <Breadcrumb id="library" href="/">
+          <Breadcrumb id="library" href="/search">
             {_(messages.library)}
           </Breadcrumb>
           <Breadcrumb id="person">{title}</Breadcrumb>

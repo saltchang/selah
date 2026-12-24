@@ -12,6 +12,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   RouterProvider,
   useMatch,
@@ -169,12 +170,15 @@ const useSession = (): Session => {
 
 /** Starts the session of the member who signed in or set up MFA, without what the client loaded for the member before. */
 const useStartSession = () => {
+  const { library } = rootRoute.useRouteContext();
+  const { forget } = library.recentVersions;
   const { signedIn } = useSession();
   const queryClient = useQueryClient();
   return useCallback(() => {
     queryClient.clear();
+    void forget();
     signedIn();
-  }, [queryClient, signedIn]);
+  }, [forget, queryClient, signedIn]);
 };
 
 type HistoryState = Readonly<{ panel?: number; __TSR_index: number }>;
@@ -413,7 +417,7 @@ function Reauthenticate() {
 }
 
 function Root() {
-  const { guest, reauthentication } = rootRoute.useRouteContext();
+  const { guest, reauthentication, library } = rootRoute.useRouteContext();
   const router = useRouter();
   const [gate, setGate] = useState<Session["gate"]>(
     guest ? { screen: "signIn", notice: null } : null,
@@ -427,6 +431,12 @@ function Root() {
     signedIn: () => setGate(null),
   }));
   const session: Session = { gate, ...change };
+  const { forget } = library.recentVersions;
+  const isSignIn = gate?.screen === "signIn";
+  // A sign-in with Google leaves the client, so the copy goes before the next member signs in.
+  useEffect(() => {
+    if (isSignIn) void forget();
+  }, [isSignIn, forget]);
   const { isMember, isRecordPage, isAdmin, isNewWork } = useShownPage(
     gate === null,
   );
@@ -467,7 +477,8 @@ function Root() {
 
 // A visitor's first page is the sign-in screen, so the pages it does not show load on their own.
 const NotFound = lazy(() => import("./NotFound"));
-const Home = lazy(() => import("./Home"));
+// Unlike `lazy`, it renders at once after `preload`. React would show the fallback for 300 ms.
+const Home = lazyRouteComponent(() => import("./Home"));
 const SearchResults = lazy(() => import("./SearchResults"));
 const Settings = lazy(() => import("./Settings"));
 const SetUpMfa = lazy(() => import("./SetUpMfa"));
@@ -544,12 +555,15 @@ function Records(): ReactElement {
   // focus moves to the heading that then goes away.
   if (searched === undefined)
     return (
-      <Suspense key="home">
-        <TodaysHome
-          library={library}
-          onSearch={(text) => open(searchFor(text))}
-        />
-      </Suspense>
+      // The height keeps the footer out of view, so the recent versions move nothing in view when they load.
+      <div key="home" className="flex min-h-dvh flex-col gap-6">
+        <Suspense>
+          <TodaysHome
+            library={library}
+            onSearch={(text) => open(searchFor(text))}
+          />
+        </Suspense>
+      </div>
     );
   return (
     <Suspense key="search">
@@ -583,6 +597,12 @@ const libraryRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => libraryRoute,
   path: "/",
+  // A visitor sees the sign-in screen at this URL, which does not need the home page.
+  loader: ({
+    context,
+  }: {
+    readonly context: Readonly<Pick<Client, "guest">>;
+  }) => (context.guest ? undefined : Home.preload?.()),
 });
 
 const searchRoute = createRoute({

@@ -177,7 +177,7 @@ function WorkBreadcrumbs({ title }: Readonly<{ title: string }>) {
   const { _ } = useLingui();
   return (
     <Breadcrumbs>
-      <Breadcrumb id="library" href="/">
+      <Breadcrumb id="library" href="/search">
         {_(messages.library)}
       </Breadcrumb>
       <Breadcrumb id="work">{title}</Breadcrumb>

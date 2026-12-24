@@ -1,6 +1,6 @@
 # 離線
 
-成員把一件作品與它的 PDF 樂譜檔存到裝置後，斷網時仍能在 web client 或 Tauri App 開啟作品與樂譜檔。Web client 的 service worker 只快取 app shell，作品、版本、樂譜檔與最近開過的版本存在 IndexedDB 的離線儲存。成員登出，或 server 撤銷這台裝置的登入工作階段時，client 刪除離線儲存。
+成員把一件作品與它的 PDF 樂譜檔存到裝置後，斷網時仍能在 web client 或 Tauri App 開啟作品與樂譜檔。Web client 的 service worker 只快取 app shell，作品、版本、樂譜檔與最近開過的版本存在 IndexedDB 的離線儲存。成員登出，或 server 撤銷這台裝置的登入工作階段時，client 刪除離線儲存。登入工作階段過期時，client 只刪除最近開過的版本。
 
 ## Sub-features
 
@@ -9,7 +9,7 @@
 - `offline.app-shell`：Web client 在連線時開過一次後，斷網時重新載入仍顯示頁面。Service worker 不快取 `/api/` 與 `/health/` 的回應；頁面的導覽先走網路，斷網時才用快取的 `index.html`。
 - `offline.save-failed`：裝置無法儲存（如空間不足）時，頁面寫出「「<標題>」無法離線使用。」，離線儲存沒有這件作品。
 - `offline.sign-out`：成員登出後，client 刪除整個離線儲存。登出時連不上 server，成員仍在登入狀態，client 保留離線儲存。
-- `offline.session-revoked`：Server 對已撤銷的登入工作階段回 `401` 與 `/problems/session-revoked`。Client 從任何一個 API 回應收到它時，先刪除整個離線儲存：首頁改顯示登入頁，樂譜閱讀器與作品表單寫出「這台裝置已被登出。請重新登入。」。登入工作階段過期，或[管理者重設成員的 MFA](mfa.md) 時，server 回 `/problems/unauthenticated`，client 保留離線儲存。
+- `offline.session-revoked`：Server 對已撤銷的登入工作階段回 `401` 與 `/problems/session-revoked`。Client 從任何一個 API 回應收到它時，先刪除整個離線儲存：首頁改顯示登入頁，樂譜閱讀器與作品表單寫出「這台裝置已被登出。請重新登入。」。登入工作階段過期，或[管理者重設成員的 MFA](mfa.md) 時，server 回 `/problems/unauthenticated`。Client 顯示登入頁時刪除最近開過的版本，保留已存的作品與樂譜檔。
 
 ## How to get to it (user POV)
 

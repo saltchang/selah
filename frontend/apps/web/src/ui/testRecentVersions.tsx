@@ -5,4 +5,5 @@ export const noRecentVersions: RecentVersionActions = {
   list: () =>
     Promise.resolve({ ok: true, value: { versions: [], isCopy: false } }),
   record: () => Promise.resolve({ ok: false, error: { kind: "unexpected" } }),
+  forget: () => Promise.resolve({ ok: true, value: null }),
 };

@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react";
+import type { OfflineStorage } from "@selah/core/application/offline";
 import type {
   listRecentVersions,
   RecentVersionGateway,
@@ -27,6 +28,8 @@ import { aboutVersion, keyName, kindMarks, versionName } from "./versionLabels";
 export interface RecentVersionActions {
   readonly list: ReturnType<typeof listRecentVersions>;
   readonly record: RecentVersionGateway["record"];
+  /** Deletes the copy on the device, which the next member of the device must not see. */
+  readonly forget: OfflineStorage<unknown>["forgetRecentVersions"];
 }
 
 const messages = {

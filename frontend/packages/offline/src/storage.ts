@@ -120,6 +120,11 @@ export const indexedDbStorage = (
       ? notFound
       : { ok: true, value: read.value };
   },
+  forgetRecentVersions: () =>
+    transaction(factory, "readwrite", (store) => {
+      store(recentVersions).clear();
+      return () => null;
+    }),
   clear: () =>
     transaction(factory, "readwrite", (store) => {
       store(works).clear();

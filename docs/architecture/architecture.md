@@ -35,7 +35,7 @@ flowchart TB
   subgraph clients [Client 裝置]
     web["Web client<br/>[Container: React, Vite PWA]<br/>在瀏覽器執行；service worker 快取 app shell"]
     tauri["Tauri App<br/>[Container: Tauri 2，同一份 React 程式碼]<br/>Windows、macOS、Linux、iPadOS、iOS、Android"]
-    idb[("離線儲存<br/>[IndexedDB]<br/>已存的歌單、版本與樂譜檔")]
+    idb[("離線儲存<br/>[IndexedDB]<br/>已存的歌單、版本、樂譜檔與最近開過的版本")]
   end
 
   subgraph server [selah 部署]
@@ -446,7 +446,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 | --- | --- |
 | App shell | Web client：service worker 的 precache，下次啟動時更新。Tauri App：打包在 App 中，以 Tauri updater 或 app store 更新。 |
 | 歌單、版本、歌詞 | IndexedDB |
-| 上次連線時取得的最近開過的版本 | IndexedDB；登出時 client 刪除它 |
+| 上次連線時取得的最近開過的版本 | IndexedDB；client 顯示登入頁時，或成員登入時，client 刪除它 |
 | PDF 樂譜檔 | IndexedDB，以樂譜檔 ID 為 key，所以兩份歌單共用的檔案只存一次 |
 | 尚未送出的使用事件 | IndexedDB |
 
@@ -466,7 +466,7 @@ API 的主版本在路徑中：`/api/v1/...`。
 1. 連線時，client 在啟動時與每 15 分鐘更新每份已存歌單。Client 以條件式請求（`ETag`）詢問；沒有變化時 server 回 `304`。
 2. 有變化時，client 下載新的歌單、版本與缺少的樂譜檔，在一個 IndexedDB transaction 中換掉舊資料。
 3. 成員不再能讀一份歌單（已刪除或不再共享）時，client 移除它並告知成員。
-4. 登入工作階段過期，或成員改了密碼、重設了密碼或被重設 MFA 時，client 保留離線儲存，請成員重新登入。
+4. 登入工作階段過期，或成員改了密碼、重設了密碼或被重設 MFA 時，client 請成員重新登入。Client 刪除最近開過的版本，保留其他的離線儲存，因為下一位登入的可能是另一位成員。
 5. 成員被停權或移除、該裝置的登入工作階段被撤銷、成員登出，或另一位成員在同一裝置登入時，client 刪除整個離線儲存。
 
 [offline-pwa](https://github.com/saltchang/selah/tree/spike-offline-pwa/spikes/offline-pwa) 與 [offline-pwa-webkit](https://github.com/saltchang/selah/tree/spike-offline-pwa-webkit/spikes/offline-pwa) 在 Linux 的 headless Chromium 與 WebKit 中確認了 app shell 與已存的樂譜檔離線可用。iPadOS 與 iOS 的離線儲存尚未在實機驗證：Linux 的 WebKit 不是 iPadOS 與 iOS 的 Safari，看不出 Safari 7 天後刪除網站資料的行為與實機的儲存空間上限。#20 在 Android 的 Tauri App 與 Chrome 確認離線儲存。

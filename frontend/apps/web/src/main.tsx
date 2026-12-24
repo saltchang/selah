@@ -101,7 +101,9 @@ const versionsReader = scoreFileReader(origin, apiFetch);
 const content = scoreFileContent(origin, apiFetch);
 // The service worker keeps the app shell, so the web client opens without a connection (docs/architecture/architecture.md#離線).
 if (import.meta.env.PROD) void navigator.serviceWorker?.register("/sw.js");
-const app = await webApp({
+const root = document.getElementById("root");
+// Not a top-level `await`: the chunk of the home page, which `webApp` waits for, imports this one and would never run.
+const opening = webApp({
   library: {
     list: listMusicWorks(reader),
     search: searchLibrary(search),
@@ -132,6 +134,7 @@ const app = await webApp({
     recentVersions: {
       list: listRecentVersions(recentVersions, storage),
       record: recentVersions.record,
+      forget: storage.forgetRecentVersions,
     },
     offline: {
       save: saveMusicWork(versionsReader, content, storage),
@@ -173,6 +176,9 @@ const app = await webApp({
   signInLinkToken,
   offer,
 });
-const root = document.getElementById("root");
-if (offer !== null) hydrate(<StrictMode>{app}</StrictMode>);
-else if (root !== null) createRoot(root).render(<StrictMode>{app}</StrictMode>);
+const show = async () => {
+  const app = <StrictMode>{await opening}</StrictMode>;
+  if (offer !== null) hydrate(app);
+  else if (root !== null) createRoot(root).render(app);
+};
+void show();

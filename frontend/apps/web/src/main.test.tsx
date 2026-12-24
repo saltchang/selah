@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-test("renders the music work list in the browser's language", async () => {
+test("renders the home page in the browser's language", async () => {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
   vi.stubGlobal(
     "fetch",
@@ -18,7 +18,14 @@ test("renders the music work list in the browser's language", async () => {
   await import("./main");
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Music works" }),
+    // The first import of the home page can take longer than the 1 second that findBy waits.
+    await screen.findByRole(
+      "heading",
+      { level: 1, name: "Home" },
+      { timeout: 10_000 },
+    ),
   ).toBeDefined();
-  expect(await screen.findByText("No music works yet.")).toBeDefined();
-});
+  expect(
+    await screen.findByText("You have not opened a version yet"),
+  ).toBeDefined();
+}, 15_000);
