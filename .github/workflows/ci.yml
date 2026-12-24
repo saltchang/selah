@@ -206,7 +206,7 @@ jobs:
           BASE_REF: origin/${{ github.base_ref || 'main' }}
         run: openapi/breaking.sh "$BASE_REF"
 
-  # Compares a third of the stories of the PR head with those of the merge-base, so each job ends within its limit of
+  # Compares a quarter of the stories of the PR head with those of the merge-base, so each job ends within its limit of
   # 10 minutes when the PR affects every story. ui-check merges the results:
   # docs/architecture/conventions/git.md#ci-的檢查
   ui-compare:
@@ -218,7 +218,7 @@ jobs:
       # The other shards still save the screenshots of their base for the next run.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       options: --ipc=host

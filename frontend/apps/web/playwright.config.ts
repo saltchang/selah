@@ -23,7 +23,7 @@ export default defineConfig({
         {
           name: "member",
           dependencies: ["setup"],
-          testIgnore: /mfa\.spec\.ts$/,
+          testIgnore: /(mfa|speed)\.spec\.ts$/,
           use: {
             storageState: memberSession,
             // Chromium registers no service worker on a certificate error, even with ignoreHTTPSErrors.
@@ -36,6 +36,16 @@ export default defineConfig({
           dependencies: ["setup"],
           testMatch: /offline\.spec\.ts$/,
           use: { browserName: "webkit", storageState: memberSession },
+        },
+        // Tests that run beside a measurement slow it down, so it waits for them.
+        {
+          name: "speed",
+          dependencies: ["member", "webkit"],
+          testMatch: /speed\.spec\.ts$/,
+          use: {
+            storageState: memberSession,
+            launchOptions: { args: ["--ignore-certificate-errors"] },
+          },
         },
       ],
 });

@@ -11,6 +11,7 @@
 - `tauri-app.search`：成員在 App [搜尋](search.md)作品與版本，並在輸入時看到建議，畫面與 web client 相同。
 - `tauri-app.new-work`：管理者與編輯者在 App [新增作品](create-and-delete.md)，畫面與 web client 相同。
 - `tauri-app.people`：成員在 App 開啟[人物頁與署名編輯](people.md)，畫面與 web client 相同。
+- `tauri-app.service-mode`：成員在 App 開始[服事模式](service-mode.md)，畫面與 web client 相同。Android 的 App 以佔滿視窗的版面顯示它，不進入全螢幕。
 - `tauri-app.membership`：管理者在 App 按下「後台」後看到成員頁。App 的 `/invitation#token=<token>` 顯示接受邀請頁，沒有「以 Google 登入」。管理者在 App 產生的連結指向 server 的網址。
 - `tauri-app.sign-out`：成員按下「登出」後，server 結束 App 工作階段，App 刪除裝置上的 token 與離線儲存，並顯示登入畫面。舊的 token 之後得到 `401`。Server 無法連線時，App 保留 token，顯示原因，成員可以再登出一次。
 - `tauri-app.bearer`：API 只對 `app` 登入工作階段的 token 接受 bearer token。以 `web` 登入工作階段的 token 當作 bearer token 時，API 回 `401`。
@@ -33,7 +34,7 @@ Preconditions:
 Scenario：
 
 - **Web client 交出 App 授權碼，App 登出後舊的 token 失效，web 的 token 不能當 bearer token**：執行 `SELAH_URL=http://localhost:18080 SELAH_MAILPIT_URL=http://127.0.0.1:18025 SELAH_CREATE_ADMIN="$STATE/create-admin" SELAH_PSQL="<psql 指令>" pnpm e2e e2e/app-sign-in.spec.ts`。5 個測試都通過：沒有登入的瀏覽器開啟 `/app-sign-in` 時先看到登入頁，以密碼登入後只按一次「允許 App 登入」就得到連結；登入工作階段已被撤銷、仍有 session cookie 的瀏覽器也一樣；「允許 App 登入」後的「開啟 selah App」連結以 `selah:` 開頭並帶回 `state`；以 code 與 verifier 呼叫 `POST /api/v1/app-sessions` 回 `201`；以它的 token 讀 `GET /api/v1/music-works` 回 `200` 與 `Selah-Version`；以這個 token 呼叫 `DELETE /api/v1/session` 回 `204`，之後以它讀 `GET /api/v1/music-works` 回 `401`，同一個瀏覽器的 web 登入工作階段仍回 `200`；以 web 登入工作階段的 token 當 bearer token 回 `401`。
-- **在 Linux 桌面，App 的程序結束後完成登入，再登出**：執行下列指令。`tauri-app.spec.ts` 的測試通過：App 開啟登入頁後，測試結束 App 的程序；啟用 TOTP 的成員以密碼與 TOTP 碼登入並允許後，deep link 交給重新啟動的 App，App 的列表有 50 筆；開啟第一件作品後，side panel 列出它的 4 個版本；開啟第一個版本後，side panel 顯示它的編號、版本類型與 4 個段落的歌詞；按「只看歌詞」後，純歌詞檢視顯示同樣的 4 個段落；成員關閉 side panel，管理者按下「後台」後，App 顯示成員與邀請的表格；成員開啟全螢幕的搜尋並輸入 `0001` 後，App 列出建議；App 開啟新增作品頁並輸入既有的標題後，頁面列出標題相同的作品；App 開啟人物頁後，頁面列出人物署名的作品；App 開啟該作品並按「編輯署名」後，畫面有人物的欄位；App 開啟樂譜頁後，樂譜閱讀器顯示 PDF 樂譜檔的第一頁；App 開啟接受邀請頁後，頁面顯示受邀的 email；成員按下「登出」後，App 顯示登入畫面；再重新啟動 App，App 仍顯示登入畫面。
+- **在 Linux 桌面，App 的程序結束後完成登入，再登出**：執行下列指令。`tauri-app.spec.ts` 的測試通過：App 開啟登入頁後，測試結束 App 的程序；啟用 TOTP 的成員以密碼與 TOTP 碼登入並允許後，deep link 交給重新啟動的 App，App 的列表有 50 筆；開啟第一件作品後，side panel 列出它的 4 個版本；開啟第一個版本後，side panel 顯示它的編號、版本類型與 4 個段落的歌詞；按「只看歌詞」後，純歌詞檢視顯示同樣的 4 個段落；成員關閉 side panel，管理者按下「後台」後，App 顯示成員與邀請的表格；成員開啟全螢幕的搜尋並輸入 `0001` 後，App 列出建議；App 開啟新增作品頁並輸入既有的標題後，頁面列出標題相同的作品；App 開啟人物頁後，頁面列出人物署名的作品；App 開啟該作品並按「編輯署名」後，畫面有人物的欄位；App 開啟樂譜頁後，樂譜閱讀器顯示 PDF 樂譜檔的第一頁；App 開始[服事模式](service-mode.md)後，畫面顯示樂譜的第一頁；App 開啟接受邀請頁後，頁面顯示受邀的 email；成員按下「登出」後，App 顯示登入畫面；再重新啟動 App，App 仍顯示登入畫面。
 
   ```sh
   export SELAH_URL=http://localhost:18080 SELAH_APP_SERVER=http://127.0.0.1:18080 \

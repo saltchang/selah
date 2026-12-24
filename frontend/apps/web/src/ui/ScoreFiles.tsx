@@ -67,6 +67,10 @@ export const scoreMessages = {
     id: "library.scoreFiles.scoreType",
     message: "Score type",
   },
+  notShown: /*i18n*/ {
+    id: "library.score.notShown",
+    message: "The score reader shows only PDF files.",
+  },
 };
 
 const messages = {

@@ -12,6 +12,7 @@
 - `score-page.formats`：樂譜閱讀器只顯示 PDF。譜種只有 MusicXML 或 MIDI 的檔案時，頁面寫出「閱讀器只顯示 PDF 檔。」，並提供下載。
 - `score-page.upload`：管理者與編輯者看得到「上傳樂譜檔」表單。`contributor` 與 `viewer` 看不到它，API 對他們的上傳回 `403`。格式與大小的規則見[樂譜檔](score-files.md)。
 - `score-page.lyrics`：版本有[歌詞](lyrics.md)時，頁面有「只看歌詞」連結。
+- `score-page.service`：樂譜閱讀器有「服事模式」按鈕，從目前的頁開始[服事模式](service-mode.md)。
 - `score-page.states`：樂譜頁有載入中、讀取失敗與找不到版本的畫面。讀取失敗的畫面有「再試一次」按鈕。版本沒有樂譜檔時，頁面寫出「還沒有樂譜檔。」。
 - `score-page.offline`：作品已[存到裝置](offline.md)時，成員斷網後能開啟樂譜頁、切換譜種並閱讀 PDF 樂譜檔。列表中的每個檔案寫出「下載需要連線」。
 

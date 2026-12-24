@@ -125,12 +125,18 @@ const steps: Readonly<Record<string, 1 | -1>> = {
   ArrowLeft: -1,
 };
 
-/** Turns the page with the keys. On a zoomed page, the arrow keys pan it. */
+/**
+ * Turns the page with the keys. On a zoomed page, the arrow keys pan it. On the whole screen, the keys work wherever
+ * the focus is, and the space bar also turns the page.
+ */
 export const usePageKeys = (
   getArea: GetArea,
   index: number,
-  isZoomed: boolean,
   onTurn: (step: 1 | -1) => void,
+  {
+    isZoomed = false,
+    isWholeScreen = false,
+  }: Readonly<{ isZoomed?: boolean; isWholeScreen?: boolean }>,
 ) => {
   const isTurnedByKey = useRef(false);
   // The page that had the focus is inert once another is on view.
@@ -150,10 +156,12 @@ export const usePageKeys = (
           altKey: boolean;
           ctrlKey: boolean;
           metaKey: boolean;
+          defaultPrevented: boolean;
         }>,
     ) => {
-      const step = steps[event.key];
-      if (step === undefined) return;
+      const step = isWholeScreen && event.key === " " ? 1 : steps[event.key];
+      // A button takes the space bar, and an open menu the arrow keys.
+      if (step === undefined || event.defaultPrevented) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (isZoomed && event.key.startsWith("Arrow")) return;
       event.preventDefault();
@@ -163,9 +171,10 @@ export const usePageKeys = (
   );
   useEffect(() => {
     const listening = new AbortController();
-    getArea()?.addEventListener("keydown", onKeyDown, {
+    const target = isWholeScreen ? document.documentElement : getArea();
+    target?.addEventListener("keydown", onKeyDown, {
       signal: listening.signal,
     });
     return () => listening.abort();
-  }, [getArea]);
+  }, [getArea, isWholeScreen]);
 };

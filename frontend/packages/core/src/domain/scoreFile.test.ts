@@ -4,6 +4,7 @@ import {
   isReadable,
   scoreFileName,
   scoreTypesOf,
+  scoreTypeToShow,
 } from "./scoreFile";
 
 const file = { id: "f1", scoreType: "staff", size: 1 } as const;
@@ -32,6 +33,12 @@ test("shows the first score type that the score reader can show", () => {
 test("shows the first score type when the score reader can show none", () => {
   expect(firstScoreType([staffMusicXml])).toBe("staff");
   expect(firstScoreType([])).toBeUndefined();
+});
+
+test("shows the score type that the member picked, or else the first one", () => {
+  expect(scoreTypeToShow([staffMusicXml, chordPdf], "staff")).toBe("staff");
+  expect(scoreTypeToShow([staffMusicXml, chordPdf], "lead")).toBe("chord");
+  expect(scoreTypeToShow([staffMusicXml, chordPdf], undefined)).toBe("chord");
 });
 
 test.each([

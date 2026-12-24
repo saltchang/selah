@@ -136,6 +136,30 @@ test("switches the score type of a saved work offline, and says which downloads 
   await page.context().setOffline(false);
 });
 
+test("shows the score of a saved work within 2 seconds when service mode starts offline", async ({
+  page,
+}: {
+  readonly page: Page;
+}) => {
+  const title = `E2E offline service ${Date.now()}`;
+  const created = await createWorkWithScore(page, title);
+  const { id } = await onlyVersion(
+    page,
+    await workOf(created.getByRole("link", { name: title })),
+  );
+  await created.getByRole("button", { name: `把「${title}」存到裝置` }).click();
+  await expect(created.getByText(`已把「${title}」存到裝置。`)).toBeVisible();
+  await page.context().setOffline(true);
+  const drawing = page.getByRole("img", { name: "第 1 頁" });
+
+  await page.goto(`/versions/${id}/score`);
+  await expect(drawing).toBeVisible();
+  await page.getByRole("button", { name: "服事模式" }).click();
+  await page.waitForURL(/\/service/u);
+  await expect(drawing).toBeVisible({ timeout: 2000 });
+  await page.context().setOffline(false);
+});
+
 test("opens the detail of a saved work offline, without its background and without editing", async ({
   page,
 }: {

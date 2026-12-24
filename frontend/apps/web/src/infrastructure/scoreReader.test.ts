@@ -1,3 +1,4 @@
+import type { ScoreFileSource } from "@selah/core/application/offline";
 import { beforeEach, expect, test, vi } from "vitest";
 import { pdfScoreReader } from "./scoreReader";
 
@@ -19,7 +20,7 @@ const page = {
 };
 
 const bytes = new Uint8Array([37, 80, 68, 70]).buffer;
-const content = vi.fn((_fileId: string) =>
+const content = vi.fn((_fileId: string, _first?: ScoreFileSource) =>
   Promise.resolve({ ok: true as const, value: bytes }),
 );
 
@@ -48,7 +49,7 @@ test("opens a PDF score file with the size of each page", async () => {
     { width: 100, height: 200 },
     { width: 100, height: 200 },
   ]);
-  expect(content).toHaveBeenCalledWith("f1");
+  expect(content).toHaveBeenCalledWith("f1", undefined);
   expect(pdfjs.getDocument).toHaveBeenCalledWith({
     data: new Uint8Array(bytes),
     wasmUrl: "/pdfjs/",

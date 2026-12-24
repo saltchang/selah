@@ -1252,6 +1252,22 @@ msgid "library.sectionKind.verse"
 msgstr "主歌"
 
 #. js-lingui-explicit-id
+msgid "library.service.dark"
+msgstr "深色主題"
+
+#. js-lingui-explicit-id
+msgid "library.service.eyebrow"
+msgstr "服事模式 · {type}"
+
+#. js-lingui-explicit-id
+msgid "library.service.leave"
+msgstr "離開服事模式"
+
+#. js-lingui-explicit-id
+msgid "library.service.title"
+msgstr "服事模式"
+
+#. js-lingui-explicit-id
 msgid "library.themes.add"
 msgstr "新增"
 

@@ -24,6 +24,11 @@ export type SwipePagerProps<Item extends Readonly<{ id: string }>> = Readonly<{
    * @default true
    */
   hasMarkers?: boolean;
+  /**
+   * Shows another page at once when `index` changes, instead of scrolling to it.
+   * @default false
+   */
+  isInstant?: boolean;
 }>;
 
 type Track = Readonly<{ scrollLeft: number; clientWidth: number }>;
@@ -39,6 +44,7 @@ type Pager = Readonly<{
   index: number;
   count: number;
   isDisabled: boolean;
+  isInstant: boolean;
   pageLabel: (position: number, count: number) => string;
   onIndexChange: (index: number) => void;
 }>;
@@ -48,6 +54,7 @@ const useTrack = ({
   index,
   count,
   isDisabled,
+  isInstant,
   pageLabel,
   onIndexChange,
 }: Pager) => {
@@ -55,6 +62,7 @@ const useTrack = ({
   const [message, setMessage] = useState("");
   // React Aria makes the pages that are not selected inert, so the page that had focus loses it when the index changes.
   const refocus = useRef<number | null>(null);
+  const hasOpened = useRef(false);
 
   useEffect(() => {
     const element = track.current;
@@ -65,9 +73,12 @@ const useTrack = ({
         .querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')
         ?.focus({ preventScroll: true });
     }
+    // The pager opens on its page without scrolling through the ones before it.
+    const behavior = isInstant || !hasOpened.current ? "instant" : "auto";
+    hasOpened.current = true;
     if (indexOf(element) === index) return;
-    element.scrollTo({ left: index * element.clientWidth });
-  }, [index]);
+    element.scrollTo({ left: index * element.clientWidth, behavior });
+  }, [index, isInstant]);
 
   const settle = () => {
     const element = track.current;
@@ -84,6 +95,11 @@ const useTrack = ({
     onIndexChange(current);
   };
 
+  // A swipe that starts before the last one ends counts from the page it starts on.
+  const settleEarly = () => {
+    if (track.current !== null && indexOf(track.current) !== index) settle();
+  };
+
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const settleLater = () => {
     clearTimeout(timer.current);
@@ -94,6 +110,7 @@ const useTrack = ({
   return {
     track,
     message,
+    onTouchStart: settleEarly,
     onScrollEnd: HAS_SCROLLEND ? settle : undefined,
     onScroll: HAS_SCROLLEND ? undefined : settleLater,
   };
@@ -113,13 +130,15 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
   children,
   isDisabled = false,
   hasMarkers = true,
+  isInstant = false,
   ...props
 }: SwipePagerProps<Item>) {
   const count = items.length;
-  const { track, message, onScrollEnd, onScroll } = useTrack({
+  const { track, message, ...listeners } = useTrack({
     index,
     count,
     isDisabled,
+    isInstant,
     pageLabel,
     onIndexChange,
   });
@@ -152,16 +171,16 @@ export function SwipePager<Item extends Readonly<{ id: string }>>({
       </div>
       <div
         ref={track}
-        onScrollEnd={onScrollEnd}
-        onScroll={onScroll}
+        {...listeners}
         className="selah-swipe-pager-track"
         data-disabled={isDisabled || undefined}
       >
-        {items.map((item) => (
+        {items.map((item, position) => (
           <TabPanel
             key={item.id}
             id={item.id}
             shouldForceMount
+            data-far={Math.abs(position - index) > 1 || undefined}
             className="selah-swipe-pager-page"
           >
             {children(item)}

@@ -1,5 +1,5 @@
 import type { Content } from "@selah/ui/content";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, useEffect, useState, useRef } from "react";
 
 export type ServiceChromeProps = Readonly<{
   /** The title of the song on view. */
@@ -33,12 +33,17 @@ type WakeEvent = Readonly<{ type: string; pointerType?: string }>;
 const wakes = ({ type, pointerType }: WakeEvent): boolean =>
   type !== "pointermove" || pointerType === "mouse";
 
-const WAKE_EVENTS = ["keydown", "pointerdown", "pointermove"] as const;
-
-/** Whether the member has not pressed a key, tapped or moved the mouse for `ms` milliseconds. */
-const useIdle = (ms: number): boolean => {
+/** Whether the member has not pressed a key, tapped the element of `area` or moved the mouse for `ms` milliseconds. */
+const useIdle = (ms: number) => {
+  const area = useRef<HTMLDivElement>(null);
   const [idle, setIdle] = useState(false);
   useEffect(() => {
+    const listening = new AbortController();
+    const options = {
+      capture: true,
+      passive: true,
+      signal: listening.signal,
+    };
     let timer = setTimeout(() => setIdle(true), ms);
     const wake = (event: WakeEvent) => {
       if (!wakes(event)) return;
@@ -46,23 +51,23 @@ const useIdle = (ms: number): boolean => {
       setIdle(false);
       timer = setTimeout(() => setIdle(true), ms);
     };
-    WAKE_EVENTS.forEach((type) =>
-      window.addEventListener(type, wake, { capture: true, passive: true }),
-    );
+    window.addEventListener("keydown", wake, options);
+    window.addEventListener("pointermove", wake, options);
+    // Bars that show on `pointerdown` take the click of the same tap away from the lyrics.
+    // Safari on iOS sends a click only to an element with a listener on it or on a parent below the body.
+    area.current?.addEventListener("click", wake, options);
     return () => {
       clearTimeout(timer);
-      WAKE_EVENTS.forEach((type) =>
-        window.removeEventListener(type, wake, { capture: true }),
-      );
+      listening.abort();
     };
   }, [ms]);
-  return idle;
+  return { area, idle };
 };
 
 /**
  * The frame of service mode: a bar at the top with the title and a bar at the bottom, both over the lyrics or the score,
- * which fade out under them. Only the controls of a bar take taps. Give the content room at its top and bottom, so that
- * the member can scroll its first and last lines out from under the bars.
+ * which fade out under them. Only the controls of a bar take taps, and only while the bar shows. Give the content room
+ * at its top and bottom, so that the member can scroll its first and last lines out from under the bars.
  * The bars hide after 4 seconds without a key press, a tap or a mouse move, and show again on the next one. Give the
  * container a height.
  *
@@ -79,9 +84,13 @@ export function ServiceChrome({
   footer,
   children,
 }: ServiceChromeProps) {
-  const idle = useIdle(HIDE_AFTER_MS);
+  const { area, idle } = useIdle(HIDE_AFTER_MS);
   return (
-    <div className="selah-service-chrome" data-idle={idle || undefined}>
+    <div
+      ref={area}
+      className="selah-service-chrome"
+      data-idle={idle || undefined}
+    >
       <div
         className="selah-service-chrome-header"
         data-title-align={titleAlign}

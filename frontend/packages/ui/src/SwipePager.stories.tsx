@@ -143,6 +143,17 @@ export const Swipe: Story = {
   },
 };
 
+// Regression for issue #118: a fast swipe passed the next page before the browser stopped at it, and turned two pages.
+export const FastSwipe: Story = {
+  tags: ["!dev"],
+  play: async () => {
+    const element = track();
+    element.scrollBy({ left: element.clientWidth * 1.6, behavior: "instant" });
+    await expectOn(1, text("第 2 首，共 3 首", "2 of 3"));
+    await expect(element.scrollLeft).toBe(element.clientWidth);
+  },
+};
+
 // Regression for issue #159: the pager always showed its markers, which the prototype does not have.
 export const WithoutMarkers: Story = {
   args: { hasMarkers: false },

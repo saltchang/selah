@@ -1,10 +1,4 @@
-import type { AppErrorKind } from "@selah/core/application/result";
-import type { ScoreDocument } from "@selah/core/application/scoreFile";
-import type { MusicWorkSummary } from "@selah/core/domain/library";
 import type { Role } from "@selah/core/domain/role";
-import { undescribedVersion } from "@selah/core/domain/undescribedVersion";
-import type { Version } from "@selah/core/domain/version";
-import { activate } from "@selah/i18n";
 import {
   cleanup,
   fireEvent,
@@ -14,127 +8,22 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { webApp } from "./App";
-import type { LibraryActions } from "./MusicWorkList";
-import { refusedPasskeys } from "./testPasskeys";
-import { refusedMembership } from "./testMembership";
-import { noLinks } from "./testLinks";
-import { noPeople } from "./testPeople";
-import { noReauthentication } from "./testReauthentication";
-import { refusedTotp } from "./testTotp";
-import { noRecentVersions } from "./testRecentVersions";
+import {
+  type Changes,
+  clientAt,
+  closed,
+  drawn,
+  failing,
+  FixedSize,
+  ok,
+  scoreOf,
+  resetScores,
+  version,
+  work,
+} from "./testScorePage";
 
-const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
-const failing = (kind: AppErrorKind) => () =>
-  Promise.resolve({ ok: false as const, error: { kind } });
-
-const work: MusicWorkSummary = {
-  id: "w1",
-  title: "Work 1",
-  versionCount: 1,
-  revision: 1,
-};
-const version: Version = {
-  ...undescribedVersion,
-  id: "v1",
-  catalogNumber: 101,
-  copyright: "© Sample",
-  lyrics: [{ kind: "verse", label: "V1", text: "First line" }],
-  scoreFiles: [
-    { id: "f1", scoreType: "staff", format: "pdf", size: 10 },
-    { id: "f2", scoreType: "staff", format: "musicxml", size: 10 },
-    { id: "f3", scoreType: "chord", format: "pdf", size: 10 },
-    { id: "f4", scoreType: "lead", format: "midi", size: 10 },
-  ],
-};
-
-const closed: string[] = [];
-const drawn: (readonly [string, number, number])[] = [];
-/** A score file of three pages that fit the reader at 300 pixels wide. */
-const scoreOf = (fileId: string): ScoreDocument<HTMLCanvasElement> => ({
-  pages: [1, 2, 3].map(() => ({ width: 300, height: 600 })),
-  draw: (index, width) => {
-    drawn.push([fileId, index, width]);
-    return {
-      drawn: Promise.resolve(document.createElement("canvas")),
-      cancel: () => undefined,
-    };
-  },
-  close: () => void closed.push(fileId),
-});
-
-type Changes = Readonly<{
-  version?: Partial<Version>;
-  role?: Role;
-  scoreFiles?: Partial<LibraryActions["scoreFiles"]>;
-  get?: LibraryActions["version"]["get"];
-  works?: LibraryActions["offline"]["works"];
-}>;
-
-const libraryOf = (changes: Changes): LibraryActions => ({
-  list: () => ok({ items: [work], nextCursor: null }),
-  get: failing("unexpected"),
-  search: failing("unexpected"),
-  suggest: failing("unexpected"),
-  searchFilters: failing("unexpected"),
-  create: failing("unexpected"),
-  update: failing("unexpected"),
-  remove: failing("unexpected"),
-  version: {
-    get:
-      changes.get ??
-      (() => ok({ work, version: { ...version, ...changes.version } })),
-    create: failing("unexpected"),
-    update: failing("unexpected"),
-    remove: failing("unexpected"),
-  },
-  recentVersions: noRecentVersions,
-  links: noLinks,
-  people: noPeople,
-  role: () => ok<Role>(changes.role ?? "viewer"),
-  scoreFiles: {
-    versions: failing("unexpected"),
-    upload: failing("unexpected"),
-    read: (fileId) => ok(scoreOf(fileId)),
-    download: failing("unexpected"),
-    ...changes.scoreFiles,
-  },
-  offline: {
-    save: failing("unexpected"),
-    works: changes.works ?? (() => ok([])),
-    versions: failing("unexpected"),
-  },
-});
-
-const show = async (changes: Changes = {}, search = "") => {
-  window.history.replaceState(null, "", `/versions/v1/score${search}`);
-  const done = () => ok(null);
-  render(
-    await webApp({
-      library: libraryOf(changes),
-      totp: refusedTotp,
-      passkeys: refusedPasskeys,
-      membership: refusedMembership,
-      reauthentication: noReauthentication,
-      identity: {
-        setPassword: done,
-        signIn: () => ok("signedIn" as const),
-        finishSignIn: () => ok(0),
-        signOut: done,
-        listSignInProviders: () => ok([]),
-        signInMethods: () => ok({ signInLink: false, passkey: false }),
-        requestSignInLink: done,
-        signInWithLink: () => ok({ next: "signedIn" as const, app: null }),
-        signInWithPasskey: failing("unexpected"),
-      },
-      setupToken: null,
-      signInLinkToken: null,
-      authorizeApp: failing("unexpected"),
-      offer: null,
-    }),
-  );
-};
-
+const show = async (changes: Changes = {}, search = "") =>
+  render(await clientAt(`/versions/v1/score${search}`, changes));
 const button = (name: string) =>
   screen.findByRole<HTMLButtonElement>("button", { name });
 const press = async (name: string) => fireEvent.click(await button(name));
@@ -155,39 +44,15 @@ const page = async () => {
 const zoom = () =>
   screen.getByRole<HTMLInputElement>("slider", { name: /縮放/ });
 
-// jsdom has no layout: the reader is 400 by 600 pixels.
-class FixedSize {
-  static width = 400;
-  constructor(private readonly onResize: ResizeObserverCallback) {}
-  readonly observe = () =>
-    this.onResize(
-      [
-        {
-          contentRect: { width: FixedSize.width, height: 600 },
-        } as ResizeObserverEntry,
-      ],
-      this,
-    );
-  readonly unobserve = () => undefined;
-  readonly disconnect = () => undefined;
-}
-
 // The first import of a lazy page can take longer than the 1 second that findBy waits.
-beforeAll(() => import("./VersionScore"));
-beforeEach(() => {
-  vi.stubGlobal("ResizeObserver", FixedSize);
-  // jsdom has neither.
-  HTMLElement.prototype.scrollTo = () => undefined;
-  HTMLElement.prototype.getAnimations = () => [];
-  FixedSize.width = 400;
-  closed.length = 0;
-  drawn.length = 0;
-  return activate("zh-Hant-TW");
+beforeAll(async () => {
+  await import("./VersionScore");
+  await import("./VersionService");
 });
+beforeEach(resetScores);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
 test("shows the score type of the URL, and puts the one the member picks in the URL", async () => {
@@ -380,3 +245,29 @@ test("shows that the version loads, why it failed, and why the score failed", as
   await press("再試一次");
   await page();
 });
+
+test("opens on the page of the URL, and starts service mode on the page on view", async () => {
+  await show({}, "?type=chord&page=2");
+  await screen.findByText("第 2 頁，共 3 頁", { selector: "span" });
+  const entries = window.history.length;
+  await press("下一頁");
+
+  await press("服事模式");
+
+  await screen.findByRole("button", { name: "離開服事模式" });
+  expect(window.location.pathname).toBe("/versions/v1/service");
+  expect(window.location.search).toBe("?type=chord&page=3");
+  expect(window.history.length).toBe(entries);
+});
+
+test.each(["9", "0", "-1", "1.5", "x"])(
+  "opens on a page of the score for ?page=%s",
+  async (number) => {
+    await show({}, `?page=${number}`);
+
+    await screen.findByText(
+      number === "9" ? "第 3 頁，共 3 頁" : "第 1 頁，共 3 頁",
+      { selector: "span" },
+    );
+  },
+);

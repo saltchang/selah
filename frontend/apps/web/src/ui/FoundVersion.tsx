@@ -31,7 +31,8 @@ export const versionStates = {
   },
 };
 
-const versionIn = (
+/** A version among the works that the device saved. */
+export const versionIn = (
   works: readonly SavedMusicWork[],
   id: string,
 ): VersionOfWork | undefined =>
