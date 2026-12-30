@@ -1,6 +1,6 @@
 ## s10x
 
-This repo uses s10x. Each issue moves through build and ship. The AI stops only at cards that need a person. Run an issue with `/s10x:next <issue number>`. Before you write docs, commit messages or code comments, or post text to an issue or PR, run the `s10x:writing` skill and follow it. Add instructions for one stage under a `## s10x: <stage>` heading, such as `## s10x: build`. `s10x init` leaves those sections alone. A standing rule for the sessions that work on issues is one file in `.s10x/rules/` of the repo's main working tree. Only the requester, or a session that manages several issues for the requester, adds one. Such a session deletes only the files it added.
+This repo uses s10x. Each issue moves through build and ship. The design stage before build is optional and runs with `/s10x:design <issue number>`. The AI stops only at cards that need a person. Run an issue with `/s10x:next <issue number>`. Before you write docs, commit messages or code comments, or post text to an issue or PR, run the `s10x:writing` skill and follow it. Add instructions for one stage under a `## s10x: <stage>` heading, such as `## s10x: build`. `s10x init` leaves those sections alone. A standing rule for the sessions that work on issues is one file in `.s10x/rules/` of the repo's main working tree. Only the requester, or a session that manages several issues for the requester, adds one. Such a session deletes only the files it added.
 
 ## 開發規範
 
@@ -24,6 +24,13 @@ CI 的 [`ui-check`](docs/architecture/conventions/git.md#ci-的檢查) 比對 PR
 1. PR 打算改變 story 的外觀時，以 `gh pr edit <PR 號碼> --add-label ui-change` 加上 label `ui-change`。PR 沒有這個 label，而 story 的外觀改變時，`ui-check` 失敗。
 2. `ui-check` 結束後，PR body 的「外觀改變」區塊列出外觀改變、新增與刪除的 story ID。
 3. 以 `gh run download <run id> --name ui-diff` 下載修改前、修改後與差異的圖，確認差異只來自這次的修改。
+
+## s10x: design
+
+- 每張設計卡片附上 prototype 的連結。依下列步驟分享 prototype，連結是最後一個指令輸出的 `url`：
+  1. 執行 `s10x protozero build`。它印出匯出的資料夾。
+  2. 執行 `python3 -m zipfile -c <zip 檔> <匯出的資料夾>`，因為 `dropgo` 直接上傳資料夾時會漏掉子資料夾的檔案。
+  3. 執行 `dropgo upload <zip 檔> --path selah-design-<issue 編號> --visibility owner --expires 30d --replace`。
 
 ## s10x: build
 
