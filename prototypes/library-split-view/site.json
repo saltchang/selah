@@ -1,0 +1,18 @@
+{
+  "title": "左右兩欄",
+  "pages": [
+    {
+      "id": "library",
+      "title": "曲庫",
+      "params": [
+        {
+          "id": "q",
+          "title": "搜尋字串",
+          "values": ["安靜", "燈", "沈以晴", "101"]
+        },
+        { "id": "version", "title": "右欄的版本", "values": ["101", "45"] }
+      ],
+      "children": [{ "id": "service", "title": "服事模式" }]
+    }
+  ]
+}

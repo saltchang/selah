@@ -1,0 +1,26 @@
+{
+  "title": "樂譜優先",
+  "pages": [
+    {
+      "id": "home",
+      "title": "首頁與搜尋",
+      "params": [
+        {
+          "id": "q",
+          "title": "搜尋字串",
+          "values": ["安靜", "燈", "沈以晴", "101"]
+        }
+      ],
+      "children": [
+        {
+          "id": "reader",
+          "title": "看譜",
+          "params": [
+            { "id": "version", "title": "版本", "values": ["101", "45"] }
+          ],
+          "children": [{ "id": "work", "title": "作品" }]
+        }
+      ]
+    }
+  ]
+}
