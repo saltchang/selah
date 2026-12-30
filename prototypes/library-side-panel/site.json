@@ -1,0 +1,41 @@
+{
+  "title": "側邊面板",
+  "pages": [
+    {
+      "id": "home",
+      "title": "首頁",
+      "children": [
+        {
+          "id": "search",
+          "title": "搜尋結果",
+          "params": [
+            {
+              "id": "q",
+              "title": "搜尋字串",
+              "values": ["安靜", "燈", "沈以晴", "101"]
+            },
+            {
+              "id": "work",
+              "title": "面板中的作品",
+              "values": ["still", "lamp"]
+            },
+            {
+              "id": "version",
+              "title": "面板中的版本",
+              "values": ["101", "45"]
+            }
+          ],
+          "children": [
+            { "id": "work", "title": "作品詳情（全頁）" },
+            { "id": "version", "title": "版本詳情（全頁）" }
+          ]
+        },
+        {
+          "id": "score",
+          "title": "樂譜",
+          "children": [{ "id": "service", "title": "服事模式" }]
+        }
+      ]
+    }
+  ]
+}
